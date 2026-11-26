@@ -300,7 +300,7 @@ final class RepairLaneRulesTests: XCTestCase {
         XCTAssertEqual(RepairTagDisplay.laneMessage("Say or draw what to change.").words, "Say or draw what to change.")
         XCTAssertEqual(RepairLaneCopy.undo, "Undo")
         XCTAssertEqual(RepairTagDisplay.changed.leavesAfterSeconds, RepairLaneSpec.changedSeconds)
-        XCTAssertGreaterThanOrEqual(RepairLaneSpec.changedSeconds, 4, "time to reach Undo")
+        XCTAssertEqual(RepairLaneSpec.changedSeconds, 2.5, accuracy: 0.001, "Changed + Undo stays 2.5 s (founder, 2026-11-26 (a))")
         XCTAssertNotNil(RepairTagDisplay.laneMessage("x").leavesAfterSeconds, "a message goes by itself")
         XCTAssertNil(RepairTagDisplay.question.leavesAfterSeconds, "1 question waits for the tap")
     }

@@ -24,6 +24,9 @@ enum RepairLane: String, Codable, Equatable, Sendable, CaseIterable {
     case setting
     case look
     case code
+    /// "Undo that" / "go back" (founder, 2026-11-26 (e)): the Worker put the last setting back;
+    /// the tag says "Undone".
+    case undo
 
     init(serverValue: String?) {
         guard let serverValue, let known = RepairLane(rawValue: serverValue) else {
@@ -34,11 +37,13 @@ enum RepairLane: String, Codable, Equatable, Sendable, CaseIterable {
     }
 }
 
-/// One guess on the question card: a picture and a word or two.
+/// One guess on the question card: a word or two. The card draws text only (founder,
+/// 2026-11-26 (i): "keep the layout, but let's not add symbols... just give text"); `icon` is
+/// still read so an older reply decodes.
 struct RepairQuestionOption: Codable, Equatable, Sendable, Identifiable {
     let id: String
     let label: String
-    /// An SF Symbol name; a short text (an emoji) is drawn as text; nil or unknown draws a plain mark.
+    /// An SF Symbol name or a short text; empty or missing is fine. Not drawn.
     let icon: String?
 }
 
@@ -46,6 +51,9 @@ struct RepairQuestionOption: Codable, Equatable, Sendable, Identifiable {
 struct RepairQuestion: Codable, Equatable, Sendable {
     let text: String
     let options: [RepairQuestionOption]
+    /// When the Worker drops the card unanswered (ISO 8601), when the server says; the phone
+    /// then uses it instead of its own 2-minute clock (founder, 2026-11-26 (j)).
+    var expiresAt: String? = nil
 }
 
 /// One setting the setting lane changed (repair lanes W5, 2026-11-13): its key and the words the
@@ -75,6 +83,11 @@ struct RepairSortReply: Equatable, Sendable {
     /// The sort's state: "sorting", "asking", "dropped" (the card waited 2 minutes) or "sorted". Nil
     /// on replies that do not say.
     var sortStatus: String? = nil
+    /// The settings the setting lane changed, for the tag's "Changed: <label>" (founder,
+    /// 2026-11-26 (c)). Nil when the server does not say.
+    var changed: [RepairSettingChange]? = nil
+    /// When a question's card is dropped (ISO 8601), when the server says it beside the question.
+    var expiresAt: String? = nil
 }
 
 extension RepairSortReply: Decodable {
@@ -85,6 +98,8 @@ extension RepairSortReply: Decodable {
         case message
         case setting
         case sortStatus
+        case changed
+        case expiresAt
     }
 
     // Lenient: today's Worker answers { id, status } with no lane, which reads as `code`; a
@@ -102,8 +117,41 @@ extension RepairSortReply: Decodable {
             message: try? container.decodeIfPresent(String.self, forKey: .message),
             setting: try? container.decodeIfPresent(RepairSettingResult.self, forKey: .setting),
             laneKnown: laneKnown,
-            sortStatus: sortStatus
+            sortStatus: sortStatus,
+            changed: try? container.decodeIfPresent([RepairSettingChange].self, forKey: .changed),
+            expiresAt: (try? container.decodeIfPresent(String.self, forKey: .expiresAt)) ?? nil
         )
+    }
+
+    /// When the question's card is dropped: the server's time beside the question or on it; nil
+    /// when the server does not say or the time does not read.
+    var questionExpiry: Date? {
+        let raw = expiresAt ?? question?.expiresAt
+        return RepairSortReply.isoDate(raw)
+    }
+
+    /// The first setting the lane changed, for "Changed: <label>".
+    var firstChangedLabel: String? {
+        guard let first = changed?.first else {
+            return nil
+        }
+        let label = first.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return label.isEmpty ? nil : label
+    }
+
+    /// An ISO 8601 time, with or without fractions of a second.
+    static func isoDate(_ raw: String?) -> Date? {
+        guard let raw else {
+            return nil
+        }
+        let withFractions = ISO8601DateFormatter()
+        withFractions.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFractions.date(from: raw) {
+            return date
+        }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: raw)
     }
 
     /// Reads a reply body; nil when it is not JSON at all.
@@ -191,7 +239,9 @@ enum RepairSortDecision: Equatable, Sendable {
 /// The words of the three new lanes (docs/WRITING.md; founder's words, mockup
 /// docs/mockups/repair-ask-back-2026-11-08.html, columns "A · Cards", "Not a request", "Shell can't").
 enum RepairAskBackCopy {
-    static let oneQuestion = "One question"
+    /// The same words as the tag's "1 question" after the layer closed: one word per state
+    /// everywhere (founder, 2026-11-26 (j); docs/WRITING.md 12, numbers as numerals).
+    static let oneQuestion = RepairLaneCopy.oneQuestion
     static let orSayIt = "Or say it…"
     static let question = "What should it be?"
     static let notARequest = "Say or draw what to change."
@@ -231,7 +281,7 @@ enum RepairSortRules {
             return .listen(message: message)
         case .shellCant:
             return .shellCant(shellCantMessage(reply.message))
-        case .jessCommand, .setting, .look, .code:
+        case .jessCommand, .setting, .look, .code, .undo:
             return .close
         }
     }
@@ -288,7 +338,7 @@ enum RepairSortRules {
             guard let reply else {
                 return nil
             }
-            return RepairSortReply(id: reply.id ?? repairId, lane: reply.lane, question: reply.question, message: reply.message, setting: reply.setting, laneKnown: reply.laneKnown, sortStatus: reply.sortStatus)
+            return RepairSortReply(id: reply.id ?? repairId, lane: reply.lane, question: reply.question, message: reply.message, setting: reply.setting, laneKnown: reply.laneKnown, sortStatus: reply.sortStatus, changed: reply.changed, expiresAt: reply.expiresAt)
         case .dropped:
             return RepairSortReply(id: repairId, lane: .askBack, question: nil, message: nil, laneKnown: true, sortStatus: RepairSortStatus.dropped)
         case .failed:

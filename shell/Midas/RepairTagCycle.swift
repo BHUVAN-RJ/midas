@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 // The Editing tag cycles its word (founder, 2026-11-23, PRODUCT.md): while a code repair runs, the
-// tag word cycles Reading… → Editing… → Checking… → Finishing… (about 2.5 s each, looping); the orb
-// and the X stay. A question, Changed, Couldn't fix and Tap to update keep their own words.
+// tag word goes Reading… → Editing… → Checking… → Finishing… (about 2.5 s each) and stays on
+// Finishing… (founder, 2026-11-26 (j): it no longer loops back to Reading…); the orb and the X stay.
+// A report still being sorted, or a setting, says "Editing" and does not cycle. A question, Changed, Couldn't fix and Tap to update keep their own words.
 // "On it" still shows first after this screen's Send, and "Taking longer" after 10 minutes.
 
 /// The cycle's words and timing, in one place, pure so tests can check them.
@@ -43,9 +44,14 @@ enum RepairTagCycle {
         return Int((seconds / stepSeconds).rounded(.down))
     }
 
+    /// The word's place in the list: the steps run once, then stay on the last word.
+    static func shownStep(_ step: Int) -> Int {
+        min(max(step, 0), words.count - 1)
+    }
+
     /// A word with the count when a second edit waits behind the first: "Reading… 2".
     static func word(forStep step: Int, count: Int = 1) -> String {
-        let base = words[step % words.count]
+        let base = words[shownStep(step)]
         return count > 1 ? "\(base) \(count)" : base
     }
 
@@ -59,7 +65,9 @@ enum RepairTagCycle {
         let currentStep = step(at: seconds)
         let current = word(forStep: currentStep, count: count)
         let intoStep = seconds - Double(currentStep) * stepSeconds
-        let isFading = !reduceMotion && currentStep > 0 && intoStep < crossFadeSeconds
+        // Past the last word nothing changes, so nothing fades
+        let isNewWord = currentStep > 0 && currentStep < words.count
+        let isFading = !reduceMotion && isNewWord && intoStep < crossFadeSeconds
         guard isFading else {
             return Look(from: current, to: current, mix: 1)
         }

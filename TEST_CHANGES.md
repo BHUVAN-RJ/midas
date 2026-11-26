@@ -7,6 +7,76 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: RepairQuestionCardLayoutTests testThreeGuessesSitSideBySideInOneRow: height bounds for text-only guesses (ACCEPTED)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26, after its full run (Midas Sim 1, 1422 shell tests) failed
+  this test with `("111.0") is not greater than ("130.0")`.
+- Test: `shell/MidasTests/RepairAskBackTests.swift:517-521`, `testThreeGuessesSitSideBySideInOneRow`.
+- Change: height bounds `> 130` and `< 200` -> `> 90` and `< 150`; comment updated (one row of text-only
+  guesses about 110 pt; stacked about 200). The range is 60 pt wide, not wider than before (70), and the
+  upper bound that catches a column dropped from 200 to 150.
+- Reason: founder, 2026-11-26, docs/PRODUCT.md (e9e4029) (i): "Question card options are text only, no
+  pictures, same layout." The 44 pt picture and its 6 pt gap are gone (`RepairQuestionCard.picture(for:)`
+  returns nil), so one row is about 50 pt shorter. The test still checks what it was for: three guesses in one row.
+- Proof it can still fail: not run (the caller asked for no simulator runs). Arithmetic from the measured 111 pt
+  (question ≈23 + gap 12 + padding 32 = 67, so one row ≈44): three guesses stacked would be
+  67 + 3×44 + 2 gaps ≈ 199+, which `< 150` rejects. A collapsed or empty card (< 90) is rejected by the
+  lower bound. Run-proof pending: change the `HStack` of guesses at shell/Midas/RepairQuestionCard.swift:110
+  to a `VStack`, run this test, see it fail on `< 150`, then restore.
+
+## 2026-11-26: RepairCancelXTests testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes: X cancels the newest edit only (NEEDS-EVIDENCE)
+
+- Asked by: the fix-tag-phone agent (worktree `fix-tag-phone`, branch `agent/fix-tag-phone`), 2026-11-26.
+- Test: `shell/MidasTests/RepairCancelXTests.swift`, `testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes`.
+- Change asked for: rename to `testXOnEditingCancelsTheNewestEditOnly`; after the X the tag shows
+  `.repairing(count: 1)`, only c2 is cancelled, c1 stays pending and sent.
+- Reason given: "finding 15" of the build-46 testing list, under decision (j)/(h) (founder, 2026-11-26, e9e4029).
+- Why not accepted: the written decision (docs/PRODUCT.md, e9e4029) says only "X during a setting repair
+  stops it" (j) and the phone's poll speed (h); neither says an X on "Editing" with queued edits cancels
+  only the newest. The standing written rule (founder, 2026-11-22, "An X on the repair tag cancels the
+  repair") says "The tag goes at once", which the requested test contradicts (tag stays at count 1).
+  "Finding 15" is not written anywhere in either repo.
+- Evidence that would settle it: a dated founder line in docs/PRODUCT.md (and the midas-intel design doc)
+  saying an X on "Editing" with several queued edits cancels only the newest and the tag stays for the
+  rest, or the written build-46 findings list with finding 15 and the founder's approval of it.
+
+## 2026-11-26: RepairTagCycleTests loop tests: Editing word cycle stops on "Finishing…" (NEEDS-EVIDENCE)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26.
+- Test: `shell/MidasTests/RepairTagCycleTests.swift`, `testCycleLoopsBackToReading`,
+  `testLoopCrossfadesFromFinishingToReading`, header comment.
+- Change asked for: cycle stays on "Finishing…" from 7.5 s on (no loop, no fade back to "Reading…").
+- Reason given: "finding 24" of the build-46 testing list under decision (j), "one word for each tag state everywhere".
+- Why not accepted: (j) is about using the same word for a state everywhere, not about the cycle's order.
+  The written rule (founder, 2026-11-23, docs/PRODUCT.md "The Editing tag cycles its word") says
+  "about 2.5 s each, looping", and e9e4029 does not change it. "Finding 24" is not written anywhere.
+- Evidence that would settle it: a dated founder line in docs/PRODUCT.md (and the design doc) replacing
+  "looping" with "stops on Finishing…", or the written build-46 findings list with finding 24 approved.
+
+## 2026-11-26: RepairAskBackTests ask-back tag word is "1 question" (ACCEPTED)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26.
+- Test: `shell/MidasTests/RepairAskBackTests.swift`, `testTheTagSaysEditingWhileSortingAndOneQuestionWhileAsking`
+  (line 233) and `testTheMockupsWords` (line 240).
+- Change: expected `"One question"` -> `"1 question"` in both (still exact equality).
+- Reason: founder, 2026-11-26, docs/PRODUCT.md (e9e4029) "Repair fixes from build 46 testing" (j):
+  "one word for each tag state everywhere". The tag's word for the same state is already "1 question"
+  (`RepairTagDisplay.question.words`, asserted in RepairInstantSendTests and RepairTagCycleTests).
+- Proof it can still fail: not executed (caller barred simulator and suite runs: memory). At the base
+  commit 41099f9, `RepairAskBackCopy.oneQuestion = "One question"` (shell/Midas/RepairSort.swift:194),
+  which both exact asserts reject. Run-proof pending: set it back to "One question" and run the two tests.
+
+## 2026-11-26: RepairInstantSendTests testTheTagsWordsAndHowLongEachStays: Changed stays 2.5 s (ACCEPTED)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26.
+- Test: `shell/MidasTests/RepairInstantSendTests.swift`, `testTheTagsWordsAndHowLongEachStays` (line 303).
+- Change: `XCTAssertGreaterThanOrEqual(changedSeconds, 4)` -> `XCTAssertEqual(changedSeconds, 2.5, accuracy: 0.001)`.
+  Tighter than before (exact value instead of a floor).
+- Reason: founder, 2026-11-26, docs/PRODUCT.md (e9e4029) (a): "'Changed'+Undo stays 2.5 s then goes".
+- Proof it can still fail: not executed (caller barred simulator and suite runs). At base 41099f9,
+  `changedSeconds = 6` (shell/Midas/RepairLaneFollow.swift:32), which the new assert rejects. Run-proof
+  pending: set it to 6 and run the test.
+
 ## 2026-11-23: merge conflict in TEST_CHANGES.md only, cherry-pick of 45ee2e5 into agent/repair-unclear-ask (ACCEPTED; log only, no test edited)
 
 - Asked by: the builder of `agent/repair-unclear-ask` (worktree `repair-unclear-ask`), 2026-11-23,

@@ -14,6 +14,9 @@ enum RepairUploadOutcome: Equatable, Sendable {
 enum RepairCancelOutcome: Equatable, Sendable {
     /// Cancelled, already finished, or the server never got the report: nothing more to do.
     case done
+    /// Too late: the edit is already live (200 with `cancelled: false`, status deployed_live). The
+    /// tag says "Already done" and waits for its notice (founder, 2026-11-26, finding 18).
+    case alreadyDone
     /// Offline, 401, 429, 5xx: kept and sent again later.
     case retryLater
 }
@@ -162,11 +165,11 @@ struct RemoteRepairUploadAPI: RepairUploadAPI {
             return .retryLater
         }
         let request = Self.cancelRequest(platformOrigin: platformOrigin, clientReportId: clientReportId, token: token)
-        guard let (_, response) = try? await session.data(for: request) else {
+        guard let (body, response) = try? await session.data(for: request) else {
             return .retryLater
         }
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-        return Self.cancelOutcome(statusCode: statusCode)
+        return Self.cancelOutcome(statusCode: statusCode, body: body)
     }
 
     static func cancelRequest(platformOrigin: URL, clientReportId: String, token: String) -> URLRequest {
@@ -187,6 +190,24 @@ struct RemoteRepairUploadAPI: RepairUploadAPI {
         default:
             return .retryLater
         }
+    }
+
+    /// The same, reading the reply: `{ cancelled: false, status: "deployed_live" }` is an edit that
+    /// went live before the X (backend/src/repair-cancel.ts).
+    static func cancelOutcome(statusCode: Int, body: Data) -> RepairCancelOutcome {
+        let outcome = cancelOutcome(statusCode: statusCode)
+        guard outcome == .done, (200...299).contains(statusCode) else {
+            return outcome
+        }
+        guard let reply = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            return outcome
+        }
+        let cancelled = reply["cancelled"] as? Bool
+        let status = reply["status"] as? String
+        if cancelled == false && status == "deployed_live" {
+            return .alreadyDone
+        }
+        return outcome
     }
 
     static func request(platformOrigin: URL, report: RepairReport, token: String) throws -> URLRequest {
@@ -234,6 +255,8 @@ struct RepairOutbox: Sendable {
         let appBuild: String
         /// Missing in reports queued before 2026-10-23.
         let voiceError: String?
+        /// Missing in reports queued before 2026-11-26.
+        let pageContext: RepairPageContext?
         let queuedAt: Date
     }
 
@@ -267,6 +290,7 @@ struct RepairOutbox: Sendable {
             appVersion: report.appVersion,
             appBuild: report.appBuild,
             voiceError: report.voiceError,
+            pageContext: report.pageContext,
             queuedAt: Date()
         )
         let encoder = JSONEncoder()
@@ -331,7 +355,8 @@ struct RepairOutbox: Sendable {
             iosVersion: manifest.iosVersion,
             appVersion: manifest.appVersion,
             appBuild: manifest.appBuild,
-            voiceError: manifest.voiceError
+            voiceError: manifest.voiceError,
+            pageContext: manifest.pageContext
         )
         return (manifest.queuedAt, report)
     }
@@ -458,17 +483,23 @@ final class RepairUploader {
     /// The person tapped X. Queued and never tried: removed, never sent. Going now: cancelled once
     /// it lands. Otherwise the server is told, now or later.
     func cancel(clientReportId: String) async {
+        _ = await cancelReportingOutcome(clientReportId: clientReportId)
+    }
+
+    /// The same, with what the server said; `.done` when the server was not asked (never sent, or
+    /// cancelled once its upload lands).
+    func cancelReportingOutcome(clientReportId: String) async -> RepairCancelOutcome {
         cancelled.insert(clientReportId)
         if uploading.contains(clientReportId) {
             cancelAfterUpload.insert(clientReportId)
-            return
+            return .done
         }
         let wasQueued = outbox.contains(clientReportId: clientReportId)
         outbox.remove(clientReportId: clientReportId)
         if wasQueued && !tried.contains(clientReportId) {
-            return
+            return .done
         }
-        await sendCancel(clientReportId)
+        return await sendCancel(clientReportId)
     }
 
     /// Every cancel the server has not heard yet.
@@ -478,10 +509,11 @@ final class RepairUploader {
         }
     }
 
-    private func sendCancel(_ clientReportId: String) async {
+    @discardableResult
+    private func sendCancel(_ clientReportId: String) async -> RepairCancelOutcome {
         let outcome = await api.cancel(clientReportId: clientReportId)
         switch outcome {
-        case .done:
+        case .done, .alreadyDone:
             queuedCancels.removeAll { $0 == clientReportId }
         case .retryLater:
             if !queuedCancels.contains(clientReportId) {
@@ -489,6 +521,7 @@ final class RepairUploader {
             }
         }
         cancelQueue.save(queuedCancels)
+        return outcome
     }
 
     /// An upload that landed after its X: it leaves the queue and the server is told (a refused one

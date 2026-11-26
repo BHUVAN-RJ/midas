@@ -84,7 +84,9 @@ enum RepairOptionPicture: Equatable {
     }
 }
 
-/// "What should it be?" with 2–3 picture guesses side by side. A tap picks a guess and fills the
+/// "What should it be?" with 2–3 guesses side by side, words only: no symbol and no room for one,
+/// whatever `icon` the server sent (founder, 2026-11-26 (i): "keep the layout, but let's not add
+/// symbols... just give text"). A tap picks a guess and fills the
 /// pill with its words; the pill's Send sends it (no Send on the card). "Or say it…" stays the
 /// pill's own placeholder under it.
 struct RepairQuestionCard: View {
@@ -133,13 +135,20 @@ struct RepairQuestionCard: View {
         RoundedRectangle(cornerRadius: RepairQuestionCardSpec.optionCornerRadius)
     }
 
+    /// The picture a guess shows: none, for every guess.
+    static func picture(for option: RepairQuestionOption) -> RepairOptionPicture? {
+        nil
+    }
+
     private func optionButton(_ option: RepairQuestionOption) -> some View {
         let isPicked = option.id == pickedOptionId
         let colors = RepairQuestionCardSpec.optionColors(picked: isPicked, tokens: tokens)
         return Button(action: picker(for: option)) {
             VStack(spacing: RepairQuestionCardSpec.pictureGap) {
-                picture(RepairOptionPicture.forIcon(option.icon), color: colors.words)
-                    .frame(height: RepairQuestionCardSpec.pictureHeight)
+                if let shown = Self.picture(for: option) {
+                    picture(shown, color: colors.words)
+                        .frame(height: RepairQuestionCardSpec.pictureHeight)
+                }
                 Text(option.label)
                     .font(.system(size: RepairQuestionCardSpec.optionLabelSize, weight: .semibold))
                     .foregroundStyle(colors.words.color)

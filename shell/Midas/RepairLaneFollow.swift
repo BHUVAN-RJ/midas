@@ -20,20 +20,55 @@ enum RepairLaneCopy {
     static let undo = "Undo"
     static let undone = "Undone"
     static let oneQuestion = "1 question"
+    /// The longest setting name the tag shows after "Changed: ".
+    static let maxLabelLength = 22
+
+    /// "Changed: List title colour" when the server named what changed, else "Changed" (founder,
+    /// 2026-11-26 (c)). Kept short (docs/WRITING.md): a part in brackets is left out, a long name
+    /// is cut with "…".
+    static func changedWords(label: String?) -> String {
+        guard let shortLabel = shortLabel(label) else {
+            return changed
+        }
+        return "\(changed): \(shortLabel)"
+    }
+
+    private static func shortLabel(_ label: String?) -> String? {
+        guard let label else {
+            return nil
+        }
+        var words = label
+        // "Main colour (buttons and links)" reads as "Main colour"
+        if let bracket = words.firstIndex(of: "(") {
+            words = String(words[..<bracket])
+        }
+        let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return nil
+        }
+        if trimmed.count <= maxLabelLength {
+            return trimmed
+        }
+        let cut = trimmed.prefix(maxLabelLength - 1).trimmingCharacters(in: .whitespaces)
+        return cut + "…"
+    }
 }
 
 /// Times for the lane's result on the tag.
 enum RepairLaneSpec {
     /// The tag asks for the lane this often right after an upload...
     static let fastPollSeconds: Double = 1
-    /// ...for this long; after that the slower notices poll asks too.
-    static let fastWatchSeconds: Double = 40
-    /// "Changed" stays long enough to reach Undo.
-    static let changedSeconds: Double = 6
-    static let undoneSeconds: Double = 1.5
+    /// ...for this long after the last upload (each upload starts it again); after that the
+    /// slower notices poll asks too (founder, 2026-11-26 (h)).
+    static let fastWatchSeconds: Double = 60
+    /// "Changed" with Undo stays 2.5 s, then goes (founder, 2026-11-26 (a)).
+    static let changedSeconds: Double = 2.5
+    /// "Undone" stays 2.5 s (lane `undo`, founder 2026-11-26).
+    static let undoneSeconds: Double = 2.5
     /// A message ("Say or draw what to change.") is read, then goes.
     static let messageSeconds: Double = 3
-    /// The Worker drops a card unanswered this long (backend ANSWER_WINDOW_MS); "1 question" goes then.
+    /// The Worker drops a card unanswered this long (backend ANSWER_WINDOW_MS); "1 question" goes
+    /// then. Used only when the server sends no `expiresAt`.
     static let questionWindowSeconds: Double = 120
 }
 
@@ -113,7 +148,8 @@ struct RemoteRepairLaneAPI: RepairLaneAPI {
     }
 }
 
-/// A lane's result waiting on the tag (kept while the app runs; a relaunch asks the lane again).
+/// A lane's result waiting on the tag. A question is kept across launches (`RepairQuestionNotesFile`);
+/// the others are moments and live while the app runs.
 struct RepairLaneNote: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         /// The setting lane made the change; Undo puts it back through the report `repairId`.
@@ -128,6 +164,12 @@ struct RepairLaneNote: Equatable, Sendable {
     let sidekickId: String
     let kind: Kind
     let arrivedAt: Date
+    /// A question's card is dropped then (the server's `expiresAt`); nil: 2 minutes after it came.
+    var expiresAt: Date? = nil
+    /// "Changed": the first setting the server named.
+    var changedLabel: String? = nil
+    /// This note, apart from a later one for the same report: the tag's leave timer follows it.
+    var noteId: String = UUID().uuidString
 }
 
 /// What the tag does with a lane, pure so the tests read it.
@@ -138,6 +180,8 @@ enum RepairLaneRules {
         /// An edit is on its way: "Editing" stays until the notice.
         case staysEditing
         case changed(repairId: String?)
+        /// The sort undid the last setting change (lane `undo`): "Undone".
+        case undone
         case toJess
         case question(RepairQuestion, repairId: String)
         case message(String)
@@ -151,6 +195,9 @@ enum RepairLaneRules {
         }
         if RepairSortRules.settingDone(reply) {
             return .changed(repairId: reply.id)
+        }
+        if reply.lane == .undo {
+            return .undone
         }
         if RepairSortRules.handsToJess(reply) {
             return .toJess
@@ -178,18 +225,41 @@ enum RepairLaneRules {
         return "\(message.title) \(message.detail)"
     }
 
-    /// What the tag shows for a note at `now`; nil once a question's card has been dropped.
+    /// What the tag shows for a note at `now`; nil once it has had its time: "Changed" after
+    /// 2.5 s (founder, 2026-11-26 (a): it used to stay when a second Changed came), "Undone" and a
+    /// message after theirs, a question once its card is dropped.
     static func display(for note: RepairLaneNote, now: Date) -> RepairTagDisplay? {
+        let shownFor = now.timeIntervalSince(note.arrivedAt)
         switch note.kind {
         case .changed:
-            return .changed
+            return shownFor < RepairLaneSpec.changedSeconds ? .changed : nil
         case .undone:
-            return .undone
+            return shownFor < RepairLaneSpec.undoneSeconds ? .undone : nil
         case .question:
-            let waited = now.timeIntervalSince(note.arrivedAt)
-            return waited < RepairLaneSpec.questionWindowSeconds ? .question : nil
+            return now < questionExpiry(for: note) ? .question : nil
         case .message(let text):
-            return .laneMessage(text)
+            return shownFor < RepairLaneSpec.messageSeconds ? .laneMessage(text) : nil
         }
+    }
+
+    /// The server's expiry when it sent one, else 2 minutes after the question came.
+    static func questionExpiry(for note: RepairLaneNote) -> Date {
+        note.expiresAt ?? note.arrivedAt.addingTimeInterval(RepairLaneSpec.questionWindowSeconds)
+    }
+
+    /// Seconds a note still shows at `now`; nil for a question (it waits for an answer).
+    static func secondsLeft(for note: RepairLaneNote, now: Date) -> Double? {
+        let showsFor: Double
+        switch note.kind {
+        case .changed:
+            showsFor = RepairLaneSpec.changedSeconds
+        case .undone:
+            showsFor = RepairLaneSpec.undoneSeconds
+        case .message:
+            showsFor = RepairLaneSpec.messageSeconds
+        case .question:
+            return nil
+        }
+        return max(0, showsFor - now.timeIntervalSince(note.arrivedAt))
     }
 }

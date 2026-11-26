@@ -7,10 +7,17 @@ import Network
 final class JessNetworkWatch {
     private let monitor = NWPathMonitor()
     private let onBack: @MainActor () -> Void
+    /// Others told too: the repairs still on the phone (founder, 2026-11-26 (j)).
+    private var moreOnBack: [@MainActor () -> Void] = []
     private var wasConnected = true
 
     init(onBack: @escaping @MainActor () -> Void) {
         self.onBack = onBack
+    }
+
+    /// Also calls `listener` each time the network comes back.
+    func alsoOnBack(_ listener: @escaping @MainActor () -> Void) {
+        moreOnBack.append(listener)
     }
 
     func start() {
@@ -35,6 +42,9 @@ final class JessNetworkWatch {
         wasConnected = isConnected
         if cameBack {
             onBack()
+            for listener in moreOnBack {
+                listener()
+            }
         }
     }
 }
