@@ -187,7 +187,7 @@ export function storedChanges(changesJson: string | null): SettingChange[] | nul
 
 /* ---------- POST /repairs/:id/undo ---------- */
 
-type UndoRow = {
+export type UndoRow = {
   id: string;
   user_id: string;
   sidekick_id: string;
@@ -196,8 +196,45 @@ type UndoRow = {
   setting_undone_at: string | null;
 };
 
-// Puts back the values the setting lane replaced (a key the person never set is removed). Only the
-// reporter may undo, once; the record is read fresh, so settings changed since are kept.
+export type UndoOutcome = { ok: true; changes: SettingChange[]; version: string } | { ok: false; error: string };
+
+// Puts back the values a setting repair replaced (a key the person never set is removed), once:
+// one statement takes the undo, so two taps never write twice; the record is read fresh, so
+// settings changed since are kept. Also used by the sort's undo lane ("undo that", founder
+// 2026-11-26, decision e; repair-sort.ts).
+export async function undoSettingReport(env: SettingBindings, row: UndoRow): Promise<UndoOutcome> {
+  const changes = storedChanges(row.setting_changes);
+  if (row.lane !== "setting" || changes === null || row.setting_undone_at !== null) {
+    return { ok: false, error: "nothing to undo" };
+  }
+  const copy = await currentCopyManifest(env.BUNDLES, row.sidekick_id, row.user_id);
+  if (copy === null) {
+    return { ok: false, error: "nothing to undo" };
+  }
+  const at = new Date().toISOString();
+  const takeUndo = boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = ?, updated_at = ? WHERE id = ? AND setting_undone_at IS NULL RETURNING id", at, at, row.id);
+  const taken = await takeUndo.all();
+  if (taken.results.length === 0) {
+    return { ok: false, error: "nothing to undo" };
+  }
+  const record = await currentSettingsRecord(env.DB, row.user_id, row.sidekick_id);
+  const oldValues: Record<string, SettingValue | null> = {};
+  for (const change of changes) {
+    oldValues[change.key] = change.previous;
+  }
+  const write = await preparedSettingsWrite(env, row.user_id, row.sidekick_id, copy, record, oldValues, `setting-undo-${row.id}`, at);
+  if ("problem" in write) {
+    const giveBack = boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = NULL WHERE id = ?", row.id);
+    await giveBack.run();
+    console.error(`setting undo for ${row.id} refused: ${write.problem}`);
+    return { ok: false, error: "could not undo" };
+  }
+  await write.statement.run();
+  console.log(JSON.stringify({ event: "repair-setting-undone", reportId: row.id, userId: row.user_id, sidekickId: row.sidekick_id }));
+  return { ok: true, changes, version: copy.version };
+}
+
+// Only the reporter may undo, once.
 export async function handleUndoSetting(c: Context) {
   const env = c.env as SettingBindings;
   const reportId = c.req.param("id") ?? "";
@@ -209,34 +246,9 @@ export async function handleUndoSetting(c: Context) {
   if (row === null || row.user_id !== c.get("userId")) {
     return c.json({ error: "no such report" }, 404);
   }
-  const changes = storedChanges(row.setting_changes);
-  if (row.lane !== "setting" || changes === null || row.setting_undone_at !== null) {
-    return c.json({ error: "nothing to undo" }, 409);
+  const outcome = await undoSettingReport(env, row);
+  if (!outcome.ok) {
+    return c.json({ error: outcome.error }, 409);
   }
-  const copy = await currentCopyManifest(env.BUNDLES, row.sidekick_id, row.user_id);
-  if (copy === null) {
-    return c.json({ error: "nothing to undo" }, 409);
-  }
-  const at = new Date().toISOString();
-  // One statement takes the undo, so two taps never write twice
-  const takeUndo = boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = ?, updated_at = ? WHERE id = ? AND setting_undone_at IS NULL RETURNING id", at, at, reportId);
-  const taken = await takeUndo.all();
-  if (taken.results.length === 0) {
-    return c.json({ error: "nothing to undo" }, 409);
-  }
-  const record = await currentSettingsRecord(env.DB, row.user_id, row.sidekick_id);
-  const oldValues: Record<string, SettingValue | null> = {};
-  for (const change of changes) {
-    oldValues[change.key] = change.previous;
-  }
-  const write = await preparedSettingsWrite(env, row.user_id, row.sidekick_id, copy, record, oldValues, `setting-undo-${reportId}`, at);
-  if ("problem" in write) {
-    const giveBack = boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = NULL WHERE id = ?", reportId);
-    await giveBack.run();
-    console.error(`setting undo for ${reportId} refused: ${write.problem}`);
-    return c.json({ error: "could not undo" }, 409);
-  }
-  await write.statement.run();
-  console.log(JSON.stringify({ event: "repair-setting-undone", reportId, userId: row.user_id, sidekickId: row.sidekick_id }));
-  return c.json({ lane: "setting", message: UNDONE_TEXT, setting: settingReply(changes, true) });
+  return c.json({ lane: "setting", message: UNDONE_TEXT, setting: settingReply(outcome.changes, true) });
 }

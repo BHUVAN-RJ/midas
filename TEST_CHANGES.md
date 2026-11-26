@@ -7,6 +7,14 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-sort-memory (a6f03a5) into agent/fix-all-1126 (ACCEPTED; log only, no test edited)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26.
+- Test: none edited by this resolution. The test changes on each side are logged in their own entries below.
+- Change: kept all 4 HEAD entries (02d6fce, committed 15:29) and all 3 a6f03a5 entries (committed 15:10),
+  unchanged, HEAD's first as the newer. Conflict markers removed; no duplicates.
+- Proof it can still fail: not applicable; no test assertion changed.
+
 ## 2026-11-26: RepairQuestionCardLayoutTests testThreeGuessesSitSideBySideInOneRow: height bounds for text-only guesses (ACCEPTED)
 
 - Asked by: the fix-tag-phone agent, 2026-11-26, after its full run (Midas Sim 1, 1422 shell tests) failed
@@ -76,6 +84,59 @@ the test can still fail for the reason it exists.
 - Proof it can still fail: not executed (caller barred simulator and suite runs). At base 41099f9,
   `changedSeconds = 6` (shell/Midas/RepairLaneFollow.swift:32), which the new assert rejects. Run-proof
   pending: set it to 6 and run the test.
+
+## 2026-11-26: question card options are text only (ACCEPTED)
+
+- Asked by: the builder of `agent/fix-sort-memory` (worktree `fix-sort-memory`), 2026-11-26.
+- Tests: `backend/test/repair-sort-route.test.ts` "ask_back: the card with 2-3 options, not
+  claimable, no founder event"; `backend/test/repair-sort-vague-cards.test.ts` "Haiku's options
+  come first, with their own ids and pictures" (renamed "..., text only"; unused `CARD_ICONS`
+  import dropped); `backend/test/repair-agent-ask-route.test.ts` "the running job becomes ask_back
+  with its question and options; no runner can claim it".
+- Change: each expected option's `icon` is the literal `""` (was an SF Symbol name). Ids, labels
+  and order unchanged.
+- Reason: docs/PRODUCT.md, "Repair fixes from build 46 testing (founder, 2026-11-26)" (main
+  e9e4029): "(i) Question card options are text only, no pictures, same layout."
+- Proof it can still fail: set `NO_ICON` in `backend/src/repair-sort.ts` to
+  `"arrow.down.right.and.arrow.up.left"`; all three tests failed (`- "icon": ""` /
+  `+ "icon": "arrow.down.right.and.arrow.up.left"`). File restored from a copy, `cmp` identical.
+
+## 2026-11-26: late question-card answer becomes a code request instead of 410 (NEEDS-EVIDENCE; no test edited)
+
+- Asked by: the builder of `agent/fix-sort-memory`, 2026-11-26, citing decision (j) and the lead's
+  brief item 20.
+- Tests: `backend/test/repair-sort-route.test.ts` "a card unanswered for 2 minutes is dropped and
+  logged; a late answer gets 410"; `backend/test/repair-agent-ask-route.test.ts` "left unanswered
+  for 2 minutes it is dropped, as every question card is".
+- Change asked for: expect 200 and the row re-queued to lane `code`, status `queued`, sort_status
+  `sorted`, sort_answer set (route test also switches its late answer to a valid option id).
+- Reason not accepted: the dated decision says only "(j) ... late card answers follow the
+  server's expiry". It does not say a late answer is accepted after the expiry, and can be read as
+  the opposite (the expiry stands, the phone follows it). The "becomes a code request" behaviour
+  is in the lead's brief, which is not a founder decision. Both tests fail now on
+  `handleAnswer`/`answerLate` in `backend/src/repair-sort.ts` (200/400 instead of 410).
+- Evidence that would settle it: a dated founder line in docs/PRODUCT.md (and the midas-intel
+  design doc) saying an answer after the 2-minute drop becomes a code request with that answer
+  (cancelled cards still 410).
+
+## 2026-11-26: BENCHMARK_LANES in repair-sort-model.test.ts to the new lane wording (NEEDS-EVIDENCE; no test edited)
+
+- Asked by: the builder of `agent/fix-sort-memory`, 2026-11-26, citing decision (f) and the
+  lead's brief.
+- Tests: `backend/test/repair-sort-model.test.ts` "lanes and guesses are the benchmarked wording,
+  word for word", "Jev gets the words ...", "Haiku gets the same lanes ...".
+- Change asked for: replace BENCHMARK_LANES with the new LANES wording in
+  `backend/src/repair-sort-model.ts`.
+- Reason not accepted: part of the new wording has a dated decision (f: dislike asks back, alarm
+  and Time Sensitive go to jess; d: font is a setting). Three routing changes have none in
+  docs/PRODUCT.md or the design doc: words cut off before a request ("Can you") are
+  not_a_request; the widget is never a setting and always code; removing a part every Sidekick
+  keeps (the settings, the lists) is shell_cant. The test is word-for-word, so it cannot be
+  updated for only the decided part. Benchmark fact for the record: the re-run
+  (`sort-bench --haiku`, worker-haiku) scored 80/86 overall and 41/46 on the "past" group that the
+  2026-11-13 wording scored 45/46 on (that run was Jev; the models differ).
+- Evidence that would settle it: dated founder lines in docs/PRODUCT.md (and the midas-intel
+  design doc) for the three routing changes, or LANES reverted to only the decided changes.
 
 ## 2026-11-23: merge conflict in TEST_CHANGES.md only, cherry-pick of 45ee2e5 into agent/repair-unclear-ask (ACCEPTED; log only, no test edited)
 

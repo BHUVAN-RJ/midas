@@ -3,10 +3,11 @@ import { askedText } from "./edit-failed";
 import { makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, runAfterResponse, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
-import { FALLBACK_LANE, describeStrokes, isConcreteLabel, isGuessId, sortRequest } from "./repair-sort-model";
-import { CHANGED_TEXT, runSettingLane, settingReply, storedChanges } from "./repair-setting";
-import type { SettingOutcome, SettingReply } from "./repair-setting";
-import type { CardChoice, GuessId, Lane, SortInput, SortResult } from "./repair-sort-model";
+import { FALLBACK_LANE, describeStrokes, isConcreteLabel, sortRequest } from "./repair-sort-model";
+import { CHANGED_TEXT, UNDONE_TEXT, runSettingLane, settingReply, storedChanges, undoSettingReport } from "./repair-setting";
+import type { SettingOutcome, SettingReply, UndoRow } from "./repair-setting";
+import type { SettingChange } from "./repair-setting-model";
+import type { BaseLane, CardChoice, CircledPart, GuessId, LastRepair, Lane, SortInput, SortResult } from "./repair-sort-model";
 
 // Repair lanes, the sort step (founder, 2026-11-13; docs/briefs/repair-lanes.md W2). A repair
 // report is sorted before any runner can claim it: sort_status 'sorting', then the lane decides
@@ -20,6 +21,11 @@ import type { CardChoice, GuessId, Lane, SortInput, SortResult } from "./repair-
 //   not_a_request        -> the pill says NOT_A_REQUEST_TEXT; no job
 //   shell_cant           -> the phone says it can't yet; the founder gets a push; no job
 //   jess_command         -> no job (what runs it is the lead's open question; see the hand-back)
+//   undo                 -> the last setting repair here is taken back (founder, 2026-11-26); stored
+//                           as lane setting with undo_of (migration 0018), no job
+//
+// Every lane placed without a runner job gets final_status 'placed' in the statement that places it
+// (migration 0018); a runner job's status says how it ended.
 //
 // The phone's reply (contract with W3):
 //   POST /repairs  ->  { id, status, lane, question?, message? }
@@ -39,7 +45,9 @@ const RUNNER_LANES = new Set<Lane>(["code", "look"]);
 const LANES_NOT_AFTER_ANSWER = new Set<Lane>(["ask_back", "not_a_request"]);
 const MAX_OPTIONS = 3;
 
-// The card's picture for each kind of guess. icon is an SF Symbol name the shell draws.
+// The card's picture for each kind of guess (SF Symbol names). No longer sent: options are text only,
+// same layout (founder, 2026-11-26, decision i); every option's icon is NO_ICON.
+export const NO_ICON = "";
 export const CARD_ICONS: Record<GuessId, string> = {
   other_icon: "photo",
   smaller: "arrow.down.right.and.arrow.up.left",
@@ -62,11 +70,15 @@ const DEFAULT_FALLBACKS: GuessId[] = ["smaller", "bigger", "remove"];
 
 // id: a guess id for a fixed option, "option-1".."option-3" for one Haiku wrote. Phones send the
 // id back and show the label as it is (shell/Midas/RepairSort.swift), so free labels need no app build.
+// icon stays in the shape for older phones and is always empty.
 export type CardOption = { id: string; label: string; icon: string };
 // askedBy "agent": the repair agent asked it after the sort sent the request to code (founder,
 // 2026-11-23); its answer goes straight back to code. Absent on the sort's own cards.
 export type Question = { text: string; options: CardOption[]; askedBy?: typeof AGENT_ASKER };
-export type SortReply = { lane: Lane; question?: Question; message?: string; setting?: SettingReply };
+// changed: what a setting or an undo changed, by label (the phone's "Changed: List title colour").
+// expiresAt: when a waiting question is dropped (the phone follows the server's clock).
+export type ChangedPart = { key: string; label: string };
+export type SortReply = { lane: Lane; question?: Question; message?: string; setting?: SettingReply; changed?: ChangedPart[]; expiresAt?: string };
 
 type SortBindings = PushBindings & {
   DB: D1Database;
@@ -94,6 +106,7 @@ type SortRow = SortableReport & {
   sort_question: string | null;
   sort_message: string | null;
   sort_asked_at: string | null;
+  cancelled_at?: string | null;
 };
 
 function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
@@ -123,7 +136,7 @@ export function questionFor(guesses: GuessId[], written: CardChoice[] = []): Que
   const options: CardOption[] = [];
   for (const choice of written) {
     if (options.length < MAX_OPTIONS && !labelTaken(options, choice.label)) {
-      options.push({ id: `option-${options.length + 1}`, label: choice.label, icon: CARD_ICONS[choice.kind] });
+      options.push({ id: `option-${options.length + 1}`, label: choice.label, icon: NO_ICON });
     }
   }
   if (options.length >= 2) {
@@ -134,7 +147,7 @@ export function questionFor(guesses: GuessId[], written: CardChoice[] = []): Que
     if (label === undefined || options.length >= MAX_OPTIONS || labelTaken(options, label)) {
       continue;
     }
-    options.push({ id: guessId, label, icon: CARD_ICONS[guessId] });
+    options.push({ id: guessId, label, icon: NO_ICON });
   }
   return { text: ASK_BACK_TEXT, options };
 }
@@ -209,6 +222,10 @@ async function strokesText(bucket: R2Bucket, strokesKey: string | null): Promise
 
 /* ---------- Where a sorted report goes ---------- */
 
+// Said when "undo that" finds nothing a setting can take back: the last repair was code (code has no
+// undo), was already undone, or there is none in the last 10 minutes.
+export const CANT_UNDO_TEXT = "Can't undo that edit.";
+
 type Placement = {
   lane: Lane;
   status: "queued" | "received";
@@ -216,7 +233,19 @@ type Placement = {
   question: Question | null;
   message: string | null;
   setting: SettingReply | null;
+  // The undo lane: the report whose setting change was taken back.
+  undoOf?: string | null;
 };
+
+// The lane column's value: an undo is stored as lane setting (the CHECK is fixed, migration 0018).
+export function storedLane(lane: Lane): BaseLane {
+  return lane === "undo" ? "setting" : lane;
+}
+
+// 'placed' for a lane done without a runner job; null for a job or a question still waiting.
+export function finalStatusFor(placement: { status: string; sortStatus: string }): "placed" | null {
+  return placement.status === "received" && placement.sortStatus === "sorted" ? "placed" : null;
+}
 
 // The lane decides the row's status and what the phone hears. After an answer, ask_back and
 // not_a_request are read as code (up a lane, never down).
@@ -243,29 +272,74 @@ export function placementAfterSetting(placement: Placement, outcome: SettingOutc
   return { lane: FALLBACK_LANE, status: "queued", sortStatus: "sorted", question: null, message: null, setting: null };
 }
 
-export function replyFor(placement: Placement): SortReply {
+// The undo lane's result: "Undone" with what went back, or the line that it cannot be undone.
+export function placementAfterUndo(undoneReportId: string | null, changes: SettingChange[] | null): Placement {
+  if (undoneReportId === null || changes === null) {
+    return { lane: "not_a_request", status: "received", sortStatus: "sorted", question: null, message: CANT_UNDO_TEXT, setting: null };
+  }
+  return { lane: "undo", status: "received", sortStatus: "sorted", question: null, message: UNDONE_TEXT, setting: settingReply(changes, true), undoOf: undoneReportId };
+}
+
+function changedParts(setting: SettingReply | null | undefined): ChangedPart[] | null {
+  if (setting === null || setting === undefined) {
+    return null;
+  }
+  const parts: ChangedPart[] = [];
+  for (const change of setting.changes) {
+    parts.push({ key: change.key, label: change.label });
+  }
+  return parts;
+}
+
+export function expiresAtFor(askedAtIso: string | null): string | null {
+  if (askedAtIso === null) {
+    return null;
+  }
+  const askedMs = Date.parse(askedAtIso);
+  return Number.isFinite(askedMs) ? new Date(askedMs + ANSWER_WINDOW_MS).toISOString() : null;
+}
+
+export function replyFor(placement: Placement, askedAt: string | null = null): SortReply {
   const reply: SortReply = { lane: placement.lane };
   if (placement.question !== null) {
     reply.question = placement.question;
+    const expiresAt = expiresAtFor(askedAt);
+    if (expiresAt !== null) {
+      reply.expiresAt = expiresAt;
+    }
   }
   if (placement.message !== null) {
     reply.message = placement.message;
   }
   if (placement.setting !== null) {
     reply.setting = placement.setting;
+    reply.changed = changedParts(placement.setting) ?? [];
   }
   return reply;
 }
 
-// The stored reply, for a retry of a report the phone already sent.
-type StoredReply = { lane: string | null; question?: Question; message?: string; setting?: SettingReply };
+// The stored reply, for a retry of a report the phone already sent and for the lane route.
+type StoredReply = { lane: string | null; question?: Question; message?: string; setting?: SettingReply; changed?: ChangedPart[]; expiresAt?: string };
 
-type StoredSortFields = { lane: string | null; sort_question: string | null; sort_message: string | null; sort_status: string | null; setting_changes?: string | null };
+type StoredSortFields = {
+  lane: string | null;
+  sort_question: string | null;
+  sort_message: string | null;
+  sort_status: string | null;
+  sort_asked_at?: string | null;
+  setting_changes?: string | null;
+  undo_of?: string | null;
+};
 
 export function replyFromStored(row: StoredSortFields): StoredReply {
-  const reply: StoredReply = { lane: row.lane };
+  const isUndo = row.undo_of !== null && row.undo_of !== undefined;
+  const reply: StoredReply = { lane: isUndo ? "undo" : row.lane };
   if (row.sort_status === "asking" && row.sort_question !== null) {
     reply.question = JSON.parse(row.sort_question) as Question;
+    const expiresAt = expiresAtFor(row.sort_asked_at ?? null);
+    if (expiresAt !== null) {
+      reply.expiresAt = expiresAt;
+    }
   }
   if (row.sort_message !== null) {
     reply.message = row.sort_message;
@@ -273,6 +347,7 @@ export function replyFromStored(row: StoredSortFields): StoredReply {
   const changes = row.lane === "setting" ? storedChanges(row.setting_changes ?? null) : null;
   if (changes !== null) {
     reply.setting = settingReply(changes, false);
+    reply.changed = changedParts(reply.setting) ?? [];
   }
   return reply;
 }
@@ -325,7 +400,7 @@ function founderEventStatement(db: D1Database, reportId: string, createdAt: stri
     db,
     `INSERT INTO repair_events (id, report_id, audience, kind, created_at)
      SELECT ?, ?, 'founder', 'request_received', ?
-     WHERE NOT EXISTS (SELECT 1 FROM repair_events WHERE report_id = ? AND audience = 'founder' AND kind = 'request_received')`,
+     WHERE NOT EXISTS (SELECT 1 FROM repair_events WHERE report_id = ? AND audience = 'founder' AND kind = 'request_received' AND alert IS NULL)`,
     crypto.randomUUID(),
     reportId,
     createdAt,
@@ -368,12 +443,221 @@ function changeKey(change: { key: string }): string {
   return change.key;
 }
 
+/* ---------- What the phone sent besides the words (founder, 2026-11-26) ---------- */
+
+// POST /repairs `circled`, `appearance` and `currentColours` (migration 0018), as stored. The sort
+// reads circled; the setting lane reads all three (repair-setting.ts, fix-setting-speed).
+export type RepairContext = { circled: CircledPart[]; appearance: "light" | "dark" | null; currentColours: Record<string, string> };
+
+type RepairContextRow = { circled: string | null; appearance: string | null; current_colours: string | null };
+
+function parsedOrNull(text: string | null): unknown {
+  if (text === null) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export function repairContextFromRow(row: RepairContextRow | null): RepairContext {
+  const empty: RepairContext = { circled: [], appearance: null, currentColours: {} };
+  if (row === null) {
+    return empty;
+  }
+  const circled = parsedOrNull(row.circled);
+  const colours = parsedOrNull(row.current_colours);
+  const appearance = row.appearance === "light" || row.appearance === "dark" ? row.appearance : null;
+  const isColourTable = typeof colours === "object" && colours !== null && !Array.isArray(colours);
+  return {
+    circled: Array.isArray(circled) ? (circled as CircledPart[]) : [],
+    appearance,
+    currentColours: isColourTable ? (colours as Record<string, string>) : {},
+  };
+}
+
+// The stored context of one report; empty when the phone sent none.
+export async function repairContextOf(db: D1Database, reportId: string): Promise<RepairContext> {
+  const statement = boundStatement(db, "SELECT circled, appearance, current_colours FROM repair_reports WHERE id = ?", reportId);
+  const row = await statement.first<RepairContextRow>();
+  return repairContextFromRow(row);
+}
+
+// What the phone sends in the POST /repairs form, cleaned to the stored text. Never a reason to
+// refuse the report: anything malformed is left out.
+export type PhoneContextFields = { circled: string | null; appearance: "light" | "dark" | null; currentColours: string | null };
+
+const MAX_CIRCLED_PARTS = 10;
+const MAX_CIRCLED_TEXT = 200;
+const MAX_SETTING_KEYS = 20;
+const MAX_COLOURS = 60;
+const MAX_CONTEXT_FIELD_LENGTH = 20000;
+const COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+const KEY_PATTERN = /^[A-Za-z0-9._-]{1,80}$/;
+
+function formJson(form: FormData, name: string): unknown {
+  const value = form.get(name);
+  if (typeof value !== "string" || value.length === 0 || value.length > MAX_CONTEXT_FIELD_LENGTH) {
+    return null;
+  }
+  return parsedOrNull(value);
+}
+
+function cleanCircledPart(raw: unknown): CircledPart | null {
+  const fields = (raw ?? {}) as { text?: unknown; tag?: unknown; settingKeys?: unknown };
+  const text = typeof fields.text === "string" ? fields.text.replace(/\s+/g, " ").trim().slice(0, MAX_CIRCLED_TEXT) : "";
+  const tag = typeof fields.tag === "string" ? fields.tag.trim().slice(0, 40) : "";
+  const rawKeys = Array.isArray(fields.settingKeys) ? fields.settingKeys : [];
+  const settingKeys: string[] = [];
+  for (const key of rawKeys) {
+    if (typeof key === "string" && KEY_PATTERN.test(key) && settingKeys.length < MAX_SETTING_KEYS) {
+      settingKeys.push(key);
+    }
+  }
+  if (text.length === 0 && tag.length === 0 && settingKeys.length === 0) {
+    return null;
+  }
+  return { text, tag, settingKeys };
+}
+
+export function phoneContextFields(form: FormData): PhoneContextFields {
+  const rawCircled = formJson(form, "circled");
+  const circled: CircledPart[] = [];
+  for (const raw of Array.isArray(rawCircled) ? rawCircled : []) {
+    const part = cleanCircledPart(raw);
+    if (part !== null && circled.length < MAX_CIRCLED_PARTS) {
+      circled.push(part);
+    }
+  }
+  const rawColours = formJson(form, "currentColours");
+  const colours: Record<string, string> = {};
+  if (typeof rawColours === "object" && rawColours !== null && !Array.isArray(rawColours)) {
+    for (const [key, value] of Object.entries(rawColours as Record<string, unknown>)) {
+      if (KEY_PATTERN.test(key) && typeof value === "string" && COLOUR_PATTERN.test(value) && Object.keys(colours).length < MAX_COLOURS) {
+        colours[key] = value.toUpperCase();
+      }
+    }
+  }
+  const rawAppearance = form.get("appearance");
+  const appearance = rawAppearance === "light" || rawAppearance === "dark" ? rawAppearance : null;
+  return {
+    circled: circled.length === 0 ? null : JSON.stringify(circled),
+    appearance,
+    currentColours: Object.keys(colours).length === 0 ? null : JSON.stringify(colours),
+  };
+}
+
+/* ---------- The last repair here (founder, 2026-11-26, decision e) ---------- */
+
+export const LAST_REPAIR_WINDOW_MS = 10 * 60 * 1000;
+
+type LastRepairRow = UndoRow & {
+  transcript: string;
+  typed_text: string | null;
+  undo_of: string | null;
+  created_at: string;
+};
+
+export type LastRepairFound = { summary: LastRepair; row: LastRepairRow };
+
+function changeLabel(change: SettingChange): string {
+  return change.label;
+}
+
+// The person's newest placed repair on this Sidekick in the last 10 minutes, before this one: not a
+// chat line, not a question still waiting, not cancelled. Null when there is none.
+export async function lastRepairFor(db: D1Database, report: SortableReport, nowMs: number): Promise<LastRepairFound | null> {
+  const since = new Date(nowMs - LAST_REPAIR_WINDOW_MS).toISOString();
+  const statement = boundStatement(
+    db,
+    `SELECT id, user_id, sidekick_id, lane, setting_changes, setting_undone_at, transcript, typed_text, undo_of, created_at
+     FROM repair_reports
+     WHERE user_id = ? AND sidekick_id = ? AND id != ? AND created_at >= ? AND sort_status = 'sorted'
+       AND lane IS NOT NULL AND lane != 'not_a_request' AND cancelled_at IS NULL
+     ORDER BY created_at DESC LIMIT 1`,
+    report.user_id,
+    report.sidekick_id,
+    report.id,
+    since,
+  );
+  const row = await statement.first<LastRepairRow>();
+  if (row === null) {
+    return null;
+  }
+  const changes = storedChanges(row.setting_changes) ?? [];
+  const minutesAgo = Math.max(0, Math.round((nowMs - Date.parse(row.created_at)) / 60000));
+  const lane = row.undo_of === null ? String(row.lane) : "undo";
+  const summary: LastRepair = { reportId: row.id, words: askedText(row), lane, changes: changes.map(changeLabel), minutesAgo, undone: row.setting_undone_at !== null };
+  return { summary, row };
+}
+
+// The setting lane's words: the request, the card's answer, and the last repair it may build on
+// ("even bigger", "the other one").
+export function settingWordsFor(transcript: string, answer: string | null, lastRepair: LastRepair | null): string {
+  const answered = answer === null ? transcript : `${transcript}\nAsked "What should it be?", they answered: "${answer}"`;
+  if (lastRepair === null || lastRepair.changes.length === 0) {
+    return answered;
+  }
+  return `${answered}\nTheir last repair here (${lastRepair.minutesAgo} min ago) said "${lastRepair.words}" and changed: ${lastRepair.changes.join(", ")}. Words like "even bigger" or "the other one" act on that.`;
+}
+
+// The undo row's own changes: the reverse of what it took back, so its Undo puts them back again.
+function reversedChanges(changes: SettingChange[]): SettingChange[] {
+  const reversed: SettingChange[] = [];
+  for (const change of changes) {
+    reversed.push({ key: change.key, label: change.label, value: change.previous as SettingChange["value"], previous: change.value });
+  }
+  return reversed;
+}
+
+/* ---------- Data-loss complaints (founder, 2026-11-26, decision j) ---------- */
+
+// "my reminders are gone", "you deleted my stuff", "where did my lists go": the founder's Mac is told
+// at once (repair_events alert 'data_loss'; the runner shows it, runner/lib/data-loss-alerts.mjs),
+// and the request is handled as any other. Cheap words, no model: a false alarm costs one notification.
+const DATA_LOSS_PATTERNS = [
+  /\b(my|all|everything|every)\b[^.?!]{0,40}\b(gone|disappeared|vanished|missing|wiped|erased|deleted|lost)\b/i,
+  /\b(you|it|midas|the app|that|repair|someone|something)\b[^.?!]{0,20}\b(deleted|erased|wiped|lost|removed)\b[^.?!]{0,20}\b(my|all|everything)\b/i,
+  /\bwhere (did|are|is|have) (my|all)\b/i,
+];
+
+export function isDataLossComplaint(words: string): boolean {
+  for (const pattern of DATA_LOSS_PATTERNS) {
+    if (pattern.test(words)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function dataLossStatements(db: D1Database, reportId: string, at: string): D1PreparedStatement[] {
+  const flag = boundStatement(db, "UPDATE repair_reports SET data_loss_at = ? WHERE id = ? AND data_loss_at IS NULL", at, reportId);
+  const alert = boundStatement(
+    db,
+    `INSERT INTO repair_events (id, report_id, audience, kind, alert, created_at)
+     SELECT ?, ?, 'founder', 'request_received', 'data_loss', ?
+     WHERE NOT EXISTS (SELECT 1 FROM repair_events WHERE report_id = ? AND alert = 'data_loss')`,
+    crypto.randomUUID(),
+    reportId,
+    at,
+    reportId,
+  );
+  return [flag, alert];
+}
+
+/* ---------- Sorting and placing ---------- */
+
 // Sorts one report that is in sort_status 'sorting' and writes where it goes. Latency and cost add
 // up over both sorts of an answered request. A runner lane also gets the founder's request event
 // in the same batch, as before the sort existed.
 export async function sortAndPlace(c: Context, report: SortableReport, strokesJson: string | null, answer: string | null): Promise<SortReply> {
   const env = c.env as SortBindings;
   const words = await sidekickWords(env.BUNDLES, report.sidekick_id, report.user_id);
+  const context = await repairContextOf(env.DB, report.id);
+  const last = await lastRepairFor(env.DB, report, Date.now());
+  const lastSummary = last === null ? null : last.summary;
   const input: SortInput = {
     transcript: askedText(report),
     sidekickName: words.name,
@@ -381,18 +665,32 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     drawing: describeStrokes(strokesJson),
     answer,
     settingLabels: words.settingLabels,
+    circled: context.circled,
+    lastRepair: lastSummary,
   };
   const result = await sortRequest(input, env.OPENROUTER_API_KEY, workerFetch);
   const shownName = words.fromManifest ? words.name : null;
   let placement = placementFor(result, shownName, answer !== null);
-  // The setting lane runs here, before the row is written, so the row says what happened
+  // The setting and undo lanes write settings:self, so they run only while the report is still
+  // being sorted, before the row is written, so the row says what happened
   let settingOutcome: SettingOutcome | null = null;
-  if (placement.lane === "setting" && !(await isStillSorting(env.DB, report.id))) {
+  const writesSettings = placement.lane === "setting" || placement.lane === "undo";
+  if (writesSettings && !(await isStillSorting(env.DB, report.id))) {
     // Placed while this sort ran (the lane route put a stuck sort in code): change nothing
     placement = placementAfterSetting(placement, { applied: false, reason: "placed while sorting", latencyMs: 0, costUsd: 0 });
   }
+  if (placement.lane === "undo") {
+    const undoable = last !== null && last.row.lane === "setting" && last.row.setting_undone_at === null && last.row.setting_changes !== null;
+    const undone = undoable && last !== null ? await undoSettingReport(env, last.row) : null;
+    if (undone !== null && undone.ok && last !== null) {
+      placement = placementAfterUndo(last.row.id, undone.changes);
+      settingOutcome = { applied: true, changes: reversedChanges(undone.changes), version: undone.version, latencyMs: 0, costUsd: 0 };
+    } else {
+      placement = placementAfterUndo(null, null);
+    }
+  }
   if (placement.lane === "setting") {
-    const settingWords = answer === null ? input.transcript : `${input.transcript}\nAsked "What should it be?", they answered: "${answer}"`;
+    const settingWords = settingWordsFor(input.transcript, answer, lastSummary);
     const laneInput = { reportId: report.id, userId: report.user_id, sidekickId: report.sidekick_id, sidekickName: words.name, words: settingWords, drawing: input.drawing };
     settingOutcome = await runSettingLane(env, laneInput);
     placement = placementAfterSetting(placement, settingOutcome);
@@ -405,11 +703,11 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     env.DB,
     `UPDATE repair_reports SET status = ?, sort_status = ?, lane = ?, sort_confidence = ?, sort_model = ?,
        sort_latency_ms = COALESCE(sort_latency_ms, 0) + ?, sort_cost_usd = COALESCE(sort_cost_usd, 0) + ?, sort_error = ?,
-       sort_question = ?, sort_asked_at = ?, sort_message = ?, updated_at = ?
+       sort_question = ?, sort_asked_at = ?, sort_message = ?, final_status = ?, undo_of = ?, updated_at = ?
      WHERE id = ? AND sort_status = 'sorting'`,
     placement.status,
     placement.sortStatus,
-    placement.lane,
+    storedLane(placement.lane),
     result.confidence,
     result.model,
     result.latencyMs,
@@ -418,6 +716,8 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     questionJson,
     askedAt,
     placement.message,
+    finalStatusFor(placement),
+    placement.undoOf ?? null,
     placedAt,
     report.id,
   );
@@ -427,6 +727,10 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
   }
   if (placement.status === "queued") {
     statements.push(founderEventStatement(env.DB, report.id, placedAt));
+  }
+  const dataLoss = answer === null && isDataLossComplaint(input.transcript);
+  if (dataLoss) {
+    statements.push(...dataLossStatements(env.DB, report.id, placedAt));
   }
   await env.DB.batch(statements);
 
@@ -442,13 +746,15 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
       costUsd: result.costUsd,
       error: result.error,
       answered: answer !== null,
+      lastRepair: lastSummary === null ? undefined : lastSummary.reportId,
+      dataLoss: dataLoss ? true : undefined,
       setting: settingOutcome === null ? undefined : settingLogFields(settingOutcome),
     }),
   );
   if (placement.lane === "shell_cant") {
     await runAfterResponse(c, alertFounderShellCant(env, report, words.name));
   }
-  return replyFor(placement);
+  return replyFor(placement, askedAt);
 }
 
 /* ---------- Sorting after the reply (founder, 2026-11-22) ---------- */
@@ -644,15 +950,21 @@ export async function handleAnswer(c: Context) {
   if (row === null || row.user_id !== c.get("userId")) {
     return c.json({ error: "no such report" }, 404);
   }
-  if (row.sort_status === "dropped") {
+  // Cancelled (X on the tag): the card is gone for good
+  if (row.sort_status === "dropped" && row.cancelled_at !== null && row.cancelled_at !== undefined) {
     return c.json({ error: "question dropped" }, 410);
   }
-  if (row.sort_status !== "asking") {
+  if (row.sort_status !== "asking" && row.sort_status !== "dropped") {
     return c.json({ error: "no question waiting" }, 409);
   }
   const words = answerWords(answer, row.sort_question);
   if (words === null) {
     return c.json({ error: "no such option" }, 400);
+  }
+  // An answer after the card expired is not lost (founder, 2026-11-26, decision j): it becomes a code
+  // request with the answer, as an answer to the agent's question does.
+  if (row.sort_status === "dropped") {
+    return answerLate(c, db, reportId, words, nowMs);
   }
   if (isAgentQuestion(row.sort_question)) {
     return answerAgentQuestion(c, db, reportId, words, nowMs);
@@ -673,6 +985,27 @@ export async function handleAnswer(c: Context) {
   const strokesJson = await strokesText(sortContext.env.BUNDLES, row.strokes_key);
   const reply = await sortAndPlace(c, row, strokesJson, words);
   return c.json(reply);
+}
+
+// The late answer: the dropped card's report goes to the code lane with the answer, queued with the
+// founder's request event. One statement takes it, so two late answers never queue it twice.
+async function answerLate(c: Context, db: D1Database, reportId: string, words: string, nowMs: number) {
+  const at = new Date(nowMs).toISOString();
+  const requeue = boundStatement(
+    db,
+    `UPDATE repair_reports SET status = 'queued', sort_status = 'sorted', lane = 'code', sort_answer = ?, final_status = NULL, updated_at = ?
+     WHERE id = ? AND sort_status = 'dropped' AND status = 'received' AND cancelled_at IS NULL RETURNING id`,
+    words,
+    at,
+    reportId,
+  );
+  const taken = await requeue.all();
+  if (taken.results.length === 0) {
+    return c.json({ error: "question dropped" }, 410);
+  }
+  await founderEventStatement(db, reportId, at).run();
+  console.log(JSON.stringify({ event: "repair-late-answer", reportId, answer: words }));
+  return c.json({ lane: FALLBACK_LANE });
 }
 
 /* ---------- The repair agent's question (founder, 2026-11-23) ---------- */
@@ -728,8 +1061,7 @@ export function agentQuestionFrom(body: unknown): Question | null {
     if (typeof label !== "string" || !isConcreteLabel(label) || labelTaken(options, label.trim()) || options.length >= MAX_OPTIONS) {
       continue;
     }
-    const kind = typeof option === "object" && option !== null && isGuessId(option.kind) ? option.kind : "other_layout";
-    options.push({ id: `option-${options.length + 1}`, label: label.trim(), icon: CARD_ICONS[kind] });
+    options.push({ id: `option-${options.length + 1}`, label: label.trim(), icon: NO_ICON });
   }
   if (options.length < 2) {
     return null;
@@ -822,4 +1154,28 @@ export function questionTextOf(questionJson: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+/* ---------- The founder's data-loss alerts (founder, 2026-11-26, decision j) ---------- */
+
+type AlertRow = { id: string; report_id: string; alert: string; created_at: string; sidekick_id: string; user_id: string; transcript: string; typed_text: string | null };
+
+// GET /repairs/alerts (runner) -> { alerts: [{ id, reportId, alert, sidekickId, userId, words, createdAt }] }:
+// the data-loss alerts the Mac has not shown yet, oldest first. The runner shows each as a Mac
+// notification and posts /repairs/events/:id/delivered, as for any founder event.
+export async function handleListAlerts(c: Context) {
+  const sortContext = c as unknown as SortContext;
+  const statement = boundStatement(
+    sortContext.env.DB,
+    `SELECT e.id, e.report_id, e.alert, e.created_at, r.sidekick_id, r.user_id, r.transcript, r.typed_text
+     FROM repair_events e JOIN repair_reports r ON r.id = e.report_id
+     WHERE e.audience = 'founder' AND e.alert IS NOT NULL AND e.delivered_at IS NULL
+     ORDER BY e.created_at`,
+  );
+  const result = await statement.all<AlertRow>();
+  const alerts = [];
+  for (const row of result.results) {
+    alerts.push({ id: row.id, reportId: row.report_id, alert: row.alert, sidekickId: row.sidekick_id, userId: row.user_id, words: askedText(row), createdAt: row.created_at });
+  }
+  return c.json({ alerts });
 }

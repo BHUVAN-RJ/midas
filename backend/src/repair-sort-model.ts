@@ -20,21 +20,34 @@ export const FALLBACK_LANE = "code";
 // Mutable so tests can shorten the wait; the Worker uses 6 s per call (brief W2).
 export const sortCallSettings = { timeoutMs: 6000 };
 
-export const LANE_IDS = ["ask_back", "not_a_request", "shell_cant", "jess_command", "setting", "look", "code"] as const;
+// The lanes a stored report can have (the lane column's CHECK, migration 0015).
+export const BASE_LANE_IDS = ["ask_back", "not_a_request", "shell_cant", "jess_command", "setting", "look", "code"] as const;
+export type BaseLane = (typeof BASE_LANE_IDS)[number];
+// `undo` takes back the last repair on this Sidekick (founder, 2026-11-26, decision e). Offered to
+// the models only when there is a last repair (SortInput.lastRepair); stored as lane 'setting'
+// with undo_of set (migration 0018), heard by the phone as lane 'undo'.
+export const LANE_IDS = [...BASE_LANE_IDS, "undo"] as const;
 export type Lane = (typeof LANE_IDS)[number];
 
-// The lanes, worded exactly as in the 2026-11-13 benchmark (45/46 right). Changing a word here
-// changes what the model answers: re-run scripts/sort-bench.mjs before and after.
-export const LANES: Record<Lane, string> = {
-  ask_back: "The person wants something changed, but the words and drawing do not say what it should become. Ask one question.",
-  not_a_request: "Chat, a greeting, an apology, an insult or an accidental recording. Nothing to change.",
+// The lanes, as benchmarked on 2026-11-13 (45/46 right) and changed on 2026-11-26 after build 46
+// testing (founder, decisions f and the review): dislike of the page asks back, alarm and Time
+// Sensitive per reminder are jess commands (docs/NOTIFICATIONS.md, reminderType), words cut off
+// before the request are not a request, the widget is code, a core part is not removed. Changing a
+// word here changes what the model answers: re-run scripts/sort-bench.mjs before and after.
+export const LANES: Record<BaseLane, string> = {
+  ask_back:
+    'The person wants something changed, or says they dislike how it looks ("I hate this", "this is ugly", swearing at the page), but the words and drawing do not say what it should become. Ask one question.',
+  not_a_request: 'Chat, a greeting, an apology, an accidental recording, or words cut off before any request ("Can you"). Nothing to change.',
   shell_cant:
-    "Needs something the page cannot do: a notification type (Time Sensitive, custom sound), phone sensors (gyroscope, camera), reminders more often than every 2 hours, Siri, Watch, Lock Screen.",
-  jess_command: "Asks to do something with their data (add a reminder, log water, tick a to-do), not to change the app.",
-  setting: "A look or visibility change of something already there: colour, size, show or hide, a date format, on or off.",
+    "Needs something the page cannot do: a custom notification sound, phone sensors (gyroscope, camera), reminders more often than every 2 hours, Siri, Watch, Lock Screen; or removing a part every Sidekick keeps (the settings, the lists).",
+  jess_command:
+    "Asks to do something with their data (add a reminder, log water, tick a to-do, make a reminder an alarm or Time Sensitive), not to change the app.",
+  setting: "A look or visibility change of something already on the page: colour, size, font, show or hide, a date format, on or off. Never the widget.",
   look: "A small layout tweak no simple setting covers: spacing, padding, shape, position.",
-  code: "A new feature, a new option, changed behaviour, or a bug to fix.",
+  code: "A new feature, a new option, changed behaviour, a bug to fix, or any change to the widget.",
 };
+
+export const UNDO_LANE_TEXT = 'Takes back their last repair here ("undo that", "go back to how it was", "put it back").';
 
 export const GUESS_IDS = ["other_icon", "smaller", "bigger", "other_colour", "remove", "move", "other_words", "other_layout"] as const;
 export type GuessId = (typeof GUESS_IDS)[number];
@@ -63,7 +76,20 @@ export type SortInput = {
   // options fit this Sidekick. Haiku only; Jev's state stays as benchmarked. Optional: empty when
   // the manifest has no catalogue.
   settingLabels?: string[];
+  // What the phone found under the circle (founder, 2026-11-26, decision c); empty when none.
+  circled?: CircledPart[];
+  // The last repair on this Sidekick by this person, at most 10 minutes old (decision e); null
+  // when there is none. With it the models are also offered the undo lane.
+  lastRepair?: LastRepair | null;
 };
+
+// One part under the person's circle, as the phone read it: its words, its tag and the settings
+// that style it (POST /repairs `circled`).
+export type CircledPart = { text: string; tag: string; settingKeys: string[] };
+
+// The last repair here: their words, the lane it took, the labels of what it changed (a setting),
+// how long ago and whether it was undone since.
+export type LastRepair = { reportId: string; words: string; lane: string; changes: string[]; minutesAgo: number; undone: boolean };
 
 // One option on the question card, written by Haiku (founder, 2026-11-22): a concrete change a
 // person can picture and an agent can make without asking again. kind picks the card's picture.
@@ -145,15 +171,47 @@ export function describeStrokes(strokesJson: string | null): string {
 
 /* ---------- The state both models read ---------- */
 
+function circledText(input: SortInput): string {
+  const parts = input.circled ?? [];
+  if (parts.length === 0) {
+    return "";
+  }
+  const named: string[] = [];
+  for (const part of parts) {
+    named.push(part.tag.length > 0 ? `"${part.text}" (${part.tag})` : `"${part.text}"`);
+  }
+  return ` Under the circle: ${named.join("; ")}.`;
+}
+
+function lastRepairText(input: SortInput): string {
+  const last = input.lastRepair ?? null;
+  if (last === null) {
+    return "";
+  }
+  const changed = last.changes.length > 0 ? `, changed ${last.changes.join(", ")}` : "";
+  const undone = last.undone ? ", since undone" : "";
+  return ` Their last repair here, ${last.minutesAgo} min ago: "${last.words}" (${last.lane}${changed}${undone}).`;
+}
+
+// Without circled parts and a last repair, the state is word for word the benchmarked one.
 export function stateText(input: SortInput): string {
   const description = input.sidekickDescription === null ? "" : ` (${input.sidekickDescription})`;
   const sidekick = `${input.sidekickName}${description}`;
   const said = `A person is using the Midas app "${sidekick}". They opened repair mode, may have drawn on the screen, and said: "${input.transcript}". Drawing: ${input.drawing}.`;
+  const context = `${said}${circledText(input)}${lastRepairText(input)}`;
   if (input.answer === null) {
-    return said;
+    return context;
   }
   // The second sort: the answer to the card joins the same request.
-  return `${said} Asked "What should it be?", they answered: "${input.answer}".`;
+  return `${context} Asked "What should it be?", they answered: "${input.answer}".`;
+}
+
+// The lanes offered: undo only when there is a last repair to take back.
+export function lanesFor(input: SortInput): Record<string, string> {
+  if ((input.lastRepair ?? null) === null) {
+    return LANES;
+  }
+  return { ...LANES, undo: UNDO_LANE_TEXT };
 }
 
 export function buildJevRequest(input: SortInput): Record<string, unknown> {
@@ -161,16 +219,17 @@ export function buildJevRequest(input: SortInput): Record<string, unknown> {
     model: JEV_MODEL,
     state: stateText(input),
     questions: {
-      lane: { type: "choice", instructions: "What should happen with this repair request?", criteria: LANES },
+      lane: { type: "choice", instructions: "What should happen with this repair request?", criteria: lanesFor(input) },
       guess: { type: "choice", instructions: "If the person wants something changed but did not say into what, what most likely?", criteria: GUESSES },
     },
   };
 }
 
-function laneLines(): string {
+function laneLines(input: SortInput): string {
+  const lanes = lanesFor(input);
   const lines: string[] = [];
-  for (const laneId of LANE_IDS) {
-    lines.push(`- ${laneId}: ${LANES[laneId]}`);
+  for (const laneId of Object.keys(lanes)) {
+    lines.push(`- ${laneId}: ${lanes[laneId]}`);
   }
   return lines.join("\n");
 }
@@ -197,6 +256,10 @@ export const VAGUE_WORDS_RULE =
   'Words whose only object is "that", "this", "it" or "everything" ("that I can move around everywhere", "make it move"), ' +
   "with no drawing on one specific part and no named thing, are ask_back too: they say neither what nor where. " +
   'Words that name the thing ("let me drag reminders to reorder") stay code. ' +
+  // Founder, 2026-11-26 (build 46 testing, decision f): dislike is a request without a result.
+  'Dislike of how it looks ("I hate this", "this is ugly", swearing at the page) is ask_back too, never not_a_request. ' +
+  'Words cut off before any request ("Can you", "I want") are not_a_request. ' +
+  'Anything about the widget ("change the widget to blue") is code, never a page setting. ' +
   "Once they have answered the question, never pick ask_back.";
 
 // The card's options (founder, 2026-11-22, after job d82c7640: "Other layout" was picked and the
@@ -217,9 +280,19 @@ function settingLabelLines(input: SortInput): string {
   return `\n\nWhat this app lets a person change now: ${labels.join("; ")}.`;
 }
 
+// Follow-ups to the last repair (founder, 2026-11-26, decision e). Only sent with a last repair.
+export const FOLLOW_UP_RULE =
+  'Their last repair here is named above. Words that build on it ("even bigger", "more", "the other one", "not what I asked", "no, the title") ' +
+  "act on that same part: pick the lane that changes it again (setting when it was a setting change). " +
+  '"Undo that", "go back to how it was" or "put it back" is undo.';
+
+function followUpRule(input: SortInput): string {
+  return (input.lastRepair ?? null) === null ? "" : `\n\n${FOLLOW_UP_RULE}`;
+}
+
 export function buildHaikuRequest(input: SortInput): Record<string, unknown> {
   const instructions =
-    `${stateText(input)}${settingLabelLines(input)}\n\nPick the lane:\n${laneLines()}\n\n${VAGUE_WORDS_RULE}` +
+    `${stateText(input)}${settingLabelLines(input)}\n\nPick the lane:\n${laneLines(input)}\n\n${VAGUE_WORDS_RULE}${followUpRule(input)}` +
     `\n\nAlso pick up to 3 likely guesses for what they want, from:\n${guessLines()}` +
     `\n\n${CARD_OPTIONS_RULE}` +
     `\n\nAnswer only JSON: {"lane": "...", "guesses": ["..."], "options": [{"label": "...", "kind": "..."}]}`;

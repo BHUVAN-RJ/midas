@@ -126,10 +126,11 @@ describe("POST /repairs/:id/ask: the agent's question becomes the question card"
     const reply = (await response.json()) as { lane: string; question: { text: string; options: Array<{ id: string; label: string; icon: string }> } };
     expect(reply.lane).toBe("ask_back");
     expect(reply.question.text).toBe("What should move?");
+    // Options are text only, no pictures (founder, 2026-11-26, decision i).
     expect(reply.question.options).toEqual([
-      { id: "option-1", label: "Drag to Reorder", icon: "arrow.up.and.down.and.arrow.left.and.right" },
-      { id: "option-2", label: "Move to Another Day", icon: "arrow.up.and.down.and.arrow.left.and.right" },
-      { id: "option-3", label: "Move the New Button", icon: "arrow.up.and.down.and.arrow.left.and.right" },
+      { id: "option-1", label: "Drag to Reorder", icon: "" },
+      { id: "option-2", label: "Move to Another Day", icon: "" },
+      { id: "option-3", label: "Move the New Button", icon: "" },
     ]);
     const row = reportRow(env, reportId);
     expect(row.status).toBe("received");
