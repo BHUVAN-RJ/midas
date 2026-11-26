@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mapSetting, settingCallSettings } from "../src/repair-setting-model.ts";
+import { luminance, lookFromFields, valuesShown } from "../src/repair-setting-look.ts";
 
 const GOLDEN_URL = new URL("./setting-golden.json", import.meta.url);
 
@@ -48,10 +49,39 @@ function hitsAccepted(mapping, accept) {
   });
 }
 
+// want: { key: [allowed values] }: a change to that key must take one of them
+function meetsWants(mapping, want) {
+  for (const [key, allowed] of Object.entries(want ?? {})) {
+    const change = mapping.changes.find(function isKey(candidate) {
+      return candidate.key === key;
+    });
+    if (change === undefined || !allowed.includes(change.value)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// notLighter: these colours may not get lighter than the page shows now (dark mode "darker")
+function keepsDark(mapping, notLighter, shown) {
+  for (const key of notLighter ?? []) {
+    const change = mapping.changes.find(function isKey(candidate) {
+      return candidate.key === key;
+    });
+    if (change !== undefined && luminance(String(change.value)) > luminance(String(shown[key]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 async function runCase(goldenCase, apiKey) {
-  const request = { words: goldenCase.words, sidekickName: goldenCase.sidekick, drawing: "nothing", catalogue: catalogueOf(goldenCase.sidekick), record: null };
+  const catalogue = catalogueOf(goldenCase.sidekick);
+  const look = lookFromFields({ appearance: goldenCase.appearance, circled: goldenCase.circled ?? [] });
+  const request = { words: goldenCase.words, sidekickName: goldenCase.sidekick, drawing: "nothing", catalogue, record: null, look };
   const mapping = await mapSetting(request, apiKey, fetch);
-  const passed = mapping.ok && hitsAccepted(mapping, goldenCase.accept);
+  const shown = valuesShown(catalogue, null, look);
+  const passed = mapping.ok && hitsAccepted(mapping, goldenCase.accept) && meetsWants(mapping, goldenCase.want) && keepsDark(mapping, goldenCase.notLighter, shown);
   const outcome = mapping.ok ? changedKeysOf(mapping).join(", ") : `up to code: ${mapping.reason}`;
   return { passed, outcome, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
 }
@@ -78,7 +108,8 @@ async function main() {
     }
     totalCost += result.costUsd;
     const mark = result.passed ? "PASS" : "FAIL";
-    console.log(`${mark}  ${goldenCase.sidekick.padEnd(15)} "${goldenCase.words}"  ->  ${result.outcome}  (${result.latencyMs} ms; want ${goldenCase.accept.join(" or ")})`);
+    const context = goldenCase.appearance === undefined ? "" : ` [${goldenCase.appearance}]`;
+    console.log(`${mark}  ${goldenCase.sidekick.padEnd(15)} "${goldenCase.words}"${context}  ->  ${result.outcome}  (${result.latencyMs} ms; want ${goldenCase.accept.join(" or ")})`);
   }
   console.log(`\n${passedCount}/${cases.length} stayed in the setting lane on an accepted key; cost $${totalCost.toFixed(4)}`);
 }

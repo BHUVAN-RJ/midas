@@ -2,10 +2,12 @@ import type { Context } from "hono";
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import MidasSettings from "../../shell/sdk/midas-settings.js";
 import type { SettingValue, SettingsCatalogue } from "../../shell/sdk/midas-settings.js";
+import { NO_LOOK } from "./repair-setting-look";
+import type { PageLook } from "./repair-setting-look";
 import { mapSetting } from "./repair-setting-model";
-import type { FetchLike, SettingChange } from "./repair-setting-model";
+import type { FetchLike, SettingChange, SettingLastChange, SettingMapping } from "./repair-setting-model";
 import { makeRecordChecker } from "./record-types";
-import { cleanOp, insertOpsStatement } from "./sync";
+import { cleanOp } from "./sync";
 
 // The setting lane (repair lanes W5, founder 2026-11-13): a request the sort put in lane `setting`
 // is done in the Worker, without a runner job and without a publish. Haiku maps the words to
@@ -78,43 +80,81 @@ export async function currentCopyManifest(bucket: R2Bucket, sidekickId: string, 
   return null;
 }
 
-// The person's settings:self as stored now (the newest op), or null
-export async function currentSettingsRecord(db: D1Database, userId: string, sidekickId: string): Promise<Record<string, unknown> | null> {
+// The person's settings:self as stored now (the newest op) and that op's seq; seq null when there
+// is no op yet. A write is made against this seq (compare and set): two setting repairs close
+// together never overwrite each other (founder, 2026-11-26, decision j).
+export type SettingsState = { record: Record<string, unknown> | null; seq: number | null };
+
+export async function currentSettingsState(db: D1Database, userId: string, sidekickId: string): Promise<SettingsState> {
   const statement = boundStatement(
     db,
-    "SELECT value, deleted FROM ops WHERE user_id = ? AND sidekick_id = ? AND key = ? ORDER BY seq DESC LIMIT 1",
+    "SELECT seq, value, deleted FROM ops WHERE user_id = ? AND sidekick_id = ? AND key = ? ORDER BY seq DESC LIMIT 1",
     userId,
     sidekickId,
     SETTINGS_KEY,
   );
-  const row = await statement.first<{ value: string | null; deleted: number }>();
-  if (row === null || row.deleted === 1 || row.value === null) {
-    return null;
+  const row = await statement.first<{ seq: number; value: string | null; deleted: number }>();
+  if (row === null) {
+    return { record: null, seq: null };
+  }
+  if (row.deleted === 1 || row.value === null) {
+    return { record: null, seq: row.seq };
   }
   const value = JSON.parse(row.value) as unknown;
-  return isPlainObject(value) ? value : null;
+  return { record: isPlainObject(value) ? value : null, seq: row.seq };
+}
+
+export async function currentSettingsRecord(db: D1Database, userId: string, sidekickId: string): Promise<Record<string, unknown> | null> {
+  const state = await currentSettingsState(db, userId, sidekickId);
+  return state.record;
 }
 
 /* ---------- Writing ---------- */
 
-type PreparedWrite = { statement: D1PreparedStatement } | { problem: string };
+type PreparedWrite = { statement: D1PreparedStatement; opId: string } | { problem: string };
+
+// The record checker reads the copy's manifest from R2; the lane already holds it, so the checker
+// is given a bucket that answers that one manifest from memory (one R2 read fewer per write).
+function bucketWithManifest(bucket: R2Bucket, userId: string, sidekickId: string, copy: CopyManifest): unknown {
+  const userKey = `sidekicks/${sidekickId}/users/${userId}/${copy.version}/manifest.json`;
+  const baseKey = `sidekicks/${sidekickId}/${copy.version}/manifest.json`;
+  async function getFromMemoryFirst(key: string) {
+    if (key === userKey || key === baseKey) {
+      const manifest = copy.manifest;
+      return {
+        json: async function manifestJson() {
+          return manifest;
+        },
+      };
+    }
+    return bucket.get(key);
+  }
+  return { get: getFromMemoryFirst };
+}
+
+// Who must still agree when the op lands: the lane writes only while its report is still being
+// sorted (X during a setting repair stops it, founder 2026-11-26), an undo always.
+export type WriteGuard = { reportStillSorting: string } | null;
 
 // settings:self with the changes, stamped and checked against the version's types as /sync/push
-// checks a phone's write. opId is fixed per report and step, so a retry never writes twice.
+// checks a phone's write. opId is fixed per report and step, so a retry never writes twice. The
+// op lands only when settings:self is still the one read (its newest seq, compare and set) and the
+// guard holds; otherwise the statement inserts nothing.
 async function preparedSettingsWrite(
   env: SettingBindings,
   userId: string,
   sidekickId: string,
   copy: CopyManifest,
-  record: Record<string, unknown> | null,
+  state: SettingsState,
   changes: Record<string, SettingValue | null>,
   opId: string,
   at: string,
+  guard: WriteGuard = null,
 ): Promise<PreparedWrite> {
   const catalogue = copy.manifest.settings;
-  const nextValue = MidasSettings.recordWith(catalogue, record, changes);
+  const nextValue = MidasSettings.recordWith(catalogue, state.record, changes);
   const stamped = MidasRecordSchema.stampType(copy.manifest.types, SETTINGS_KEY, nextValue);
-  const recordChecker = makeRecordChecker(env.BUNDLES, userId);
+  const recordChecker = makeRecordChecker(bucketWithManifest(env.BUNDLES, userId, sidekickId, copy), userId);
   const problem = await recordChecker.recordProblem(sidekickId, copy.version, SETTINGS_KEY, stamped);
   if (problem !== null) {
     return { problem: `record refused: ${problem}` };
@@ -123,8 +163,63 @@ async function preparedSettingsWrite(
   if ("error" in cleaned) {
     return { problem: `op refused: ${cleaned.error}` };
   }
-  return { statement: insertOpsStatement(env.DB, userId, [cleaned], at) };
+  const guardSql = guard === null ? "" : " AND EXISTS (SELECT 1 FROM repair_reports WHERE id = ? AND sort_status = 'sorting')";
+  const guardParams = guard === null ? [] : [guard.reportStillSorting];
+  const statement = boundStatement(
+    env.DB,
+    `INSERT INTO ops (op_id, user_id, sidekick_id, key, value, deleted, client_time, received_at)
+     SELECT ?, ?, ?, ?, ?, 0, ?, ?
+     WHERE (SELECT seq FROM ops WHERE user_id = ? AND sidekick_id = ? AND key = ? ORDER BY seq DESC LIMIT 1) IS ?${guardSql}
+     ON CONFLICT(op_id) DO NOTHING`,
+    opId,
+    userId,
+    sidekickId,
+    SETTINGS_KEY,
+    cleaned.value,
+    at,
+    at,
+    userId,
+    sidekickId,
+    SETTINGS_KEY,
+    state.seq,
+    ...guardParams,
+  );
+  return { statement, opId };
 }
+
+async function opStored(db: D1Database, opId: string): Promise<boolean> {
+  const statement = boundStatement(db, "SELECT 1 AS stored FROM ops WHERE op_id = ?", opId);
+  const row = await statement.first();
+  return row !== null;
+}
+
+async function stillSorting(db: D1Database, reportId: string): Promise<boolean> {
+  const statement = boundStatement(db, "SELECT sort_status FROM repair_reports WHERE id = ?", reportId);
+  const row = await statement.first<{ sort_status: string | null }>();
+  return row !== null && row.sort_status === "sorting";
+}
+
+// The changes over settings:self as it is now: previous is what is stored now (null: never set)
+function changesOver(changes: SettingChange[], record: Record<string, unknown> | null): SettingChange[] {
+  const rebased: SettingChange[] = [];
+  for (const change of changes) {
+    const stored = record !== null && Object.hasOwn(record, change.key) ? (record[change.key] as SettingValue) : null;
+    rebased.push({ ...change, previous: stored });
+  }
+  return rebased;
+}
+
+function valuesOf(changes: SettingChange[], useOld: boolean): Record<string, SettingValue | null> {
+  const values: Record<string, SettingValue | null> = {};
+  for (const change of changes) {
+    values[change.key] = useOld ? change.previous : change.value;
+  }
+  return values;
+}
+
+// A write that lost the compare and set (another write landed since the read) is tried again on
+// the newer record, this many times in all
+export const WRITE_ATTEMPTS = 3;
 
 /* ---------- The lane ---------- */
 
@@ -135,12 +230,85 @@ export type SettingLaneInput = {
   sidekickName: string;
   words: string;
   drawing: string;
+  // The phone's mode, real colours and circled parts (repair-setting-look.ts); NO_LOOK when not sent
+  look?: PageLook;
+  // The last setting repair on this Sidekick, from fix-sort-memory's sort ("even bigger")
+  lastChange?: SettingLastChange | null;
+  // Read while the sort's model call runs (prefetchSettingInputs), so the lane starts at once
+  prefetch?: Promise<SettingPrefetch>;
+  // The mapping, started beside the sort's model call (startSettingMapping); used when the sort
+  // says setting, else its cost is the price of the head start
+  speculative?: Promise<SpeculativeMapping>;
 };
+
+// mapping null: no copy or no catalogue, nothing was asked
+export type SpeculativeMapping = { inputs: SettingPrefetch; mapping: SettingMapping | null };
+
+export type SettingPrefetch = { copy: CopyManifest | null; state: SettingsState };
+
+// The copy's manifest and settings:self, read together; started before the sort's model call
+export async function prefetchSettingInputs(env: SettingBindings, userId: string, sidekickId: string): Promise<SettingPrefetch> {
+  const copyRead = currentCopyManifest(env.BUNDLES, sidekickId, userId);
+  const stateRead = currentSettingsState(env.DB, userId, sidekickId);
+  const [copy, state] = await Promise.all([copyRead, stateRead]);
+  return { copy, state };
+}
+
+function settingRequestFor(input: SettingLaneInput, copy: CopyManifest, state: SettingsState) {
+  return {
+    words: input.words,
+    sidekickName: input.sidekickName,
+    drawing: input.drawing,
+    catalogue: copy.manifest.settings as SettingsCatalogue,
+    record: state.record,
+    look: input.look ?? NO_LOOK,
+    lastChange: input.lastChange ?? null,
+  };
+}
+
+// The setting call, started at once beside the sort's own (founder, 2026-11-26, decision h: the
+// setting call used to wait for the sort's 3 to 5 s). Never throws.
+export async function startSettingMapping(env: SettingBindings, input: SettingLaneInput, fetchImpl: FetchLike = workerFetch): Promise<SpeculativeMapping> {
+  const inputs = await settingInputsFor(env, input);
+  const copy = inputs.copy;
+  if (copy === null || MidasSettings.catalogueProblems(copy.manifest.settings).length > 0) {
+    return { inputs, mapping: null };
+  }
+  const mapping = await mapSetting(settingRequestFor(input, copy, inputs.state), env.OPENROUTER_API_KEY, fetchImpl);
+  return { inputs, mapping };
+}
+
+async function speculativeFor(input: SettingLaneInput): Promise<SpeculativeMapping | null> {
+  if (input.speculative === undefined) {
+    return null;
+  }
+  try {
+    return await input.speculative;
+  } catch {
+    return null;
+  }
+}
+
+async function settingInputsFor(env: SettingBindings, input: SettingLaneInput): Promise<SettingPrefetch> {
+  if (input.prefetch !== undefined) {
+    try {
+      return await input.prefetch;
+    } catch {
+      // Read again below
+    }
+  }
+  return prefetchSettingInputs(env, input.userId, input.sidekickId);
+}
 
 // Maps and writes the request; { applied: false, reason } sends it up to code. The op is written
 // here, before the report row says so, so a phone that hears "Changed" always finds the change.
+//
+// The write: only while the report is still being sorted (an X on the tag drops the sort, and then
+// nothing is written), and only over the settings:self it read; when another write landed in
+// between (two setting repairs close together), the same changes go over the newer record.
 export async function runSettingLane(env: SettingBindings, input: SettingLaneInput, fetchImpl: FetchLike = workerFetch): Promise<SettingOutcome> {
-  const copy = await currentCopyManifest(env.BUNDLES, input.sidekickId, input.userId);
+  const speculative = await speculativeFor(input);
+  const { copy, state } = speculative === null ? await settingInputsFor(env, input) : speculative.inputs;
   if (copy === null) {
     return { applied: false, reason: "no deployed version", latencyMs: 0, costUsd: 0 };
   }
@@ -148,23 +316,42 @@ export async function runSettingLane(env: SettingBindings, input: SettingLaneInp
   if (MidasSettings.catalogueProblems(catalogue).length > 0) {
     return { applied: false, reason: "no settings catalogue in this copy", latencyMs: 0, costUsd: 0 };
   }
-  const record = await currentSettingsRecord(env.DB, input.userId, input.sidekickId);
-  const request = { words: input.words, sidekickName: input.sidekickName, drawing: input.drawing, catalogue: catalogue as SettingsCatalogue, record };
-  const mapping = await mapSetting(request, env.OPENROUTER_API_KEY, fetchImpl);
+  const startedMapping = speculative === null ? null : speculative.mapping;
+  const mapping = startedMapping ?? (await mapSetting(settingRequestFor(input, copy, state), env.OPENROUTER_API_KEY, fetchImpl));
   if (!mapping.ok) {
     return { applied: false, reason: mapping.reason, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
   }
-  const changes: Record<string, SettingValue> = {};
-  for (const change of mapping.changes) {
-    changes[change.key] = change.value;
+  const opId = `setting-${input.reportId}`;
+  let readState = state;
+  let changes = mapping.changes;
+  for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
+    const at = new Date().toISOString();
+    const write = await preparedSettingsWrite(env, input.userId, input.sidekickId, copy, readState, valuesOf(changes, false), opId, at, { reportStillSorting: input.reportId });
+    if ("problem" in write) {
+      return { applied: false, reason: write.problem, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+    }
+    await write.statement.run();
+    if (await opStored(env.DB, opId)) {
+      return { applied: true, changes, version: copy.version, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+    }
+    if (!(await stillSorting(env.DB, input.reportId))) {
+      return { applied: false, reason: "cancelled while sorting", latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+    }
+    readState = await currentSettingsState(env.DB, input.userId, input.sidekickId);
+    changes = changesOver(changes, readState.record);
   }
-  const at = new Date().toISOString();
-  const write = await preparedSettingsWrite(env, input.userId, input.sidekickId, copy, record, changes, `setting-${input.reportId}`, at);
-  if ("problem" in write) {
-    return { applied: false, reason: write.problem, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+  return { applied: false, reason: "settings kept changing", latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+}
+
+// X landed between the lane's write and the row's update (the update found the report no longer
+// sorting): the change is taken back, key by key, where nothing has changed it since.
+export async function takeBackSettingWrite(env: SettingBindings, input: { reportId: string; userId: string; sidekickId: string }, changes: SettingChange[]): Promise<string[]> {
+  const copy = await currentCopyManifest(env.BUNDLES, input.sidekickId, input.userId);
+  if (copy === null) {
+    return [];
   }
-  await write.statement.run();
-  return { applied: true, changes: mapping.changes, version: copy.version, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+  const outcome = await writeOldValues(env, copy, input.userId, input.sidekickId, changes, `setting-cancel-${input.reportId}`);
+  return outcome.restored;
 }
 
 // What the phone hears: each change by its label and new value
@@ -224,19 +411,67 @@ export async function handleUndoSetting(c: Context) {
   if (taken.results.length === 0) {
     return c.json({ error: "nothing to undo" }, 409);
   }
-  const record = await currentSettingsRecord(env.DB, row.user_id, row.sidekick_id);
-  const oldValues: Record<string, SettingValue | null> = {};
-  for (const change of changes) {
-    oldValues[change.key] = change.previous;
-  }
-  const write = await preparedSettingsWrite(env, row.user_id, row.sidekick_id, copy, record, oldValues, `setting-undo-${reportId}`, at);
-  if ("problem" in write) {
+  const outcome = await writeOldValues(env, copy, row.user_id, row.sidekick_id, changes, `setting-undo-${reportId}`);
+  if (outcome.problem !== null) {
     const giveBack = boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = NULL WHERE id = ?", reportId);
     await giveBack.run();
-    console.error(`setting undo for ${reportId} refused: ${write.problem}`);
+    console.error(`setting undo for ${reportId} refused: ${outcome.problem}`);
     return c.json({ error: "could not undo" }, 409);
   }
-  await write.statement.run();
-  console.log(JSON.stringify({ event: "repair-setting-undone", reportId, userId: row.user_id, sidekickId: row.sidekick_id }));
-  return c.json({ lane: "setting", message: UNDONE_TEXT, setting: settingReply(changes, true) });
+  const restored = changes.filter(function wasRestored(change) {
+    return outcome.restored.includes(change.key);
+  });
+  // Every value was changed again since: nothing of this change is left to take back
+  if (restored.length === 0) {
+    return c.json({ error: "nothing to undo" }, 409);
+  }
+  console.log(JSON.stringify({ event: "repair-setting-undone", reportId, userId: row.user_id, sidekickId: row.sidekick_id, restored: outcome.restored, kept: outcome.kept }));
+  return c.json({ lane: "setting", message: UNDONE_TEXT, setting: settingReply(restored, true) });
+}
+
+/* ---------- Putting old values back ---------- */
+
+// The changes whose value is still the one the change wrote: an Undo only puts back a value nothing
+// has changed since (founder, 2026-11-26, decision a); a newer change to that key is kept.
+export function restorableChanges(changes: SettingChange[], record: Record<string, unknown> | null): SettingChange[] {
+  const restorable: SettingChange[] = [];
+  for (const change of changes) {
+    const now = record !== null && Object.hasOwn(record, change.key) ? record[change.key] : null;
+    if (now === change.value) {
+      restorable.push(change);
+    }
+  }
+  return restorable;
+}
+
+type OldValuesOutcome = { restored: string[]; kept: string[]; problem: string | null };
+
+// Writes each change's previous value back where the change's value still stands, over the record
+// as it is (compare and set, tried again on a newer record). Nothing to put back writes nothing.
+async function writeOldValues(env: SettingBindings, copy: CopyManifest, userId: string, sidekickId: string, changes: SettingChange[], opId: string): Promise<OldValuesOutcome> {
+  for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
+    const state = await currentSettingsState(env.DB, userId, sidekickId);
+    const restorable = restorableChanges(changes, state.record);
+    const restored = restorable.map(changeKeyOf);
+    const kept = changes.map(changeKeyOf).filter(function notRestored(key) {
+      return !restored.includes(key);
+    });
+    if (restorable.length === 0) {
+      return { restored, kept, problem: null };
+    }
+    const at = new Date().toISOString();
+    const write = await preparedSettingsWrite(env, userId, sidekickId, copy, state, valuesOf(restorable, true), opId, at);
+    if ("problem" in write) {
+      return { restored: [], kept, problem: write.problem };
+    }
+    await write.statement.run();
+    if (await opStored(env.DB, opId)) {
+      return { restored, kept, problem: null };
+    }
+  }
+  return { restored: [], kept: changes.map(changeKeyOf), problem: "settings kept changing" };
+}
+
+function changeKeyOf(change: { key: string }): string {
+  return change.key;
 }

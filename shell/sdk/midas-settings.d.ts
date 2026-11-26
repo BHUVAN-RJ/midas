@@ -1,7 +1,7 @@
 // Types for midas-settings.js, for the Worker and the tests. The script itself is plain JS so every
 // Sidekick page and tools.js can paste the same file.
 
-export type SettingType = "colour" | "size" | "show" | "dateFormat" | "choice";
+export type SettingType = "colour" | "size" | "show" | "dateFormat" | "choice" | "font" | "weight";
 export type SettingValue = string | boolean;
 
 export type SettingEntry = {
@@ -14,6 +14,10 @@ export type SettingEntry = {
   selector?: string;
   css?: string | string[];
   tools?: string[];
+  /** Colour entries: what the colour paints, its dark-mode colour as built, the entry it follows while unset. */
+  role?: "background" | "text";
+  darkDefault?: string;
+  follows?: string;
 };
 
 export type SettingsCatalogue = {
@@ -35,6 +39,10 @@ export type MidasSettingsModule = {
   SIZES: string[];
   SIZE_ZOOM: Record<string, number>;
   DATE_FORMATS: string[];
+  FONT_NAMES: string[];
+  FONT_STACKS: Record<string, string>;
+  WEIGHT_NAMES: string[];
+  FONT_WEIGHTS: Record<string, number>;
   catalogueProblems(catalogue: unknown): string[];
   entryFor(catalogue: unknown, key: string): SettingEntry | null;
   /** The values an entry may take; null for a colour (any #RRGGBB). */
