@@ -1044,6 +1044,22 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **Repair fixes from build 46 testing (founder, 2026-11-26, Reminders first):** founder: "great job on the
+  repair... it works very fast"; "Let's get font as well"; "13 and 14 are really important"; "you can make all
+  these changes". So: (a) one result tag per Sidekick: "Changed"+Undo stays 2.5 s then goes, and Send clears
+  any old result at once; Undo only restores a value nothing has changed since. (b) The setting lane is told
+  the phone's light/dark mode and the page's real current colours; a background change keeps text readable;
+  one "all text colour" setting. (c) The phone sends what is under the circle; the tag names what changed
+  ("Changed: List title colour"). (d) Font family and bold are settings (seconds, with Undo), not code.
+  (e) The sort knows the last repair on this Sidekick (10 min): "undo that"/"go back" undo it; "even
+  bigger"/"the other one" act on it. (f) "I hate this"/"this is ugly" get the question card; alarm-style
+  reminders go to jess, not shell_cant. (g) A preference repair never adds a test. (h) Speed: find and remove
+  the unaccounted server seconds before a repair is placed (per-step timing), and the phone checks every 2-3 s
+  while an edit runs (was 15 s); each Send restarts the fast check. (i) Question card options are text only, no
+  pictures, same layout. (j) Smaller: final dictation text is sent, setting writes never overwrite a newer
+  one, X during a setting repair stops it, late card answers follow the server's expiry, offline Sends retry
+  when the network returns, placed rows get a final status, a data-loss complaint alerts the founder, one
+  word for each tag state everywhere.
 - **One app at a time: Reminders first (founder, 2026-11-23):** the current round (cycling tag, unclear
   requests become a question, copy test fixes) finishes as it is. From the next round, repair work focuses
   on Reminders only: find all its problems, fix them until it is completely built, and record every decision

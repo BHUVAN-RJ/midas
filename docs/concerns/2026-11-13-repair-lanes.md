@@ -49,3 +49,7 @@ Out-of-brief findings from the repair-lanes build (`docs/briefs/repair-lanes.md`
     - Setting-lane rows stay status `received` after the setting is applied (5 rows on 2026-11-26).
     - Dictation kept only "To something funny"; the start ("change the font") was lost.
     - Question card options: keep the layout, text only, no symbols/pictures (founder decision).
+12. **Offline: where can a Sidekick's code not be saved for offline use? (founder, 2026-11-26, "I'll deal
+    with it later"):** today a Sidekick page loads from the server; find which parts (page HTML/JS, tools.js,
+    settings engine, a repaired copy's new version, records) could be kept on the phone so the Sidekick opens
+    and works offline, and which cannot (and why). Founder decides later; nothing built.
