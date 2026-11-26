@@ -15,8 +15,8 @@
 // Results are written to $TMPDIR/midas-sort-bench/, never into the repo.
 //
 // Besides the past requests, every run also asks the golden set in sort-golden.json (vague change
-// words that must ask back, concrete words that must not; founder, 2026-11-22). Scores are printed
-// per group: past, vague, concrete, and all.
+// words that must ask back, concrete words that must not; founder, 2026-11-22; and the build 46
+// fixes, 2026-11-26). Scores are printed per group: past, vague, concrete, fixes, and all.
 
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -162,7 +162,8 @@ function loadGoldenCases() {
     const words = sidekickWordsFromRepo(goldenCase.sidekick);
     cases.push({
       id: goldenCase.id, group: goldenCase.group, expected: goldenCase.expected, transcript: goldenCase.transcript,
-      sidekick: words.name, sidekickDescription: words.description, settingLabels: words.settingLabels, drawing: goldenCase.drawing, images: []
+      sidekick: words.name, sidekickDescription: words.description, settingLabels: words.settingLabels, drawing: goldenCase.drawing, images: [],
+      lastRepair: goldenCase.lastRepair ?? null
     });
   }
   return cases;
@@ -231,7 +232,9 @@ async function askChatModel(model, testCase) {
 function workerInput(testCase) {
   const description = testCase.sidekickDescription ?? null;
   const settingLabels = testCase.settingLabels ?? [];
-  return { transcript: testCase.transcript, sidekickName: testCase.sidekick, sidekickDescription: description, drawing: testCase.drawing, answer: null, settingLabels: settingLabels };
+  // lastRepair: the golden "fixes" cases that follow a repair (founder, 2026-11-26)
+  const lastRepair = testCase.lastRepair ?? null;
+  return { transcript: testCase.transcript, sidekickName: testCase.sidekick, sidekickDescription: description, drawing: testCase.drawing, answer: null, settingLabels: settingLabels, lastRepair: lastRepair };
 }
 
 // A card is concrete when Haiku wrote at least 2 options and every label passes the Worker's own
@@ -348,7 +351,7 @@ async function main() {
   for (const model of models) {
     const results = await runModel(model, cases);
     allResults.push(...results);
-    for (const group of ["past", "vague", "concrete", "all"]) {
+    for (const group of ["past", "vague", "concrete", "fixes", "all"]) {
       const groupResults = results.filter(function inGroup(result) { return group === "all" || result.group === group; });
       const summary = summarise(model, group, groupResults);
       summaries.push(summary);

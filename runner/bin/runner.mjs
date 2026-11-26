@@ -7,6 +7,7 @@ import { createBackendClient } from "../lib/backend.mjs";
 import { loadEnvFile, longPollBackends, settingsForEnvironment, startupSettings } from "../lib/config.mjs";
 import { claimAfterForgetting } from "../lib/forget.mjs";
 import { rerunHandFixed } from "../lib/hand-fixed-rerun.mjs";
+import { showDataLossAlerts } from "../lib/data-loss-alerts.mjs";
 import { prepareShield } from "../lib/check.mjs";
 import { claimFromEnvironments, runLoop, sleepMs, waitFromEnvironments } from "../lib/loop.mjs";
 import { runJob } from "../lib/run-job.mjs";
@@ -86,8 +87,10 @@ await runLoop({
       console.log(`runner: job ${job.id} ${result.status}${result.reason ? `: ${result.reason}` : ""}`);
     });
   },
-  // Between jobs: re-run jess requests whose edit the founder made by hand (founder 2026-11-02)
-  whenIdle: function rerunHandFixedRequests() {
+  // Between jobs: re-run jess requests whose edit the founder made by hand (founder 2026-11-02),
+  // and show the founder any data-loss complaint (founder 2026-11-26)
+  whenIdle: async function betweenJobs() {
+    await showDataLossAlerts({ backends, onError: logError });
     return rerunHandFixed({ backends, log: console.log, onError: logError });
   },
   pollIntervalMs: settings.pollIntervalMs,

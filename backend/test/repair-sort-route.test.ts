@@ -206,7 +206,8 @@ describe("POST /repairs sorts before any runner can claim", () => {
     expect(options.length).toBeLessThanOrEqual(3);
     // Haiku wrote no options here, so the fixed concrete ones fill the card, the sort's guesses first
     // (founder, 2026-11-22): no "Other icon" category.
-    expect(options[0]).toEqual({ id: "smaller", label: "Smaller", icon: "arrow.down.right.and.arrow.up.left" });
+    // Options are text only, no pictures (founder, 2026-11-26, decision i).
+    expect(options[0]).toEqual({ id: "smaller", label: "Smaller", icon: "" });
     expect(options[1].id).toBe("bigger");
     expect(reply.message).toBeUndefined();
     expect(reportRow(env, reply.id).sort_status).toBe("asking");

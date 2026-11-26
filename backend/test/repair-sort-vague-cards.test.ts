@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
-import { CARD_ICONS, FALLBACK_OPTIONS, questionFor } from "../src/repair-sort";
+import { FALLBACK_OPTIONS, questionFor } from "../src/repair-sort";
 import {
   CARD_OPTIONS_RULE,
   CHAT_URL,
@@ -133,14 +133,15 @@ describe("concrete labels", () => {
 });
 
 describe("the card", () => {
-  it("Haiku's options come first, with their own ids and pictures", () => {
+  // Options are text only, no pictures (founder, 2026-11-26, decision i).
+  it("Haiku's options come first, with their own ids, text only", () => {
     const question = questionFor(["other_icon"], [
       { label: "Checkbox at the Start", kind: "other_icon" },
       { label: "Smaller Rows", kind: "smaller" },
     ]);
     expect(question.options).toEqual([
-      { id: "option-1", label: "Checkbox at the Start", icon: CARD_ICONS.other_icon },
-      { id: "option-2", label: "Smaller Rows", icon: CARD_ICONS.smaller },
+      { id: "option-1", label: "Checkbox at the Start", icon: "" },
+      { id: "option-2", label: "Smaller Rows", icon: "" },
     ]);
   });
 

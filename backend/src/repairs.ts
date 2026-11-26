@@ -4,7 +4,8 @@ import { requireSession } from "./auth";
 import { editFailedStatements, insertedEditEventId } from "./edit-failed";
 import type { EditFailedPlan } from "./edit-failed";
 import { isNativeSidekick } from "./make-sidekick";
-import { dropStaleQuestions, handleAgentAsk, handleAnswer, handleGetLane, questionTextOf, replyFromStored, sortAndPlace, sortSafely } from "./repair-sort";
+import { dropStaleQuestions, handleAgentAsk, handleAnswer, handleGetLane, handleListAlerts, phoneContextFields, questionTextOf, replyFromStored, sortAndPlace, sortSafely } from "./repair-sort";
+import type { PhoneContextFields } from "./repair-sort";
 import { handleUndoSetting } from "./repair-setting";
 import { handleCancelRepair } from "./repair-cancel";
 import { sendMakeEventsAfterResponse } from "./push";
@@ -335,6 +336,8 @@ type CleanReport = {
   voiceError: string | null;
   // The phone follows the lane itself (founder, 2026-11-22): the Worker answers before it sorts.
   followsLane: boolean;
+  // Under the circle, light or dark, the page's colours (founder, 2026-11-26; migration 0018).
+  phoneContext: PhoneContextFields;
 };
 
 type Rejection = { error: string; status: 400 | 413 };
@@ -479,6 +482,7 @@ async function cleanReport(form: FormData): Promise<CleanReport | Rejection> {
     screenshot,
     drawing,
     followsLane: form.get("laneFollow") === "1",
+    phoneContext: phoneContextFields(form),
   };
 }
 
@@ -573,8 +577,9 @@ async function handleCreateReport(c: RepairContext) {
   const insertRow = boundStatement(
     c.env.DB,
     `INSERT INTO repair_reports (id, user_id, sidekick_id, bundle_version, bundle_scope, kind, transcript, transcript_words,
-       typed_text, client_report_id, device, ios_version, app_version, app_build, status, sort_status, attempts, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 'sorting', 0, ?, ?)`,
+       typed_text, client_report_id, device, ios_version, app_version, app_build, status, sort_status, attempts, created_at, updated_at,
+       circled, appearance, current_colours)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 'sorting', 0, ?, ?, ?, ?, ?)`,
     reportId,
     userId,
     report.sidekickId,
@@ -591,6 +596,9 @@ async function handleCreateReport(c: RepairContext) {
     report.appBuild,
     createdAt,
     createdAt,
+    report.phoneContext.circled,
+    report.phoneContext.appearance,
+    report.phoneContext.currentColours,
   );
   try {
     await insertRow.run();
@@ -1147,6 +1155,7 @@ export const repairRoutes = new Hono<RepairEnv>();
 repairRoutes.post("/jobs/claim", requireRunner, handleClaim);
 repairRoutes.get("/events", requireRunner, handleListEvents);
 repairRoutes.post("/events/:id/delivered", requireRunner, handleEventDelivered);
+repairRoutes.get("/alerts", requireRunner, handleListAlerts);
 repairRoutes.get("/notices", requireSession, handleListNotices);
 repairRoutes.post("/notices/:id/seen", requireSession, handleNoticeSeen);
 repairRoutes.get("/lanes/:clientReportId", requireSession, handleGetLane);
