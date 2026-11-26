@@ -1044,6 +1044,14 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **Five repair rules (founder, 2026-11-26, picked in a question after the fix agents reported):**
+  (1) an answer to a question card after it expires is still used: the request goes to code with that answer
+  (was 410, dropped); (2) speech cut off to a bare fragment such as "Can you" is not_a_request (no card);
+  (3) widget requests ("change the widget to blue") go to code, never the page colour; removing core parts
+  ("get rid of the settings", "remove lists completely") gets a short "can't do that" (shell_cant), not a
+  code run; (4) the Editing tag word cycles Reading… → Editing… → Checking… → Finishing… once and stays on
+  Finishing… (replaces the 2026-11-23 looping); (5) X on "Editing 2" cancels only the newest edit; tap again
+  for the next (amends 2026-11-22 "the tag goes at once" for several waiting edits).
 - **Repair fixes from build 46 testing (founder, 2026-11-26, Reminders first):** founder: "great job on the
   repair... it works very fast"; "Let's get font as well"; "13 and 14 are really important"; "you can make all
   these changes". So: (a) one result tag per Sidekick: "Changed"+Undo stays 2.5 s then goes, and Send clears
