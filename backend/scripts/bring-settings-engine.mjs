@@ -1,6 +1,8 @@
 // Usage, from backend/:
 //   node scripts/bring-settings-engine.mjs --env staging --out <dir> [--sidekick <id>]            (dry run)
 //   node scripts/bring-settings-engine.mjs --env staging --out <dir> [--sidekick <id>] --publish
+//   add --refresh to also bring copies that have an older engine up to the current engine and
+//   catalogue, additions only (refreshEngineInCopy below; founder, 2026-11-26)
 //
 // Brings the settings engine (repair lanes W5, founder D1 2026-11-13) to every person's own
 // repaired copy. A base deploy moves only the base and the copies that still follow it; a repaired
@@ -34,6 +36,7 @@ import { rowsFromWranglerJson, sqlLiteral } from "./db-tools.mjs";
 import { environmentFromArgs, positionalArgs } from "./environments.mjs";
 import {
   MidasSettings,
+  currentSettingsEngine,
   findEngineBlock,
   hasSettingTool,
   manifestWithSettings,
@@ -45,7 +48,7 @@ import {
 import { captureWrangler } from "./wrangler.mjs";
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-const USAGE = "usage: node scripts/bring-settings-engine.mjs --env staging --out <dir> [--sidekick <id>] [--publish]";
+const USAGE = "usage: node scripts/bring-settings-engine.mjs --env staging --out <dir> [--sidekick <id>] [--refresh] [--publish]";
 
 // STAGING ONLY (founder, 2026-11-14; docs/briefs/repair-lanes.md): no live upgrade of people's
 // copies until the founder says live. Live is refused outright, dry run included; lifting this is
@@ -188,6 +191,142 @@ export function bringEngineToCopy({ sidekickId, copy, baseManifest }) {
   return { status: "upgraded", upgraded, dropped };
 }
 
+/* ---------- Refreshing a copy that has the engine already (--refresh) ---------- */
+
+// Founder, 2026-11-26 (decisions b and d: "All text colour", font and bold as settings). A copy that
+// already carries the engine keeps its older engine and catalogue: bringEngineToCopy calls it
+// current. --refresh brings it forward and only adds: the engine text becomes the current one; each
+// entry the copy has keeps every field it has and gains the base entry's role, darkDefault and
+// follows where it has none; a base entry the copy lacks is added (at its base position) only when
+// the copy's page still has the part (entryFitsCopy); the "settings:" type and set_setting's key list
+// gain the new keys. Nothing the copy has is changed or removed.
+const ADDED_FIELDS = ["role", "darkDefault", "follows"];
+
+function entryWithAddedFields(copyEntry, baseEntry) {
+  const next = { ...copyEntry };
+  if (baseEntry === undefined || baseEntry.type !== copyEntry.type) {
+    return next;
+  }
+  for (const field of ADDED_FIELDS) {
+    if (next[field] === undefined && baseEntry[field] !== undefined) {
+      next[field] = baseEntry[field];
+    }
+  }
+  return next;
+}
+
+function baseEntryByKey(baseCatalogue) {
+  const byKey = new Map();
+  for (const entry of baseCatalogue.entries) {
+    byKey.set(entry.key, entry);
+  }
+  return byKey;
+}
+
+// The copy's catalogue with the base's additions, in the base's order where the base has an order
+export function refreshedCatalogue(copyCatalogue, baseCatalogue, html) {
+  const pageText = textOutsideEngine(html);
+  const baseByKey = baseEntryByKey(baseCatalogue);
+  const copyKeys = copyCatalogue.entries.map(function keyOf(entry) {
+    return entry.key;
+  });
+  const entries = [];
+  const added = [];
+  const notOnPage = [];
+  let copyIndex = 0;
+  // Walk the base; before each base key the copy has, put the copy's own entries up to it
+  for (const baseEntry of baseCatalogue.entries) {
+    const position = copyKeys.indexOf(baseEntry.key);
+    if (position !== -1) {
+      while (copyIndex <= position) {
+        const copyEntry = copyCatalogue.entries[copyIndex];
+        entries.push(entryWithAddedFields(copyEntry, baseByKey.get(copyEntry.key)));
+        copyIndex += 1;
+      }
+      continue;
+    }
+    if (entryFitsCopy(baseEntry, pageText)) {
+      entries.push(structuredClone(baseEntry));
+      added.push(baseEntry.key);
+    } else {
+      notOnPage.push(baseEntry.key);
+    }
+  }
+  while (copyIndex < copyCatalogue.entries.length) {
+    const copyEntry = copyCatalogue.entries[copyIndex];
+    entries.push(entryWithAddedFields(copyEntry, baseByKey.get(copyEntry.key)));
+    copyIndex += 1;
+  }
+  // A follows naming an entry this copy does not have is left out
+  const finalKeys = entries.map(function keyOf(entry) {
+    return entry.key;
+  });
+  for (const entry of entries) {
+    const followsMissing = entry.follows !== undefined && !finalKeys.includes(entry.follows);
+    const followsWasAdded = copyCatalogue.entries.every(function lacksFollows(copyEntry) {
+      return copyEntry.key !== entry.key || copyEntry.follows === undefined;
+    });
+    if (followsMissing && followsWasAdded) {
+      delete entry.follows;
+    }
+  }
+  const catalogue = { ...copyCatalogue, entries };
+  return { catalogue, added, notOnPage };
+}
+
+function settingToolWithKeys(manifest, sidekickId, catalogue) {
+  const tool = manifest.agent?.tools?.find(function isSetSetting(candidate) {
+    return candidate?.name === `${sidekickId}.set_setting`;
+  });
+  const keyField = tool?.inputSchema?.properties?.key;
+  if (keyField === undefined || !Array.isArray(keyField.enum)) {
+    return;
+  }
+  for (const entry of catalogue.entries) {
+    if (!keyField.enum.includes(entry.key)) {
+      keyField.enum.push(entry.key);
+    }
+  }
+}
+
+// copy as for bringEngineToCopy. Returns { status: "refreshed" | "current" | "cannot", upgraded?,
+// added, notOnPage, problem? }. Pure: no I/O.
+export function refreshEngineInCopy({ sidekickId, copy, baseManifest, engineText = currentSettingsEngine() }) {
+  const baseCatalogue = baseManifest?.settings;
+  if (MidasSettings.catalogueProblems(baseCatalogue).length > 0) {
+    return { status: "cannot", problem: "the base has no settings catalogue", added: [], notOnPage: [] };
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(copy.manifestText);
+  } catch {
+    return { status: "cannot", problem: "manifest.json is not JSON", added: [], notOnPage: [] };
+  }
+  const pageBlock = findEngineBlock(copy.html);
+  const toolsBlock = copy.toolsText === null || copy.toolsText === undefined ? null : findEngineBlock(copy.toolsText);
+  if (pageBlock === null || toolsBlock === null || MidasSettings.catalogueProblems(manifest.settings).length > 0) {
+    return { status: "cannot", problem: "the copy has no engine to refresh (bring it without --refresh)", added: [], notOnPage: [] };
+  }
+  const { catalogue, added, notOnPage } = refreshedCatalogue(manifest.settings, baseCatalogue, copy.html);
+  const problems = MidasSettings.catalogueProblems(catalogue);
+  if (problems.length > 0) {
+    return { status: "cannot", problem: `refreshed catalogue: ${problems.join("; ")}`, added, notOnPage };
+  }
+  const page = pageWithEngine(copy.html, catalogue, engineText);
+  const tools = toolsWithEngine(copy.toolsText, sidekickId, catalogue, {}, engineText);
+  if (tools.status === "no-export") {
+    return { status: "cannot", problem: "tools.js does not end with the MidasSidekickTools export", added, notOnPage };
+  }
+  const nextManifest = manifestWithSettings(manifest, catalogue);
+  settingToolWithKeys(nextManifest, sidekickId, catalogue);
+  const sameManifest = JSON.stringify(nextManifest) === JSON.stringify(manifest);
+  if (page.html === copy.html && tools.toolsText === copy.toolsText && sameManifest) {
+    return { status: "current", added, notOnPage };
+  }
+  const upgraded = { html: page.html, manifestText: `${JSON.stringify(nextManifest, null, 2)}\n`, toolsText: tools.toolsText };
+  return { status: "refreshed", upgraded, added, notOnPage };
+}
+
 /* ---------- Checks: the deploy gate and the shield ---------- */
 
 // Returns { ok, problems, report }. A check that cannot run fails.
@@ -282,7 +421,7 @@ function sidekicksWithCatalogue() {
   return ids;
 }
 
-async function bringSidekick({ environment, readers, sidekickId, outRoot, publish }) {
+async function bringSidekick({ environment, readers, sidekickId, outRoot, publish, refresh }) {
   const basePointer = readers.readRemoteJson(pointerKeyFor(sidekickId));
   if (basePointer === null) {
     console.log(`${sidekickId}: no base on ${environment.name}; skipped`);
@@ -309,8 +448,13 @@ async function bringSidekick({ environment, readers, sidekickId, outRoot, publis
       manifestText: readers.readRemoteText(`${prefix}/${pointer.version}/manifest.json`) ?? "{}",
       toolsText: pointer.tools ? readers.readRemoteText(`${prefix}/${pointer.version}/${TOOLS_FILE}`) : null,
     };
-    const brought = bringEngineToCopy({ sidekickId, copy, baseManifest });
+    let brought = bringEngineToCopy({ sidekickId, copy, baseManifest });
     const label = `  ${userId} (copy ${pointer.version})`;
+    if (brought.status === "current" && refresh) {
+      const refreshed = refreshEngineInCopy({ sidekickId, copy, baseManifest });
+      console.log(`${label}: refresh ${refreshed.status}; added ${refreshed.added.join(", ") || "nothing"}`);
+      brought = refreshed.status === "refreshed" ? { status: "upgraded", upgraded: refreshed.upgraded, dropped: refreshed.notOnPage } : { ...refreshed, dropped: refreshed.notOnPage };
+    }
     if (brought.status === "current") {
       console.log(`${label}: has the engine already`);
       continue;
@@ -351,6 +495,7 @@ if (isRunDirectly) {
   const onlySidekick = takeOption(remainingArgs, "sidekick");
   const outOption = takeOption(remainingArgs, "out");
   const publish = takeFlag(remainingArgs, "publish");
+  const refresh = takeFlag(remainingArgs, "refresh");
   if (environment === null || outOption === null || outOption === "" || remainingArgs.length > 0) {
     stop(USAGE);
   }
@@ -368,7 +513,7 @@ if (isRunDirectly) {
   let passedTotal = 0;
   let failedTotal = 0;
   for (const sidekickId of sidekickIds) {
-    const counts = await bringSidekick({ environment, readers, sidekickId, outRoot, publish });
+    const counts = await bringSidekick({ environment, readers, sidekickId, outRoot, publish, refresh });
     passedTotal += counts.passed;
     failedTotal += counts.failed;
   }
