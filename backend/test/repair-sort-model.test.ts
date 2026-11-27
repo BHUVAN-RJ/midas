@@ -20,17 +20,23 @@ import type { SortInput } from "../src/repair-sort-model";
 // sorts; below 0.7 confidence Haiku 5.5 decides; any timeout or error goes to code. OpenRouter is
 // never called here: every fetch is a stand-in.
 
-// The lane and guess wording of the 2026-11-13 benchmark (sort-bench.mjs, 45/46 right), copied
-// here on purpose: the Worker's wording must stay the benchmarked wording.
+// The lane and guess wording the benchmark runs (sort-bench.mjs), copied here on purpose: the
+// Worker's wording must stay the benchmarked wording. Guesses as of 2026-11-13 (45/46 right).
+// Lanes changed 2026-11-26 by founder decisions: e9e4029 (d) font is a setting, (f) dislike of
+// the page asks back and alarm or Time Sensitive per reminder is a jess command; 2394e99 "Five
+// repair rules" (2) words cut off ("Can you") are not_a_request, (3) the widget is code, never a
+// setting, and removing a core part is shell_cant. Re-run sort-bench before changing a word.
 const BENCHMARK_LANES = {
-  ask_back: "The person wants something changed, but the words and drawing do not say what it should become. Ask one question.",
-  not_a_request: "Chat, a greeting, an apology, an insult or an accidental recording. Nothing to change.",
+  ask_back:
+    'The person wants something changed, or says they dislike how it looks ("I hate this", "this is ugly", swearing at the page), but the words and drawing do not say what it should become. Ask one question.',
+  not_a_request: 'Chat, a greeting, an apology, an accidental recording, or words cut off before any request ("Can you"). Nothing to change.',
   shell_cant:
-    "Needs something the page cannot do: a notification type (Time Sensitive, custom sound), phone sensors (gyroscope, camera), reminders more often than every 2 hours, Siri, Watch, Lock Screen.",
-  jess_command: "Asks to do something with their data (add a reminder, log water, tick a to-do), not to change the app.",
-  setting: "A look or visibility change of something already there: colour, size, show or hide, a date format, on or off.",
+    "Needs something the page cannot do: a custom notification sound, phone sensors (gyroscope, camera), reminders more often than every 2 hours, Siri, Watch, Lock Screen; or removing a part every Sidekick keeps (the settings, the lists).",
+  jess_command:
+    "Asks to do something with their data (add a reminder, log water, tick a to-do, make a reminder an alarm or Time Sensitive), not to change the app.",
+  setting: "A look or visibility change of something already on the page: colour, size, font, show or hide, a date format, on or off. Never the widget.",
   look: "A small layout tweak no simple setting covers: spacing, padding, shape, position.",
-  code: "A new feature, a new option, changed behaviour, or a bug to fix.",
+  code: "A new feature, a new option, changed behaviour, a bug to fix, or any change to the widget.",
 };
 const BENCHMARK_GUESSES = {
   other_icon: "A different icon or picture",

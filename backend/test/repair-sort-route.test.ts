@@ -345,7 +345,10 @@ describe("POST /repairs/:id/answer", () => {
     expect((await postAnswer(env, token, asked.id, { optionId: "smaller" })).status).toBe(409);
   });
 
-  it("a card unanswered for 2 minutes is dropped and logged; a late answer gets 410", async () => {
+  // A late answer is still used: the request goes to code with that answer (founder, 2026-11-26,
+  // docs/PRODUCT.md "Five repair rules" (1); was 410). A cancelled card's late answer stays 410
+  // (repair-sort-memory.test.ts, repair-cancel-route.test.ts).
+  it("a card unanswered for 2 minutes is dropped and logged; a late answer goes to code", async () => {
     const { env } = makeEnv();
     const token = addSignedInUser(env, "amogh", ["hydration"]);
     const asked = await askedReport(env, token);
@@ -353,14 +356,24 @@ describe("POST /repairs/:id/answer", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + ANSWER_WINDOW_MS + 1000);
 
-    const response = await postAnswer(env, token, asked.id, { optionId: "other_icon" });
-
-    expect(response.status).toBe(410);
+    await claim(env);
     expect(reportRow(env, asked.id).sort_status).toBe("dropped");
     const logged = JSON.stringify(logSpy.mock.calls);
     expect(logged).toContain("repair-question-dropped");
     expect(logged).toContain(asked.id);
     logSpy.mockRestore();
+
+    expect((await postAnswer(env, token, asked.id, { optionId: "move" })).status).toBe(400);
+    const response = await postAnswer(env, token, asked.id, { optionId: "smaller" });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ lane: "code" });
+    const row = reportRow(env, asked.id);
+    expect(row.status).toBe("queued");
+    expect(row.lane).toBe("code");
+    expect(row.sort_answer).toBe("Smaller");
+    const events = env.DB.query("SELECT kind FROM repair_events WHERE report_id = ? AND audience = 'founder'", asked.id);
+    expect(events).toEqual([{ kind: "request_received" }]);
   });
 
   it("the runner's poll drops stale cards too; a fresh card stays", async () => {

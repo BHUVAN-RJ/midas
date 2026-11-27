@@ -409,19 +409,29 @@ final class RepairCancelCenterTests: XCTestCase {
         RepairCenter(notices: notices, resender: CancelNoResend(), sentReports: sent, file: centerFile, pollSeconds: 3600, deeperLookPollSeconds: 3600, lanes: lanes, lanePollSeconds: 0.01, laneWatchSeconds: 2, canceller: canceller, isAppActive: appState.isActive)
     }
 
-    func testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes() async {
+    // X on "Editing 2" cancels only the newest edit; tap again for the next (founder, 2026-11-26,
+    // docs/PRODUCT.md "Five repair rules" (5), amends 2026-11-22 "the tag goes at once").
+    func testXOnEditingCancelsTheNewestEditOnlyAndTapAgainForTheNext() async {
         let canceller = RecordingCanceller()
         let center = makeCenter(canceller: canceller)
         center.didSend(cancelReport("c1"))
         center.didSend(cancelReport("c2"))
         center.didSend(cancelReport("other", sidekickId: "todo"))
         XCTAssertEqual(center.display(for: "reminders", repairModeOn: false), .repairing(count: 2, takingLonger: false))
-        let task = center.cancelShown(for: "reminders")
-        XCTAssertNil(center.display(for: "reminders", repairModeOn: false), "the tag goes at once")
-        XCTAssertFalse(sent.contains(clientReportId: "c1"))
+        let first = center.cancelShown(for: "reminders")
+        XCTAssertEqual(center.display(for: "reminders", repairModeOn: false), .repairing(count: 1, takingLonger: false), "the tag stays for the older edit")
+        XCTAssertTrue(sent.contains(clientReportId: "c1"), "the older edit is still on its way")
+        XCTAssertFalse(sent.contains(clientReportId: "c2"))
         XCTAssertEqual(center.display(for: "todo", repairModeOn: false), .repairing(count: 1, takingLonger: false), "other Sidekicks keep theirs")
-        await task?.value
-        XCTAssertEqual(canceller.cancelled, ["c1", "c2"])
+        await first?.value
+        XCTAssertEqual(canceller.cancelled, ["c2"])
+        XCTAssertEqual(centerFile.load().pending.map(\.clientReportId), ["c1", "other"], "saved without the newest")
+
+        let second = center.cancelShown(for: "reminders")
+        XCTAssertNil(center.display(for: "reminders", repairModeOn: false), "the last edit cancelled, the tag goes at once")
+        XCTAssertFalse(sent.contains(clientReportId: "c1"))
+        await second?.value
+        XCTAssertEqual(canceller.cancelled, ["c2", "c1"])
         XCTAssertEqual(centerFile.load().pending.map(\.clientReportId), ["other"], "saved without them")
     }
 

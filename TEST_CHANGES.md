@@ -7,6 +7,77 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: RepairCancelCenterTests X on "Editing 2" cancels the newest edit only (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-tag-phone (02d6fce
+  entry below, NEEDS-EVIDENCE).
+- Test: `shell/MidasTests/RepairCancelXTests.swift`, `testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes`
+  renamed `testXOnEditingCancelsTheNewestEditOnlyAndTapAgainForTheNext`.
+- Change: after the first X on `.repairing(count: 2)` the tag is `.repairing(count: 1)`, c1 still sent, c2
+  gone, canceller got `["c2"]`, saved pending `["c1", "other"]`. A second X then cancels c1: tag nil ("goes at
+  once" for the last edit), canceller `["c2", "c1"]`, saved pending `["other"]`. Other Sidekick's tag check kept.
+- Reason: midas docs/PRODUCT.md, main 2394e99, "Five repair rules (founder, 2026-11-26, picked in a question
+  after the fix agents reported)": "(5) X on "Editing 2" cancels only the newest edit; tap again for the next
+  (amends 2026-11-22 "the tag goes at once" for several waiting edits)." Not yet in the midas-intel design doc.
+- Proof it can still fail: in `RepairCenter.cancelShown` (`shell/Midas/RepairCenter.swift`) the `.repairing` case
+  cancelled every pending edit of the Sidekick (`for newest in state.pending.filter(...)` instead of
+  `last(where:)`, the old behaviour); ran this class on Midas Sim 1 (`-only-testing`): the test failed
+  (`("nil") is not equal to ("Optional(...repairing(count: 1, ...))") - the tag stays for the older edit`;
+  `("["c1", "c2"]") is not equal to ("["c2"]")`; saved pending `["other"]` vs `["c1", "other"]`). File restored
+  from a copy; git shows no change.
+
+## 2026-11-26: RepairTagCycleTests the cycle runs once and stays on "Finishing…" (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-tag-phone (NEEDS-EVIDENCE below).
+- Test: `shell/MidasTests/RepairTagCycleTests.swift`: `testCycleLoopsBackToReading` renamed
+  `testCycleRunsOnceAndStaysOnFinishing` (word at 10.0, 12.6 and 599.9 s is "Finishing…"; with count 2
+  "Finishing… 2"); `testLoopCrossfadesFromFinishingToReading` renamed `testNoCrossfadeAfterFinishing` (the
+  fade into Finishing… is from Checking…; at 10.05 and 12.55 s the look is Finishing… with no fade); header comment.
+- Reason: midas docs/PRODUCT.md, main 2394e99, "Five repair rules (founder, 2026-11-26)": "(4) the Editing tag
+  word cycles Reading… → Editing… → Checking… → Finishing… once and stays on Finishing… (replaces the
+  2026-11-23 looping)". Not yet in the midas-intel design doc.
+- Proof it can still fail: in `shell/Midas/RepairTagCycle.swift` `shownStep` looped (`max(step, 0) % words.count`)
+  and `look` faded on every step (`isNewWord = currentStep > 0`), the old looping; ran this class on Midas Sim 1:
+  both failed (`("Reading…") is not equal to ("Finishing…") - no loop back to Reading…`; `("Editing… 2") is not
+  equal to ("Finishing… 2")`; `Look(from: "Finishing…", to: "Reading…", mix: 0.0625...) is not equal to
+  Look(from: "Finishing…", to: "Finishing…", mix: 1.0) - no fade back to Reading…`). The other 16 cases passed.
+  File restored from a copy; git shows no change.
+
+## 2026-11-26: BENCHMARK_LANES in repair-sort-model.test.ts to the new lane wording (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-sort-memory (NEEDS-EVIDENCE below).
+- Tests: `backend/test/repair-sort-model.test.ts` "lanes and guesses are the benchmarked wording, word for word",
+  "Jev gets the words ...", "Haiku gets the same lanes ..." (all read BENCHMARK_LANES).
+- Change: BENCHMARK_LANES (a literal copy, still not imported from src) set to the current LANES wording in
+  `backend/src/repair-sort-model.ts`; comment names the decisions. Assertions unchanged (exact equality).
+- Reason: every changed phrase now has a dated decision. e9e4029 (founder, 2026-11-26): "(d) Font family and bold
+  are settings", "(f) "I hate this"/"this is ugly" get the question card; alarm-style reminders go to jess, not
+  shell_cant". 2394e99 "Five repair rules (founder, 2026-11-26)": "(2) speech cut off to a bare fragment such as
+  "Can you" is not_a_request (no card); (3) widget requests ("change the widget to blue") go to code, never the
+  page colour; removing core parts ("get rid of the settings", "remove lists completely") gets a short "can't do
+  that" (shell_cant)". sort-golden.json fix-04, fix-07, fix-09 cover these cases.
+- Proof it can still fail: removed " Never the widget." from LANES.setting in `backend/src/repair-sort-model.ts`;
+  all three failed (`expected { …(7) } to deeply equal { …(7) }` twice; Haiku: `expected 'A person is using the
+  Midas app "Wate…' to contain 'A look or visibility change of someth…'`). File restored from a copy; git shows no change.
+
+## 2026-11-26: late question-card answer goes to code instead of 410 (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-sort-memory (NEEDS-EVIDENCE below).
+- Tests: `backend/test/repair-sort-route.test.ts` "a card unanswered for 2 minutes is dropped and logged; a late
+  answer gets 410" renamed "... a late answer goes to code"; `backend/test/repair-agent-ask-route.test.ts` "left
+  unanswered for 2 minutes it is dropped, as every question card is" renamed "...; a late answer goes to code".
+- Change: the drop is now shown through the runner's claim (sort_status `dropped`; route test still checks the
+  `repair-question-dropped` log with the report id). Then: an option not on the card is 400 (route test); a valid
+  option (`smaller` / `option-1`) gets 200 `{ lane: "code" }`, row status `queued`, lane `code`, sort_answer the
+  option's label; route test: founder events exactly `[request_received]`; agent test: no model call (not sorted
+  again). Cancelled late answers stay 410, already covered by repair-sort-memory "a cancelled card still refuses
+  a late answer" and repair-cancel-route "drops a question card still waiting, so a late answer is refused".
+- Reason: midas docs/PRODUCT.md, main 2394e99, "Five repair rules (founder, 2026-11-26)": "(1) an answer to a
+  question card after it expires is still used: the request goes to code with that answer (was 410, dropped)".
+  Not yet in the midas-intel design doc.
+- Proof it can still fail: in `handleAnswer` (`backend/src/repair-sort.ts`) the dropped branch returned 410
+  instead of calling `answerLate`; both failed `expected 410 to be 200`. File restored from a copy; git shows no change.
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-setting-speed (fb70e08) into agent/fix-all-1126 (ACCEPTED; log only, no test edited)
 
 - Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26.

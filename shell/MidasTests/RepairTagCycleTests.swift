@@ -5,7 +5,8 @@ import XCTest
 
 // The Editing tag cycles its word (founder, 2026-11-23, docs/PRODUCT.md on main 130a76a): while a
 // code repair runs, the tag word cycles Reading… → Editing… → Checking… → Finishing… (about 2.5 s
-// each, looping); the orb and the X stay. A question, Changed, Couldn't fix and Tap to update keep
+// each); the orb and the X stay. It runs once and stays on Finishing… (founder, 2026-11-26,
+// docs/PRODUCT.md "Five repair rules" (4), replaces the looping). A question, Changed, Couldn't fix and Tap to update keep
 // their own words. Founder: "Right now, it's always editing. Let's make sure that we have a few
 // states and it cycles between those states."
 
@@ -29,10 +30,11 @@ final class RepairTagCycleTests: XCTestCase {
         XCTAssertEqual(RepairTagCycle.word(at: 7.6), "Finishing…")
     }
 
-    func testCycleLoopsBackToReading() {
-        XCTAssertEqual(RepairTagCycle.word(at: 10.0), "Reading…")
-        XCTAssertEqual(RepairTagCycle.word(at: 12.6), "Editing…")
-        XCTAssertEqual(RepairTagCycle.word(at: 10 * 60 - 0.1), "Finishing…", "still turning after many loops")
+    func testCycleRunsOnceAndStaysOnFinishing() {
+        XCTAssertEqual(RepairTagCycle.word(at: 10.0), "Finishing…", "no loop back to Reading…")
+        XCTAssertEqual(RepairTagCycle.word(at: 12.6), "Finishing…")
+        XCTAssertEqual(RepairTagCycle.word(at: 10 * 60 - 0.1), "Finishing…", "still Finishing… minutes later")
+        XCTAssertEqual(RepairTagCycle.word(at: 12.6, count: 2), "Finishing… 2")
     }
 
     func testBeforeTheStartItIsTheFirstWord() {
@@ -57,10 +59,12 @@ final class RepairTagCycleTests: XCTestCase {
         XCTAssertEqual(settled, RepairTagCycle.Look(from: "Editing…", to: "Editing…", mix: 1))
     }
 
-    func testLoopCrossfadesFromFinishingToReading() {
-        let looping = RepairTagCycle.look(at: 10.05, reduceMotion: false)
-        XCTAssertEqual(looping.from, "Finishing…")
-        XCTAssertEqual(looping.to, "Reading…")
+    func testNoCrossfadeAfterFinishing() {
+        let intoFinishing = RepairTagCycle.look(at: 7.5 + RepairTagCycle.crossFadeSeconds / 2, reduceMotion: false)
+        XCTAssertEqual(intoFinishing.from, "Checking…")
+        XCTAssertEqual(intoFinishing.to, "Finishing…")
+        XCTAssertEqual(RepairTagCycle.look(at: 10.05, reduceMotion: false), RepairTagCycle.Look(from: "Finishing…", to: "Finishing…", mix: 1), "no fade back to Reading…")
+        XCTAssertEqual(RepairTagCycle.look(at: 12.55, reduceMotion: false), RepairTagCycle.Look(from: "Finishing…", to: "Finishing…", mix: 1))
     }
 
     func testFirstWordShowsWithoutFade() {
