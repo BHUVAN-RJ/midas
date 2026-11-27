@@ -7,7 +7,11 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (8c3f9f4) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first; backend/src/repair-sort-model.ts conflict was one identical sentence at two positions, kept this branch's position)
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (c661543) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-26: RepairCancelCenterTests X on "Editing 2" cancels the newest edit only (ACCEPTED; was NEEDS-EVIDENCE)
 
