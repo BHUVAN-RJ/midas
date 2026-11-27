@@ -59,8 +59,11 @@ enum RepairTagCopy {
     static let close = "Close"
     /// The X on the tag (docs/WRITING.md: the way out is always "Cancel").
     static let cancel = "Cancel"
+    /// X on "Editing" came too late: the edit is already live (founder, 2026-11-26, finding 18).
+    static let alreadyDone = "Already done"
 
-    /// "Editing", or "Editing 2" while a second edit waits behind the first.
+    /// "Editing", or "Editing 2" while a second edit waits behind the first. On screen the word
+    /// cycles Reading… → Editing… → Checking… → Finishing… (`RepairTagCycle`, founder, 2026-11-23).
     static func repairing(count: Int) -> String {
         count > 1 ? "\(repairing) \(count)" : repairing
     }
@@ -203,7 +206,7 @@ enum RepairTagRules {
         let waiting = state.pending.filter { $0.sidekickId == sidekickId }
         // A deeper look gives way to a newer edit sent on the same Sidekick while it runs: the
         // tag says Editing, then Taking a Deeper Look again once that one is answered
-        if let outcome = state.outcomes.first(where: { $0.sidekickId == sidekickId }), !(outcome.kind == .couldntFix && !waiting.isEmpty) {
+        if let outcome = shownOutcome(in: state, sidekickId: sidekickId), !(outcome.kind == .couldntFix && !waiting.isEmpty) {
             switch outcome.kind {
             case .fixed:
                 return .fixed(onPage: outcome.arrivedWhileOpen, summary: outcome.summary)
@@ -218,6 +221,14 @@ enum RepairTagRules {
         }
         let takingLonger = now.timeIntervalSince(oldest) >= RepairTagSpec.takingLongerAfterSeconds
         return .repairing(count: waiting.count, takingLonger: takingLonger)
+    }
+
+    /// The result the tag shows on that Sidekick: the newest one that is not a deeper look, then
+    /// the newest deeper look (a deeper look waits for hours; a result is a moment).
+    static func shownOutcome(in state: RepairCenterState, sidekickId: String) -> RepairOutcome? {
+        let here = state.outcomes.filter { $0.sidekickId == sidekickId }
+        let newestResult = here.last { $0.kind != .couldntFix }
+        return newestResult ?? here.last
     }
 
     /// A summary as the tag shows it: its first line, at most 200 characters.
@@ -279,6 +290,105 @@ protocol RepairCancelling: AnyObject {
 
 extension RepairUploader: RepairCancelling {}
 
+/// The same, telling the center what the server said: an edit already live cannot be cancelled
+/// (founder, 2026-11-26, finding 18).
+@MainActor
+protocol RepairCancelReporting: RepairCancelling {
+    func cancelReportingOutcome(clientReportId: String) async -> RepairCancelOutcome
+}
+
+extension RepairUploader: RepairCancelReporting {}
+
+/// How often the tag asks for notices (founder, 2026-11-26 (h): "the phone checks every 2-3 s
+/// while an edit runs (was 15 s)").
+enum RepairCenterSpec {
+    /// A code edit is on its way: its notice is asked for this often.
+    static let editPollSeconds: Double = 2.5
+    /// Something else waits (a report whose lane is not known yet).
+    static let pollSeconds: Double = 15
+}
+
+/// Which wait the notices poll is in, pure so tests read it.
+enum RepairPollRules {
+    /// Seconds to the next look; nil when nothing waits (no polling at all).
+    static func seconds(editOnItsWay: Bool, anyPending: Bool, anyDeeperLook: Bool, editPollSeconds: Double, pollSeconds: Double, deeperLookPollSeconds: Double) -> Double? {
+        if editOnItsWay {
+            return editPollSeconds
+        }
+        if anyPending {
+            return pollSeconds
+        }
+        if anyDeeperLook {
+            return deeperLookPollSeconds
+        }
+        return nil
+    }
+}
+
+/// A question waiting on the tag, kept on disk so an app kill does not lose it (founder,
+/// 2026-11-26 (j)).
+struct RepairSavedQuestion: Codable, Equatable, Sendable {
+    let clientReportId: String
+    let sidekickId: String
+    let question: RepairQuestion
+    let repairId: String
+    let arrivedAt: Date
+    let expiresAt: Date?
+}
+
+/// The questions file beside the center's own file; nil file: memory only.
+struct RepairQuestionNotesFile: Sendable {
+    let fileURL: URL?
+
+    /// "repair-center.json" → "repair-center-questions.json", in the same folder.
+    static func beside(_ centerFile: RepairCenterFile?) -> RepairQuestionNotesFile {
+        guard let centerFile else {
+            return RepairQuestionNotesFile(fileURL: nil)
+        }
+        let folder = centerFile.fileURL.deletingLastPathComponent()
+        let name = centerFile.fileURL.deletingPathExtension().lastPathComponent + "-questions.json"
+        return RepairQuestionNotesFile(fileURL: folder.appending(path: name))
+    }
+
+    func load() -> [RepairSavedQuestion] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let fileURL, let data = try? Data(contentsOf: fileURL), let saved = try? decoder.decode([RepairSavedQuestion].self, from: data) else {
+            return []
+        }
+        return saved
+    }
+
+    func save(_ questions: [RepairSavedQuestion]) {
+        guard let fileURL else {
+            return
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(questions) else {
+            return
+        }
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: fileURL, options: .atomic)
+    }
+}
+
+/// What the tag is showing, so its leave timer puts away exactly that and nothing else.
+enum RepairShownItem: Equatable, Sendable {
+    case note(RepairLaneNote)
+    case outcome(RepairOutcome)
+
+    /// Changes whenever the tag shows a different result, even with the same words.
+    var key: String {
+        switch self {
+        case .note(let note):
+            return "note:" + note.noteId
+        case .outcome(let outcome):
+            return "outcome:" + outcome.clientReportId + ":" + outcome.kind.rawValue
+        }
+    }
+}
+
 /// The repairs this phone sent, per Sidekick, and what came of them.
 @MainActor
 @Observable
@@ -294,8 +404,14 @@ final class RepairCenter {
     @ObservationIgnored private let file: RepairCenterFile?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let pollSeconds: Double
+    /// How often to ask while a code edit is on its way.
+    @ObservationIgnored private let editPollSeconds: Double
     /// How often to ask while only deeper looks wait: the founder's fix takes hours, not seconds.
     @ObservationIgnored private let deeperLookPollSeconds: Double
+    /// Bumped by every poll started, so a cancelled poll never clears the one after it.
+    @ObservationIgnored private var pollGeneration = 0
+    /// The poll's own look is under way (a restart then waits for it instead of cancelling it).
+    @ObservationIgnored private var isPollChecking = false
     /// A fix landed for a Sidekick that is not on screen: the shell refreshes its listing so jess
     /// and the next open get the new version.
     @ObservationIgnored var onFixedAway: ((String) -> Void)?
@@ -304,13 +420,27 @@ final class RepairCenter {
 
     // MARK: Lanes after Send (founder, 2026-11-22; RepairLaneFollow.swift)
 
-    /// Lane results the tag shows: "Changed", "1 question", a message. Not kept across launches: a
-    /// relaunch asks the lane of each pending report again.
+    /// Lane results the tag shows: "Changed", "1 question", a message; at most one result and the
+    /// questions per Sidekick. Questions are kept across launches; a relaunch asks the lane of each
+    /// pending report again.
     private(set) var laneNotes: [RepairLaneNote] = []
+    @ObservationIgnored private let questionFile: RepairQuestionNotesFile
     /// GET /repairs/lanes and Undo. Nil: the tag waits for notices only, as before the lanes.
     @ObservationIgnored private let lanes: RepairLaneAPI?
-    /// Reports whose lane is an edit (code, look): no need to ask again.
-    @ObservationIgnored private var settledLanes: Set<String> = []
+    /// Reports whose lane is an edit (code, look): no need to ask again; the tag's words cycle
+    /// for these only (founder, 2026-11-26 (j)).
+    private var settledLanes: Set<String> = []
+    /// The order reports were sent in, and the newest per Sidekick: a result for an older report
+    /// never replaces a newer one's (founder, 2026-11-26, finding 4).
+    @ObservationIgnored private var sendOrder: [String: Int] = [:]
+    @ObservationIgnored private var newestSent: [String: Int] = [:]
+    @ObservationIgnored private var sendCounter = 0
+    /// Until when the fast lane watch runs; each upload moves it on.
+    @ObservationIgnored private var laneWatchDeadline = Date.distantPast
+    /// Uploads still on the phone are sent again (network back, or the lane route has no such
+    /// report): the live app passes the uploader's `retryQueued`.
+    @ObservationIgnored var onRetryUploads: (@MainActor () async -> Void)?
+    @ObservationIgnored private var isRetryingUploads = false
     /// How long each report was listened to, for jess when its lane is jess_command.
     @ObservationIgnored private var listenMsByReport: [String: Int] = [:]
     @ObservationIgnored private let lanePollSeconds: Double
@@ -333,20 +463,65 @@ final class RepairCenter {
     /// the Sidekick or the app goes to the background (the "1 question" tag stays for a tap).
     private(set) var questionsToOpen: [String] = []
 
-    init(notices: JessRepairNoticesAPI, resender: RepairResending, sentReports: RepairOutbox, file: RepairCenterFile?, now: @escaping () -> Date = Date.init, pollSeconds: Double = 15, deeperLookPollSeconds: Double = 60, lanes: RepairLaneAPI? = nil, lanePollSeconds: Double = RepairLaneSpec.fastPollSeconds, laneWatchSeconds: Double = RepairLaneSpec.fastWatchSeconds, canceller: RepairCancelling? = nil, isAppActive: @escaping @MainActor () -> Bool = RepairCenter.alwaysActive) {
+    init(notices: JessRepairNoticesAPI, resender: RepairResending, sentReports: RepairOutbox, file: RepairCenterFile?, now: @escaping () -> Date = Date.init, pollSeconds: Double = RepairCenterSpec.pollSeconds, deeperLookPollSeconds: Double = 60, lanes: RepairLaneAPI? = nil, lanePollSeconds: Double = RepairLaneSpec.fastPollSeconds, laneWatchSeconds: Double = RepairLaneSpec.fastWatchSeconds, canceller: RepairCancelling? = nil, isAppActive: @escaping @MainActor () -> Bool = RepairCenter.alwaysActive, editPollSeconds: Double = RepairCenterSpec.editPollSeconds) {
         self.notices = notices
         self.resender = resender
         self.sentReports = sentReports
         self.file = file
         self.now = now
         self.pollSeconds = pollSeconds
+        self.editPollSeconds = editPollSeconds
         self.deeperLookPollSeconds = deeperLookPollSeconds
         self.lanes = lanes
         self.lanePollSeconds = lanePollSeconds
         self.laneWatchSeconds = laneWatchSeconds
         self.canceller = canceller
         self.isAppActive = isAppActive
-        self.state = file?.load() ?? RepairCenterState()
+        let loadedState = file?.load() ?? RepairCenterState()
+        self.state = loadedState
+        let questionFile = RepairQuestionNotesFile.beside(file)
+        self.questionFile = questionFile
+        self.laneNotes = Self.notes(from: questionFile.load())
+        for pending in loadedState.pending {
+            noteSent(pending)
+        }
+    }
+
+    /// Saved questions as the tag's notes.
+    private static func notes(from saved: [RepairSavedQuestion]) -> [RepairLaneNote] {
+        var notes: [RepairLaneNote] = []
+        for question in saved {
+            let kind = RepairLaneNote.Kind.question(question.question, repairId: question.repairId)
+            notes.append(RepairLaneNote(clientReportId: question.clientReportId, sidekickId: question.sidekickId, kind: kind, arrivedAt: question.arrivedAt, expiresAt: question.expiresAt))
+        }
+        return notes
+    }
+
+    /// The questions on the tag, written to disk after every change to the notes.
+    private func saveQuestions() {
+        var saved: [RepairSavedQuestion] = []
+        for note in laneNotes {
+            guard case .question(let question, let repairId) = note.kind else {
+                continue
+            }
+            saved.append(RepairSavedQuestion(clientReportId: note.clientReportId, sidekickId: note.sidekickId, question: question, repairId: repairId, arrivedAt: note.arrivedAt, expiresAt: note.expiresAt))
+        }
+        questionFile.save(saved)
+    }
+
+    /// A report joins the send order as the newest on its Sidekick.
+    private func noteSent(_ pending: RepairPending) {
+        sendCounter += 1
+        sendOrder[pending.clientReportId] = sendCounter
+        newestSent[pending.sidekickId] = sendCounter
+    }
+
+    /// A newer report was sent on the same Sidekick after this one.
+    func isOlderThanNewest(clientReportId: String, sidekickId: String) -> Bool {
+        guard let order = sendOrder[clientReportId], let newest = newestSent[sidekickId] else {
+            return false
+        }
+        return order < newest
     }
 
     nonisolated static func alwaysActive() -> Bool {
@@ -388,12 +563,73 @@ final class RepairCenter {
         return RepairTagRules.display(state: state, sidekickId: sidekickId, repairModeOn: repairModeOn, now: now())
     }
 
-    /// The newest lane result on that Sidekick that still shows.
+    /// The newest lane result on that Sidekick that still shows. A question for an older report
+    /// waits behind a newer edit on its way (founder, 2026-11-26, finding 4).
     func shownNote(for sidekickId: String) -> RepairLaneNote? {
         let currentTime = now()
-        return laneNotes.last { note in
-            note.sidekickId == sidekickId && RepairLaneRules.display(for: note, now: currentTime) != nil
+        let newerOnItsWay = state.pending.contains { $0.sidekickId == sidekickId }
+        for note in laneNotes.reversed() {
+            guard note.sidekickId == sidekickId, RepairLaneRules.display(for: note, now: currentTime) != nil else {
+                continue
+            }
+            let waitsBehindNewer = newerOnItsWay && isOlderThanNewest(clientReportId: note.clientReportId, sidekickId: sidekickId)
+            if waitsBehindNewer {
+                continue
+            }
+            return note
         }
+        return nil
+    }
+
+    /// What the tag shows on that Sidekick, for its leave timer; nil when it shows an edit on its
+    /// way or nothing.
+    func shownItem(for sidekickId: String) -> RepairShownItem? {
+        if let note = shownNote(for: sidekickId) {
+            return .note(note)
+        }
+        guard let display = RepairTagRules.display(state: state, sidekickId: sidekickId, repairModeOn: false, now: now()) else {
+            return nil
+        }
+        if case .repairing = display {
+            return nil
+        }
+        return shownOutcome(for: sidekickId).map(RepairShownItem.outcome)
+    }
+
+    /// Seconds the tag still shows `item` that leaves after `leavesAfter`: a note counts from
+    /// when it came, so coming back to the Sidekick does not start it again.
+    func secondsLeft(for item: RepairShownItem?, leavesAfter: Double) -> Double {
+        guard case .note(let note) = item, let left = RepairLaneRules.secondsLeft(for: note, now: now()) else {
+            return leavesAfter
+        }
+        return left
+    }
+
+    /// The tag left on its own: exactly the result it was showing goes.
+    func putAway(_ item: RepairShownItem?, sidekickId: String) {
+        switch item {
+        case .note(let note):
+            putAwayNote(noteId: note.noteId)
+        case .outcome(let outcome):
+            putAway(clientReportId: outcome.clientReportId)
+        case nil:
+            putAwayShown(for: sidekickId)
+        }
+    }
+
+    /// "Changed: List title colour", or "Changed" when the server did not say what.
+    func changedWords(for sidekickId: String) -> String {
+        RepairLaneCopy.changedWords(label: shownNote(for: sidekickId)?.changedLabel)
+    }
+
+    /// The tag's words cycle (Reading… Editing… Checking… Finishing…) only for an edit known to be
+    /// code; a report still being sorted, or a setting, says "Editing" (founder, 2026-11-26 (j)).
+    /// Without the lane route every report is an edit.
+    func editCycles(for sidekickId: String) -> Bool {
+        guard lanes != nil else {
+            return true
+        }
+        return state.pending.contains { $0.sidekickId == sidekickId && settledLanes.contains($0.clientReportId) }
     }
 
     /// The report a "1 question" tag asks about, with its card, for opening repair mode again.
@@ -412,7 +648,7 @@ final class RepairCenter {
 
     /// The outcome the tag is showing on that Sidekick.
     func shownOutcome(for sidekickId: String) -> RepairOutcome? {
-        state.outcomes.first { $0.sidekickId == sidekickId }
+        RepairTagRules.shownOutcome(in: state, sidekickId: sidekickId)
     }
 
     /// The circled screenshot that was sent, for "what was sent".
@@ -425,12 +661,32 @@ final class RepairCenter {
 
     // MARK: Sending
 
+    /// A new Send: the old result on that Sidekick goes at once (founder, 2026-11-26 (a): "Send
+    /// clears any old result at once"), then the tag says "On it" / "Editing" for this report.
     func didSend(_ report: RepairReport) {
+        clearResults(on: report.sidekickId, keeping: report.clientReportId)
         try? sentReports.enqueue(report)
         let pending = RepairPending(clientReportId: report.clientReportId, sidekickId: report.sidekickId, transcript: report.transcript, sentAt: now())
+        state.pending.removeAll { $0.clientReportId == report.clientReportId }
         state.pending.append(pending)
+        noteSent(pending)
         persist()
-        startPolling()
+        restartPolling()
+    }
+
+    /// Every lane result and every shown fix or Already There on that Sidekick goes; a deeper look
+    /// stays (the founder is still making it). `keeping`: the report being sent again (a reopened
+    /// question's answer) keeps its own note until its layer puts it away.
+    private func clearResults(on sidekickId: String, keeping clientReportId: String) {
+        let notesHere = laneNotes.filter { $0.sidekickId == sidekickId && $0.clientReportId != clientReportId }
+        for note in notesHere {
+            putAwayNote(clientReportId: note.clientReportId)
+        }
+        let shownHere = state.outcomes.filter { $0.sidekickId == sidekickId && $0.kind != .couldntFix }
+        for outcome in shownHere {
+            state.outcomes.removeAll { $0.clientReportId == outcome.clientReportId }
+            sentReports.remove(clientReportId: outcome.clientReportId)
+        }
     }
 
     /// Couldn't Fix → Try Again: the same report again, under a new phone id.
@@ -450,6 +706,10 @@ final class RepairCenter {
     func putAwayShown(for sidekickId: String) {
         if let note = shownNote(for: sidekickId) {
             putAwayNote(clientReportId: note.clientReportId)
+            return
+        }
+        // A note that already had its time is what left: never take an outcome in its place
+        if dropExpiredNotes(on: sidekickId) {
             return
         }
         guard let outcome = shownOutcome(for: sidekickId) else {
@@ -473,6 +733,34 @@ final class RepairCenter {
         if wasQuestion && !stillPending {
             sentReports.remove(clientReportId: clientReportId)
         }
+        saveQuestions()
+    }
+
+    /// One note, by its own id: a later note for the same report stays.
+    private func putAwayNote(noteId: String) {
+        guard let note = laneNotes.first(where: { $0.noteId == noteId }) else {
+            return
+        }
+        if case .question = note.kind {
+            putAwayNote(clientReportId: note.clientReportId)
+            return
+        }
+        laneNotes.removeAll { $0.noteId == noteId }
+    }
+
+    /// Notes on that Sidekick that had their time (Changed after 2.5 s, a dropped card) leave.
+    /// True when one did.
+    @discardableResult
+    private func dropExpiredNotes(on sidekickId: String?) -> Bool {
+        let currentTime = now()
+        let expired = laneNotes.filter { note in
+            let onThatSidekick = sidekickId == nil || note.sidekickId == sidekickId
+            return onThatSidekick && RepairLaneRules.display(for: note, now: currentTime) == nil
+        }
+        for note in expired {
+            putAwayNote(noteId: note.noteId)
+        }
+        return !expired.isEmpty
     }
 
     /// Close, a tapped "Tap to update", or a tag that left on its own.
@@ -509,7 +797,7 @@ final class RepairCenter {
             receiveLane(reply, clientReportId: clientReportId)
             return
         }
-        startLaneWatch()
+        extendLaneWatch()
     }
 
     /// Reports sent from this phone whose lane is not known yet.
@@ -517,8 +805,14 @@ final class RepairCenter {
         state.pending.filter { !settledLanes.contains($0.clientReportId) }
     }
 
-    private func startLaneWatch() {
-        guard laneWatch == nil, lanes != nil else {
+    /// The fast lane watch runs for `laneWatchSeconds` from now: every upload starts it again, so a
+    /// second Send never waits on the slow poll (founder, 2026-11-26 (h)).
+    private func extendLaneWatch() {
+        guard lanes != nil else {
+            return
+        }
+        laneWatchDeadline = Date().addingTimeInterval(laneWatchSeconds)
+        guard laneWatch == nil else {
             return
         }
         laneWatch = Task { @MainActor [weak self] in
@@ -526,9 +820,13 @@ final class RepairCenter {
         }
     }
 
+    /// Until when the fast lane watch runs; nil when it is not running.
+    var laneWatchRunsUntil: Date? {
+        laneWatch == nil ? nil : laneWatchDeadline
+    }
+
     private func watchLanes() async {
-        let deadline = Date().addingTimeInterval(laneWatchSeconds)
-        while !unsortedPending.isEmpty && Date() < deadline && !Task.isCancelled {
+        while !unsortedPending.isEmpty && Date() < laneWatchDeadline && !Task.isCancelled {
             try? await Task.sleep(for: .seconds(lanePollSeconds))
             await followLanes()
         }
@@ -548,11 +846,52 @@ final class RepairCenter {
             isFollowingLanes = false
         }
         let reportsToAsk = includingCode ? state.pending : unsortedPending
+        var notOnTheServer = false
         for pending in reportsToAsk {
             let check = await lanes.lane(clientReportId: pending.clientReportId)
-            if case .reply(let reply) = check {
+            switch check {
+            case .reply(let reply):
                 receiveLane(reply, clientReportId: pending.clientReportId)
+            case .notFound:
+                notOnTheServer = true
+            case .failed:
+                break
             }
+        }
+        // The server answered but has no such report: its upload is still on the phone
+        if notOnTheServer {
+            retryUploads()
+        }
+    }
+
+    // MARK: Offline Sends (founder, 2026-11-26 (j): "offline Sends retry when the network returns")
+
+    /// Sends what is still on the phone, then follows the lanes again. One at a time.
+    func retryUploads() {
+        guard let onRetryUploads, !isRetryingUploads else {
+            return
+        }
+        isRetryingUploads = true
+        Task { @MainActor [weak self] in
+            await onRetryUploads()
+            self?.finishedRetryingUploads()
+        }
+    }
+
+    private func finishedRetryingUploads() {
+        isRetryingUploads = false
+        if !unsortedPending.isEmpty {
+            extendLaneWatch()
+        }
+    }
+
+    /// The network came back (`JessNetworkWatch`): queued uploads go now, and the notices are
+    /// asked again.
+    func networkCameBack() {
+        retryUploads()
+        Task { @MainActor [weak self] in
+            await self?.check()
+            self?.startPolling()
         }
     }
 
@@ -562,14 +901,27 @@ final class RepairCenter {
         guard let pending = state.pending.first(where: { $0.clientReportId == clientReportId }) else {
             return
         }
+        // A newer report was sent on this Sidekick: this one's result does what it must (the page
+        // redraws, jess hears) but never takes the tag from the newer one (finding 4)
+        let isOlder = isOlderThanNewest(clientReportId: clientReportId, sidekickId: pending.sidekickId)
         switch RepairLaneRules.step(for: reply) {
         case .keepWatching:
             return
         case .staysEditing:
             settledLanes.insert(clientReportId)
+            // A code edit: its notice is now asked for every few seconds
+            restartPolling()
         case .changed(let repairId):
             finishPending(pending, keepReport: false)
-            addNote(pending, kind: .changed(repairId: repairId))
+            if !isOlder {
+                addNote(pending, kind: .changed(repairId: repairId), changedLabel: reply.firstChangedLabel)
+            }
+            onSettingChanged?(pending.sidekickId)
+        case .undone:
+            finishPending(pending, keepReport: false)
+            if !isOlder {
+                addNote(pending, kind: .undone)
+            }
             onSettingChanged?(pending.sidekickId)
         case .toJess:
             let listenMs = listenMsByReport[clientReportId] ?? 0
@@ -578,14 +930,16 @@ final class RepairCenter {
         case .question(let question, let repairId):
             // The report stays with the sent ones: the card's answer joins it
             finishPending(pending, keepReport: true)
-            addNote(pending, kind: .question(question, repairId: repairId))
+            addNote(pending, kind: .question(question, repairId: repairId), expiresAt: reply.questionExpiry)
             // On that Sidekick with the app in front: repair mode opens by itself with the card
-            if openSidekickId == pending.sidekickId && isAppActive() {
+            if openSidekickId == pending.sidekickId && isAppActive() && !isOlder {
                 questionsToOpen.append(pending.clientReportId)
             }
         case .message(let text):
             finishPending(pending, keepReport: false)
-            addNote(pending, kind: .message(text))
+            if !isOlder {
+                addNote(pending, kind: .message(text))
+            }
         case .gone:
             finishPending(pending, keepReport: false)
         }
@@ -602,9 +956,30 @@ final class RepairCenter {
         persist()
     }
 
-    private func addNote(_ pending: RepairPending, kind: RepairLaneNote.Kind) {
-        laneNotes.removeAll { $0.clientReportId == pending.clientReportId }
-        laneNotes.append(RepairLaneNote(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId, kind: kind, arrivedAt: now()))
+    /// One result per Sidekick (founder, 2026-11-26 (a)): a new note takes the place of every
+    /// other result there and of its own report's; questions for other reports stay.
+    private func addNote(_ pending: RepairPending, kind: RepairLaneNote.Kind, changedLabel: String? = nil, expiresAt: Date? = nil) {
+        addNote(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId, kind: kind, changedLabel: changedLabel, expiresAt: expiresAt)
+    }
+
+    private func addNote(clientReportId: String, sidekickId: String, kind: RepairLaneNote.Kind, changedLabel: String? = nil, expiresAt: Date? = nil) {
+        laneNotes.removeAll { note in
+            guard note.sidekickId == sidekickId else {
+                return false
+            }
+            if note.clientReportId == clientReportId {
+                return true
+            }
+            if case .question = note.kind {
+                return false
+            }
+            return true
+        }
+        var note = RepairLaneNote(clientReportId: clientReportId, sidekickId: sidekickId, kind: kind, arrivedAt: now())
+        note.changedLabel = changedLabel
+        note.expiresAt = expiresAt
+        laneNotes.append(note)
+        saveQuestions()
     }
 
     // MARK: Questions that open by themselves
@@ -644,6 +1019,7 @@ final class RepairCenter {
             return nil
         }
         var cancelledIds: [String] = []
+        var cancelledEdits: [RepairPending] = []
         switch display {
         case .question:
             if let note = shownNote(for: sidekickId) {
@@ -652,16 +1028,19 @@ final class RepairCenter {
                 questionsToOpen.removeAll { $0 == note.clientReportId }
                 state.pending.removeAll { $0.clientReportId == note.clientReportId }
                 sentReports.remove(clientReportId: note.clientReportId)
+                saveQuestions()
             }
         case .repairing:
-            let onItsWay = state.pending.filter { $0.sidekickId == sidekickId }
-            for pending in onItsWay {
-                cancelledIds.append(pending.clientReportId)
-                settledLanes.remove(pending.clientReportId)
-                listenMsByReport[pending.clientReportId] = nil
-                sentReports.remove(clientReportId: pending.clientReportId)
+            // Only the newest edit: "Editing 2" goes back to "Editing" (founder, 2026-11-26,
+            // finding 15)
+            if let newest = state.pending.last(where: { $0.sidekickId == sidekickId }) {
+                cancelledIds.append(newest.clientReportId)
+                cancelledEdits.append(newest)
+                settledLanes.remove(newest.clientReportId)
+                listenMsByReport[newest.clientReportId] = nil
+                sentReports.remove(clientReportId: newest.clientReportId)
+                state.pending.removeAll { $0.clientReportId == newest.clientReportId }
             }
-            state.pending.removeAll { $0.sidekickId == sidekickId }
         case .couldntFix:
             // The edit already ended on the server: only the phone's result is cleared
             let deeperLooksHere = state.outcomes.filter { $0.sidekickId == sidekickId && $0.kind == .couldntFix }
@@ -676,25 +1055,35 @@ final class RepairCenter {
         guard let canceller, !cancelledIds.isEmpty else {
             return nil
         }
-        return Task { @MainActor in
+        return Task { @MainActor [weak self] in
             for clientReportId in cancelledIds {
-                await canceller.cancel(clientReportId: clientReportId)
+                guard let reporting = canceller as? RepairCancelReporting else {
+                    await canceller.cancel(clientReportId: clientReportId)
+                    continue
+                }
+                let outcome = await reporting.cancelReportingOutcome(clientReportId: clientReportId)
+                if outcome == .alreadyDone, let edit = cancelledEdits.first(where: { $0.clientReportId == clientReportId }) {
+                    self?.cancelCameTooLate(edit)
+                }
             }
         }
     }
 
-    /// A card the Worker dropped (unanswered for 2 minutes) leaves with its report.
+    /// X on "Editing" after the edit already went live (finding 18): the tag says "Already done"
+    /// for a moment and the report is followed again, so its notice still says what happened.
+    func cancelCameTooLate(_ edit: RepairPending) {
+        state.pending.removeAll { $0.clientReportId == edit.clientReportId }
+        state.pending.append(edit)
+        settledLanes.insert(edit.clientReportId)
+        persist()
+        addNote(clientReportId: edit.clientReportId, sidekickId: edit.sidekickId, kind: .message(RepairTagCopy.alreadyDone))
+        restartPolling()
+    }
+
+    /// A card the Worker dropped (its `expiresAt`, or 2 minutes) leaves with its report; a result
+    /// that had its time leaves too.
     func dropExpiredQuestions() {
-        let currentTime = now()
-        let expired = laneNotes.filter { note in
-            guard case .question = note.kind else {
-                return false
-            }
-            return RepairLaneRules.display(for: note, now: currentTime) == nil
-        }
-        for note in expired {
-            putAwayNote(clientReportId: note.clientReportId)
-        }
+        dropExpiredNotes(on: nil)
     }
 
     /// Undo on "Changed": the Worker puts the old values back, the page redraws, the tag says
@@ -706,8 +1095,7 @@ final class RepairCenter {
         guard await lanes.undo(repairId: repairId) else {
             return
         }
-        laneNotes.removeAll { $0.clientReportId == clientReportId }
-        laneNotes.append(RepairLaneNote(clientReportId: clientReportId, sidekickId: note.sidekickId, kind: .undone, arrivedAt: now()))
+        addNote(clientReportId: clientReportId, sidekickId: note.sidekickId, kind: .undone)
         onSettingChanged?(note.sidekickId)
     }
 
@@ -769,6 +1157,20 @@ final class RepairCenter {
 
     private func receive(_ notice: JessRepairNotice, for pending: RepairPending) {
         let isOpen = openSidekickId == pending.sidekickId
+        // A newer report was sent on this Sidekick: an older one's fix or Already There never
+        // takes the tag from it (finding 4). A fix still refreshes the listing; a deeper look is
+        // kept, as it waits for the founder's fix behind whatever is newer.
+        let isOlder = isOlderThanNewest(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId)
+        if isOlder && notice.resultKind != .couldntFix {
+            state.pending.removeAll { $0.clientReportId == pending.clientReportId }
+            settledLanes.remove(pending.clientReportId)
+            sentReports.remove(clientReportId: pending.clientReportId)
+            persist()
+            if notice.resultKind == .fixed {
+                onFixedAway?(pending.sidekickId)
+            }
+            return
+        }
         let outcome = RepairOutcome(
             clientReportId: pending.clientReportId,
             sidekickId: pending.sidekickId,
@@ -778,6 +1180,7 @@ final class RepairCenter {
             arrivedWhileOpen: isOpen
         )
         state.pending.removeAll { $0.clientReportId == pending.clientReportId }
+        settledLanes.remove(pending.clientReportId)
         state.outcomes.append(outcome)
         // A deeper look keeps the report ("what was sent") until the founder's fix lands
         if outcome.kind != .couldntFix {
@@ -795,18 +1198,49 @@ final class RepairCenter {
         guard pollTask == nil, isWaiting else {
             return
         }
+        pollGeneration += 1
+        let generation = pollGeneration
         pollTask = Task { @MainActor [weak self] in
-            await self?.pollUntilAnswered()
+            await self?.pollUntilAnswered(generation: generation)
         }
     }
 
-    private func pollUntilAnswered() async {
-        while isWaiting && !Task.isCancelled {
-            let seconds = state.pending.isEmpty ? deeperLookPollSeconds : pollSeconds
-            try? await Task.sleep(for: .seconds(seconds))
-            await check()
+    /// A new wait (a Send, a code lane): the poll starts again at its new pace.
+    private func restartPolling() {
+        // The poll itself is asking now: its next wait already reads the new pace
+        if isPollChecking {
+            return
         }
+        pollTask?.cancel()
         pollTask = nil
+        startPolling()
+    }
+
+    /// Seconds to the next look: 2.5 s while a code edit is on its way, 15 s while a report is
+    /// still sorted, 60 s while only deeper looks wait; nil when nothing waits.
+    var pollInterval: Double? {
+        let editOnItsWay = state.pending.contains { settledLanes.contains($0.clientReportId) }
+        return RepairPollRules.seconds(editOnItsWay: editOnItsWay, anyPending: !state.pending.isEmpty, anyDeeperLook: !deeperLooks.isEmpty, editPollSeconds: editPollSeconds, pollSeconds: pollSeconds, deeperLookPollSeconds: deeperLookPollSeconds)
+    }
+
+    /// Whether the notices poll is running.
+    var isPolling: Bool {
+        pollTask != nil
+    }
+
+    private func pollUntilAnswered(generation: Int) async {
+        while !Task.isCancelled && generation == pollGeneration, let seconds = pollInterval {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled && generation == pollGeneration else {
+                return
+            }
+            isPollChecking = true
+            await check()
+            isPollChecking = false
+        }
+        if generation == pollGeneration {
+            pollTask = nil
+        }
     }
 
     private func persist() {

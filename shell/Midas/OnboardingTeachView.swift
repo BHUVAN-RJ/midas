@@ -43,10 +43,11 @@ enum OnboardingTeachCopy {
         OnboardingTeachLogEntry(amount: "500 ml", time: "9:20"),
     ]
 
-    // The Edit layer
-    static let tagEdit = "Edit"
-    static let tagOnIt = "On it"
-    static let tagEditing = "Editing"
+    // The Edit layer: the real tag's own words, so the demo and the tag never say a state two
+    // ways (founder, 2026-11-26 (j))
+    static let tagEdit = RepairTagCopy.repairMode
+    static let tagOnIt = RepairTagCopy.onIt
+    static let tagEditing = RepairTagCopy.repairing
     static let undo = "Undo"
     static let clear = "Clear"
     static let editPlaceholder = "What to fix"

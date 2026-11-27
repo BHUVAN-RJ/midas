@@ -1,6 +1,7 @@
 {
   "header": {
     "what": "Golden set for the sort step's vague words (founder, 2026-11-22; PRODUCT.md D4, 2026-11-13: ask back when the words and the drawing don't say what it should become). Seen on staging 2026-11-22: To-Do, a to-do row circled, \"Make this different\", Jev 0.48, Haiku picked code and no question card showed. Group vague: change words with no target over a circled element, or words whose only object is that/this/it/everything with no specific part drawn (founder, 2026-11-23, job 08b4244b), expected ask_back. Group concrete: words that say what to build or change, expected code, setting or jess_command.",
+    "fixes": "Group fixes (founder, 2026-11-26, build 46 testing): dislike of the page asks back; cut-off words are not a request; alarm or Time Sensitive per reminder is a jess command; the widget is code; removing a core part is refused (shell_cant); with a last repair (lastRepair, as the Worker passes it) 'undo that' is undo and 'even bigger' / 'the other one' act on it (setting).",
     "used by": "backend/scripts/sort-bench.mjs (real Jev and Haiku calls, by hand) next to the 46 past requests from the runner's jobs; the deterministic prompt test reads the vague words from here."
   },
   "cases": [
@@ -31,6 +32,22 @@
     { "id": "concrete-08", "group": "concrete", "sidekick": "money", "transcript": "Hide this", "drawing": "1 stroke(s) covering x 26–376, y 120–230 on a 402×874 screen", "expected": "setting" },
     { "id": "concrete-09", "group": "concrete", "sidekick": "todo", "transcript": "Add buy milk to my list", "drawing": "no drawing", "expected": "jess_command" },
     { "id": "concrete-10", "group": "concrete", "sidekick": "hydration", "transcript": "Log a glass of water", "drawing": "no drawing", "expected": "jess_command" },
-    { "id": "concrete-11", "group": "concrete", "sidekick": "reminders", "transcript": "Let me drag reminders to reorder them", "drawing": "no drawing", "expected": "code" }
+    { "id": "concrete-11", "group": "concrete", "sidekick": "reminders", "transcript": "Let me drag reminders to reorder them", "drawing": "no drawing", "expected": "code" },
+
+    { "id": "fix-01", "group": "fixes", "sidekick": "reminders", "transcript": "I hate this", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "expected": "ask_back" },
+    { "id": "fix-02", "group": "fixes", "sidekick": "reminders", "transcript": "This is ugly", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "expected": "ask_back" },
+    { "id": "fix-03", "group": "fixes", "sidekick": "todo", "transcript": "This looks like shit", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "expected": "ask_back" },
+    { "id": "fix-04", "group": "fixes", "sidekick": "reminders", "transcript": "Can you", "drawing": "no drawing", "expected": "not_a_request" },
+    { "id": "fix-05", "group": "fixes", "sidekick": "reminders", "transcript": "Make this reminder an alarm", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "expected": "jess_command" },
+    { "id": "fix-06", "group": "fixes", "sidekick": "reminders", "transcript": "Make my dentist reminder time sensitive", "drawing": "no drawing", "expected": "jess_command" },
+    { "id": "fix-07", "group": "fixes", "sidekick": "reminders", "transcript": "Change the widget to blue", "drawing": "no drawing", "expected": "code" },
+    { "id": "fix-08", "group": "fixes", "sidekick": "reminders", "transcript": "Get rid of the settings", "drawing": "no drawing", "expected": "shell_cant" },
+    { "id": "fix-09", "group": "fixes", "sidekick": "reminders", "transcript": "Remove lists completely", "drawing": "no drawing", "expected": "shell_cant" },
+    { "id": "fix-10", "group": "fixes", "sidekick": "reminders", "transcript": "Undo that", "drawing": "no drawing", "lastRepair": { "reportId": "last-1", "words": "Make the list title bigger", "lane": "setting", "changes": ["List title size"], "minutesAgo": 2, "undone": false }, "expected": "undo" },
+    { "id": "fix-11", "group": "fixes", "sidekick": "reminders", "transcript": "Go back to how it was", "drawing": "no drawing", "lastRepair": { "reportId": "last-2", "words": "Make the list title red", "lane": "setting", "changes": ["List title colour"], "minutesAgo": 1, "undone": false }, "expected": "undo" },
+    { "id": "fix-12", "group": "fixes", "sidekick": "reminders", "transcript": "Even bigger", "drawing": "no drawing", "lastRepair": { "reportId": "last-1", "words": "Make the list title bigger", "lane": "setting", "changes": ["List title size"], "minutesAgo": 2, "undone": false }, "expected": "setting" },
+    { "id": "fix-13", "group": "fixes", "sidekick": "reminders", "transcript": "No, the other one", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "lastRepair": { "reportId": "last-2", "words": "Make the list title red", "lane": "setting", "changes": ["List title colour"], "minutesAgo": 1, "undone": false }, "expected": "setting" },
+    { "id": "fix-14", "group": "fixes", "sidekick": "todo", "transcript": "I hate this", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "expected": "ask_back" },
+    { "id": "fix-15", "group": "fixes", "sidekick": "reminders", "transcript": "Make the reminder titles bold", "drawing": "no drawing", "expected": "setting" }
   ]
 }

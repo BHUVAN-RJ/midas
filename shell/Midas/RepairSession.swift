@@ -95,6 +95,9 @@ final class RepairSession: Identifiable {
     var liftPoint: CGPoint?
     /// Light or dark when the swipe fired: the pen's ink line is drawn in light mode only.
     var interfaceStyle: UIUserInterfaceStyle = .light
+    /// Reads what is under the circle at Send, for the setting lane (founder, 2026-11-26 (b), (c)).
+    /// Nil: the report goes without it.
+    var pageReader: RepairPageReading?
 
     // MARK: Lanes (founder, 2026-11-13, D4 = A)
 
@@ -141,6 +144,7 @@ final class RepairSession: Identifiable {
         }
         let session = RepairSession(sidekickId: sidekickId, snapshot: snapshot, viewSize: webView.bounds.size, transcriber: transcriber, uploader: uploader, startedAt: startedAt)
         session.interfaceStyle = webView.traitCollection.userInterfaceStyle
+        session.pageReader = WebViewPageReader(webView: webView)
         return session
     }
 
@@ -417,10 +421,22 @@ final class RepairSession: Identifiable {
         // Held here, not through self: the layer is gone by the time the reply comes
         let uploaded = onUploaded
         let uploader = self.uploader
+        let reader = pageReader
+        let drawnStrokes = strokes
         Task { @MainActor in
-            let reply = await uploader.sendSorted(report)
-            uploaded?(report, reply, listenMs)
+            let withPage = await Self.addingPage(to: report, reader: reader, strokes: drawnStrokes)
+            let reply = await uploader.sendSorted(withPage)
+            uploaded?(withPage, reply, listenMs)
         }
+    }
+
+    /// The report with what was under the circle, when the page could be read.
+    private static func addingPage(to report: RepairReport, reader: RepairPageReading?, strokes: [RepairStroke]) async -> RepairReport {
+        guard let reader else {
+            return report
+        }
+        let context = await reader.readContext(strokes: strokes)
+        return report.withPageContext(context)
     }
 
     /// Repair mode opened again from the tag's "1 question" (founder, 2026-11-22): the card for
@@ -448,8 +464,11 @@ final class RepairSession: Identifiable {
         }
         onSent?(report, drawing)
         let uploader = self.uploader
+        let reader = pageReader
+        let drawnStrokes = strokes
         Task { @MainActor in
-            await uploader.send(report)
+            let withPage = await Self.addingPage(to: report, reader: reader, strokes: drawnStrokes)
+            await uploader.send(withPage)
         }
     }
 

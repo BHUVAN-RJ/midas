@@ -205,9 +205,21 @@ final class ShellServices {
             }
         }
         repairCenter.onFixedAway = refreshAfterFixAway
+        // A Send made offline goes when the network is back, or when the lane route has no such
+        // report yet (founder, 2026-11-26 (j)), not only when the app comes to the front
+        let uploaderForRetries = repairUploader
+        func retryRepairUploads() async {
+            await uploaderForRetries.retryQueued()
+        }
+        repairCenter.onRetryUploads = retryRepairUploads
         repairCenter.startPolling()
         self.repairCenter = repairCenter
         let jessNetworkWatch = JessNetworkWatch(onBack: resumeJessQueue)
+        // The network came back: the repairs still on the phone go too
+        func resumeRepairUploads() {
+            repairCenter.networkCameBack()
+        }
+        jessNetworkWatch.alsoOnBack(resumeRepairUploads)
         self.jessNetworkWatch = jessNetworkWatch
         jessNetworkWatch.start()
         self.make = Self.makeCenter(store: store, recordSync: recordSync, recordGate: recordGate, storeChannel: storeChannel)

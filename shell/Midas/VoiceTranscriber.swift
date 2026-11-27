@@ -79,6 +79,88 @@ struct VoiceWordClock: Equatable, Sendable {
     }
 }
 
+/// Keeps the words iOS drops when it starts a new utterance inside one listen (founder, 2026-11-26
+/// (j): "change the font to something funny" arrived as "To something funny"). After a pause the
+/// on-device recogniser can begin its partial results again from the new words only: the
+/// transcript shrinks to a different first word, capitalised as a new sentence. The words before
+/// the pause are kept, and the new words follow them.
+struct VoiceSegmentJoiner: Equatable, Sendable {
+    /// Words of the utterances iOS already moved on from.
+    private(set) var committed: VoiceTranscript = .empty
+    /// The recogniser's last result, as it came.
+    private var lastHeard: VoiceTranscript = .empty
+
+    /// The whole listen so far, given the recogniser's newest result.
+    mutating func merged(_ heard: VoiceTranscript) -> VoiceTranscript {
+        if Self.startsAgain(previous: lastHeard.text, next: heard.text) {
+            committed = Self.joined(committed, lastHeard)
+        }
+        lastHeard = heard
+        return Self.joined(committed, heard)
+    }
+
+    /// The recogniser began again rather than revised: fewer words than before (at least two
+    /// before), and a first word that is not the old first word or a revision of it.
+    static func startsAgain(previous: String, next: String) -> Bool {
+        let previousWords = comparableWords(previous)
+        let nextWords = comparableWords(next)
+        guard previousWords.count >= 2, let nextFirst = nextWords.first, let previousFirst = previousWords.first else {
+            return false
+        }
+        guard nextWords.count < previousWords.count else {
+            return false
+        }
+        let revised = nextFirst == previousFirst || nextFirst.hasPrefix(previousFirst) || previousFirst.hasPrefix(nextFirst)
+        return !revised
+    }
+
+    private static func comparableWords(_ text: String) -> [String] {
+        let pieces = text.lowercased().split(whereSeparator: \.isWhitespace)
+        var words: [String] = []
+        for piece in pieces {
+            let letters = piece.filter(isWordCharacter)
+            if !letters.isEmpty {
+                words.append(String(letters))
+            }
+        }
+        return words
+    }
+
+    private static func isWordCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "'"
+    }
+
+    /// Earlier words, then later ones. A later part that iOS capitalised as a new sentence ("To
+    /// something") reads on in lower case; "I" and all-capital words keep theirs. Nothing earlier:
+    /// the later part as it is.
+    static func joined(_ earlier: VoiceTranscript, _ later: VoiceTranscript) -> VoiceTranscript {
+        let earlierText = earlier.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let laterText = later.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if earlierText.isEmpty {
+            return later
+        }
+        if laterText.isEmpty {
+            return VoiceTranscript(text: earlierText, words: earlier.words + later.words)
+        }
+        let text = earlierText + " " + continuing(laterText)
+        return VoiceTranscript(text: text, words: earlier.words + later.words)
+    }
+
+    private static func continuing(_ text: String) -> String {
+        let firstWord = text.prefix { !$0.isWhitespace }
+        let isSentenceCase = firstWord.count >= 2 && firstWord.first?.isUppercase == true && firstWord.dropFirst().allSatisfy(isLowercaseOrMark)
+        let keepsCapital = firstWord == "I" || firstWord.hasPrefix("I'")
+        guard isSentenceCase && !keepsCapital, let first = text.first else {
+            return text
+        }
+        return first.lowercased() + text.dropFirst()
+    }
+
+    private static func isLowercaseOrMark(_ character: Character) -> Bool {
+        character.isLowercase || !character.isLetter
+    }
+}
+
 /// The words heard so far, with timings on the caller's clock.
 struct VoiceTranscript: Equatable, Sendable {
     var text: String
@@ -283,6 +365,8 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
     private(set) var listenID = 0
     /// Times this listen's words while the recogniser gives none (`VoiceWordClock`).
     private var wordClock = VoiceWordClock(listenStartMs: 0)
+    /// Keeps the words before a pause when iOS starts its results again (`VoiceSegmentJoiner`).
+    private var joiner = VoiceSegmentJoiner()
     private var sessionStartedAt = Date()
 
     init(options: VoiceTranscriberOptions = .repair, permissions: VoicePermissionSystem = LiveVoicePermissionSystem(), engine: SpeechRecognitionEngine? = nil, audioLevel: VoiceAudioLevelMeter = VoiceAudioLevelMeter()) {
@@ -345,6 +429,7 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
         let audioStartedAt = Date()
         self.sessionStartedAt = sessionStartedAt
         wordClock = VoiceWordClock(listenStartMs: Self.milliseconds(from: sessionStartedAt, to: audioStartedAt))
+        joiner = VoiceSegmentJoiner()
         let resultHandler = Self.makeResultHandler(audioStartedAt: audioStartedAt, sessionStartedAt: sessionStartedAt, deliver: makeDelivery(listen: listenID))
         engine.startRecognition(request: request, resultHandler: resultHandler)
         maximumTimer = endTimer(after: options.maximumDuration, reason: .maximumLength)
@@ -382,7 +467,7 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
         }
         switch event {
         case .heard(let heard):
-            let transcript = timed(heard)
+            let transcript = timed(joiner.merged(heard))
             onUpdate?(transcript)
             // Partial results repeat; only new words restart the silence count
             if transcript.text != lastHeardText {
@@ -390,7 +475,7 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
                 restartSilenceTimer()
             }
         case .heardFinal(let heard):
-            let transcript = timed(heard)
+            let transcript = timed(joiner.merged(heard))
             onUpdate?(transcript)
             voiceLog.info("recogniser finished by itself")
             finish(.recognizerFinished)

@@ -443,10 +443,27 @@ struct RepairTagView: View {
     /// X on "Editing…", "1 question" and "Taking a Deeper Look" (founder, 2026-11-22): cancels the
     /// repair. Nil while a repair layer is open.
     var onCancel: (() -> Void)? = nil
+    /// Where the word cycle counts from (founder, 2026-11-23, `RepairTagCycle`); nil: the clock.
+    var cycleStartedAt: Date? = nil
+    /// False while the report is still sorted or is a setting: the tag says "Editing" and does not
+    /// cycle (founder, 2026-11-26 (j), one word per state).
+    var cycleAllowed = true
 
     /// The X shows on this tag.
     var showsCancel: Bool {
         onCancel != nil && display.cancellable
+    }
+
+    /// The words cycle Reading… → Editing… → Checking… → Finishing… while a code repair runs.
+    var cyclesWords: Bool {
+        cycleAllowed && RepairTagCycle.plays(display: display, shownWords: shownWords)
+    }
+
+    private var repairCount: Int {
+        if case .repairing(let count, _) = display {
+            return count
+        }
+        return 1
     }
 
     private var shownWords: String {
@@ -495,9 +512,13 @@ struct RepairTagView: View {
             if showsOrb {
                 RepairMiniOrb(spinning: isRepairing)
             }
-            Text(shownWords)
-                .font(.system(size: RepairTagSpec.fontSize, weight: .semibold))
-                .lineLimit(1)
+            if cyclesWords {
+                RepairTagCycleText(startedAt: cycleStartedAt, count: repairCount)
+            } else {
+                Text(shownWords)
+                    .font(.system(size: RepairTagSpec.fontSize, weight: .semibold))
+                    .lineLimit(1)
+            }
             if display == .changed, let onUndo {
                 undoButton(onUndo)
             }
@@ -665,14 +686,41 @@ struct RepairChromeOverlay: View {
         shownTag?.display
     }
 
+    /// The words: the open layer's, "On it" just after Send, "Changed: <setting>" after a setting,
+    /// else the display's own.
+    private func tagWords(for display: RepairTagDisplay, at frameDate: Date) -> String {
+        if let layerWords = shownTag?.words {
+            return layerWords
+        }
+        if display == .changed {
+            return center.changedWords(for: sidekickId)
+        }
+        return RepairTagCopy.words(for: display, secondsSinceSend: chrome.secondsSinceSend(at: frameDate))
+    }
+
+    /// What the leave timer follows: the display and the exact result shown.
+    private var leaveKey: String {
+        let itemKey = center.shownItem(for: sidekickId)?.key ?? "none"
+        return "\(String(describing: display))|\(itemKey)"
+    }
+
+    /// The word cycle starts right after "On it" on this screen's Send, else after the edit's own
+    /// send, so coming back to the Sidekick picks the cycle up where it is.
+    private var cycleStartedAt: Date? {
+        let pendingSentAt = center.latestPending(for: sidekickId)?.sentAt
+        return RepairTagCycle.startDate(lastSendAt: chrome.lastSendAt, pendingSentAt: pendingSentAt)
+    }
+
     private func tagColumn(at frameDate: Date) -> some View {
         VStack(spacing: 8) {
             if let display {
-                let words = shownTag?.words ?? RepairTagCopy.words(for: display, secondsSinceSend: chrome.secondsSinceSend(at: frameDate))
-                RepairTagView(display: display, pressed: pressed, sendLook: chrome.sendTagLook(at: frameDate), words: words, onTap: tapTag, onUndo: undoShownChange, onCancel: cancelAction)
+                let words = tagWords(for: display, at: frameDate)
+                RepairTagView(display: display, pressed: pressed, sendLook: chrome.sendTagLook(at: frameDate), words: words, onTap: tapTag, onUndo: undoShownChange, onCancel: cancelAction, cycleStartedAt: cycleStartedAt, cycleAllowed: center.editCycles(for: sidekickId))
                     .onGeometryChange(for: CGRect.self, of: Self.globalFrame, action: recordTagFrame)
                     .transition(tagTransition)
-                    .task(id: display, leaveOnItsOwn)
+                    // Keyed on the result itself, not its words: a second "Changed" starts its own
+                    // timer (founder, 2026-11-26 (a): "Changed" + Undo never went)
+                    .task(id: leaveKey, leaveOnItsOwn)
                     .overlay(alignment: .top) {
                         hintCloud(at: frameDate)
                     }
@@ -854,12 +902,17 @@ struct RepairChromeOverlay: View {
         guard let display, let seconds = display.leavesAfterSeconds else {
             return
         }
-        try? await Task.sleep(for: .seconds(seconds))
-        guard !Task.isCancelled, !expanded, self.display == display else {
+        let item = center.shownItem(for: sidekickId)
+        let left = center.secondsLeft(for: item, leavesAfter: seconds)
+        try? await Task.sleep(for: .seconds(left))
+        guard !Task.isCancelled, !expanded else {
             return
         }
-        withAnimation(.easeIn(duration: RepairTagSpec.leaveFade)) {
-            putAwayShownOutcome()
+        let center = self.center
+        let sidekickId = self.sidekickId
+        func putAwayThatResult() {
+            center.putAway(item, sidekickId: sidekickId)
         }
+        withAnimation(.easeIn(duration: RepairTagSpec.leaveFade), putAwayThatResult)
     }
 }

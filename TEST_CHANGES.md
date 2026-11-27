@@ -7,6 +7,254 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (c661543) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
+## 2026-11-26: RepairCancelCenterTests X on "Editing 2" cancels the newest edit only (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-tag-phone (02d6fce
+  entry below, NEEDS-EVIDENCE).
+- Test: `shell/MidasTests/RepairCancelXTests.swift`, `testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes`
+  renamed `testXOnEditingCancelsTheNewestEditOnlyAndTapAgainForTheNext`.
+- Change: after the first X on `.repairing(count: 2)` the tag is `.repairing(count: 1)`, c1 still sent, c2
+  gone, canceller got `["c2"]`, saved pending `["c1", "other"]`. A second X then cancels c1: tag nil ("goes at
+  once" for the last edit), canceller `["c2", "c1"]`, saved pending `["other"]`. Other Sidekick's tag check kept.
+- Reason: midas docs/PRODUCT.md, main 2394e99, "Five repair rules (founder, 2026-11-26, picked in a question
+  after the fix agents reported)": "(5) X on "Editing 2" cancels only the newest edit; tap again for the next
+  (amends 2026-11-22 "the tag goes at once" for several waiting edits)." Not yet in the midas-intel design doc.
+- Proof it can still fail: in `RepairCenter.cancelShown` (`shell/Midas/RepairCenter.swift`) the `.repairing` case
+  cancelled every pending edit of the Sidekick (`for newest in state.pending.filter(...)` instead of
+  `last(where:)`, the old behaviour); ran this class on Midas Sim 1 (`-only-testing`): the test failed
+  (`("nil") is not equal to ("Optional(...repairing(count: 1, ...))") - the tag stays for the older edit`;
+  `("["c1", "c2"]") is not equal to ("["c2"]")`; saved pending `["other"]` vs `["c1", "other"]`). File restored
+  from a copy; git shows no change.
+
+## 2026-11-26: RepairTagCycleTests the cycle runs once and stays on "Finishing…" (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-tag-phone (NEEDS-EVIDENCE below).
+- Test: `shell/MidasTests/RepairTagCycleTests.swift`: `testCycleLoopsBackToReading` renamed
+  `testCycleRunsOnceAndStaysOnFinishing` (word at 10.0, 12.6 and 599.9 s is "Finishing…"; with count 2
+  "Finishing… 2"); `testLoopCrossfadesFromFinishingToReading` renamed `testNoCrossfadeAfterFinishing` (the
+  fade into Finishing… is from Checking…; at 10.05 and 12.55 s the look is Finishing… with no fade); header comment.
+- Reason: midas docs/PRODUCT.md, main 2394e99, "Five repair rules (founder, 2026-11-26)": "(4) the Editing tag
+  word cycles Reading… → Editing… → Checking… → Finishing… once and stays on Finishing… (replaces the
+  2026-11-23 looping)". Not yet in the midas-intel design doc.
+- Proof it can still fail: in `shell/Midas/RepairTagCycle.swift` `shownStep` looped (`max(step, 0) % words.count`)
+  and `look` faded on every step (`isNewWord = currentStep > 0`), the old looping; ran this class on Midas Sim 1:
+  both failed (`("Reading…") is not equal to ("Finishing…") - no loop back to Reading…`; `("Editing… 2") is not
+  equal to ("Finishing… 2")`; `Look(from: "Finishing…", to: "Reading…", mix: 0.0625...) is not equal to
+  Look(from: "Finishing…", to: "Finishing…", mix: 1.0) - no fade back to Reading…`). The other 16 cases passed.
+  File restored from a copy; git shows no change.
+
+## 2026-11-26: BENCHMARK_LANES in repair-sort-model.test.ts to the new lane wording (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-sort-memory (NEEDS-EVIDENCE below).
+- Tests: `backend/test/repair-sort-model.test.ts` "lanes and guesses are the benchmarked wording, word for word",
+  "Jev gets the words ...", "Haiku gets the same lanes ..." (all read BENCHMARK_LANES).
+- Change: BENCHMARK_LANES (a literal copy, still not imported from src) set to the current LANES wording in
+  `backend/src/repair-sort-model.ts`; comment names the decisions. Assertions unchanged (exact equality).
+- Reason: every changed phrase now has a dated decision. e9e4029 (founder, 2026-11-26): "(d) Font family and bold
+  are settings", "(f) "I hate this"/"this is ugly" get the question card; alarm-style reminders go to jess, not
+  shell_cant". 2394e99 "Five repair rules (founder, 2026-11-26)": "(2) speech cut off to a bare fragment such as
+  "Can you" is not_a_request (no card); (3) widget requests ("change the widget to blue") go to code, never the
+  page colour; removing core parts ("get rid of the settings", "remove lists completely") gets a short "can't do
+  that" (shell_cant)". sort-golden.json fix-04, fix-07, fix-09 cover these cases.
+- Proof it can still fail: removed " Never the widget." from LANES.setting in `backend/src/repair-sort-model.ts`;
+  all three failed (`expected { …(7) } to deeply equal { …(7) }` twice; Haiku: `expected 'A person is using the
+  Midas app "Wate…' to contain 'A look or visibility change of someth…'`). File restored from a copy; git shows no change.
+
+## 2026-11-26: late question-card answer goes to code instead of 410 (ACCEPTED; was NEEDS-EVIDENCE)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26; first asked by fix-sort-memory (NEEDS-EVIDENCE below).
+- Tests: `backend/test/repair-sort-route.test.ts` "a card unanswered for 2 minutes is dropped and logged; a late
+  answer gets 410" renamed "... a late answer goes to code"; `backend/test/repair-agent-ask-route.test.ts` "left
+  unanswered for 2 minutes it is dropped, as every question card is" renamed "...; a late answer goes to code".
+- Change: the drop is now shown through the runner's claim (sort_status `dropped`; route test still checks the
+  `repair-question-dropped` log with the report id). Then: an option not on the card is 400 (route test); a valid
+  option (`smaller` / `option-1`) gets 200 `{ lane: "code" }`, row status `queued`, lane `code`, sort_answer the
+  option's label; route test: founder events exactly `[request_received]`; agent test: no model call (not sorted
+  again). Cancelled late answers stay 410, already covered by repair-sort-memory "a cancelled card still refuses
+  a late answer" and repair-cancel-route "drops a question card still waiting, so a late answer is refused".
+- Reason: midas docs/PRODUCT.md, main 2394e99, "Five repair rules (founder, 2026-11-26)": "(1) an answer to a
+  question card after it expires is still used: the request goes to code with that answer (was 410, dropped)".
+  Not yet in the midas-intel design doc.
+- Proof it can still fail: in `handleAnswer` (`backend/src/repair-sort.ts`) the dropped branch returned 410
+  instead of calling `answerLate`; both failed `expected 410 to be 200`. File restored from a copy; git shows no change.
+
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-setting-speed (fb70e08) into agent/fix-all-1126 (ACCEPTED; log only, no test edited)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26.
+- Test: none edited by this resolution. The test change on the incoming side is logged in its own
+  entry below.
+- Change: kept every HEAD entry (62a7837 merge entry, committed 15:58; the five 02d6fce entries,
+  15:29; the three a6f03a5 entries, 15:10) and the one fb70e08 entry (committed 15:15), each
+  unchanged, ordered newest first by commit time: 62a7837, 02d6fce, fb70e08, a6f03a5. Conflict
+  markers removed; no duplicates.
+- Proof it can still fail: not applicable; no test assertion changed.
+
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-sort-memory (a6f03a5) into agent/fix-all-1126 (ACCEPTED; log only, no test edited)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26.
+- Test: none edited by this resolution. The test changes on each side are logged in their own entries below.
+- Change: kept all 4 HEAD entries (02d6fce, committed 15:29) and all 3 a6f03a5 entries (committed 15:10),
+  unchanged, HEAD's first as the newer. Conflict markers removed; no duplicates.
+- Proof it can still fail: not applicable; no test assertion changed.
+
+## 2026-11-26: RepairQuestionCardLayoutTests testThreeGuessesSitSideBySideInOneRow: height bounds for text-only guesses (ACCEPTED)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26, after its full run (Midas Sim 1, 1422 shell tests) failed
+  this test with `("111.0") is not greater than ("130.0")`.
+- Test: `shell/MidasTests/RepairAskBackTests.swift:517-521`, `testThreeGuessesSitSideBySideInOneRow`.
+- Change: height bounds `> 130` and `< 200` -> `> 90` and `< 150`; comment updated (one row of text-only
+  guesses about 110 pt; stacked about 200). The range is 60 pt wide, not wider than before (70), and the
+  upper bound that catches a column dropped from 200 to 150.
+- Reason: founder, 2026-11-26, docs/PRODUCT.md (e9e4029) (i): "Question card options are text only, no
+  pictures, same layout." The 44 pt picture and its 6 pt gap are gone (`RepairQuestionCard.picture(for:)`
+  returns nil), so one row is about 50 pt shorter. The test still checks what it was for: three guesses in one row.
+- Proof it can still fail: not run (the caller asked for no simulator runs). Arithmetic from the measured 111 pt
+  (question ≈23 + gap 12 + padding 32 = 67, so one row ≈44): three guesses stacked would be
+  67 + 3×44 + 2 gaps ≈ 199+, which `< 150` rejects. A collapsed or empty card (< 90) is rejected by the
+  lower bound. Run-proof pending: change the `HStack` of guesses at shell/Midas/RepairQuestionCard.swift:110
+  to a `VStack`, run this test, see it fail on `< 150`, then restore.
+
+## 2026-11-26: RepairCancelXTests testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes: X cancels the newest edit only (NEEDS-EVIDENCE)
+
+- Asked by: the fix-tag-phone agent (worktree `fix-tag-phone`, branch `agent/fix-tag-phone`), 2026-11-26.
+- Test: `shell/MidasTests/RepairCancelXTests.swift`, `testXOnEditingCancelsEveryEditOnItsWayThereAndTheTagGoes`.
+- Change asked for: rename to `testXOnEditingCancelsTheNewestEditOnly`; after the X the tag shows
+  `.repairing(count: 1)`, only c2 is cancelled, c1 stays pending and sent.
+- Reason given: "finding 15" of the build-46 testing list, under decision (j)/(h) (founder, 2026-11-26, e9e4029).
+- Why not accepted: the written decision (docs/PRODUCT.md, e9e4029) says only "X during a setting repair
+  stops it" (j) and the phone's poll speed (h); neither says an X on "Editing" with queued edits cancels
+  only the newest. The standing written rule (founder, 2026-11-22, "An X on the repair tag cancels the
+  repair") says "The tag goes at once", which the requested test contradicts (tag stays at count 1).
+  "Finding 15" is not written anywhere in either repo.
+- Evidence that would settle it: a dated founder line in docs/PRODUCT.md (and the midas-intel design doc)
+  saying an X on "Editing" with several queued edits cancels only the newest and the tag stays for the
+  rest, or the written build-46 findings list with finding 15 and the founder's approval of it.
+
+## 2026-11-26: RepairTagCycleTests loop tests: Editing word cycle stops on "Finishing…" (NEEDS-EVIDENCE)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26.
+- Test: `shell/MidasTests/RepairTagCycleTests.swift`, `testCycleLoopsBackToReading`,
+  `testLoopCrossfadesFromFinishingToReading`, header comment.
+- Change asked for: cycle stays on "Finishing…" from 7.5 s on (no loop, no fade back to "Reading…").
+- Reason given: "finding 24" of the build-46 testing list under decision (j), "one word for each tag state everywhere".
+- Why not accepted: (j) is about using the same word for a state everywhere, not about the cycle's order.
+  The written rule (founder, 2026-11-23, docs/PRODUCT.md "The Editing tag cycles its word") says
+  "about 2.5 s each, looping", and e9e4029 does not change it. "Finding 24" is not written anywhere.
+- Evidence that would settle it: a dated founder line in docs/PRODUCT.md (and the design doc) replacing
+  "looping" with "stops on Finishing…", or the written build-46 findings list with finding 24 approved.
+
+## 2026-11-26: RepairAskBackTests ask-back tag word is "1 question" (ACCEPTED)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26.
+- Test: `shell/MidasTests/RepairAskBackTests.swift`, `testTheTagSaysEditingWhileSortingAndOneQuestionWhileAsking`
+  (line 233) and `testTheMockupsWords` (line 240).
+- Change: expected `"One question"` -> `"1 question"` in both (still exact equality).
+- Reason: founder, 2026-11-26, docs/PRODUCT.md (e9e4029) "Repair fixes from build 46 testing" (j):
+  "one word for each tag state everywhere". The tag's word for the same state is already "1 question"
+  (`RepairTagDisplay.question.words`, asserted in RepairInstantSendTests and RepairTagCycleTests).
+- Proof it can still fail: not executed (caller barred simulator and suite runs: memory). At the base
+  commit 41099f9, `RepairAskBackCopy.oneQuestion = "One question"` (shell/Midas/RepairSort.swift:194),
+  which both exact asserts reject. Run-proof pending: set it back to "One question" and run the two tests.
+
+## 2026-11-26: RepairInstantSendTests testTheTagsWordsAndHowLongEachStays: Changed stays 2.5 s (ACCEPTED)
+
+- Asked by: the fix-tag-phone agent, 2026-11-26.
+- Test: `shell/MidasTests/RepairInstantSendTests.swift`, `testTheTagsWordsAndHowLongEachStays` (line 303).
+- Change: `XCTAssertGreaterThanOrEqual(changedSeconds, 4)` -> `XCTAssertEqual(changedSeconds, 2.5, accuracy: 0.001)`.
+  Tighter than before (exact value instead of a floor).
+- Reason: founder, 2026-11-26, docs/PRODUCT.md (e9e4029) (a): "'Changed'+Undo stays 2.5 s then goes".
+- Proof it can still fail: not executed (caller barred simulator and suite runs). At base 41099f9,
+  `changedSeconds = 6` (shell/Midas/RepairLaneFollow.swift:32), which the new assert rejects. Run-proof
+  pending: set it to 6 and run the test.
+
+## 2026-11-26: reminders-settings catalogue bound 45 -> 50; settings-engine-sdk unknown-type example "font" -> "gradient" (ACCEPTED)
+
+- Asked by: the builder of `agent/fix-setting-speed` (worktree `fix-setting-speed`), 2026-11-26.
+- Tests:
+  - `backend/test/reminders-settings.test.ts`, "is a valid catalogue of 20 to 45 settings" (now
+    "20 to 50 settings").
+  - `backend/test/settings-engine-sdk.test.ts`, "refuses what the engine could not draw or check".
+- Change:
+  - Upper bound on the Reminders catalogue size `toBeLessThanOrEqual(45)` -> `(50)`, title renamed.
+    The lower bound (20) and `catalogueProblems(catalogue)` equal to `[]` are unchanged.
+  - The unknown-type case now uses `type: "gradient"` instead of `type: "font"`; expectation
+    `.type must be one of` unchanged.
+- Reason: founder decision, 2026-11-26, "Repair fixes from build 46 testing (Reminders first)"
+  (docs/PRODUCT.md on main, local commit e9e4029; copy in the worktree's DECISION-2026-11-26.txt):
+  "(b) ... one "all text colour" setting" and "(d) Font family and bold are settings (seconds, with
+  Undo), not code" (founder: "Let's get font as well"). The three entries this adds
+  (allText.colour, font.family, text.weight) take the catalogue from 44 to 47, past 45; no dated
+  decision set 45 (it came in with the W5 setting lane, 11141ef, 2026-11-13, as a size cap), so the
+  cap moves to 50. "font" is now a real engine type (shell/sdk/midas-settings.js TYPES), so it was
+  no longer an example of an unknown type: the case reported ".default must be one of its values"
+  instead of ".type must be one of".
+- Proof the tests can still fail:
+  - Removed the `.type must be one of` push in `shell/sdk/midas-settings.js` catalogueProblems:
+    "refuses what the engine could not draw or check" failed with
+    `AssertionError: .type must be one of: expected '' to contain '.type must be one of'`.
+  - Added 4 extra show entries to `sidekicks/reminders/manifest.json` settings (51 entries):
+    "is a valid catalogue of 20 to 50 settings" failed with
+    `AssertionError: expected 51 to be less than or equal to 50`.
+  - Both files restored from copies; shasum identical before and after.
+- Suites: backend vitest before the change 2 failed (these two) / 2151 passed. After,
+  `scripts/test-all.sh`: ALL SUITES PASSED (backend 190 files / 2153 tests, shell 1384 tests,
+  midas-intel 31 tests, test guard passed).
+
+## 2026-11-26: question card options are text only (ACCEPTED)
+
+- Asked by: the builder of `agent/fix-sort-memory` (worktree `fix-sort-memory`), 2026-11-26.
+- Tests: `backend/test/repair-sort-route.test.ts` "ask_back: the card with 2-3 options, not
+  claimable, no founder event"; `backend/test/repair-sort-vague-cards.test.ts` "Haiku's options
+  come first, with their own ids and pictures" (renamed "..., text only"; unused `CARD_ICONS`
+  import dropped); `backend/test/repair-agent-ask-route.test.ts` "the running job becomes ask_back
+  with its question and options; no runner can claim it".
+- Change: each expected option's `icon` is the literal `""` (was an SF Symbol name). Ids, labels
+  and order unchanged.
+- Reason: docs/PRODUCT.md, "Repair fixes from build 46 testing (founder, 2026-11-26)" (main
+  e9e4029): "(i) Question card options are text only, no pictures, same layout."
+- Proof it can still fail: set `NO_ICON` in `backend/src/repair-sort.ts` to
+  `"arrow.down.right.and.arrow.up.left"`; all three tests failed (`- "icon": ""` /
+  `+ "icon": "arrow.down.right.and.arrow.up.left"`). File restored from a copy, `cmp` identical.
+
+## 2026-11-26: late question-card answer becomes a code request instead of 410 (NEEDS-EVIDENCE; no test edited)
+
+- Asked by: the builder of `agent/fix-sort-memory`, 2026-11-26, citing decision (j) and the lead's
+  brief item 20.
+- Tests: `backend/test/repair-sort-route.test.ts` "a card unanswered for 2 minutes is dropped and
+  logged; a late answer gets 410"; `backend/test/repair-agent-ask-route.test.ts` "left unanswered
+  for 2 minutes it is dropped, as every question card is".
+- Change asked for: expect 200 and the row re-queued to lane `code`, status `queued`, sort_status
+  `sorted`, sort_answer set (route test also switches its late answer to a valid option id).
+- Reason not accepted: the dated decision says only "(j) ... late card answers follow the
+  server's expiry". It does not say a late answer is accepted after the expiry, and can be read as
+  the opposite (the expiry stands, the phone follows it). The "becomes a code request" behaviour
+  is in the lead's brief, which is not a founder decision. Both tests fail now on
+  `handleAnswer`/`answerLate` in `backend/src/repair-sort.ts` (200/400 instead of 410).
+- Evidence that would settle it: a dated founder line in docs/PRODUCT.md (and the midas-intel
+  design doc) saying an answer after the 2-minute drop becomes a code request with that answer
+  (cancelled cards still 410).
+
+## 2026-11-26: BENCHMARK_LANES in repair-sort-model.test.ts to the new lane wording (NEEDS-EVIDENCE; no test edited)
+
+- Asked by: the builder of `agent/fix-sort-memory`, 2026-11-26, citing decision (f) and the
+  lead's brief.
+- Tests: `backend/test/repair-sort-model.test.ts` "lanes and guesses are the benchmarked wording,
+  word for word", "Jev gets the words ...", "Haiku gets the same lanes ...".
+- Change asked for: replace BENCHMARK_LANES with the new LANES wording in
+  `backend/src/repair-sort-model.ts`.
+- Reason not accepted: part of the new wording has a dated decision (f: dislike asks back, alarm
+  and Time Sensitive go to jess; d: font is a setting). Three routing changes have none in
+  docs/PRODUCT.md or the design doc: words cut off before a request ("Can you") are
+  not_a_request; the widget is never a setting and always code; removing a part every Sidekick
+  keeps (the settings, the lists) is shell_cant. The test is word-for-word, so it cannot be
+  updated for only the decided part. Benchmark fact for the record: the re-run
+  (`sort-bench --haiku`, worker-haiku) scored 80/86 overall and 41/46 on the "past" group that the
+  2026-11-13 wording scored 45/46 on (that run was Jev; the models differ).
+- Evidence that would settle it: dated founder lines in docs/PRODUCT.md (and the midas-intel
+  design doc) for the three routing changes, or LANES reverted to only the decided changes.
+
 ## 2026-11-23: TEST_CHANGES.md merge conflict, merge of agent/repair-unclear-ask 63be4db into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no tests changed)
 
 - Asked by: the lead session (decision `docs/PRODUCT.md` c98eebe, 2026-11-23). Test: none; only this log conflicted. Change: union of both sides ordered by commit time (incoming 878f6a6 ACCEPTED, HEAD e1cdecf merge entry, incoming 444532d NEEDS-EVIDENCE); no markers, no duplicates. Proof: not applicable.

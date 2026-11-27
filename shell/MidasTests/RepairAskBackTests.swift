@@ -230,14 +230,14 @@ final class RepairSortRulesTests: XCTestCase {
         let closed = RepairAskBackTag.shown(stage: nil, base: .couldntFix)
         XCTAssertEqual(sorting?.display, .repairing(count: 1, takingLonger: false))
         XCTAssertEqual(asking?.display, .repairMode)
-        XCTAssertEqual(asking?.words, "One question")
+        XCTAssertEqual(asking?.words, "1 question")
         XCTAssertEqual(notARequest?.words, nil, "not a request: no tag change")
         XCTAssertEqual(notARequest?.display, .repairMode)
         XCTAssertEqual(closed?.display, .couldntFix)
     }
 
     func testTheMockupsWords() {
-        XCTAssertEqual(RepairAskBackCopy.oneQuestion, "One question")
+        XCTAssertEqual(RepairAskBackCopy.oneQuestion, "1 question")
         XCTAssertEqual(RepairAskBackCopy.orSayIt, "Or say it…")
         XCTAssertEqual(RepairAskBackCopy.question, "What should it be?")
         XCTAssertEqual(RepairAskBackCopy.notARequest, "Say or draw what to change.")
@@ -514,11 +514,11 @@ final class RepairQuestionCardLayoutTests: XCTestCase {
         let question = RepairQuestion(text: "What should it be?", options: waterGuesses)
         let card = RepairQuestionCard(question: question, pickedOptionId: "glass", onPick: Self.ignorePick)
         let size = renderedSize(card, width: 378)
-        // Question (≈23) + gap 12 + one row of guesses (12 + 44 + 6 + ≈18 + 12) + padding 32: about
-        // 160 pt. Guesses stacked in a column would be over 300.
+        // Question (≈23) + gap 12 + one row of text-only guesses (12 + ≈18 + 12) + padding 32: about
+        // 110 pt (no pictures since founder, 2026-11-26 (i)). Guesses stacked in a column would be about 200.
         XCTAssertEqual(size.width, 378)
-        XCTAssertGreaterThan(size.height, 130)
-        XCTAssertLessThan(size.height, 200)
+        XCTAssertGreaterThan(size.height, 90)
+        XCTAssertLessThan(size.height, 150)
     }
 
     func testTheSheetHoldsBothLines() {

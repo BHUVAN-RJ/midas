@@ -333,5 +333,29 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     }
   }
 
-  return { environment, isCancelled, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion };
+  // The founder's data-loss alerts not shown yet (founder, 2026-11-26; GET /repairs/alerts). A Worker
+  // without the route reads "alerts" as a report id (400 or 404): it has none.
+  async function listAlerts() {
+    const response = await fetchImplementation(`${baseUrl}/repairs/alerts`, { headers: authorizationHeader });
+    if (response.status === 404 || response.status === 400) {
+      return [];
+    }
+    if (!response.ok) {
+      throw new Error(`alerts failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    const reply = await response.json();
+    if (reply === null || typeof reply !== "object" || !Array.isArray(reply.alerts)) {
+      throw new Error("alerts reply has no alerts list");
+    }
+    return reply.alerts;
+  }
+
+  async function markEventDelivered(eventId) {
+    const response = await fetchImplementation(`${baseUrl}/repairs/events/${encodeURIComponent(eventId)}/delivered`, { method: "POST", headers: authorizationHeader });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`event delivered failed: ${response.status}`);
+    }
+  }
+
+  return { environment, isCancelled, listAlerts, markEventDelivered, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion };
 }

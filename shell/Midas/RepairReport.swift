@@ -41,6 +41,9 @@ struct RepairReport: Equatable, Sendable {
     /// Why voice failed in this session ("kAFAssistantErrorDomain 1110; no words, 0 audio
     /// buffers"); nil when it worked. Sent as `voiceError` (repair voice bug, 2026-10-23).
     var voiceError: String? = nil
+    /// What was under the circle, the page's scheme and colours (founder, 2026-11-26 (b), (c));
+    /// read from the page at Send. Nil when the page could not be read.
+    var pageContext: RepairPageContext? = nil
 
     /// Kinds the contract accepts (founder, 2026-10-13: bug, change, feature). The shell sends
     /// `unknown`: the kind is a hint and the agent decides from the transcript.
@@ -252,6 +255,10 @@ enum RepairMultipart {
         /// "1": the phone follows the lane itself, so the Worker answers before it sorts
         /// (founder, 2026-11-22; backend/src/repairs.ts).
         static let laneFollow = "laneFollow"
+        /// The page under the circle (`RepairPageContext`, founder 2026-11-26).
+        static let circled = "circled"
+        static let appearance = "appearance"
+        static let currentColours = "currentColours"
     }
 
     /// `X-Midas-Bundle-Scope` values intake stores (backend/src/repairs.ts BUNDLE_SCOPES).
@@ -292,6 +299,13 @@ enum RepairMultipart {
         }
         if followsLane {
             appendText(&body, boundary: boundary, name: Part.laneFollow, value: "1")
+        }
+        if let context = report.pageContext {
+            appendText(&body, boundary: boundary, name: Part.circled, value: context.circledJSON())
+            if let appearance = context.appearance {
+                appendText(&body, boundary: boundary, name: Part.appearance, value: appearance)
+            }
+            appendText(&body, boundary: boundary, name: Part.currentColours, value: context.coloursJSON())
         }
         body.append(Data("--\(boundary)--\r\n".utf8))
         return body
@@ -334,7 +348,15 @@ extension RepairReport {
             iosVersion: iosVersion,
             appVersion: appVersion,
             appBuild: appBuild,
-            voiceError: voiceError
+            voiceError: voiceError,
+            pageContext: pageContext
         )
+    }
+
+    /// The same report with what the page showed under the circle.
+    func withPageContext(_ context: RepairPageContext?) -> RepairReport {
+        var report = self
+        report.pageContext = context
+        return report
     }
 }

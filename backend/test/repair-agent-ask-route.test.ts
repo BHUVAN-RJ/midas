@@ -126,10 +126,11 @@ describe("POST /repairs/:id/ask: the agent's question becomes the question card"
     const reply = (await response.json()) as { lane: string; question: { text: string; options: Array<{ id: string; label: string; icon: string }> } };
     expect(reply.lane).toBe("ask_back");
     expect(reply.question.text).toBe("What should move?");
+    // Options are text only, no pictures (founder, 2026-11-26, decision i).
     expect(reply.question.options).toEqual([
-      { id: "option-1", label: "Drag to Reorder", icon: "arrow.up.and.down.and.arrow.left.and.right" },
-      { id: "option-2", label: "Move to Another Day", icon: "arrow.up.and.down.and.arrow.left.and.right" },
-      { id: "option-3", label: "Move the New Button", icon: "arrow.up.and.down.and.arrow.left.and.right" },
+      { id: "option-1", label: "Drag to Reorder", icon: "" },
+      { id: "option-2", label: "Move to Another Day", icon: "" },
+      { id: "option-3", label: "Move the New Button", icon: "" },
     ]);
     const row = reportRow(env, reportId);
     expect(row.status).toBe("received");
@@ -236,7 +237,9 @@ describe("POST /repairs/:id/ask: the agent's question becomes the question card"
     expect(await cancelled.json()).toMatchObject({ cancelled: true });
   });
 
-  it("left unanswered for 2 minutes it is dropped, as every question card is", async () => {
+  // Dropped after 2 minutes; a late answer still goes to code with that answer (founder, 2026-11-26,
+  // docs/PRODUCT.md "Five repair rules" (1); was 410).
+  it("left unanswered for 2 minutes it is dropped, as every question card is; a late answer goes to code", async () => {
     const env = makeEnv();
     const token = addSignedInUser(env, "amogh");
     const reportId = await runningReport(env, token, "phone-ask-8");
@@ -244,7 +247,18 @@ describe("POST /repairs/:id/ask: the agent's question becomes the question card"
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + ANSWER_WINDOW_MS + 1000);
 
-    expect((await answer(env, token, reportId, { optionId: "option-1" })).status).toBe(410);
+    expect((await claim(env)).status).toBe(204);
     expect(reportRow(env, reportId).sort_status).toBe("dropped");
+    const callsBefore = modelCalls.length;
+
+    const response = await answer(env, token, reportId, { optionId: "option-1" });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ lane: "code" });
+    expect(modelCalls.length).toBe(callsBefore);
+    const row = reportRow(env, reportId);
+    expect(row.status).toBe("queued");
+    expect(row.lane).toBe("code");
+    expect(row.sort_answer).toBe("Drag to Reorder");
   });
 });

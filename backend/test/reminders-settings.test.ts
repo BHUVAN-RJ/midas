@@ -151,10 +151,10 @@ function functionBody(name: string) {
 }
 
 describe("Reminders settings: the catalogue", () => {
-  it("is a valid catalogue of 20 to 45 settings", () => {
+  it("is a valid catalogue of 20 to 50 settings", () => {
     expect(MidasSettings.catalogueProblems(catalogue)).toEqual([]);
     expect(catalogue.entries.length).toBeGreaterThanOrEqual(20);
-    expect(catalogue.entries.length).toBeLessThanOrEqual(45);
+    expect(catalogue.entries.length).toBeLessThanOrEqual(50);
   });
 
   it("has one date format, auto by default", () => {

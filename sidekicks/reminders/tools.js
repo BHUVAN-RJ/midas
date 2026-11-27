@@ -37,7 +37,16 @@
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES (iOS fonts only); with a selector the engine sets font-family
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
 //
 // Every value lives in one record, settings:self, next to anything else the page keeps there.
 // The page:
@@ -59,12 +68,29 @@ var MidasSettings = (function createMidasSettings() {
   'use strict';
 
   var RECORD_KEY = 'settings:self';
-  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice'];
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
   var SIZES = ['s', 'm', 'l', 'xl'];
   // How much each size scales a part; m is the page as drawn
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Let's get font as well").
+  // iOS fonts only, no downloads: the page never loads anything.
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"Noteworthy", "Bradley Hand", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
   var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
   var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
   var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
@@ -121,6 +147,29 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'choice') {
       return Array.isArray(entry.values) ? entry.values : [];
     }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
     return null;
   }
 
@@ -165,9 +214,9 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.values !== undefined) {
       var listFits = Array.isArray(entry.values) && entry.values.length > 0;
       if (!listFits || entry.type === 'colour' || entry.type === 'show') {
-        problems.push(where + '.values must be a list, for size, dateFormat and choice only');
-      } else if (entry.type === 'size' || entry.type === 'dateFormat') {
-        var known = entry.type === 'size' ? SIZES : DATE_FORMATS;
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
         for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
           if (known.indexOf(entry.values[valueIndex]) === -1) {
             problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
@@ -182,11 +231,29 @@ var MidasSettings = (function createMidasSettings() {
     if (!defaultFits) {
       problems.push(where + '.default must be one of its values');
     }
+    problems = problems.concat(contrastFieldProblems(entry, where));
     if (entry.tools !== undefined) {
       var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
       if (!toolsFit) {
         problems.push(where + '.tools is a list, for show only');
       }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
     }
     return problems;
   }
@@ -348,6 +415,14 @@ var MidasSettings = (function createMidasSettings() {
     }
     if (entry.type === 'show') {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
+    }
+    if (entry.type === 'font') {
+      var stack = FONT_STACKS[value];
+      return stack ? entry.selector + ' { font-family: ' + stack + ' !important; }' : '';
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
     }
     return '';
   }
@@ -598,6 +673,10 @@ var MidasSettings = (function createMidasSettings() {
     RECORD_KEY: RECORD_KEY,
     TYPES: TYPES,
     SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
     catalogueProblems: catalogueProblems,
@@ -620,7 +699,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":":root","css":"--label","default":"#000000"},{"key":"accent.colour","label":"Main colour (buttons and links)","type":"colour","part":"accent","selector":":root","css":"--blue","default":"#007AFF"},{"key":"page.size","label":"Size of the reminder list","type":"size","part":"page","selector":".content","default":"m"},{"key":"title.colour","label":"List title colour","type":"colour","part":"title","selector":".large-title","css":"color","default":"#007AFF"},{"key":"title.size","label":"List title size","type":"size","part":"title","selector":".large-title","default":"m"},{"key":"title.show","label":"List title","type":"show","part":"title","selector":".large-title","default":true},{"key":"subtitle.colour","label":"Date under the title colour","type":"colour","part":"subtitle","selector":".title-sub","css":"color","default":"#8A8A8E"},{"key":"subtitle.show","label":"Date under the title","type":"show","part":"subtitle","selector":".title-sub","default":true},{"key":"reminderText.colour","label":"Reminder text colour","type":"colour","part":"reminder-text","selector":".row-title, .row-input","css":"color","default":"#000000"},{"key":"reminderText.size","label":"Reminder text size","type":"size","part":"reminder-text","selector":".row-title, .row-input","default":"m"},{"key":"rows.size","label":"Reminder rows size","type":"size","part":"rows","selector":".row","default":"m"},{"key":"notes.colour","label":"Notes under a reminder colour","type":"colour","part":"notes","selector":".row-notes","css":"color","default":"#8A8A8E"},{"key":"notes.show","label":"Notes under a reminder","type":"show","part":"notes","selector":".row-notes","default":true},{"key":"dateLine.colour","label":"Date and time under each reminder colour","type":"colour","part":"date-line","selector":".row-date, .row-time","css":"color","default":"#8A8A8E"},{"key":"dateLine.size","label":"Date and time under each reminder size","type":"size","part":"date-line","selector":".row-date, .row-time","default":"m"},{"key":"dateLine.show","label":"Date and time under each reminder","type":"show","part":"date-line","selector":".row-date, .row-time","default":true},{"key":"late.colour","label":"Past due date colour","type":"colour","part":"late","selector":".row-date .late, .row-date.late, .pastdue-view .row-date","css":"color","default":"#FF3B30"},{"key":"circles.colour","label":"Checkbox circles colour","type":"colour","part":"circles","selector":".circle","css":"--c","default":"#007AFF"},{"key":"circles.size","label":"Checkbox circles size","type":"size","part":"circles","selector":".circle-hit","default":"m"},{"key":"circles.show","label":"Checkbox circles","type":"show","part":"circles","selector":".circle-hit","default":true,"tools":["reminders.complete","reminders.uncomplete"]},{"key":"infoButton.show","label":"Details (i) button","type":"show","part":"info-button","selector":".info-btn","default":true},{"key":"sections.colour","label":"Section headings colour","type":"colour","part":"sections","selector":".section-head","css":"color","default":"#000000"},{"key":"sections.size","label":"Section headings size","type":"size","part":"sections","selector":".section-head","default":"m"},{"key":"dayHeadings.colour","label":"Day headings colour (Next 7 Days)","type":"colour","part":"day-headings","selector":".day-name","css":"color","default":"#000000"},{"key":"dayHeadings.size","label":"Day headings size (Next 7 Days)","type":"size","part":"day-headings","selector":".day-header","default":"m"},{"key":"dayDates.show","label":"Dates next to the day headings","type":"show","part":"day-dates","selector":".day-date","default":true},{"key":"newButton.colour","label":"New Reminder button colour","type":"colour","part":"new-button","selector":".new-btn","css":"color","default":"#007AFF"},{"key":"newButton.size","label":"New Reminder button size","type":"size","part":"new-button","selector":".new-btn","default":"m"},{"key":"newButton.show","label":"New Reminder button","type":"show","part":"new-button","selector":".new-btn","default":true},{"key":"topButtons.colour","label":"Top buttons colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"background-color","default":"#FFFFFF"},{"key":"topButtons.textColour","label":"Top buttons icon colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"color","default":"#000000"},{"key":"topButtons.size","label":"Top buttons size","type":"size","part":"top-buttons","selector":".navbar .glass-btn","default":"m"},{"key":"drawer.colour","label":"Lists panel background colour","type":"colour","part":"drawer","selector":".nav-panel","css":"--bg","default":"#FFFFFF"},{"key":"listsHeading.size","label":"Lists heading size","type":"size","part":"lists-heading","selector":".nav-title-big","default":"m"},{"key":"listRows.size","label":"Lists in the Lists panel size","type":"size","part":"list-rows","selector":".nav-row","default":"m"},{"key":"listCounts.colour","label":"Counts in the Lists panel colour","type":"colour","part":"list-counts","selector":".nav-count","css":"color","default":"#8A8A8E"},{"key":"listCounts.show","label":"Counts in the Lists panel","type":"show","part":"list-counts","selector":".nav-count","default":true},{"key":"addList.show","label":"Add List button","type":"show","part":"add-list","selector":".add-list-btn","default":true,"tools":["reminders.create_list"]},{"key":"nextHint.show","label":"Next list name when pulling up","type":"show","part":"next-hint","selector":".next-hint","default":true},{"key":"deleteButton.colour","label":"Swipe Delete button colour","type":"colour","part":"delete-button","selector":".btn-delete","css":"background-color","default":"#FF3B30"},{"key":"sheet.colour","label":"Details sheet background colour","type":"colour","part":"sheet","selector":":root","css":"--sheet-bg","default":"#F2F2F7"},{"key":"switches.colour","label":"Switches colour","type":"colour","part":"switches","selector":".switch.on","css":"background-color","default":"#34C759"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","role":"background","darkDefault":"#000000"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":":root","css":"--label","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":".screen","css":["--label","--label2"],"default":"#000000","darkDefault":"#FFFFFF","role":"text"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":".screen","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":".screen","default":"auto"},{"key":"accent.colour","label":"Main colour (buttons and links)","type":"colour","part":"accent","selector":":root","css":"--blue","default":"#007AFF","darkDefault":"#0A84FF"},{"key":"page.size","label":"Size of the reminder list","type":"size","part":"page","selector":".content","default":"m"},{"key":"title.colour","label":"List title colour","type":"colour","part":"title","selector":".large-title","css":"color","default":"#007AFF","role":"text","darkDefault":"#0A84FF"},{"key":"title.size","label":"List title size","type":"size","part":"title","selector":".large-title","default":"m"},{"key":"title.show","label":"List title","type":"show","part":"title","selector":".large-title","default":true},{"key":"subtitle.colour","label":"Date under the title colour","type":"colour","part":"subtitle","selector":".title-sub","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"subtitle.show","label":"Date under the title","type":"show","part":"subtitle","selector":".title-sub","default":true},{"key":"reminderText.colour","label":"Reminder text colour","type":"colour","part":"reminder-text","selector":".row-title, .row-input","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"reminderText.size","label":"Reminder text size","type":"size","part":"reminder-text","selector":".row-title, .row-input","default":"m"},{"key":"rows.size","label":"Reminder rows size","type":"size","part":"rows","selector":".row","default":"m"},{"key":"notes.colour","label":"Notes under a reminder colour","type":"colour","part":"notes","selector":".row-notes","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"notes.show","label":"Notes under a reminder","type":"show","part":"notes","selector":".row-notes","default":true},{"key":"dateLine.colour","label":"Date and time under each reminder colour","type":"colour","part":"date-line","selector":".row-date, .row-time","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"dateLine.size","label":"Date and time under each reminder size","type":"size","part":"date-line","selector":".row-date, .row-time","default":"m"},{"key":"dateLine.show","label":"Date and time under each reminder","type":"show","part":"date-line","selector":".row-date, .row-time","default":true},{"key":"late.colour","label":"Past due date colour","type":"colour","part":"late","selector":".row-date .late, .row-date.late, .pastdue-view .row-date","css":"color","default":"#FF3B30","role":"text","darkDefault":"#FF453A"},{"key":"circles.colour","label":"Checkbox circles colour","type":"colour","part":"circles","selector":".circle","css":"--c","default":"#007AFF","darkDefault":"#0A84FF"},{"key":"circles.size","label":"Checkbox circles size","type":"size","part":"circles","selector":".circle-hit","default":"m"},{"key":"circles.show","label":"Checkbox circles","type":"show","part":"circles","selector":".circle-hit","default":true,"tools":["reminders.complete","reminders.uncomplete"]},{"key":"infoButton.show","label":"Details (i) button","type":"show","part":"info-button","selector":".info-btn","default":true},{"key":"sections.colour","label":"Section headings colour","type":"colour","part":"sections","selector":".section-head","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"sections.size","label":"Section headings size","type":"size","part":"sections","selector":".section-head","default":"m"},{"key":"dayHeadings.colour","label":"Day headings colour (Next 7 Days)","type":"colour","part":"day-headings","selector":".day-name","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"dayHeadings.size","label":"Day headings size (Next 7 Days)","type":"size","part":"day-headings","selector":".day-header","default":"m"},{"key":"dayDates.show","label":"Dates next to the day headings","type":"show","part":"day-dates","selector":".day-date","default":true},{"key":"newButton.colour","label":"New Reminder button colour","type":"colour","part":"new-button","selector":".new-btn","css":"color","default":"#007AFF","role":"text","darkDefault":"#0A84FF"},{"key":"newButton.size","label":"New Reminder button size","type":"size","part":"new-button","selector":".new-btn","default":"m"},{"key":"newButton.show","label":"New Reminder button","type":"show","part":"new-button","selector":".new-btn","default":true},{"key":"topButtons.colour","label":"Top buttons colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"background-color","default":"#FFFFFF","darkDefault":"#2C2C2E"},{"key":"topButtons.textColour","label":"Top buttons icon colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"color","default":"#000000","darkDefault":"#FFFFFF"},{"key":"topButtons.size","label":"Top buttons size","type":"size","part":"top-buttons","selector":".navbar .glass-btn","default":"m"},{"key":"drawer.colour","label":"Lists panel background colour","type":"colour","part":"drawer","selector":".nav-panel","css":"--bg","default":"#FFFFFF","darkDefault":"#000000"},{"key":"listsHeading.size","label":"Lists heading size","type":"size","part":"lists-heading","selector":".nav-title-big","default":"m"},{"key":"listRows.size","label":"Lists in the Lists panel size","type":"size","part":"list-rows","selector":".nav-row","default":"m"},{"key":"listCounts.colour","label":"Counts in the Lists panel colour","type":"colour","part":"list-counts","selector":".nav-count","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"listCounts.show","label":"Counts in the Lists panel","type":"show","part":"list-counts","selector":".nav-count","default":true},{"key":"addList.show","label":"Add List button","type":"show","part":"add-list","selector":".add-list-btn","default":true,"tools":["reminders.create_list"]},{"key":"nextHint.show","label":"Next list name when pulling up","type":"show","part":"next-hint","selector":".next-hint","default":true},{"key":"deleteButton.colour","label":"Swipe Delete button colour","type":"colour","part":"delete-button","selector":".btn-delete","css":"background-color","default":"#FF3B30","darkDefault":"#FF453A"},{"key":"sheet.colour","label":"Details sheet background colour","type":"colour","part":"sheet","selector":":root","css":"--sheet-bg","default":"#F2F2F7","darkDefault":"#1C1C1E"},{"key":"switches.colour","label":"Switches colour","type":"colour","part":"switches","selector":".switch.on","css":"background-color","default":"#34C759","darkDefault":"#30D158"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
 /* copied from index.html: end */
 
 var MidasSidekickTools = (function createRemindersTools() {
