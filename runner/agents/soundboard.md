@@ -235,7 +235,11 @@ Rules (the runner checks them and fails the repair otherwise):
 This copy carries its own tests in `tests/` and its own `tests/TEST_CHANGES.md` (it may start
 with none). The check runs every file in `tests/` against your `sidekick/` files.
 
-- **Add** a test for what you changed or built: a new file in `tests/`, named
+- **A preference repair adds no test** (founder, 2026-11-26; job 4f938037 added
+  `tests/reminders-playful-font.test.ts`): a change of font, colour, size, wording, layout or what
+  is shown is the person's taste, and their next request may change it again. Make the change
+  and add no test file.
+- **Add** a test for a new feature or a fixed bug: a new file in `tests/`, named
   `soundboard-<topic>.test.ts` (vitest; read the page from
   `../../sidekicks/soundboard/index.html`, which the check points at your `sidekick/`). It
   must be able to fail for the reason it exists.

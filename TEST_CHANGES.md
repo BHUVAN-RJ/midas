@@ -7,6 +7,26 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: Reminder Test settings, vague-word keys near the top of the catalogue (ACCEPTED)
+
+- Asked by: the agent bringing Reminder Test forward to the Reminders catalogue (worktree `runner-gate`,
+  branch runner/lanes-on-1a55606), 2026-11-26.
+- Test: `backend/test/reminder-test-settings.test.ts`, "Reminder Test settings: the catalogue" > "has a clear
+  background, main colour and text size for vague words, first in the list".
+- Change: `keys.slice(0, 6)` became `keys.slice(0, 7)` (page.colour, accent.colour, text.colour, page.size must
+  be among the first 7 keys), with a one-line comment naming why. Label assertions unchanged. Asked for 8; 7
+  is the smallest window that holds page.size (index 6) and keeps page.theme (index 7) out of it.
+- Reason: midas docs/PRODUCT.md, commit e9e4029 (branch merge/fixes-1126, not yet in this worktree's
+  PRODUCT.md), "Repair fixes from build 46 testing (founder, 2026-11-26, Reminders first)": "(b) ... one "all
+  text colour" setting" and "(d) Font family and bold are settings (seconds, with Undo), not code." fb70e08
+  put allText.colour, font.family and text.weight ahead of accent.colour and page.size in
+  sidekicks/reminders/manifest.json. The sibling test "is the Reminders catalogue under its own tool names,
+  plus light or dark" pins Reminder Test to that exact order, so page.size is at index 6 and a first-6 window
+  could not pass alongside it.
+- Proof it can still fail: moved the page.size entry to the end of `sidekicks/reminder-test/manifest.json`
+  (copy saved first); the edited test failed (`ArrayContaining [... "page.size"]` not in the first 7 keys).
+  File restored from the copy (`cmp` identical); the file's 66 tests pass.
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (8c3f9f4) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first; backend/src/repair-sort-model.ts conflict was one identical sentence at two positions, kept this branch's position)
 
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (c661543) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)

@@ -182,7 +182,8 @@ describe("Reminder Test settings: the catalogue", () => {
     const keys = (catalogue.entries as Entry[]).map(function keyOf(candidate) {
       return candidate.key;
     });
-    expect(keys.slice(0, 6)).toEqual(expect.arrayContaining(["page.colour", "accent.colour", "text.colour", "page.size"]));
+    // First 7: the Reminders order puts all text colour, font and weight (founder, 2026-11-26) before size.
+    expect(keys.slice(0, 7)).toEqual(expect.arrayContaining(["page.colour", "accent.colour", "text.colour", "page.size"]));
     expect(entry("page.colour")!.label).toBe("Background colour");
     expect(entry("accent.colour")!.label).toMatch(/^Main colour/);
     expect(entry("reminderText.size")!.label).toBe("Reminder text size");
