@@ -40,7 +40,7 @@ describe("the catalogue", () => {
       [{ entries: [] }, "at least one setting"],
       [{ entries: [{ ...CATALOGUE.entries[0], key: "Title colour" }] }, ".key must be a name"],
       [{ entries: [CATALOGUE.entries[0], CATALOGUE.entries[0]] }, "listed twice"],
-      [{ entries: [{ ...CATALOGUE.entries[0], type: "font" }] }, ".type must be one of"],
+      [{ entries: [{ ...CATALOGUE.entries[0], type: "gradient" }] }, ".type must be one of"],
       [{ entries: [{ ...CATALOGUE.entries[0], selector: ".title { background: url(x) }" }] }, "plain CSS selector"],
       [{ entries: [{ ...CATALOGUE.entries[0], css: "color; background" }] }, ".css must name"],
       [{ entries: [{ ...CATALOGUE.entries[0], default: "blue" }] }, ".default must be one of"],

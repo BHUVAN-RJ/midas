@@ -4,9 +4,12 @@ import { makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, runAfterResponse, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
 import { FALLBACK_LANE, describeStrokes, isConcreteLabel, sortRequest } from "./repair-sort-model";
-import { CHANGED_TEXT, UNDONE_TEXT, runSettingLane, settingReply, storedChanges, undoSettingReport } from "./repair-setting";
-import type { SettingOutcome, SettingReply, UndoRow } from "./repair-setting";
-import type { SettingChange } from "./repair-setting-model";
+import { CHANGED_TEXT, UNDONE_TEXT, prefetchSettingInputs, runSettingLane, settingReply, startSettingMapping, storedChanges, takeBackSettingWrite, undoSettingReport } from "./repair-setting";
+import type { SettingLaneInput, SettingOutcome, SettingPrefetch, SettingReply, SpeculativeMapping, UndoRow } from "./repair-setting";
+import { lookFromFields } from "./repair-setting-look";
+import type { SettingChange, SettingLastChange } from "./repair-setting-model";
+import { startRepairClock } from "./repair-timing";
+import type { RepairClock } from "./repair-timing";
 import type { BaseLane, CardChoice, CircledPart, GuessId, LastRepair, Lane, SortInput, SortResult } from "./repair-sort-model";
 
 // Repair lanes, the sort step (founder, 2026-11-13; docs/briefs/repair-lanes.md W2). A repair
@@ -89,13 +92,26 @@ type SortBindings = PushBindings & {
 
 type SortContext = Context<{ Bindings: SortBindings }>;
 
-// The report fields the sort reads.
+// The report fields the sort reads. circled, appearance and current_colours: what the phone sent
+// about the page (POST /repairs, founder 2026-11-26), as form text or the row's columns.
 export type SortableReport = {
   id: string;
   user_id: string;
   sidekick_id: string;
   transcript: string;
   typed_text: string | null;
+  circled?: unknown;
+  appearance?: unknown;
+  current_colours?: unknown;
+};
+
+// What a new report's upload passes to its sort: the clock of its steps, and the file writes the
+// sort runs beside (a runner lane is placed only once they are stored, so a job never lacks its
+// screenshot). lastChange: the last setting repair here, for "even bigger" (fix-sort-memory).
+export type SortOptions = {
+  clock?: RepairClock;
+  assetsStored?: Promise<boolean>;
+  lastChange?: SettingLastChange | null;
 };
 
 type SortRow = SortableReport & {
@@ -180,6 +196,32 @@ function catalogueLabels(settings: unknown): string[] {
     }
   }
   return labels;
+}
+
+// The same words from the manifest the setting lane reads (one read for both)
+function wordsFromCopy(sidekickId: string, copy: SettingPrefetch["copy"]): SidekickWords | null {
+  if (copy === null) {
+    return null;
+  }
+  const manifest = copy.manifest as { name?: unknown; agent?: { description?: unknown }; settings?: unknown };
+  const name = typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : sidekickId;
+  const description = typeof manifest.agent?.description === "string" ? manifest.agent.description : null;
+  return { name, description, fromManifest: true, settingLabels: catalogueLabels(manifest.settings) };
+}
+
+// The words and the setting lane's inputs, read at once (both R2 and D1 in parallel)
+async function sortInputsRead(env: SortBindings, report: SortableReport): Promise<{ words: SidekickWords; prefetch: Promise<SettingPrefetch> }> {
+  const prefetch = prefetchSettingInputs(env, report.user_id, report.sidekick_id);
+  try {
+    const read = await prefetch;
+    const words = wordsFromCopy(report.sidekick_id, read.copy);
+    if (words !== null) {
+      return { words, prefetch };
+    }
+  } catch {
+    // The words fall back to the slower read below; the lane reads again
+  }
+  return { words: await sidekickWords(env.BUNDLES, report.sidekick_id, report.user_id), prefetch };
 }
 
 // The person's current copy's manifest (their own pointer, else the shared page), as the repair
@@ -647,16 +689,47 @@ function dataLossStatements(db: D1Database, reportId: string, at: string): D1Pre
   return [flag, alert];
 }
 
+/* ---------- What the setting lane is given (fix-sort-memory + fix-setting-speed, 2026-11-26) ---------- */
+
+// The page's look from the report's own fields (POST /repairs passes them) or, for a report read
+// back later (an answer), from the stored columns (migration 0018).
+function hasField(value: unknown): boolean {
+  return value !== null && value !== undefined;
+}
+
+export function lookFieldsOf(report: SortableReport, context: RepairContext): { circled: unknown; appearance: unknown; currentColours: unknown } {
+  return {
+    circled: hasField(report.circled) ? report.circled : context.circled,
+    appearance: hasField(report.appearance) ? report.appearance : context.appearance,
+    currentColours: hasField(report.current_colours) ? report.current_colours : context.currentColours,
+  };
+}
+
+// The last setting repair here, for "even bigger": its words, how long ago and what it changed.
+// Null when the last repair was not a setting change or was undone since.
+export function lastSettingChange(last: LastRepairFound | null): SettingLastChange | null {
+  if (last === null || last.row.lane !== "setting" || last.row.setting_undone_at !== null) {
+    return null;
+  }
+  const changes = storedChanges(last.row.setting_changes);
+  if (changes === null || changes.length === 0) {
+    return null;
+  }
+  return { words: last.summary.words, minutesAgo: last.summary.minutesAgo, changes };
+}
+
 /* ---------- Sorting and placing ---------- */
 
 // Sorts one report that is in sort_status 'sorting' and writes where it goes. Latency and cost add
 // up over both sorts of an answered request. A runner lane also gets the founder's request event
 // in the same batch, as before the sort existed.
-export async function sortAndPlace(c: Context, report: SortableReport, strokesJson: string | null, answer: string | null): Promise<SortReply> {
+export async function sortAndPlace(c: Context, report: SortableReport, strokesJson: string | null, answer: string | null, options: SortOptions = {}): Promise<SortReply> {
   const env = c.env as SortBindings;
-  const words = await sidekickWords(env.BUNDLES, report.sidekick_id, report.user_id);
-  const context = await repairContextOf(env.DB, report.id);
-  const last = await lastRepairFor(env.DB, report, Date.now());
+  const clock = options.clock ?? startRepairClock();
+  clock.mark("sortStart");
+  // The words, the phone's page context and the last repair here are read at once
+  const [{ words, prefetch }, context, last] = await Promise.all([sortInputsRead(env, report), repairContextOf(env.DB, report.id), lastRepairFor(env.DB, report, Date.now())]);
+  clock.mark("sidekickRead");
   const lastSummary = last === null ? null : last.summary;
   const input: SortInput = {
     transcript: askedText(report),
@@ -668,7 +741,22 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     circled: context.circled,
     lastRepair: lastSummary,
   };
+  // The setting call starts beside the sort's own, for a first sort (an answer changes the words)
+  const settingWords = settingWordsFor(input.transcript, answer, lastSummary);
+  const laneInput: SettingLaneInput = {
+    reportId: report.id,
+    userId: report.user_id,
+    sidekickId: report.sidekick_id,
+    sidekickName: words.name,
+    words: settingWords,
+    drawing: input.drawing,
+    look: lookFromFields(lookFieldsOf(report, context)),
+    lastChange: options.lastChange ?? lastSettingChange(last),
+    prefetch,
+  };
+  const speculative = answer === null && words.settingLabels.length > 0 ? startSettingMapping(env, laneInput) : null;
   const result = await sortRequest(input, env.OPENROUTER_API_KEY, workerFetch);
+  clock.mark("sortModelDone");
   const shownName = words.fromManifest ? words.name : null;
   let placement = placementFor(result, shownName, answer !== null);
   // The setting and undo lanes write settings:self, so they run only while the report is still
@@ -690,10 +778,15 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     }
   }
   if (placement.lane === "setting") {
-    const settingWords = settingWordsFor(input.transcript, answer, lastSummary);
-    const laneInput = { reportId: report.id, userId: report.user_id, sidekickId: report.sidekick_id, sidekickName: words.name, words: settingWords, drawing: input.drawing };
-    settingOutcome = await runSettingLane(env, laneInput);
+    clock.mark("settingStart");
+    settingOutcome = await runSettingLane(env, speculative === null ? laneInput : { ...laneInput, speculative });
+    clock.mark("settingDone");
     placement = placementAfterSetting(placement, settingOutcome);
+  }
+  // A job for the runner waits for the report's files (they are written beside the sort)
+  if (placement.status === "queued" && options.assetsStored !== undefined) {
+    await options.assetsStored;
+    clock.mark("assetsWaited");
   }
   const placedAt = new Date().toISOString();
   const askedAt = placement.sortStatus === "asking" ? placedAt : null;
@@ -732,7 +825,15 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
   if (dataLoss) {
     statements.push(...dataLossStatements(env.DB, report.id, placedAt));
   }
-  await env.DB.batch(statements);
+  const batchResults = await env.DB.batch(statements);
+  clock.mark("rowUpdated");
+  const rowPlaced = (batchResults[0]?.meta?.changes ?? 1) > 0;
+  if (!rowPlaced && placement.lane === "setting" && settingOutcome !== null && settingOutcome.applied) {
+    // X landed between the lane's write and this update: take the change back
+    const restored = await takeBackSettingWrite(env, { reportId: report.id, userId: report.user_id, sidekickId: report.sidekick_id }, settingOutcome.changes);
+    console.log(JSON.stringify({ event: "repair-setting-taken-back", reportId: report.id, restored }));
+  }
+  const timings = clock.offsets();
 
   console.log(
     JSON.stringify({
@@ -749,12 +850,30 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
       lastRepair: lastSummary === null ? undefined : lastSummary.reportId,
       dataLoss: dataLoss ? true : undefined,
       setting: settingOutcome === null ? undefined : settingLogFields(settingOutcome),
+      timings,
     }),
   );
+  if (placement.lane !== "setting" && speculative !== null) {
+    // Logged when it ends; nothing waits for it
+    logHeadStartCost(report.id, speculative);
+  }
   if (placement.lane === "shell_cant") {
     await runAfterResponse(c, alertFounderShellCant(env, report, words.name));
   }
   return replyFor(placement, askedAt);
+}
+
+// What the setting call started beside the sort cost when the sort did not need it
+function logHeadStartCost(reportId: string, speculative: Promise<SpeculativeMapping>): void {
+  function logCost(started: SpeculativeMapping) {
+    const costUsd = started.mapping === null ? 0 : started.mapping.costUsd;
+    console.log(JSON.stringify({ event: "repair-setting-head-start-unused", reportId, costUsd }));
+  }
+  function ignoreFailure() {
+    return null;
+  }
+  const logged = speculative.then(logCost);
+  logged.catch(ignoreFailure);
 }
 
 /* ---------- Sorting after the reply (founder, 2026-11-22) ---------- */
@@ -788,9 +907,9 @@ async function placeInCode(db: D1Database, reportId: string, reason: string): Pr
 
 // sortAndPlace for a new report, never throwing: an error goes up to code, so the report is never
 // left sorting.
-export async function sortSafely(c: Context, report: SortableReport, strokesJson: string | null): Promise<SortReply> {
+export async function sortSafely(c: Context, report: SortableReport, strokesJson: string | null, options: SortOptions = {}): Promise<SortReply> {
   try {
-    return await sortAndPlace(c, report, strokesJson, null);
+    return await sortAndPlace(c, report, strokesJson, null, options);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`repair sort for ${report.id} failed: ${message}`);

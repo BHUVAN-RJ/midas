@@ -7,6 +7,8 @@ import { isNativeSidekick } from "./make-sidekick";
 import { dropStaleQuestions, handleAgentAsk, handleAnswer, handleGetLane, handleListAlerts, phoneContextFields, questionTextOf, replyFromStored, sortAndPlace, sortSafely } from "./repair-sort";
 import type { PhoneContextFields } from "./repair-sort";
 import { handleUndoSetting } from "./repair-setting";
+import { startRepairClock } from "./repair-timing";
+import type { RepairClock } from "./repair-timing";
 import { handleCancelRepair } from "./repair-cancel";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
@@ -537,9 +539,37 @@ function executionContextOf(c: RepairContext): { waitUntil(promise: Promise<unkn
   }
 }
 
-// The row is written as `received` first, then the three objects, then the row becomes
-// `queued` with its keys. A crash between leaves a visible `received` row that no runner claims.
+// The files are written and their keys put on the row; true when both went through. Never throws.
+async function storeAssets(c: RepairContext, reportId: string, report: CleanReport, clock: RepairClock): Promise<boolean> {
+  const { screenshotKey, drawingKey, strokesKey, puts } = putAssets(c.env.BUNDLES, reportId, report);
+  try {
+    await Promise.all(puts);
+    const storedAt = nowIso();
+    const storeKeys = boundStatement(
+      c.env.DB,
+      "UPDATE repair_reports SET screenshot_key = ?, drawing_key = ?, strokes_key = ?, updated_at = ? WHERE id = ?",
+      screenshotKey,
+      drawingKey,
+      strokesKey,
+      storedAt,
+      reportId,
+    );
+    await storeKeys.run();
+    clock.mark("assetsStored");
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`repair files for ${reportId} not stored: ${message}`);
+    return false;
+  }
+}
+
+// The row is written as `received` first (sort_status sorting), then the sort starts at once and
+// the files are written beside it (founder, 2026-11-26, decision h: the sort used to wait for the
+// screenshot upload to R2). A runner lane is placed only once the files are stored; a crash
+// between leaves a visible row that no runner claims.
 async function handleCreateReport(c: RepairContext) {
+  const clock = startRepairClock();
   const declaredLength = Number(c.req.header("Content-Length") ?? "0");
   if (declaredLength > MAX_REPORT_BYTES) {
     return c.json({ error: `report is over ${MAX_REPORT_BYTES} bytes` }, 413);
@@ -551,6 +581,7 @@ async function handleCreateReport(c: RepairContext) {
     return c.json({ error: "multipart form expected" }, 400);
   }
   const report = await cleanReport(form);
+  clock.mark("formRead");
   if (isRejection(report)) {
     return c.json({ error: report.error }, report.status);
   }
@@ -611,37 +642,53 @@ async function handleCreateReport(c: RepairContext) {
     return c.json({ error: "could not store the report, try again" }, 500);
   }
 
-  const { screenshotKey, drawingKey, strokesKey, puts } = putAssets(c.env.BUNDLES, reportId, report);
-  try {
-    await Promise.all(puts);
-  } catch {
-    return c.json({ error: "could not store the report, try again" }, 500);
-  }
-
-  const storedAt = nowIso();
-  const storeKeys = boundStatement(
-    c.env.DB,
-    "UPDATE repair_reports SET screenshot_key = ?, drawing_key = ?, strokes_key = ?, updated_at = ? WHERE id = ?",
-    screenshotKey,
-    drawingKey,
-    strokesKey,
-    storedAt,
-    reportId,
-  );
-  await storeKeys.run();
+  clock.mark("inserted");
 
   // Sorted before any runner can claim it (repair lanes, 2026-11-13; repair-sort.ts). A lane the
   // runner works on queues it with the founder's request_received event; the others do not.
-  const sortable = { id: reportId, user_id: userId, sidekick_id: report.sidekickId, transcript: report.transcript, typed_text: report.typedText };
+  const sortable = {
+    id: reportId,
+    user_id: userId,
+    sidekick_id: report.sidekickId,
+    transcript: report.transcript,
+    typed_text: report.typedText,
+    circled: report.phoneContext.circled,
+    appearance: report.phoneContext.appearance,
+    current_colours: report.phoneContext.currentColours,
+  };
   // Send closes repair mode at once (founder, 2026-11-22): a phone that follows the lane gets the
-  // answer now and the sort (with the setting lane) runs after it. Without an execution context
-  // (tests) or for a phone that waits for the lane (builds before 43), the sort runs first.
+  // answer once the files are stored and the sort (with the setting lane) runs on after it. Without
+  // an execution context (tests) or for a phone that waits for the lane (builds before 43), the
+  // answer waits for the sort too. Either way the sort starts now, beside the file writes.
   const executionContext = report.followsLane ? executionContextOf(c) : null;
+  let assetsStoredResult: (stored: boolean) => void = function notYet() {};
+  const assetsStored = new Promise<boolean>(function waitForAssets(resolve) {
+    assetsStoredResult = resolve;
+  });
+  const sortOptions = { clock, assetsStored };
   if (executionContext !== null) {
-    executionContext.waitUntil(sortSafely(c, sortable, report.strokes));
+    executionContext.waitUntil(sortSafely(c, sortable, report.strokes, sortOptions));
+    const stored = await storeAssets(c, reportId, report, clock);
+    assetsStoredResult(stored);
+    if (!stored) {
+      return c.json({ error: "could not store the report, try again" }, 500);
+    }
     return c.json({ id: reportId, status: "received", sortStatus: "sorting", lane: null }, 201);
   }
-  const reply = await sortAndPlace(c, sortable, report.strokes, null);
+  const sorting = sortAndPlace(c, sortable, report.strokes, null, sortOptions);
+  // Seen as handled while the files are written; awaited (and thrown) below
+  sorting.catch(function handledBelow() {
+    return null;
+  });
+  const stored = await storeAssets(c, reportId, report, clock);
+  assetsStoredResult(stored);
+  if (!stored) {
+    await sorting.catch(function sortLeftToTheLaneRoute() {
+      return null;
+    });
+    return c.json({ error: "could not store the report, try again" }, 500);
+  }
+  const reply = await sorting;
   const sortedRow = await readReport(c.env.DB, reportId);
   const status = sortedRow === null ? "received" : sortedRow.status;
   return c.json({ id: reportId, status, ...reply }, 201);

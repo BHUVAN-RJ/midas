@@ -1,5 +1,9 @@
 import MidasSettings from "../../shell/sdk/midas-settings.js";
 import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/sdk/midas-settings.js";
+// (.ts on the import: scripts/setting-bench.mjs loads this file with plain node)
+import { NO_LOOK, changesBackground, isTextColour, readableChanges, shadowingKey, valuesShown } from "./repair-setting-look.ts";
+import type { PageLook } from "./repair-setting-look.ts";
+export type { CircledPart, PageLook } from "./repair-setting-look.ts";
 
 // The setting lane's model call (repair lanes W5, founder D1 and "setting" lane, 2026-11-13).
 // A request the sort put in lane `setting` is mapped to { key, value } changes by Claude Haiku 5.5
@@ -10,13 +14,24 @@ import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/
 
 export const SETTING_MODEL = "anthropic/claude-haiku-5.5";
 export const SETTING_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
-// One request changes at most this many settings ("make the title blue and bigger" is two)
+// One request changes at most this many settings ("make the title blue and bigger" is two). Text
+// colours set with a background change, and the ones added to keep text readable, do not count
+// (founder, 2026-11-26: the cap must not stop a contrast request); MAX_ALL_CHANGES bounds them all.
 export const MAX_CHANGES = 3;
+export const MAX_ALL_CHANGES = 12;
 
 // Mutable so tests can shorten the wait; the Worker gives the call 6 s, as the sort does.
 export const settingCallSettings = { timeoutMs: 6000 };
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+// The last setting repair on this Sidekick (fix-sort-memory finds it, 10 minutes): "even bigger",
+// "more", "the other one" build on it (founder, 2026-11-26, decision e).
+export type SettingLastChange = {
+  words: string;
+  minutesAgo: number;
+  changes: Array<{ key: string; label: string; value?: unknown; previous?: unknown }>;
+};
 
 export type SettingRequest = {
   words: string;
@@ -24,6 +39,9 @@ export type SettingRequest = {
   drawing: string;
   catalogue: SettingsCatalogue;
   record: Record<string, unknown> | null;
+  // The phone's mode, the page's real colours and what was circled; NO_LOOK when not sent
+  look?: PageLook;
+  lastChange?: SettingLastChange | null;
 };
 
 export type SettingChange = { key: string; label: string; value: SettingValue; previous: SettingValue | null };
@@ -49,9 +67,9 @@ function valuesText(entry: SettingEntry): string {
   return `one of ${allowed.map(String).join(", ")}`;
 }
 
-// One line per setting: key | what it is | allowed values | value now
-export function catalogueLines(catalogue: SettingsCatalogue, record: Record<string, unknown> | null): string {
-  const current = MidasSettings.valuesFrom(catalogue, record);
+// One line per setting: key | what it is | allowed values | value now (as the page shows it)
+export function catalogueLines(catalogue: SettingsCatalogue, record: Record<string, unknown> | null, look: PageLook = NO_LOOK): string {
+  const current = valuesShown(catalogue, record, look);
   const lines: string[] = [];
   for (const entry of catalogue.entries) {
     lines.push(`- ${entry.key} | ${entry.label} | ${valuesText(entry)} | now ${String(current[entry.key])}`);
@@ -72,18 +90,75 @@ export const VAGUE_WORDS_RULE =
 
 export const EMPTY_ONLY_RULE = 'Answer {"changes": []} only when the app has no setting of that kind at all (no colour, no size, no show or hide that fits).';
 
+// Founder, 2026-11-26 (decisions b, c, d, e)
+export const READABLE_RULE =
+  "When you change a background, keep every text readable on it: set the text colours too (dark text on a light background, light text on a dark one), " +
+  "the all text colour first when there is one.";
+export const FONT_RULE =
+  "Fonts: funny, playful or silly is chalkboard or marker; handwriting or handwritten is handwriting; elegant, fancy or classic is serif; " +
+  "typewriter is typewriter; code is mono; round or friendly is rounded; normal is system. Bold or thicker text is the text weight bold; " +
+  "thinner or not bold is regular.";
+export const CIRCLED_RULE =
+  "When they circled something, change what they circled: pick from the settings listed under their circle, not another part " +
+  "and not the whole page, unless their words name another part. " +
+  '"This", "it" and "that" mean what they circled; "bigger" or "smaller" alone is the size of what they circled.';
+export const LAST_CHANGE_RULE = '"Even bigger", "more", "again", "a bit more" or "the other one" build on their last change.';
+export const DARK_RULE = "Darker in dark mode, where the background is already near black, means a deeper main colour, never a lighter background.";
+
+function appearanceText(look: PageLook): string {
+  if (look.appearance === "dark") {
+    return "The phone is in dark mode: the values now are the dark colours the page shows.\n";
+  }
+  if (look.appearance === "light") {
+    return "The phone is in light mode.\n";
+  }
+  return "";
+}
+
+function circledText(look: PageLook): string {
+  if (look.circled.length === 0) {
+    return "";
+  }
+  const lines: string[] = [];
+  for (const part of look.circled) {
+    const named = part.text.length > 0 ? `"${part.text}"` : "a part";
+    const tag = part.tag.length > 0 ? ` (${part.tag})` : "";
+    const keys = part.settingKeys.length > 0 ? `, its settings: ${part.settingKeys.join(", ")}` : "";
+    lines.push(`- ${named}${tag}${keys}`);
+  }
+  return `Under their circle (pick from these settings):\n${lines.join("\n")}\n`;
+}
+
+function lastChangeText(lastChange: SettingLastChange | null | undefined): string {
+  if (lastChange === null || lastChange === undefined || lastChange.changes.length === 0) {
+    return "";
+  }
+  const parts: string[] = [];
+  for (const change of lastChange.changes) {
+    const fromText = change.previous === undefined || change.previous === null ? "" : ` from ${String(change.previous)}`;
+    const toText = change.value === undefined ? "" : ` to ${String(change.value)}`;
+    parts.push(`${change.key} (${change.label})${fromText}${toText}`);
+  }
+  return `Their last change here, ${Math.max(0, Math.round(lastChange.minutesAgo))} min ago: "${lastChange.words}" changed ${parts.join("; ")}.\n`;
+}
+
 export function buildSettingPrompt(request: SettingRequest): string {
+  const look = request.look ?? NO_LOOK;
   return (
     `A person using the "${request.sidekickName}" app asked to change how it looks.\n` +
     `Their words: "${request.words}"\n` +
-    `They circled: ${request.drawing}\n\n` +
-    `The app's settings (key | what it changes | allowed values | value now):\n${catalogueLines(request.catalogue, request.record)}\n\n` +
-    "Pick the setting changes that do what they asked, at most 3. A colour is #RRGGBB: pick a clear, " +
+    `They circled: ${request.drawing}\n` +
+    circledText(look) +
+    appearanceText(look) +
+    lastChangeText(request.lastChange) +
+    `\nThe app's settings (key | what it changes | allowed values | value now):\n${catalogueLines(request.catalogue, request.record, look)}\n\n` +
+    "Pick the setting changes that do what they asked, at most 3 (text colours set with a background do not count). A colour is #RRGGBB: pick a clear, " +
     "pleasant shade of the colour they named; darker or lighter is relative to the value now. Bigger or " +
     "smaller is one size step from the value now. Remove, hide or get rid of is false; bring back or show is true. " +
     "Date formats: day-month 13 Nov, month-day Nov 13, day-month-year 13 Nov 2026, month-day-year Nov 13, 2026, " +
     "weekday-day-month Thu 13 Nov, weekday-month-day Thu, Nov 13, numeric-day-first 13/11/2026, numeric-month-first 11/13/2026, auto as built. " +
-    `${VAGUE_WORDS_RULE} ${EMPTY_ONLY_RULE}\n\n` +
+    `${VAGUE_WORDS_RULE} ${EMPTY_ONLY_RULE}\n` +
+    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n\n` +
     'Answer only JSON: {"changes": [{"key": "...", "value": ...}]}'
   );
 }
@@ -133,17 +208,35 @@ export function readSettingAnswer(json: Record<string, unknown> | null): RawChan
 // Every change checked against the catalogue; one that does not fit fails them all (a half-done
 // request is worse than the code lane doing all of it). previous: the stored value, or null when
 // the person never set it (Undo then removes the key).
-export function checkedChanges(catalogue: SettingsCatalogue, record: Record<string, unknown> | null, rawChanges: RawChange[]): { changes: SettingChange[] } | { problem: string } {
+// The changes that count toward MAX_CHANGES: with a background change, text colours are free
+function countedChanges(catalogue: SettingsCatalogue, changes: SettingChange[]): number {
+  const withBackground = changesBackground(catalogue, changes);
+  let counted = 0;
+  for (const change of changes) {
+    if (!(withBackground && isTextColour(catalogue, change.key))) {
+      counted += 1;
+    }
+  }
+  return counted;
+}
+
+export function checkedChanges(
+  catalogue: SettingsCatalogue,
+  record: Record<string, unknown> | null,
+  rawChanges: RawChange[],
+  look: PageLook = NO_LOOK,
+): { changes: SettingChange[] } | { problem: string } {
   if (rawChanges.length === 0) {
     return { problem: "no setting does it" };
   }
-  if (rawChanges.length > MAX_CHANGES) {
-    return { problem: `more than ${MAX_CHANGES} changes` };
+  if (rawChanges.length > MAX_ALL_CHANGES) {
+    return { problem: `more than ${MAX_ALL_CHANGES} changes` };
   }
   const changes: SettingChange[] = [];
   const seenKeys: string[] = [];
   for (const raw of rawChanges) {
-    const key = typeof raw.key === "string" ? raw.key : "";
+    const askedKey = typeof raw.key === "string" ? raw.key : "";
+    const key = shadowingKey(catalogue, record, askedKey) ?? askedKey;
     const entry = MidasSettings.entryFor(catalogue, key);
     if (entry === null) {
       return { problem: `not a setting: ${key.slice(0, 60)}` };
@@ -160,14 +253,19 @@ export function checkedChanges(catalogue: SettingsCatalogue, record: Record<stri
     const previous = stored === undefined ? null : (stored as SettingValue);
     changes.push({ key, label: entry.label, value: picked.value, previous });
   }
-  const current = MidasSettings.valuesFrom(catalogue, record);
+  if (countedChanges(catalogue, changes) > MAX_CHANGES) {
+    return { problem: `more than ${MAX_CHANGES} changes` };
+  }
+  // "Already set" against what the page shows now (a dark phone's black background is black)
+  const current = valuesShown(catalogue, record, look);
   const changesAnything = changes.some(function changesValue(change) {
     return current[change.key] !== change.value;
   });
   if (!changesAnything) {
     return { problem: "already set" };
   }
-  return { changes };
+  const readable = readableChanges(catalogue, record, look, changes);
+  return { changes: changes.concat(readable) };
 }
 
 /* ---------- The call ---------- */
@@ -222,7 +320,7 @@ export async function mapSetting(request: SettingRequest, apiKey: string | undef
   if (rawChanges === null) {
     return { ok: false, reason: "haiku: unreadable answer", latencyMs: call.ms, costUsd };
   }
-  const checked = checkedChanges(request.catalogue, request.record, rawChanges);
+  const checked = checkedChanges(request.catalogue, request.record, rawChanges, request.look ?? NO_LOOK);
   if ("problem" in checked) {
     return { ok: false, reason: checked.problem, latencyMs: call.ms, costUsd };
   }

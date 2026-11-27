@@ -7,6 +7,17 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-setting-speed (fb70e08) into agent/fix-all-1126 (ACCEPTED; log only, no test edited)
+
+- Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26.
+- Test: none edited by this resolution. The test change on the incoming side is logged in its own
+  entry below.
+- Change: kept every HEAD entry (62a7837 merge entry, committed 15:58; the five 02d6fce entries,
+  15:29; the three a6f03a5 entries, 15:10) and the one fb70e08 entry (committed 15:15), each
+  unchanged, ordered newest first by commit time: 62a7837, 02d6fce, fb70e08, a6f03a5. Conflict
+  markers removed; no duplicates.
+- Proof it can still fail: not applicable; no test assertion changed.
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-sort-memory (a6f03a5) into agent/fix-all-1126 (ACCEPTED; log only, no test edited)
 
 - Asked by: the lead session (worktree `fix-all-1126`), 2026-11-26.
@@ -84,6 +95,39 @@ the test can still fail for the reason it exists.
 - Proof it can still fail: not executed (caller barred simulator and suite runs). At base 41099f9,
   `changedSeconds = 6` (shell/Midas/RepairLaneFollow.swift:32), which the new assert rejects. Run-proof
   pending: set it to 6 and run the test.
+
+## 2026-11-26: reminders-settings catalogue bound 45 -> 50; settings-engine-sdk unknown-type example "font" -> "gradient" (ACCEPTED)
+
+- Asked by: the builder of `agent/fix-setting-speed` (worktree `fix-setting-speed`), 2026-11-26.
+- Tests:
+  - `backend/test/reminders-settings.test.ts`, "is a valid catalogue of 20 to 45 settings" (now
+    "20 to 50 settings").
+  - `backend/test/settings-engine-sdk.test.ts`, "refuses what the engine could not draw or check".
+- Change:
+  - Upper bound on the Reminders catalogue size `toBeLessThanOrEqual(45)` -> `(50)`, title renamed.
+    The lower bound (20) and `catalogueProblems(catalogue)` equal to `[]` are unchanged.
+  - The unknown-type case now uses `type: "gradient"` instead of `type: "font"`; expectation
+    `.type must be one of` unchanged.
+- Reason: founder decision, 2026-11-26, "Repair fixes from build 46 testing (Reminders first)"
+  (docs/PRODUCT.md on main, local commit e9e4029; copy in the worktree's DECISION-2026-11-26.txt):
+  "(b) ... one "all text colour" setting" and "(d) Font family and bold are settings (seconds, with
+  Undo), not code" (founder: "Let's get font as well"). The three entries this adds
+  (allText.colour, font.family, text.weight) take the catalogue from 44 to 47, past 45; no dated
+  decision set 45 (it came in with the W5 setting lane, 11141ef, 2026-11-13, as a size cap), so the
+  cap moves to 50. "font" is now a real engine type (shell/sdk/midas-settings.js TYPES), so it was
+  no longer an example of an unknown type: the case reported ".default must be one of its values"
+  instead of ".type must be one of".
+- Proof the tests can still fail:
+  - Removed the `.type must be one of` push in `shell/sdk/midas-settings.js` catalogueProblems:
+    "refuses what the engine could not draw or check" failed with
+    `AssertionError: .type must be one of: expected '' to contain '.type must be one of'`.
+  - Added 4 extra show entries to `sidekicks/reminders/manifest.json` settings (51 entries):
+    "is a valid catalogue of 20 to 50 settings" failed with
+    `AssertionError: expected 51 to be less than or equal to 50`.
+  - Both files restored from copies; shasum identical before and after.
+- Suites: backend vitest before the change 2 failed (these two) / 2151 passed. After,
+  `scripts/test-all.sh`: ALL SUITES PASSED (backend 190 files / 2153 tests, shell 1384 tests,
+  midas-intel 31 tests, test guard passed).
 
 ## 2026-11-26: question card options are text only (ACCEPTED)
 
