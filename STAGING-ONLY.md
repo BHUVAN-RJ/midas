@@ -13,4 +13,4 @@
 - Build 44 = build 43 + answering a question card closes at once, session checks rewritten (1404495, founder 2026-11-22). Next build above 44.
 - Build 45 = agent/repair-cancel-x 2bbb83d (main + Send closes at once + concrete question cards + cancel X + question opens by itself + card in Midas design), founder 2026-11-22. Branch agent/test-build-45. Next build above 45.
 - Build 46 = build 45 + Editing tag cycles (agent/repair-tag-cycle be57b2f) + unclear code requests become a question (agent/repair-unclear-ask 668ca4b), founder 2026-11-23. Branch agent/test-build-46. Next build above 46.
-- Build 47 = build 46 + repair fixes from build 46 testing (agent/fix-all-1126 c661543: tag clears, 2.5 s polls, text-only cards, font/bold settings, dark-mode colours, circled part, last-repair memory, speed), founder 2026-11-26. Branch agent/test-build-47. Next build above 47.
+- Build 47 = build 46 + repair fixes from build 46 testing (agent/fix-all-1126 f8174b5: tag clears, 2.5 s polls, text-only cards, font/bold settings, dark-mode colours, circled part, last-repair memory, speed), founder 2026-11-26. Branch agent/test-build-47. Next build above 47.
