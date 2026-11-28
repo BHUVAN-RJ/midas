@@ -24,7 +24,9 @@ Sidekick sends ingredients in the **item input** shape of section 5.
 | `rank` | number | Aisle position × 1000 + order, written for the widget's sort (`shell/widget-sort.md`) |
 | `from` | `[{ kind, id, title, qty, unit }]` max 50 | Where it came from: `kind` `recipe` (later `meal-plan`, `jess`). One entry per source, so merged amounts can be shown and a recipe removed again |
 | `mine` | boolean | The person added it themselves (page, jess, widget). An item with no `mine` and no `from` left is removed |
-| `addedBy` | string | Person id, for shared lists (build 2 sharing) |
+| `by` | string | Person id who wrote it; set by the server on shared writes (people protocol), never by the page |
+| `doneBy` | string | Person id who ticked it (shared lists) |
+| `deletedAt`, `deletedBy` | ISO time, person id | Soft delete on shared lists, so "who deleted it" can be shown (tombstones are hidden from `store.query`); removed for good 30 days later [U] |
 | `photo` | string | `file:<id>` (R2), on request |
 
 **Merge rule (owned here; research `sharing-and-recipe-import.md` 5.2).** Adding an item whose

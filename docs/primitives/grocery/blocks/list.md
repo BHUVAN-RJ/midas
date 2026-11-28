@@ -70,4 +70,4 @@ Note in `--ink-2`, one line, ellipsis. Tapping the row opens the item card.
 ### GR-ROW-04 Who added it
 
 With sharing: a 20 pt initial circle on the trailing side for items another person added
-(`addedBy`), so "who added this" is answered on the row (research 4.3 (a)).
+(`by`), so "who added this" is answered on the row (research 4.3 (a)).

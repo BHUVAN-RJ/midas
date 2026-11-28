@@ -7,7 +7,7 @@ Research: `ANALYSIS.md` L1, L2, H1, H8; `sharing-and-recipe-import.md` section 4
 | GR-LISTS-01 | Several lists (Costco, Trader Joe's) | on request | page alone |
 | GR-LISTS-02 | Stores, each with its own aisle order | on request | page alone |
 | GR-SHARE-01 | Shared list, live | on request; the top love (L1) | build 2 sharing (`share.members`) |
-| GR-SHARE-02 | Who added / ticked it | with sharing | `addedBy` (records) |
+| GR-SHARE-02 | Who added / ticked it | with sharing | `by`, `doneBy` (records) |
 | GR-SHARE-03 | "Shopping Now" notice to the household | on request | server push (build 2) |
 | GR-SHARE-04 | Last synced line when offline | with sharing | page alone |
 
@@ -25,12 +25,15 @@ Research: `ANALYSIS.md` L1, L2, H1, H8; `sharing-and-recipe-import.md` section 4
 People protocol: one across Sidekicks, drafted by the split-bills agent (lead, 2026-11-28); GR-SHARE
 follows it, no protocol of its own. Draft: split-bills worktree
 `docs/primitives/split-bills/shell/people-protocol.md` (options A text / B group link / C personal
-links). Grocery's answers sent 2026-11-28:
-- shared prefixes `item:`, `list:`, `taken:`, `aisle:`; personal `settings:self`, `known:`;
-- needs `by` (added), `doneBy` (ticked), `deletedBy` + `deletedAt` (soft delete, Bring! "neither of
-  us knew who'd deleted it"), last-sync time from the SDK (not a record);
-- open: whether a guest without Midas can tick and add (shopping needs both) or only view; two
-  members adding the same item at once (merge on next open, or `store.claim` per name).
+links). Agreed with the split-bills agent 2026-11-28 (draft; the founder picks the option):
+- manifest shares `item:`, `list:`, `taken:`, `aisle:`; `settings:self` and `known:` stay personal;
+- `by` set by the server; `doneBy`, `deletedAt`/`deletedBy` (soft delete) are grocery's own fields;
+- guest web page (options B and C): add and tick, not view only;
+- same item added by two at once: `store.claim('name:<normalised>')` online; offline adds merge on
+  the next open;
+- GR-SHARE-04 last updated: new SDK read `store.syncedAt()` (per device, not a record);
+- GR-SHARE-03 Shopping Now: a shared write carrying `notify: { text }`, capped per sender per space;
+- option A "send the list as text": shared brief `share-out.md` (share sheet).
 
 Midas sharing reaches named people by a universal link (build 2). Sync failing silently is the top
 reason people leave (H1), so a shared list always shows when it last heard from the server once it
