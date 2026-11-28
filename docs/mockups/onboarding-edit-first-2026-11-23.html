@@ -82,7 +82,10 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
 .xbtn { left: 16px; top: 70px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rule); background: var(--paper); box-shadow: 0 2px 5px var(--shadow); z-index: 52; font-size: 15px; cursor: pointer; }
 .editbar { left: 12px; right: 12px; bottom: 42px; z-index: 52; transition: transform 0.34s ease-out, opacity 0.3s; }
 .editbar.off { transform: translateY(170px); opacity: 0; pointer-events: none; }
-.ask { margin-bottom: 190px !important; background: var(--frost); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--rule), 0 6px 18px var(--shadow); padding: 14px 16px; text-align: center; margin-bottom: 10px; font-size: 17px; font-weight: 600; }
+/* The ask: same card as "Make It Truly Yours" (founder, 2026-11-28) */
+.ask { margin: 0 4px 190px; border-radius: 34px; padding: 26px 22px 22px; text-align: center; background: var(--frost); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 1px var(--rule), 0 12px 36px var(--shadow); }
+.ask h2 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
+.ask p { margin: 8px 0 0; font-size: 17px; line-height: 1.3; color: var(--ink-2); }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
 .chip { border: 1px solid var(--rule); background: var(--paper); border-radius: 16px; height: 74px; padding: 6px 2px 0; cursor: pointer; }
 .chip span { display: block; font-size: 27px; line-height: 36px; } .chip small { font-size: 12px; font-weight: 500; color: var(--ink-2); }
@@ -550,11 +553,11 @@ function drawAsk() {
   const ask = byId("ask");
   ask.hidden = state.kept;
   ask.replaceChildren();
+  ask.append(make("h2", "", "Change the Font"));
   if (state.chosen.ask === "A1") {
-    ask.textContent = "Say “" + EXAMPLE + "”";
+    ask.append(make("p", "", "Say “" + EXAMPLE + "”"));
     return;
   }
-  ask.append("Change the Font");
   const chips = make("div", "chips");
   for (const font of FONTS.slice(0, 3)) {
     function chooseFont() { state.listening = false; setWords(font.say); }

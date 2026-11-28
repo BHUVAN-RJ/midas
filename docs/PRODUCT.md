@@ -1140,7 +1140,9 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    it). A card near the middle of the screen, where people look (founder, 2026-11-28): "Change This
    Sidekick", "Swipe down with three fingers.", a small Sign In.
 2. **A real edit.** The three-finger swipe opens Edit; the ask is a font change ("Change the Font",
-   three font chips, or say it), raised toward the middle above the pill. The pill is the same glass as
+   three font chips, or say it), raised toward the middle above the pill, in the same card as "Make It
+   Truly Yours" (title "Change the Font", then the chips or "Say “Make the font handwritten”"; founder,
+   2026-11-28). The pill is the same glass as
    every other card (frosted, blurred, thin rule, soft shadow; founder, 2026-11-28: "Use the
    Midas-style pill ... the glassy-look pill that everything else uses"). Send makes the change for
    real.
@@ -1172,6 +1174,8 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
 8. **Make: the founder's own work (2026-11-28).** Left out of this first run and its mockup ("I'll work
    on it, but don't worry about make for now"). Earlier notes (remove the "Built by Hand" sheet; Make
    becomes the Sidekick being made, `docs/ENHANCEMENTS.md` section 2) stand as his notes, not tasks.
+
+Final (founder, 2026-11-28): the choice card, the name ask, the passkey sheet and the Jess card.
 
 Defaults stated 2026-11-23, not overruled: a guest account before sign-in (passkey attached at step
 6); a font setting added to the fast settings lane; the AI consent sheet before the first Send; the
