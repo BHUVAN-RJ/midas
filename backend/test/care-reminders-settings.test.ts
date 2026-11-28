@@ -601,6 +601,18 @@ describe("Care's page with the settings engine", () => {
       expect(MidasRecordSchema.checkRecord(manifest.types, key, value), key).toBeNull();
     }
   });
+
+  // Founder, 2026-11-28: check what seeding does, not which starters there are. A person who
+  // deleted every starter list must not get them back on the next open.
+  it("never seeds the starter lists again once seeded, so lists a person deleted stay deleted", async () => {
+    const records = new Map<string, Value>();
+    records.set("settings:seeded", { $type: "care.settings", at: "2026-10-01T00:00:00.000Z" });
+    await loadPage(records);
+    const listKeys = Array.from(records.keys()).filter(function isList(key) {
+      return key.startsWith("list:");
+    });
+    expect(listKeys).toEqual([]);
+  });
 });
 
 describe("Care's tools with the settings engine", () => {
