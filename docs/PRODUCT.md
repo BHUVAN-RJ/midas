@@ -1134,7 +1134,9 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
 
 Replaces the "Onboarding" entry in "Plan additions, 2026-10-31: build 22" (Touch and Hold, the
 popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-first-2026-11-23.html`
-(round 2, 2026-11-28). App work not started; the repair engine is being updated separately.
+(final 2026-11-28). Approved to build for the next TestFlight build after 47 (founder, 2026-11-28:
+"this is the finalized product we need to build"). Build guideline and product decisions:
+`docs/briefs/first-run-edit-first.md`.
 
 1. **Reminders first.** A new install opens on a real Reminders Sidekick (the person's own; they keep
    it). A card near the middle of the screen, where people look (founder, 2026-11-28): "Change This
