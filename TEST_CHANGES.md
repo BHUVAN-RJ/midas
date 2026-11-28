@@ -7,6 +7,46 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: sweep for tests that pin taste, and duplicates (ACCEPTED, 5 changes; Sounds NOT in this tree)
+
+- Asked by: the lead session (worktree `tests-prune`, branch agent/tests-prune), 2026-11-28.
+- Reason: midas docs/PRODUCT.md (origin/main and this branch), "Tests that pin taste are removed (founder,
+  2026-11-28)": "A test must check behaviour, not a count or list the person can change (Sounds starters 8 vs
+  14). test-guardian goes through the suites and removes or loosens redundant tests and tests that pin
+  user-changeable content." Also midas-intel design doc 995e69e.
+- Changes:
+  1. `shell/MidasTests/CareRemindersSidekickTests.swift` `testPageRunsUnderTheRealContentSecurityPolicyAndSeedsStarterLists`:
+     the pinned names `["Appointments", "Injections", "Medicine", "Meetings", "Water"]` and `contains("Appointments")`
+     replaced by the names read from the page's own `CareLogic.STARTER_LISTS`: every starter is shown on the home
+     screen, and the stored `list:` names equal the starters exactly (none missing, none extra).
+  2. `backend/test/care-reminders-settings.test.ts`: NEW test "never seeds the starter lists again once seeded, so
+     lists a person deleted stay deleted" (the behaviour behind the starter pin; nothing covered it before).
+  3. `backend/test/todo-tools.test.ts` "offers Make It Yours's own values for every setting...": the preset enum is
+     compared with the page's `TodoLogic.PRESET_IDS` + null, not a literal list of looks.
+  4. `backend/test/todo-records.test.ts` "accepts the founder's own selections ... with every preset name" renamed
+     "... and as custom once a person changes one": the literal look list is gone; MINE and preset "custom" stay.
+     Every page preset is still checked against the manifest in todo-logic.test.ts ("writes the founder's settings
+     and every preset as a valid settings:self", loops over the page's PRESET_IDS).
+  5. Removed duplicates: `backend/test/starter-order.test.ts` "the starter list is Reminders, Water, To-Do" (same
+     assertion as starter-sidekicks.test.ts "the starters are Reminders, Water and To-Do"; order still covered by
+     "a new account's home is jess, Make, Reminders, Water, To-Do"); `backend/test/hydration-widgets.test.ts` "writes
+     one widget, widget:today named Water, in small, medium and large" (a strict subset of the same-named test in
+     hydration-widget-button.test.ts, which checks ml, l and oz and the plain copy too).
+- Kept on purpose: the starter Sidekick list pin (starter-sidekicks.test.ts; which Sidekicks every account gets is a
+  dated product decision, 2026-11-01, not content a person changes), default settings (To-Do DEFAULT_SETTINGS, Water
+  presets/goal), widget gallery order, reminders vs reminder-test look-alike tests (two deployed Sidekicks, each needs
+  its own), everything on data safety, privacy, the guard and live/staging.
+- Not done: the Sounds tests named in the decision (soundboard-starter.test.ts, soundboard-fifth..eighth-starter.test.ts,
+  SoundboardSidekickTests) exist only on the unmerged branch agent/soundboard (030221e), not in this tree.
+- Proof each can still fail (app files backed up, broken, restored from the backup; git shows no app change):
+  - Care page `seedStarterLists` loop to `STARTER_LISTS.length - 1`; ran CareRemindersSidekickTests on Midas Sim 1:
+    failed "starter list Meetings is not on the home screen" and `["Appointments", "Injections", "Medicine", "Water"]`
+    is not equal to `[..., "Meetings", "Water"] - first open writes every starter list, and only those`.
+  - Care page `if (seeded || existingLists.length > 0)` to `if (existingLists.length > 0)`: the new test failed
+    (`expected [ 'list:appointments', …(4) ] to deeply equal []`).
+  - To-Do page PRESET_IDS plus 'glass': the enum test failed (`[ 'mine', ... ]` (7) vs page (8)).
+  - To-Do manifest preset enum without "custom": the records test failed (`todo.settings.preset must be one of ...`).
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-26: RepairCancelCenterTests X on "Editing 2" cancels the newest edit only (ACCEPTED; was NEEDS-EVIDENCE)

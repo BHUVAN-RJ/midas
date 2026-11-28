@@ -174,13 +174,20 @@ final class CareRemindersSidekickTests: XCTestCase {
         // textContent, not innerText: innerText needs layout and this web view has no window
         let rendered = try await runScript(webView, "return document.getElementById('main').textContent;")
         XCTAssertTrue(rendered.contains("Lists"), "the home screen did not render: \(rendered)")
-        XCTAssertTrue(rendered.contains("Appointments"), "starter lists are not on the home screen: \(rendered)")
+        // The starters are whatever the page defines (founder, 2026-11-28: tests do not pin a list
+        // the founder changes); the check is that every one of them is written and shown, and nothing else.
+        let starterJSON = try await runScript(webView, "return JSON.stringify(CareLogic.STARTER_LISTS.map(function nameOf(starter) { return starter.name; }));")
+        let starterNames = try JSONDecoder().decode([String].self, from: Data(starterJSON.utf8))
+        XCTAssertFalse(starterNames.isEmpty, "precondition: the page defines starter lists")
+        for starterName in starterNames {
+            XCTAssertTrue(rendered.contains(starterName), "starter list \(starterName) is not on the home screen: \(rendered)")
+        }
         let lists = store.query(sidekickId: Self.sidekickId, keyPrefix: "list:")
         var names: [String] = []
         for record in lists {
             names.append(record.value["name"]?.stringValue ?? "")
         }
-        XCTAssertEqual(names.sorted(), ["Appointments", "Injections", "Medicine", "Meetings", "Water"])
+        XCTAssertEqual(names.sorted(), starterNames.sorted(), "first open writes every starter list, and only those")
         _ = waiter
     }
 
