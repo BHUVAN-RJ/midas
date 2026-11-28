@@ -30,9 +30,9 @@ involves other people (lead, 2026-11-28): Split Bills now, the shared grocery li
    never trusted from the page. Sidekicks add their own `doneBy`, `deletedBy`.
 4. **Soft delete is the Sidekick's own** (`deletedAt`, `deletedBy`): `store.query` excludes
    tombstones (PRODUCT.md section 5), so a page cannot read who deleted a tombstoned key.
-5. **Atomic once-only:** `store.claim(key)` (exists in SDK v0) succeeds for exactly one caller;
-   grocery can claim `name:<normalised>` to stop two "milk" rows when online; offline adds merge
-   on next open.
+5. **Atomic once-only:** `store.claim(key)` is in PRODUCT.md's SDK v0 plan but NOT in the code
+   (`shell/sdk/midas-store.js` has set, get, update, delete, query, putFile, fileUrl; building-blocks
+   research 2026-11-28). Until it is built, grocery merges duplicate "milk" rows on next open.
 6. **Last synced:** new SDK read `store.syncedAt()` (per device, not a record), for "Updated 5 min
    ago" (GR-SHARE-04).
 7. **Push fan-out:** a shared write can ask the server to notify other members with Midas
