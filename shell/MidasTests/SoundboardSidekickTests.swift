@@ -10,7 +10,10 @@ import XCTest
 // 2026-11-07) on the phone: the real page in a real WKWebView under the real CSP, writing through
 // the scheme handler into a store whose write gate checks every record against the manifest and
 // whose channel keeps files (store.putFile) and runs the shell's widget check. On first open the
-// page copies its eight starter sounds (clip and GIF) into the store; a starter deleted stays
+// page copies every starter sound in its starter block (clip and GIF) into the store; which ones,
+// how many and in what order is the founder's to change (founder, 2026-11-28: "a test must check
+// behaviour, not a count or list the person can change"), so the expected keys, names and counts
+// are read from the page's own block. A starter deleted stays
 // deleted; a clip decodes through the files endpoint (Web Audio: the CSP has no media-src). Its
 // tools.js runs in JavaScriptCore with every op going through RecordWriter, and its widget goes
 // through the shell's checker and filler, drawn in light and dark (saved when
@@ -62,7 +65,6 @@ private func soundboardTexts(in piece: WidgetPiece?) -> [String] {
 @MainActor
 final class SoundboardSidekickTests: XCTestCase {
     private static let sidekickId = "soundboard"
-    private static let starterKeys = ["sound:fahh", "sound:bruh", "sound:boom", "sound:khatam", "sound:gay", "sound:maro", "sound:cat", "sound:kuch"]
     private var folder: URL!
     private var files: FileStore!
 
@@ -90,6 +92,59 @@ final class SoundboardSidekickTests: XCTestCase {
 
     private func json(_ text: String) throws -> JSONValue {
         try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+    }
+
+    private struct PageStarter {
+        let key: String
+        let name: String
+        let tags: [String]
+
+        var soundKey: String { "sound:\(key)" }
+    }
+
+    /// The page's own starters, in page order: the JSON inside <template id="starter-sounds">.
+    private func pageStarters() throws -> [PageStarter] {
+        let html = try sidekickFile("index.html")
+        let openRange = try XCTUnwrap(html.range(of: "<template id=\"starter-sounds\">"), "the page has no starter block")
+        let closeRange = try XCTUnwrap(html.range(of: "</template>", range: openRange.upperBound..<html.endIndex))
+        let block = try json(String(html[openRange.upperBound..<closeRange.lowerBound]))
+        let items = try XCTUnwrap(block.arrayValue, "the starter block is not a list")
+        var starters: [PageStarter] = []
+        for item in items {
+            let key = try XCTUnwrap(item["key"]?.stringValue, "a starter has no key")
+            let name = try XCTUnwrap(item["name"]?.stringValue, "\(key) has no name")
+            var tags: [String] = []
+            for tag in item["tags"]?.arrayValue ?? [] {
+                if let tagText = tag.stringValue {
+                    tags.append(tagText)
+                }
+            }
+            starters.append(PageStarter(key: key, name: name, tags: tags))
+        }
+        // Two at least, so deleting one still leaves a board to check
+        XCTAssertGreaterThanOrEqual(starters.count, 2)
+        return starters
+    }
+
+    /// A starter and one of its tags that no other starter's name or tags contain (search is by
+    /// substring, any case), so searching that tag must show that starter alone.
+    private func starterWithItsOwnTag(_ starters: [PageStarter]) -> (PageStarter, String)? {
+        var haystacks: [String] = []
+        for starter in starters {
+            haystacks.append(([starter.name] + starter.tags).joined(separator: " ").lowercased())
+        }
+        for starter in starters {
+            for tag in starter.tags {
+                var holders = 0
+                for haystack in haystacks where haystack.contains(tag.lowercased()) {
+                    holders += 1
+                }
+                if holders == 1 {
+                    return (starter, tag)
+                }
+            }
+        }
+        return nil
     }
 
     /// A store whose write gate checks every record against the real manifest types (and the
@@ -161,16 +216,25 @@ final class SoundboardSidekickTests: XCTestCase {
 
     // MARK: The page
 
-    func testFirstOpenCopiesInTheEightStartersWithTheirClipsAndGIFs() async throws {
+    func testFirstOpenCopiesInEveryStarterWithItsClipAndGIF() async throws {
+        let starters = try pageStarters()
+        var starterKeys: [String] = []
+        var seededKeys: [JSONValue] = []
+        var starterNames: [String] = []
+        for starter in starters {
+            starterKeys.append(starter.soundKey)
+            seededKeys.append(.string(starter.key))
+            starterNames.append(starter.name)
+        }
         let store = try makeGatedStore()
         let (webView, waiter) = try await loadPage(store: store)
 
-        XCTAssertEqual(Set(soundKeys(store)), Set(Self.starterKeys))
-        let expectedNames = ["sound:fahh": "Fahh", "sound:bruh": "Bruh", "sound:boom": "Vine Boom", "sound:khatam": "Khatam Tata Bye Bye", "sound:gay": "Why Are You Gay", "sound:maro": "Bhai Maro Mujhe Maro", "sound:cat": "Happy Happy Happy", "sound:kuch": "Kuch Bhi"]
-        for key in Self.starterKeys {
+        XCTAssertEqual(Set(soundKeys(store)), Set(starterKeys))
+        for starter in starters {
+            let key = starter.soundKey
             let sound = try XCTUnwrap(store.get(sidekickId: Self.sidekickId, key: key), key)
             XCTAssertEqual(sound["$type"], .string("soundboard.sound"), key)
-            XCTAssertEqual(sound["name"], .string(expectedNames[key]!), key)
+            XCTAssertEqual(sound["name"], .string(starter.name), key)
             let audioId = try XCTUnwrap(FileStore.fileId(fromReference: sound["audio"]?.stringValue ?? ""), "\(key) has no clip")
             let audio = try XCTUnwrap(files.data(for: audioId), "\(key)'s clip is not stored")
             XCTAssertEqual(audio.contentType, "audio/mpeg", key)
@@ -182,41 +246,51 @@ final class SoundboardSidekickTests: XCTestCase {
         }
         let settings = try XCTUnwrap(store.get(sidekickId: Self.sidekickId, key: "settings:self"))
         XCTAssertEqual(settings["$type"], .string("soundboard.settings"))
-        XCTAssertEqual(settings["seeded"], .array([.string("fahh"), .string("bruh"), .string("boom"), .string("khatam"), .string("gay"), .string("maro"), .string("cat"), .string("kuch")]))
+        XCTAssertEqual(settings["seeded"], .array(seededKeys))
 
         let widget = try XCTUnwrap(store.get(sidekickId: Self.sidekickId, key: "widget:sounds"), "widget:sounds was not written")
         XCTAssertEqual(widget["$type"], .string("midas.widget"))
         XCTAssertNil(SidekickWidgetDescription.validationError(widget))
         XCTAssertEqual(widget["background"], .object(["light": .string("#FFE600"), "dark": .string("#1A1A1A")]), "not the light-and-dark widget")
 
-        // The tiles, in order, each with its GIF loaded from a blob: URL (img-src allows blob:)
+        // The tiles, in page order, each with its GIF loaded from a blob: URL (img-src allows blob:)
+        let starterCount = starters.count
         let tiles = try await runScript(webView, """
         for (let attempt = 0; attempt < 100; attempt += 1) {
           const images = Array.from(document.querySelectorAll('.tile img'));
           const loaded = images.filter(function isLoaded(image) { return image.complete && image.naturalWidth > 0 && image.src.indexOf('blob:') === 0; });
-          if (images.length === 8 && loaded.length === 8) { break; }
+          if (images.length === \(starterCount) && loaded.length === \(starterCount)) { break; }
           await new Promise(function wait(resolve) { setTimeout(resolve, 50); });
         }
         const names = Array.from(document.querySelectorAll('.tile .name'), function nameOf(node) { return node.textContent; });
         const loadedCount = Array.from(document.querySelectorAll('.tile img')).filter(function isLoaded(image) { return image.naturalWidth > 0; }).length;
         return names.join('|') + ' ' + loadedCount;
         """)
-        XCTAssertEqual(tiles, "Fahh|Bruh|Vine Boom|Khatam Tata Bye Bye|Why Are You Gay|Bhai Maro Mujhe Maro|Happy Happy Happy|Kuch Bhi 8")
+        XCTAssertEqual(tiles, starterNames.joined(separator: "|") + " \(starterCount)")
         _ = waiter
     }
 
     func testOpeningAgainCopiesNothingAndADeletedStarterStaysDeleted() async throws {
+        let starters = try pageStarters()
+        // The second starter in the page's block, whichever it is
+        let deleted = starters[1]
+        var keptKeys: [String] = []
+        var keptNames: [String] = []
+        for starter in starters where starter.key != deleted.key {
+            keptKeys.append(starter.soundKey)
+            keptNames.append(starter.name)
+        }
         let store = try makeGatedStore()
         let (firstView, firstWaiter) = try await loadPage(store: store)
-        _ = try await runScript(firstView, "await SoundsApp.deleteSound('sound:bruh'); return 'deleted';")
-        XCTAssertNil(store.get(sidekickId: Self.sidekickId, key: "sound:bruh"))
+        _ = try await runScript(firstView, "await SoundsApp.deleteSound('\(deleted.soundKey)'); return 'deleted';")
+        XCTAssertNil(store.get(sidekickId: Self.sidekickId, key: deleted.soundKey))
         let filesBefore = files.pendingUploads().count
 
         let (secondView, secondWaiter) = try await loadPage(store: store)
-        XCTAssertEqual(Set(soundKeys(store)), Set(["sound:fahh", "sound:boom", "sound:khatam", "sound:gay", "sound:maro", "sound:cat", "sound:kuch"]), "a deleted starter came back")
+        XCTAssertEqual(Set(soundKeys(store)), Set(keptKeys), "a deleted starter came back")
         XCTAssertEqual(files.pendingUploads().count, filesBefore, "a second open copied files in again")
         let names = try await runScript(secondView, "return SoundsApp.state().entries.map(function nameOf(entry) { return entry.sound.name; }).join('|');")
-        XCTAssertEqual(names, "Fahh|Vine Boom|Khatam Tata Bye Bye|Why Are You Gay|Bhai Maro Mujhe Maro|Happy Happy Happy|Kuch Bhi")
+        XCTAssertEqual(names, keptNames.joined(separator: "|"))
         _ = (firstWaiter, secondWaiter)
     }
 
@@ -230,14 +304,19 @@ final class SoundboardSidekickTests: XCTestCase {
     }
 
     func testSearchFiltersByNameAndTagAnyCase() async throws {
+        let starters = try pageStarters()
+        let (tagged, ownTag) = try XCTUnwrap(starterWithItsOwnTag(starters), "no starter has a tag no other starter has")
+        let named = starters[starters.count - 1]
         let store = try makeGatedStore()
         let (webView, waiter) = try await loadPage(store: store)
-        let byTag = try await runScript(webView, "SoundsApp.search('RAHUL'); return Array.from(document.querySelectorAll('.tile .name'), function nameOf(node) { return node.textContent; }).join('|');")
-        XCTAssertEqual(byTag, "Khatam Tata Bye Bye")
+        let byTag = try await runScript(webView, "SoundsApp.search('\(ownTag.uppercased())'); return Array.from(document.querySelectorAll('.tile .name'), function nameOf(node) { return node.textContent; }).join('|');")
+        XCTAssertEqual(byTag, tagged.name)
+        let byName = try await runScript(webView, "SoundsApp.search('\(named.name.lowercased().replacingOccurrences(of: "'", with: "\\'"))'); return Array.from(document.querySelectorAll('.tile .name'), function nameOf(node) { return node.textContent; }).join('|');")
+        XCTAssertTrue(byName.components(separatedBy: "|").contains(named.name), "searching \(named.name) did not show it: \(byName)")
         let none = try await runScript(webView, "SoundsApp.search('airhorn'); return document.getElementById('board').textContent;")
         XCTAssertEqual(none, "No Sounds")
         let all = try await runScript(webView, "SoundsApp.search(''); return String(document.querySelectorAll('.tile').length);")
-        XCTAssertEqual(all, "8")
+        XCTAssertEqual(all, String(starters.count))
         _ = waiter
     }
 

@@ -1,9 +1,13 @@
-// Founder, 2026-11-07, after Sounds went live: a fifth starter, "Why Are You Gay" (key `gay`),
-// and "remove that completely" about the "+" Add Sound flow (docs/briefs/soundboard-sidekick.md,
-// "As built"). A phone that already copied in the first four (`settings:self.seeded` = fahh,
-// bruh, boom, khatam) must copy in only the new one on its next open; a deleted starter stays
-// deleted; and the page has no way left to add a sound. Runs the page's own SoundsLogic and reads
-// the page's own starter block.
+// How Sounds copies in its starters, for whatever starters the page carries. Founder, 2026-11-07,
+// after Sounds went live: a fifth starter, and "remove that completely" about the "+" Add Sound
+// flow (docs/briefs/soundboard-sidekick.md, "As built"). Founder, 2026-11-28 (docs/PRODUCT.md,
+// "Tests that pin taste are removed"): "a test must check behaviour, not a count or list the person
+// can change", so nothing here names a starter, a count or an order; every check is derived from
+// the page's own starter block. A phone that already copied in the first few copies in only the
+// rest, in page order; a deleted starter stays deleted; every starter becomes a valid sound that
+// search finds by its name and tags; and the page has no way left to add a sound. Runs the page's
+// own SoundsLogic and reads the page's own starter block. (This file also replaces the sixth,
+// seventh and eighth starter files, which checked the same behaviour for one named starter each.)
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
@@ -44,44 +48,93 @@ function settingsSeeded(seeded: string[]) {
   return Logic.settingsFrom({ $type: "soundboard.settings", seeded, overlap: true });
 }
 
-describe("Sounds: the fifth starter", () => {
-  it("the page carries Why Are You Gay after Khatam, with its tags, clip and GIF", () => {
-    const starters = pageStarters();
-    // Later starters follow gay (founder, 2026-11-08: "we will add more later"); the first five stay put
-    expect(keysOf(starters).slice(0, 5)).toEqual(["fahh", "bruh", "boom", "khatam", "gay"]);
-    const gay = starters[4];
-    expect(gay.name).toBe("Why Are You Gay");
-    expect(gay.tags).toEqual(["why", "gay", "interview", "uganda"]);
-    const audioBytes = Buffer.from(gay.audioBase64, "base64");
-    const imageBytes = Buffer.from(gay.imageBase64, "base64");
-    expect(audioBytes.subarray(0, 3).toString("latin1")).toBe("ID3");
-    expect(imageBytes.subarray(0, 6).toString("latin1")).toBe("GIF89a");
+// A 12-character file id, as the store hands out
+function fileRef(kind: "audio" | "image", index: number): string {
+  return "file:" + kind + String(index).padStart(7, "0");
+}
+
+// A tag of another starter that this starter's name and tags do not contain, if there is one
+function wordItLacks(starter: Starter, starters: Starter[]): string | null {
+  const haystack = [starter.name].concat(starter.tags).join(" ").toLowerCase();
+  for (const other of starters) {
+    for (const tag of other.tags) {
+      if (haystack.indexOf(tag.toLowerCase()) === -1) {
+        return tag;
+      }
+    }
+  }
+  return null;
+}
+
+describe("Sounds: copying in the starters, whatever they are", () => {
+  it("has at least two starters to check the copying with", () => {
+    expect(pageStarters().length).toBeGreaterThanOrEqual(2);
   });
 
-  it("a phone that already copied in the first four copies in sound:gay and nothing it already had", () => {
-    const waiting = Logic.unseededStarters(pageStarters(), settingsSeeded(["fahh", "bruh", "boom", "khatam"]));
-    // Exactly the starters after the first four, in page order: gay first, then any later ones
-    expect(keysOf(waiting)).toEqual(keysOf(pageStarters()).slice(4));
-    expect(Logic.starterSoundKey(waiting[0])).toBe("sound:gay");
+  it("a phone that already copied in the first few copies in exactly the rest, in page order, for any split", () => {
+    const allKeys = keysOf(pageStarters());
+    for (let copied = 0; copied <= allKeys.length; copied += 1) {
+      const waiting = Logic.unseededStarters(pageStarters(), settingsSeeded(allKeys.slice(0, copied)));
+      expect(keysOf(waiting), `after ${copied}`).toEqual(allKeys.slice(copied));
+      if (copied < allKeys.length) {
+        expect(Logic.starterSoundKey(waiting[0])).toBe("sound:" + allKeys[copied]);
+      }
+    }
   });
 
-  it("a starter the person deleted stays deleted when the new one arrives", () => {
-    // Bruh was deleted earlier: its key is still in seeded, so only gay and later starters are copied in
-    const waiting = Logic.unseededStarters(pageStarters(), settingsSeeded(["fahh", "bruh", "boom", "khatam"]));
-    expect(keysOf(waiting)).not.toContain("bruh");
+  it("a starter the person deleted stays deleted when a later one arrives", () => {
+    const allKeys = keysOf(pageStarters());
+    const lastKey = allKeys[allKeys.length - 1];
+    // Every starter but the last was copied in, then any of them deleted: its key stays in seeded,
+    // so the next open copies in only the new last one
+    const waiting = Logic.unseededStarters(pageStarters(), settingsSeeded(allKeys.slice(0, -1)));
+    expect(keysOf(waiting)).toEqual([lastKey]);
+    for (const key of allKeys.slice(0, -1)) {
+      expect(keysOf(waiting)).not.toContain(key);
+    }
     const freshPhone = Logic.unseededStarters(pageStarters(), settingsSeeded([]));
-    expect(keysOf(freshPhone).slice(0, 5)).toEqual(["fahh", "bruh", "boom", "khatam", "gay"]);
-    expect(keysOf(freshPhone)).toEqual(keysOf(pageStarters()));
+    expect(keysOf(freshPhone)).toEqual(allKeys);
   });
 
-  it("the new starter's record is a valid sound with its starter key and the next order", () => {
-    const gay = pageStarters()[4];
-    const value = Logic.starterSoundRecord(gay, "file:gayaudio0001", "file:gaygif00001", 5, "2026-11-08T09:00:00.000Z");
-    expect(value.name).toBe("Why Are You Gay");
-    expect(value.starter).toBe("gay");
-    expect(value.order).toBe(5);
-    expect(value.audio).toBe("file:gayaudio0001");
-    expect(value.image).toBe("file:gaygif00001");
+  it("every starter's record is a valid sound with its name, tags, starter key, order, clip and GIF", () => {
+    const starters = pageStarters();
+    for (let index = 0; index < starters.length; index += 1) {
+      const starter = starters[index];
+      const order = index + 1;
+      const value = Logic.starterSoundRecord(starter, fileRef("audio", index), fileRef("image", index), order, "2026-11-28T09:00:00.000Z");
+      expect(value.name, starter.key).toBe(starter.name);
+      expect(value.tags, starter.key).toEqual(starter.tags);
+      expect(value.starter, starter.key).toBe(starter.key);
+      expect(value.order, starter.key).toBe(order);
+      expect(value.audio, starter.key).toBe(fileRef("audio", index));
+      expect(value.image, starter.key).toBe(fileRef("image", index));
+    }
+  });
+
+  it("search finds every starter by its name and by each tag, any case, and not by a word it lacks", () => {
+    const starters = pageStarters();
+    for (let index = 0; index < starters.length; index += 1) {
+      const starter = starters[index];
+      const record = Logic.starterSoundRecord(starter, fileRef("audio", index), fileRef("image", index), index + 1, "2026-11-28T09:00:00.000Z");
+      expect(Logic.matchesQuery(record, starter.name.toUpperCase()), starter.key).toBe(true);
+      expect(Logic.matchesQuery(record, starter.name.toLowerCase()), starter.key).toBe(true);
+      for (const tag of starter.tags) {
+        expect(Logic.matchesQuery(record, tag.toUpperCase()), `${starter.key} by ${tag}`).toBe(true);
+      }
+      expect(Logic.matchesQuery(record, "zqxjvk"), starter.key).toBe(false);
+      const lacking = wordItLacks(starter, starters);
+      if (lacking !== null) {
+        expect(Logic.matchesQuery(record, lacking), `${starter.key} by ${lacking}`).toBe(false);
+      }
+    }
+  });
+
+  it("every starter's GIF is a real one, not a stand-in", () => {
+    for (const starter of pageStarters()) {
+      const imageBytes = Buffer.from(starter.imageBase64, "base64");
+      expect(imageBytes.subarray(0, 6).toString("latin1"), starter.key).toMatch(/^GIF8[79]a$/);
+      expect(imageBytes.length, starter.key).toBeGreaterThan(10000);
+    }
   });
 });
 

@@ -6,11 +6,22 @@
 // refuses any script tag with attributes, and a template never runs, so the CSP's script hashes
 // cover only the page's one inline script.
 import { existsSync, readFileSync } from "node:fs";
+import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { findForbiddenPrimitives, inlineScriptHashes } from "../scripts/bundle-tools.mjs";
 
 const folder = new URL("../../sidekicks/soundboard/", import.meta.url);
 const html = readFileSync(new URL("index.html", folder), "utf8");
+
+// The page's own SoundsLogic, run as is
+function soundsLogicSource(): string {
+  const start = html.indexOf("var SoundsLogic = (function createSoundsLogic() {");
+  const end = html.indexOf("\n})();\n", start) + "\n})();\n".length;
+  return html.slice(start, end);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Logic: any = vm.runInNewContext(soundsLogicSource() + "\n;SoundsLogic;", {});
 // Present in the repo; a repair job's sandbox has only the page, manifest and tools
 const starterFolderUrl = new URL("starter/", folder);
 const hasStarterFiles = existsSync(starterFolderUrl);
@@ -56,21 +67,32 @@ describe("soundboard starters: the block in the page", () => {
     expect(blockText(html)).not.toContain("<");
   });
 
-  it("holds Fahh, Bruh, Vine Boom, Khatam Tata Bye Bye, Why Are You Gay, Bhai Maro Mujhe Maro, Happy Happy Happy and Kuch Bhi, in that order, with their tags", () => {
-    const summary: Array<[string, string, string[]]> = [];
-    for (const starter of starters()) {
-      summary.push([starter.key, starter.name, starter.tags]);
+  // Which starters, how many and in what order is the founder's to change (founder, 2026-11-28:
+  // "a test must check behaviour, not a count or list the person can change"). What must hold for
+  // any list: each has its own key (the key names its record), a name and tags, and the page's own
+  // logic accepts every one (a starter it rejects would silently never be copied in).
+  it("gives every starter its own key, a name and tags, and the page copies in every one", () => {
+    const pageStarters = starters();
+    expect(pageStarters.length).toBeGreaterThan(0);
+    const keys: string[] = [];
+    for (const starter of pageStarters) {
+      keys.push(starter.key);
+      expect(typeof starter.name, starter.key).toBe("string");
+      expect(starter.name.trim(), starter.key).not.toBe("");
+      expect(Array.isArray(starter.tags), starter.key).toBe(true);
+      expect(starter.tags.length, starter.key).toBeGreaterThan(0);
+      for (const tag of starter.tags) {
+        expect(tag.trim(), starter.key).not.toBe("");
+      }
     }
-    expect(summary).toEqual([
-      ["fahh", "Fahh", ["fah", "fail"]],
-      ["bruh", "Bruh", ["bruh"]],
-      ["boom", "Vine Boom", ["boom", "rock"]],
-      ["khatam", "Khatam Tata Bye Bye", ["rahul", "khatam", "tata", "bye"]],
-      ["gay", "Why Are You Gay", ["why", "gay", "interview", "uganda"]],
-      ["maro", "Bhai Maro Mujhe Maro", ["bhai", "maro", "mujhe", "pakistan", "cricket"]],
-      ["cat", "Happy Happy Happy", ["happy", "cat", "dance"]],
-      ["kuch", "Kuch Bhi", ["kuch", "bhi", "arnab", "whatever"]],
-    ]);
+    expect(new Set(keys).size).toBe(keys.length);
+    const freshSettings = Logic.settingsFrom({ $type: "soundboard.settings", seeded: [], overlap: true });
+    const waiting = Logic.unseededStarters(pageStarters, freshSettings);
+    const waitingKeys: string[] = [];
+    for (const starter of waiting) {
+      waitingKeys.push(starter.key);
+    }
+    expect(waitingKeys).toEqual(keys);
   });
 
   it("gives every starter a real MP3 clip and a GIF", () => {

@@ -7,6 +7,52 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: Sounds starter tests stop pinning which starters, how many and in what order (ACCEPTED)
+
+- Asked by: the lead session for the runner line (worktree `runner-gate`, branch runner/lanes-on-1a55606),
+  2026-11-28.
+- Reason: midas docs/PRODUCT.md on origin/main (line 1061), "Tests that pin taste are removed (founder,
+  2026-11-28)": "A test must check behaviour, not a count or list the person can change (Sounds starters 8 vs
+  14). test-guardian goes through the suites and removes or loosens redundant tests and tests that pin
+  user-changeable content." Also midas-intel 995e69e. The page now carries 14 starters; before this change
+  `soundboard-starter.test.ts` "holds Fahh, Bruh, ... Kuch Bhi, in that order" failed, and the shell tests
+  pinned 8.
+- Changes:
+  - `backend/test/soundboard-starter.test.ts`: "holds Fahh, Bruh, ... in that order, with their tags" replaced
+    by "gives every starter its own key, a name and tags, and the page copies in every one" (keys unique, name
+    and tags non-empty, the page's own `SoundsLogic.unseededStarters` accepts every starter in the block).
+  - `backend/test/soundboard-fifth-starter.test.ts`: the four "fifth starter (gay)" checks replaced by checks
+    over every starter in the page's block: for any split, a phone that copied the first N copies exactly the
+    rest in page order; a deleted starter stays deleted (its key stays in seeded); every starter's record
+    carries its name, tags, starter key, order, clip and GIF; search finds every starter by name and each tag
+    in any case and not by a word it lacks; every GIF is a real GIF over 10 KB. "No adding from the phone"
+    block unchanged.
+  - `backend/test/soundboard-sixth-starter.test.ts`, `soundboard-seventh-starter.test.ts`,
+    `soundboard-eighth-starter.test.ts`: deleted as redundant (each checked the same behaviour for one named
+    starter; the every-starter checks above cover them). Lost: the 10 KB audio floor for maro, cat and kuch;
+    every clip is still held to an MP3 over 2000 bytes by soundboard-starter.test.ts (bruh's clip is 7148
+    bytes, so 10 KB cannot apply to every starter).
+  - `shell/MidasTests/SoundboardSidekickTests.swift`: new helper `pageStarters()` reads the page's starter
+    block. `testFirstOpenCopiesInTheEightStartersWithTheirClipsAndGIFs` renamed
+    `testFirstOpenCopiesInEveryStarterWithItsClipAndGIF`; keys, names, seeded list, tile names and count all
+    come from the block. `testOpeningAgainCopiesNothingAndADeletedStarterStaysDeleted` deletes the block's
+    second starter (was `sound:bruh`) and expects the rest. `testSearchFiltersByNameAndTagAnyCase`: the tag
+    search uses a tag only one starter has (was "RAHUL" -> Khatam), adds a by-name search for the last
+    starter, and "all" is the block's count (was "8"). Class comment updated.
+  - Not changed: `testAStarterClipDecodesFromTheFilesEndpointUnderTheContentSecurityPolicy` still names
+    `sound:khatam` (needs a clip over 1 second; not in this request).
+- Proof it can still fail (breaks made in copies of the repo under /tmp, never in the worktree; copies
+  restored and `cmp` identical):
+  - Backend, each break run against the two changed files: duplicate key -> "own key" and "any split" fail;
+    a starter with no tags -> "own key" and "record" fail; isStarter key limit 5 -> "own key", "any split",
+    "deleted stays deleted" fail; unseededStarters ignoring seeded -> "any split", "deleted stays deleted" fail;
+    starterSoundRecord dropping tags -> "record" and "search" fail; case-sensitive search -> "search" fails;
+    a 106-byte GIF -> "GIF is a real one" fails. Clean copy: 16/16 pass.
+  - Shell (Midas Sim 1, SoundboardSidekickTests only): clean copy 9/9 pass. unseededStarters ignoring seeded
+    plus case-sensitive search -> OpeningAgain fails ("a deleted starter came back", files 30 vs 28) and
+    Search fails ("" vs "Fahh"). seedStarters copying only the first 8 -> FirstOpen fails (8 keys vs 14,
+    `sound:twss` missing), OpeningAgain fails (files 28 vs 16), Search fails ("8" vs "14").
+
 ## 2026-11-26: Reminder Test settings, vague-word keys near the top of the catalogue (ACCEPTED)
 
 - Asked by: the agent bringing Reminder Test forward to the Reminders catalogue (worktree `runner-gate`,
