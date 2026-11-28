@@ -109,11 +109,12 @@ describe("todo: list: and settings:self", () => {
     expect(schemaProblem("list:x", { name: "X", color: "blue" })).not.toBeNull();
   });
 
-  it("accepts the founder's own selections (2026-10-31) with every preset name", () => {
+  // Every preset the page offers is checked against this manifest in todo-logic.test.ts ("writes the
+  // founder's settings and every preset as a valid settings:self"), read from the page's PRESET_IDS,
+  // so the list of looks is not pinned here (founder, 2026-11-28).
+  it("accepts the founder's own selections (2026-10-31), and as custom once a person changes one", () => {
     expect(schemaProblem("settings:self", MINE)).toBeNull();
-    for (const preset of ["mine", "paper", "notebook", "soft", "wallpaper", "heat", "custom"]) {
-      expect(schemaProblem("settings:self", { ...MINE, preset }), preset).toBeNull();
-    }
+    expect(schemaProblem("settings:self", { ...MINE, preset: "custom" })).toBeNull();
   });
 
   it("refuses a value no option in Make It Yours offers", () => {

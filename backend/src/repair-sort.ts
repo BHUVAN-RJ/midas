@@ -267,6 +267,12 @@ async function strokesText(bucket: R2Bucket, strokesKey: string | null): Promise
 // Said when "undo that" finds nothing a setting can take back: the last repair was code (code has no
 // undo), was already undone, or there is none in the last 10 minutes.
 export const CANT_UNDO_TEXT = "Can't undo that edit.";
+// Said when "undo" comes after the undos already took back every setting repair there was (founder,
+// 2026-11-28, d: undo twice steps back, never re-applies).
+export const NOTHING_MORE_TO_UNDO_TEXT = "Nothing more to undo.";
+// Said when "even bigger" finds the part already at its largest size (founder, 2026-11-28, h).
+export const ALREADY_BIGGEST_TEXT = "Already the biggest size.";
+export const ALREADY_SMALLEST_TEXT = "Already the smallest size.";
 
 type Placement = {
   lane: Lane;
@@ -311,13 +317,19 @@ export function placementAfterSetting(placement: Placement, outcome: SettingOutc
   if (outcome.applied) {
     return { lane: "setting", status: "received", sortStatus: "sorted", question: null, message: CHANGED_TEXT, setting: settingReply(outcome.changes, false) };
   }
+  // At the end of its sizes: said, not sent to code (nothing there could make it bigger)
+  if (outcome.limit !== undefined) {
+    const message = outcome.limit === "biggest" ? ALREADY_BIGGEST_TEXT : ALREADY_SMALLEST_TEXT;
+    return { lane: "not_a_request", status: "received", sortStatus: "sorted", question: null, message, setting: null };
+  }
   return { lane: FALLBACK_LANE, status: "queued", sortStatus: "sorted", question: null, message: null, setting: null };
 }
 
 // The undo lane's result: "Undone" with what went back, or the line that it cannot be undone.
-export function placementAfterUndo(undoneReportId: string | null, changes: SettingChange[] | null): Placement {
+export function placementAfterUndo(undoneReportId: string | null, changes: SettingChange[] | null, nothingMore = false): Placement {
   if (undoneReportId === null || changes === null) {
-    return { lane: "not_a_request", status: "received", sortStatus: "sorted", question: null, message: CANT_UNDO_TEXT, setting: null };
+    const message = nothingMore ? NOTHING_MORE_TO_UNDO_TEXT : CANT_UNDO_TEXT;
+    return { lane: "not_a_request", status: "received", sortStatus: "sorted", question: null, message, setting: null };
   }
   return { lane: "undo", status: "received", sortStatus: "sorted", question: null, message: UNDONE_TEXT, setting: settingReply(changes, true), undoOf: undoneReportId };
 }
@@ -635,6 +647,133 @@ export async function lastRepairFor(db: D1Database, report: SortableReport, nowM
   return { summary, row };
 }
 
+/* ---------- Which repair an undo takes back (founder, 2026-11-28, decision d) ---------- */
+
+const RECENT_REPAIRS_LIMIT = 20;
+
+// The person's placed repairs on this Sidekick in the last 10 minutes, newest first (as lastRepairFor)
+export async function recentRepairsFor(db: D1Database, report: SortableReport, nowMs: number): Promise<LastRepairRow[]> {
+  const since = new Date(nowMs - LAST_REPAIR_WINDOW_MS).toISOString();
+  const statement = boundStatement(
+    db,
+    `SELECT id, user_id, sidekick_id, lane, setting_changes, setting_undone_at, transcript, typed_text, undo_of, created_at
+     FROM repair_reports
+     WHERE user_id = ? AND sidekick_id = ? AND id != ? AND created_at >= ? AND sort_status = 'sorted'
+       AND lane IS NOT NULL AND lane != 'not_a_request' AND cancelled_at IS NULL
+     ORDER BY created_at DESC LIMIT ?`,
+    report.user_id,
+    report.sidekick_id,
+    report.id,
+    since,
+    RECENT_REPAIRS_LIMIT,
+  );
+  const result = await statement.all<LastRepairRow>();
+  return result.results;
+}
+
+// The kind of setting a key is: the part after its last dot (title.colour -> colour)
+export function settingKindOf(key: string): string {
+  const suffix = (key.split(".").pop() ?? "").toLowerCase();
+  if (suffix.includes("colour") || suffix.includes("color")) {
+    return "colour";
+  }
+  if (suffix.includes("family")) {
+    return "font";
+  }
+  return suffix;
+}
+
+const KIND_WORDS: Array<{ kind: string; pattern: RegExp }> = [
+  { kind: "colour", pattern: /\b(colou?rs?|red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y|brown|teal|darker|lighter)\b/i },
+  { kind: "size", pattern: /\b(size|sizes|bigger|smaller|larger|big|small)\b/i },
+  { kind: "font", pattern: /\b(font|fonts|typeface)\b/i },
+  { kind: "weight", pattern: /\b(bold|weight)\b/i },
+  { kind: "show", pattern: /\b(hid(e|den|ing)|show(n|ing)?)\b/i },
+  { kind: "format", pattern: /\b(format)\b/i },
+];
+
+// Words that never name a part
+const NOT_PART_WORDS = new Set(["undo", "that", "this", "change", "changes", "changed", "last", "back", "please", "again", "just", "only", "what", "with", "from", "made", "make", "the", "thing", "edit", "take", "takes", "it's", "before", "instead"]);
+
+function kindsNamed(words: string): Set<string> {
+  const kinds = new Set<string>();
+  for (const kindWords of KIND_WORDS) {
+    if (kindWords.pattern.test(words)) {
+      kinds.add(kindWords.kind);
+    }
+  }
+  return kinds;
+}
+
+function partWordsOf(words: string): string[] {
+  const tokens = words.toLowerCase().split(/[^a-z']+/);
+  const parts: string[] = [];
+  for (const token of tokens) {
+    if (token.length >= 4 && !NOT_PART_WORDS.has(token) && kindsNamed(token).size === 0) {
+      parts.push(token);
+    }
+  }
+  return parts;
+}
+
+function isOpenSettingRow(row: LastRepairRow): boolean {
+  return row.lane === "setting" && row.undo_of === null && row.setting_undone_at === null && (storedChanges(row.setting_changes) ?? []).length > 0;
+}
+
+function rowMatches(row: LastRepairRow, kinds: Set<string>, parts: string[]): boolean {
+  const changes = storedChanges(row.setting_changes) ?? [];
+  for (const change of changes) {
+    const kindFits = kinds.size === 0 || kinds.has(settingKindOf(change.key));
+    const label = `${change.label} ${change.key}`.toLowerCase();
+    const partFits = parts.length === 0 || parts.some(function inLabel(part) { return label.includes(part); });
+    if (kindFits && partFits) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Part words count only when some open setting repair's labels name them ("undo the title" -> title)
+function partsInLabels(rows: LastRepairRow[], words: string): string[] {
+  const named = partWordsOf(words);
+  const found: string[] = [];
+  for (const part of named) {
+    const inSomeRow = rows.some(function namesPart(row) {
+      const changes = storedChanges(row.setting_changes) ?? [];
+      return changes.some(function labelHas(change) { return `${change.label} ${change.key}`.toLowerCase().includes(part); });
+    });
+    if (inSomeRow) {
+      found.push(part);
+    }
+  }
+  return found;
+}
+
+// row: the setting repair to take back, or null. nothingMore: no target, and an undo already went back
+// over what there was (the line says "Nothing more to undo.").
+export type UndoTarget = { row: LastRepairRow | null; nothingMore: boolean };
+
+// Undo rows and repairs already undone are stepped over, so a second "undo" goes one further back and
+// never re-applies (an undo row is not a setting repair to undo again). Words naming a kind or a
+// part ("undo the colour change") take back the newest open setting repair that changed it; plain
+// "undo" takes back the newest repair, which a code repair cannot be.
+export function undoTargetFrom(rows: LastRepairRow[], words: string): UndoTarget {
+  const steppedOver = rows.some(function wasUndoOrUndone(row) { return row.undo_of !== null || row.setting_undone_at !== null; });
+  const open = rows.filter(function notUndoOrUndone(row) { return row.undo_of === null && row.setting_undone_at === null; });
+  const openSettings = open.filter(isOpenSettingRow);
+  const kinds = kindsNamed(words);
+  const parts = partsInLabels(openSettings, words);
+  if (kinds.size > 0 || parts.length > 0) {
+    const named = openSettings.find(function fitsWords(row) { return rowMatches(row, kinds, parts); }) ?? null;
+    return { row: named, nothingMore: named === null && steppedOver && openSettings.length === 0 };
+  }
+  const newest = open.length > 0 ? open[0] : null;
+  if (newest !== null && isOpenSettingRow(newest)) {
+    return { row: newest, nothingMore: false };
+  }
+  return { row: null, nothingMore: newest === null && steppedOver };
+}
+
 // The setting lane's words: the request, the card's answer, and the last repair it may build on
 // ("even bigger", "the other one").
 export function settingWordsFor(transcript: string, answer: string | null, lastRepair: LastRepair | null): string {
@@ -665,7 +804,14 @@ const DATA_LOSS_PATTERNS = [
   /\bwhere (did|are|is|have) (my|all)\b/i,
 ];
 
+// A request to delete or hide something ("delete my groceries list") is the person's own wish, never a
+// complaint about lost data (founder, 2026-11-28, decision e: delete means hide).
+const DELETE_REQUEST = /^\s*(please\s+|can you\s+|could you\s+)?(delete|remove|hide|clear|erase|get rid of)\b/i;
+
 export function isDataLossComplaint(words: string): boolean {
+  if (DELETE_REQUEST.test(words)) {
+    return false;
+  }
   for (const pattern of DATA_LOSS_PATTERNS) {
     if (pattern.test(words)) {
       return true;
@@ -768,13 +914,15 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     placement = placementAfterSetting(placement, { applied: false, reason: "placed while sorting", latencyMs: 0, costUsd: 0 });
   }
   if (placement.lane === "undo") {
-    const undoable = last !== null && last.row.lane === "setting" && last.row.setting_undone_at === null && last.row.setting_changes !== null;
-    const undone = undoable && last !== null ? await undoSettingReport(env, last.row) : null;
-    if (undone !== null && undone.ok && last !== null) {
-      placement = placementAfterUndo(last.row.id, undone.changes);
+    const recent = await recentRepairsFor(env.DB, report, Date.now());
+    const target = undoTargetFrom(recent, input.transcript);
+    // Written only while this report is still being sorted: an X during the undo stops it
+    const undone = target.row === null ? null : await undoSettingReport(env, target.row, { guard: { reportStillSorting: report.id } });
+    if (undone !== null && undone.ok && target.row !== null) {
+      placement = placementAfterUndo(target.row.id, undone.changes);
       settingOutcome = { applied: true, changes: reversedChanges(undone.changes), version: undone.version, latencyMs: 0, costUsd: 0 };
     } else {
-      placement = placementAfterUndo(null, null);
+      placement = placementAfterUndo(null, null, target.nothingMore);
     }
   }
   if (placement.lane === "setting") {
@@ -828,10 +976,16 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
   const batchResults = await env.DB.batch(statements);
   clock.mark("rowUpdated");
   const rowPlaced = (batchResults[0]?.meta?.changes ?? 1) > 0;
-  if (!rowPlaced && placement.lane === "setting" && settingOutcome !== null && settingOutcome.applied) {
-    // X landed between the lane's write and this update: take the change back
+  const wroteSettings = placement.lane === "setting" || placement.lane === "undo";
+  if (!rowPlaced && wroteSettings && settingOutcome !== null && settingOutcome.applied) {
+    // X landed between the write and this update: take the change (or the undo) back
     const restored = await takeBackSettingWrite(env, { reportId: report.id, userId: report.user_id, sidekickId: report.sidekick_id }, settingOutcome.changes);
-    console.log(JSON.stringify({ event: "repair-setting-taken-back", reportId: report.id, restored }));
+    const undoneId = placement.undoOf ?? null;
+    if (undoneId !== null) {
+      // The repair it undid stands again, so a later "undo that" can find it
+      await boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = NULL WHERE id = ?", undoneId).run();
+    }
+    console.log(JSON.stringify({ event: "repair-setting-taken-back", reportId: report.id, restored, undoOf: undoneId ?? undefined }));
   }
   const timings = clock.offsets();
 

@@ -5,7 +5,7 @@ import type { SettingValue, SettingsCatalogue } from "../../shell/sdk/midas-sett
 import { NO_LOOK } from "./repair-setting-look";
 import type { PageLook } from "./repair-setting-look";
 import { mapSetting } from "./repair-setting-model";
-import type { FetchLike, SettingChange, SettingLastChange, SettingMapping } from "./repair-setting-model";
+import type { FetchLike, SettingChange, SettingLastChange, SettingMapping, SizeLimit } from "./repair-setting-model";
 import { makeRecordChecker } from "./record-types";
 import { cleanOp } from "./sync";
 
@@ -36,7 +36,7 @@ export type SettingReply = { changes: SettingReplyChange[] };
 
 export type SettingOutcome =
   | { applied: true; changes: SettingChange[]; version: string; latencyMs: number; costUsd: number }
-  | { applied: false; reason: string; latencyMs: number; costUsd: number };
+  | { applied: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
 
 type CopyManifest = { version: string; manifest: Record<string, unknown> };
 
@@ -319,7 +319,11 @@ export async function runSettingLane(env: SettingBindings, input: SettingLaneInp
   const startedMapping = speculative === null ? null : speculative.mapping;
   const mapping = startedMapping ?? (await mapSetting(settingRequestFor(input, copy, state), env.OPENROUTER_API_KEY, fetchImpl));
   if (!mapping.ok) {
-    return { applied: false, reason: mapping.reason, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+    const failed: SettingOutcome = { applied: false, reason: mapping.reason, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
+    if (mapping.limit !== undefined) {
+      failed.limit = mapping.limit;
+    }
+    return failed;
   }
   const opId = `setting-${input.reportId}`;
   let readState = state;
@@ -381,7 +385,19 @@ export type UndoRow = {
   lane: string | null;
   setting_changes: string | null;
   setting_undone_at: string | null;
+  // Set on an undo row (the sort's undo lane): the report it took back. Its op is setting-undo-<that id>.
+  undo_of?: string | null;
 };
+
+// The op a setting row wrote: a setting repair's own, or for an undo row the undo's
+export function settingOpIdOf(row: { id: string; undo_of?: string | null }): string {
+  const undoneId = row.undo_of ?? null;
+  return undoneId === null ? `setting-${row.id}` : `setting-undo-${undoneId}`;
+}
+
+// Undo options: guard, only while that report is still being sorted (the sort's undo lane: an X
+// during it stops the write, founder 2026-11-28 decision d).
+export type UndoOptions = { guard?: WriteGuard };
 
 export type UndoOutcome = { ok: true; changes: SettingChange[]; version: string } | { ok: false; error: string };
 
@@ -389,7 +405,7 @@ export type UndoOutcome = { ok: true; changes: SettingChange[]; version: string 
 // one statement takes the undo, so two taps never write twice; the record is read fresh, so
 // settings changed since are kept. Also used by the sort's undo lane ("undo that", founder
 // 2026-11-26, decision e; repair-sort.ts).
-export async function undoSettingReport(env: SettingBindings, row: UndoRow): Promise<UndoOutcome> {
+export async function undoSettingReport(env: SettingBindings, row: UndoRow, options: UndoOptions = {}): Promise<UndoOutcome> {
   const changes = storedChanges(row.setting_changes);
   if (row.lane !== "setting" || changes === null || row.setting_undone_at !== null) {
     return { ok: false, error: "nothing to undo" };
@@ -404,7 +420,7 @@ export async function undoSettingReport(env: SettingBindings, row: UndoRow): Pro
   if (taken.results.length === 0) {
     return { ok: false, error: "nothing to undo" };
   }
-  const outcome = await writeOldValues(env, copy, row.user_id, row.sidekick_id, changes, `setting-undo-${row.id}`);
+  const outcome = await writeOldValues(env, copy, row.user_id, row.sidekick_id, changes, `setting-undo-${row.id}`, { sinceOpId: settingOpIdOf(row), guard: options.guard ?? null });
   if (outcome.problem !== null) {
     const giveBack = boundStatement(env.DB, "UPDATE repair_reports SET setting_undone_at = NULL WHERE id = ?", row.id);
     await giveBack.run();
@@ -430,7 +446,7 @@ export async function handleUndoSetting(c: Context) {
   if (!REPORT_ID_PATTERN.test(reportId)) {
     return c.json({ error: "bad report id" }, 400);
   }
-  const rowStatement = boundStatement(env.DB, "SELECT id, user_id, sidekick_id, lane, setting_changes, setting_undone_at FROM repair_reports WHERE id = ?", reportId);
+  const rowStatement = boundStatement(env.DB, "SELECT id, user_id, sidekick_id, lane, setting_changes, setting_undone_at, undo_of FROM repair_reports WHERE id = ?", reportId);
   const row = await rowStatement.first<UndoRow>();
   if (row === null || row.user_id !== c.get("userId")) {
     return c.json({ error: "no such report" }, 404);
@@ -457,14 +473,107 @@ export function restorableChanges(changes: SettingChange[], record: Record<strin
   return restorable;
 }
 
+/* ---------- Who changed a key last (compare and set by op, founder 2026-11-28 decision d) ---------- */
+
+// An undo's or a take-back's op puts back a value from before a later change, so it does not count
+// as someone else changing the key.
+function isPutBackOp(opId: string): boolean {
+  return opId.startsWith("setting-undo-") || opId.startsWith("setting-cancel-");
+}
+
+type OpValueRow = { op_id: string; value: string | null; deleted: number };
+
+function recordOfOp(row: OpValueRow): Record<string, unknown> | null {
+  if (row.deleted === 1 || row.value === null) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(row.value) as unknown;
+    return isPlainObject(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function valueIn(record: Record<string, unknown> | null, key: string): unknown {
+  if (record === null || !Object.hasOwn(record, key)) {
+    return null;
+  }
+  return record[key] ?? null;
+}
+
+// The keys some other write changed after the op sinceOpId: a later repair, the phone, the page.
+// The same value written again later (A, then B, then A again) still counts, so an Undo never wipes
+// a newer change that happens to match (ABA). Null when that op is not stored (the value check alone
+// then decides, as before).
+export async function keysChangedSince(db: D1Database, userId: string, sidekickId: string, sinceOpId: string, keys: string[]): Promise<Set<string> | null> {
+  const statement = boundStatement(
+    db,
+    `SELECT op_id, value, deleted FROM ops
+     WHERE user_id = ? AND sidekick_id = ? AND key = ? AND seq >= (SELECT seq FROM ops WHERE op_id = ?)
+     ORDER BY seq`,
+    userId,
+    sidekickId,
+    SETTINGS_KEY,
+    sinceOpId,
+  );
+  const result = await statement.all<OpValueRow>();
+  const rows = result.results;
+  if (rows.length === 0 || rows[0].op_id !== sinceOpId) {
+    return null;
+  }
+  const changedByOthers = new Set<string>();
+  let before = recordOfOp(rows[0]);
+  for (const row of rows.slice(1)) {
+    const after = recordOfOp(row);
+    for (const key of keys) {
+      if (valueIn(before, key) === valueIn(after, key)) {
+        continue;
+      }
+      // The newest write to change the key decides: a put-back clears an earlier other change
+      if (isPutBackOp(row.op_id)) {
+        changedByOthers.delete(key);
+      } else {
+        changedByOthers.add(key);
+      }
+    }
+    before = after;
+  }
+  return changedByOthers;
+}
+
 type OldValuesOutcome = { restored: string[]; kept: string[]; problem: string | null };
+
+// sinceOpId: the op that wrote the changes (a key another write changed since is kept, even when its
+// value matches again); guard: as for the lane's write.
+type OldValuesOptions = { sinceOpId?: string; guard?: WriteGuard };
+
+function withoutKeys(changes: SettingChange[], keys: Set<string> | null): SettingChange[] {
+  if (keys === null) {
+    return changes;
+  }
+  return changes.filter(function notChangedSince(change) {
+    return !keys.has(change.key);
+  });
+}
 
 // Writes each change's previous value back where the change's value still stands, over the record
 // as it is (compare and set, tried again on a newer record). Nothing to put back writes nothing.
-async function writeOldValues(env: SettingBindings, copy: CopyManifest, userId: string, sidekickId: string, changes: SettingChange[], opId: string): Promise<OldValuesOutcome> {
+async function writeOldValues(
+  env: SettingBindings,
+  copy: CopyManifest,
+  userId: string,
+  sidekickId: string,
+  changes: SettingChange[],
+  opId: string,
+  options: OldValuesOptions = {},
+): Promise<OldValuesOutcome> {
+  const guard = options.guard ?? null;
   for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
     const state = await currentSettingsState(env.DB, userId, sidekickId);
-    const restorable = restorableChanges(changes, state.record);
+    const sinceOpId = options.sinceOpId ?? null;
+    const changedSince = sinceOpId === null ? null : await keysChangedSince(env.DB, userId, sidekickId, sinceOpId, changes.map(changeKeyOf));
+    const restorable = withoutKeys(restorableChanges(changes, state.record), changedSince);
     const restored = restorable.map(changeKeyOf);
     const kept = changes.map(changeKeyOf).filter(function notRestored(key) {
       return !restored.includes(key);
@@ -473,13 +582,17 @@ async function writeOldValues(env: SettingBindings, copy: CopyManifest, userId: 
       return { restored, kept, problem: null };
     }
     const at = new Date().toISOString();
-    const write = await preparedSettingsWrite(env, userId, sidekickId, copy, state, valuesOf(restorable, true), opId, at);
+    const write = await preparedSettingsWrite(env, userId, sidekickId, copy, state, valuesOf(restorable, true), opId, at, guard);
     if ("problem" in write) {
       return { restored: [], kept, problem: write.problem };
     }
     await write.statement.run();
     if (await opStored(env.DB, opId)) {
       return { restored, kept, problem: null };
+    }
+    // X on the report the guard names: nothing is written
+    if (guard !== null && !(await stillSorting(env.DB, guard.reportStillSorting))) {
+      return { restored: [], kept: changes.map(changeKeyOf), problem: "cancelled while sorting" };
     }
   }
   return { restored: [], kept: changes.map(changeKeyOf), problem: "settings kept changing" };

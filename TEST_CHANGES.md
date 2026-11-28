@@ -7,6 +7,124 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/tests-prune (f4749dc) into agent/fix2-all (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
+## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/fix2-phone into agent/fix2-all (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
+## 2026-11-28: Reminders manifest declares reminders.hidden (ACCEPTED)
+
+- Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28, after its
+  full-suite run.
+- Test: `backend/test/record-types-manifests.test.ts`, "the manifests declare their types" > "names the types of
+  plan section 4", line 31.
+- Change: expected Reminders type names gain `"reminders.hidden"` after `"reminders.history"` (manifest order).
+  Still an exact list; the care list unchanged.
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)": "(e) Delete means hide: ... it is hidden from them and the data is kept; hide
+  is always the option, even where an old test blocks it." The `hidden:` type (`reminders.hidden`) is where a
+  deleted reminder is kept.
+- Proof it can still fail: removed `types["hidden:"]` from `sidekicks/reminders/manifest.json`; ran
+  `npx vitest run record-types-manifests`: this test failed (1 failed, 11 passed; diff `- "reminders.hidden"`).
+  Manifest restored from a copy (`cmp` identical); file then 12/12.
+- Full suite: not run (caller: the lead runs `scripts/test-all.sh` at the end).
+
+## 2026-11-28: Reminders text.weight selector reaches every text, including the title (ACCEPTED)
+
+- Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28.
+- Test: `backend/test/repair-setting-fixes-2026-11-26.test.ts`, "fix 8: font family and bold are settings" >
+  "the engine draws a font and a weight on the whole page, and nothing once removed (Undo)", line 349.
+- Change: expected `cssFor(CATALOGUE, { "text.weight": "bold" })` changed from
+  `.screen { font-weight: 700 !important; }` to `.screen, .screen * { font-weight: 700 !important; }`. Still an
+  exact string; the rest of the test unchanged.
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)": "(f) Bold reaches every text, including the title." A rule on `.screen` alone
+  never reaches `.large-title`, which sets its own `font-weight: 700`; the old expected string pinned that bug.
+- Proof it can still fail: set the `text.weight` selector in `sidekicks/reminders/manifest.json` back to
+  `".screen"`; ran `npx vitest run reminders-tools repair-setting-fixes-2026-11-26`: this test failed
+  (`Expected: ".screen, .screen * { font-weight: 700 !important; }"`, `Received: ".screen { font-weight: 700
+  !important; }"`). Manifest restored from a copy (`cmp` identical).
+
+## 2026-11-28: reminders.delete hides the reminder instead of deleting it (ACCEPTED)
+
+- Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28.
+- Test: `backend/test/reminders-tools.test.ts`, "reminders.delete" > "deletes a reminder record", renamed
+  "hides a reminder: its record goes to hidden: first, then reminder: is removed" (line 290).
+- Change: `outcome.ops` must equal exactly `[{ op: "set", key: "hidden:reminder-callmom00001", value: { $type:
+  "reminders.hidden", hiddenAt: NOW, key: "reminder:callmom00001", value: <the base record's value> } }, { op:
+  "delete", key: "reminder:callmom00001" }]` (set first, whole record kept), was `[{ op: "delete", key:
+  "reminder:callmom00001" }]`. `expectSchemaValid` and the result text "Deleted Call Mom" kept. The other two
+  tests in the describe and the tool verb list (line ~114) unchanged.
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)": "(e) Delete means hide: when a person asks to delete something ("delete my
+  groceries list"), it is hidden from them and the data is kept; hide is always the option, even where an old
+  test blocks it. Founder: "in the POV of a user, delete means him not seeing it"." Not yet checked in the
+  midas-intel design doc.
+- Proof it can still fail: in `sidekicks/reminders/tools.js` `deleteReminder`, the non-history return made to
+  `done([deleteOp(entry.key)], ...)` again (real deletion, no hidden: record); the same run failed this test
+  (ops diff, the hidden: set missing). tools.js restored from a copy (`cmp` identical); both files then 80/80.
+- Full suite: not run (caller: Mac memory-starved; the lead runs `scripts/test-all.sh` once at the end).
+
+## 2026-11-28: RepairOneResultTagTests a new Send keeps "Tap to update" (ACCEPTED)
+
+- Asked by: the fix agent in worktree `fix2-phone` (branch `agent/fix2-phone`), 2026-11-28.
+- Test: `shell/MidasTests/RepairTagPhoneFixesTests.swift`, `testANewSendClearsAShownAlreadyThereAndAFixButKeepsADeeperLook`
+  renamed `testANewSendClearsAShownAlreadyThereButKeepsTapToUpdateAndADeeperLook`.
+- Change: after a2's fix lands while the Sidekick is open ("Edit done. Tap to update") and a3 is sent,
+  `XCTAssertTrue(center.state.outcomes.isEmpty)` became
+  `XCTAssertEqual(center.state.outcomes.map(\.clientReportId), ["a2"], ...)` (a1's Already There is still
+  cleared, a2's Tap to update is kept). The `.repairing(count: 1, ...)` display check and the rest of the test
+  are unchanged. File header comment notes the (j) exception to "Send clears any old result at once".
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)", item (j): "A new Send never clears a waiting question or "Tap to update"."
+  This amends the 2026-11-26 (a) rule "Send clears any old result at once" for those two results.
+- Proof it can still fail: in `RepairCenter.clearResults` (`shell/Midas/RepairCenter.swift`) removed `&& !Self.waitsForTap($0)`
+  from the outcomes filter (the 2026-11-26 behaviour: Send clears every shown result); ran
+  `-only-testing:MidasTests/RepairOneResultTagTests` on Midas Sim 1: this test failed at line 427
+  (`("[]") is not equal to ("["a2"]") - Tap to update is kept through a new Send`), the other 5 passed.
+  File restored from a copy taken before the break (cmp identical). With the restored code the class
+  passes (6/6). Full suite not run by the guardian: the requesting agent runs `scripts/test-all.sh` once
+  at the end.
+
+## 2026-11-28: sweep for tests that pin taste, and duplicates (ACCEPTED, 5 changes; Sounds NOT in this tree)
+
+- Asked by: the lead session (worktree `tests-prune`, branch agent/tests-prune), 2026-11-28.
+- Reason: midas docs/PRODUCT.md (origin/main and this branch), "Tests that pin taste are removed (founder,
+  2026-11-28)": "A test must check behaviour, not a count or list the person can change (Sounds starters 8 vs
+  14). test-guardian goes through the suites and removes or loosens redundant tests and tests that pin
+  user-changeable content." Also midas-intel design doc 995e69e.
+- Changes:
+  1. `shell/MidasTests/CareRemindersSidekickTests.swift` `testPageRunsUnderTheRealContentSecurityPolicyAndSeedsStarterLists`:
+     the pinned names `["Appointments", "Injections", "Medicine", "Meetings", "Water"]` and `contains("Appointments")`
+     replaced by the names read from the page's own `CareLogic.STARTER_LISTS`: every starter is shown on the home
+     screen, and the stored `list:` names equal the starters exactly (none missing, none extra).
+  2. `backend/test/care-reminders-settings.test.ts`: NEW test "never seeds the starter lists again once seeded, so
+     lists a person deleted stay deleted" (the behaviour behind the starter pin; nothing covered it before).
+  3. `backend/test/todo-tools.test.ts` "offers Make It Yours's own values for every setting...": the preset enum is
+     compared with the page's `TodoLogic.PRESET_IDS` + null, not a literal list of looks.
+  4. `backend/test/todo-records.test.ts` "accepts the founder's own selections ... with every preset name" renamed
+     "... and as custom once a person changes one": the literal look list is gone; MINE and preset "custom" stay.
+     Every page preset is still checked against the manifest in todo-logic.test.ts ("writes the founder's settings
+     and every preset as a valid settings:self", loops over the page's PRESET_IDS).
+  5. Removed duplicates: `backend/test/starter-order.test.ts` "the starter list is Reminders, Water, To-Do" (same
+     assertion as starter-sidekicks.test.ts "the starters are Reminders, Water and To-Do"; order still covered by
+     "a new account's home is jess, Make, Reminders, Water, To-Do"); `backend/test/hydration-widgets.test.ts` "writes
+     one widget, widget:today named Water, in small, medium and large" (a strict subset of the same-named test in
+     hydration-widget-button.test.ts, which checks ml, l and oz and the plain copy too).
+- Kept on purpose: the starter Sidekick list pin (starter-sidekicks.test.ts; which Sidekicks every account gets is a
+  dated product decision, 2026-11-01, not content a person changes), default settings (To-Do DEFAULT_SETTINGS, Water
+  presets/goal), widget gallery order, reminders vs reminder-test look-alike tests (two deployed Sidekicks, each needs
+  its own), everything on data safety, privacy, the guard and live/staging.
+- Not done: the Sounds tests named in the decision (soundboard-starter.test.ts, soundboard-fifth..eighth-starter.test.ts,
+  SoundboardSidekickTests) exist only on the unmerged branch agent/soundboard (030221e), not in this tree.
+- Proof each can still fail (app files backed up, broken, restored from the backup; git shows no app change):
+  - Care page `seedStarterLists` loop to `STARTER_LISTS.length - 1`; ran CareRemindersSidekickTests on Midas Sim 1:
+    failed "starter list Meetings is not on the home screen" and `["Appointments", "Injections", "Medicine", "Water"]`
+    is not equal to `[..., "Meetings", "Water"] - first open writes every starter list, and only those`.
+  - Care page `if (seeded || existingLists.length > 0)` to `if (existingLists.length > 0)`: the new test failed
+    (`expected [ 'list:appointments', …(4) ] to deeply equal []`).
+  - To-Do page PRESET_IDS plus 'glass': the enum test failed (`[ 'mine', ... ]` (7) vs page (8)).
+  - To-Do manifest preset enum without "custom": the records test failed (`todo.settings.preset must be one of ...`).
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-26: RepairCancelCenterTests X on "Editing 2" cancels the newest edit only (ACCEPTED; was NEEDS-EVIDENCE)

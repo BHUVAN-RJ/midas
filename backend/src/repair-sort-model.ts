@@ -47,7 +47,8 @@ export const LANES: Record<BaseLane, string> = {
   code: "A new feature, a new option, changed behaviour, a bug to fix, or any change to the widget.",
 };
 
-export const UNDO_LANE_TEXT = 'Takes back their last repair here ("undo that", "go back to how it was", "put it back").';
+export const UNDO_LANE_TEXT =
+  'Takes back their last repair here, or the one they name ("undo that", "go back to how it was", "put it back", "undo the colour change", "that\'s not what I asked for", "I liked it better before").';
 
 export const GUESS_IDS = ["other_icon", "smaller", "bigger", "other_colour", "remove", "move", "other_words", "other_layout"] as const;
 export type GuessId = (typeof GUESS_IDS)[number];
@@ -264,6 +265,10 @@ export const VAGUE_WORDS_RULE =
   // drawing, went to code at 0.3 and the agent answered unsupported "unclear: where should they go".
   'Adding something with no drawing and no named place ("can you add more emojis on the screen", ' +
   '"add a few emojis on the screen", "add some colour") is ask_back too: the options name concrete places for it ("Emoji on Each View Title", "An Emoji for Each Reminder"). ' +
+  // Founder, 2026-11-28 (g): a vague word that names the kind of change picks a setting (the setting
+  // lane then changes the most visible part of that kind, the 2026-11-22 rule), steadily.
+  'Words that name the kind of change but not the part ("make it pop", "bigger", "smaller", "lighter", "make it blue", "make it darker", "brighter", "bolder") ' +
+  "are setting when the app has a setting of that kind (a colour, a size, a weight), never ask_back: the setting lane picks the most visible part. " +
   "Once they have answered the question, never pick ask_back.";
 
 // The card's options (founder, 2026-11-22, after job d82c7640: "Other layout" was picked and the
@@ -287,9 +292,12 @@ function settingLabelLines(input: SortInput): string {
 
 // Follow-ups to the last repair (founder, 2026-11-26, decision e). Only sent with a last repair.
 export const FOLLOW_UP_RULE =
-  'Their last repair here is named above. Words that build on it ("even bigger", "more", "the other one", "not what I asked", "no, the title") ' +
+  'Their last repair here is named above. Words that build on it ("even bigger", "more", "a bit smaller", "the other one", "no, the title") ' +
   "act on that same part: pick the lane that changes it again (setting when it was a setting change). " +
-  '"Undo that", "go back to how it was" or "put it back" is undo.';
+  // Founder, 2026-11-28 (h): a repair is one thread until it is published.
+  '"Not the title, the date under it" moves that change to the part they name: setting. ' +
+  '"Undo that", "go back to how it was", "put it back", "undo the colour change" is undo. ' +
+  '"That\'s not what I asked for", "I liked it better before", "no" or "wrong" with nothing new named is undo, never the same change again.';
 
 function followUpRule(input: SortInput): string {
   return (input.lastRepair ?? null) === null ? "" : `\n\n${FOLLOW_UP_RULE}`;
@@ -482,10 +490,107 @@ function mergeGuesses(first: GuessId[], second: GuessId[]): GuessId[] {
   return merged;
 }
 
+/* ---------- Words the sort places without a model (founder, 2026-11-28) ---------- */
+
+// The model named on a result the rules below decided.
+export const RULE_MODEL = "rule";
+
+// A word that names a result of a look change: a colour, a size, a weight. Rejection words with one of
+// these ask for something new ("not what I asked, I wanted blue"), so they are not an undo.
+const RESULT_WORDS =
+  /\b(red|orange|yellow|green|blue|purple|violet|pink|black|white|gr[ae]y|brown|teal|navy|gold|colou?r|bigger|smaller|larger|tinier|lighter|darker|brighter|bolder|bold|size|font)\b/i;
+
+// "That's not what I asked for", "I liked it better before", "no": the last change was wrong (h).
+const REJECTION_PATTERNS = [
+  /\bnot what i (asked|wanted|meant|said)\b/i,
+  /\bliked it (better|more) (before|how it was)\b/i,
+  /^(no|nope|wrong|no no)$/i,
+  /^(that'?s|that is|this is|it'?s) (wrong|not right)$/i,
+];
+
+// The transcript in lower case, without punctuation at the ends or doubled spaces
+function plainWords(words: string): string {
+  const lowered = words.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  const spaced = lowered.replace(/\s+/g, " ");
+  return spaced.replace(/^[\s.,!?]+|[\s.,!?]+$/g, "");
+}
+
+export function isRejectionOfLast(words: string): boolean {
+  const plain = plainWords(words);
+  if (RESULT_WORDS.test(plain)) {
+    return false;
+  }
+  for (const pattern of REJECTION_PATTERNS) {
+    if (pattern.test(plain)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// "make it pop", "bigger", "lighter", "make it blue", "make it darker" and the like, said alone (g):
+// the kind of change with no part named. Jev's confidence sits near its 0.7 floor on these and the
+// lane flipped between setting and ask_back; the setting lane picks the most visible part.
+const SIMPLE_VAGUE_SETTING =
+  /^(please |can you |could you )?((make|turn) (it|this|everything|the page|the app|them|things) )?(a (bit|little|lot) |much |more |even |way )?(pop|bigger|smaller|larger|lighter|darker|brighter|bolder|bold|red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y|brown|teal)( please)?$/;
+
+export function isSimpleVagueSetting(words: string): boolean {
+  return SIMPLE_VAGUE_SETTING.test(plainWords(words));
+}
+
+// "Delete my groceries list", "rename this list to Shopping": one list or item of theirs, their data
+// (founder, 2026-11-28, decision e: delete means hide, done by the Sidekick's own tools). Never
+// shell_cant ("remove lists completely" is, and names no list of theirs) and never code. Lane wording
+// that named lists pulled "add me a new list to add photos" down to jess_command in the bench, so
+// these words are placed here instead and Jev's lanes keep their benchmarked wording. At most three
+// name words before the list word, none of them "on", "of", "in", "under" or "from" ("hide the date
+// on this reminder" is a look change), and no look word after it ("the list title").
+const DELETE_OR_RENAME_ONE =
+  /^(please |can you |could you )?(delete|rename|remove|hide|get rid of) (my|this|that|the|our) ((?!(on|of|in|under|from) )[a-z0-9'-]+ ){0,3}(list|reminder|item|to-do|todo|task)(?!['a-z-])(?! (title|font|colou?r|size|button|heading|text|date|notes?|circles?)\b)/;
+
+export function isDeleteOrRenameOne(words: string): boolean {
+  return DELETE_OR_RENAME_ONE.test(plainWords(words));
+}
+
+function lastIsUndoableSetting(input: SortInput): boolean {
+  const last = input.lastRepair ?? null;
+  return last !== null && last.lane === "setting" && !last.undone && last.changes.length > 0;
+}
+
+// The lane the rules decide before any model, or null for the models (first sorts only: an answer
+// to a card is the models' to read). A rejection of the last setting change is its undo.
+export function ruleLane(input: SortInput): Lane | null {
+  if (input.answer !== null) {
+    return null;
+  }
+  if (lastIsUndoableSetting(input) && isRejectionOfLast(input.transcript)) {
+    return "undo";
+  }
+  if (isDeleteOrRenameOne(input.transcript)) {
+    return "jess_command";
+  }
+  return null;
+}
+
+// After the models: simple vague words the models sent to the question card are a setting. The
+// flips seen were only setting <-> ask_back; any other lane the models pick stands.
+export function laneAfterModels(input: SortInput, modelLane: Lane): Lane {
+  const isFirstSort = input.answer === null;
+  const hasSettings = (input.settingLabels ?? []).length > 0;
+  if (modelLane === "ask_back" && isFirstSort && hasSettings && isSimpleVagueSetting(input.transcript)) {
+    return "setting";
+  }
+  return modelLane;
+}
+
 /* ---------- The sort ---------- */
 
 // Jev first; Haiku when Jev is unsure. Never throws; every failure is lane `code`.
 export async function sortRequest(input: SortInput, apiKey: string | undefined, fetchImpl: FetchLike): Promise<SortResult> {
+  const byRule = ruleLane(input);
+  if (byRule !== null) {
+    return { lane: byRule, confidence: null, model: RULE_MODEL, guesses: [], options: [], latencyMs: 0, costUsd: 0, error: null };
+  }
   if (apiKey === undefined || apiKey.length === 0) {
     return { lane: FALLBACK_LANE, confidence: null, model: "none", guesses: [], options: [], latencyMs: 0, costUsd: 0, error: "no OPENROUTER_API_KEY" };
   }
@@ -501,7 +606,8 @@ export async function sortRequest(input: SortInput, apiKey: string | undefined, 
   const jevIsSure = jevAnswer.confidence >= CONFIDENCE_FLOOR;
   // Jev sure and the card is needed: Jev's lane stands, Haiku only writes the card's concrete
   // options (founder, 2026-11-22). Haiku failing leaves the card to the fixed concrete fallbacks.
-  if (jevIsSure && jevAnswer.lane === "ask_back" && input.answer === null) {
+  const jevLane = jevIsSure ? laneAfterModels(input, jevAnswer.lane) : jevAnswer.lane;
+  if (jevIsSure && jevLane === "ask_back" && input.answer === null) {
     const optionsCall = await postJson(fetchImpl, CHAT_URL, apiKey, buildHaikuRequest(input));
     const options = readHaikuOptions(optionsCall.json);
     const latencyMs = jevCall.ms + optionsCall.ms;
@@ -509,7 +615,7 @@ export async function sortRequest(input: SortInput, apiKey: string | undefined, 
     return { lane: "ask_back", confidence: jevAnswer.confidence, model: bothModels, guesses: jevTopGuesses, options, latencyMs, costUsd, error: null };
   }
   if (jevIsSure) {
-    return { lane: jevAnswer.lane, confidence: jevAnswer.confidence, model: JEV_MODEL, guesses: jevTopGuesses, options: [], latencyMs: jevCall.ms, costUsd: jevCost, error: null };
+    return { lane: jevLane, confidence: jevAnswer.confidence, model: JEV_MODEL, guesses: jevTopGuesses, options: [], latencyMs: jevCall.ms, costUsd: jevCost, error: null };
   }
 
   const haikuCall = await postJson(fetchImpl, CHAT_URL, apiKey, buildHaikuRequest(input));
@@ -522,5 +628,5 @@ export async function sortRequest(input: SortInput, apiKey: string | undefined, 
   }
   const guesses = mergeGuesses(haikuAnswer.guesses, jevAnswer.guesses);
   const options = readHaikuOptions(haikuCall.json);
-  return { lane: haikuAnswer.lane, confidence: jevAnswer.confidence, model: bothModels, guesses, options, latencyMs, costUsd, error: null };
+  return { lane: laneAfterModels(input, haikuAnswer.lane), confidence: jevAnswer.confidence, model: bothModels, guesses, options, latencyMs, costUsd, error: null };
 }

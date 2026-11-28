@@ -182,14 +182,14 @@ final class ShellServices {
         // Send closes at once; the tag follows the lane (founder, 2026-11-22)
         let repairLanes = RemoteRepairLaneAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         let repairCenter = RepairCenter(notices: repairNotices, resender: repairUploader, sentReports: RepairOutbox(directoryURL: RepairCenter.defaultSentReportsURL()), file: RepairCenterFile(fileURL: RepairCenterFile.defaultFileURL()), lanes: repairLanes, canceller: repairUploader, isAppActive: Self.isAppInFront)
-        // Setting lane done (or undone): pull settings:self so the page redraws
+        // Setting lane done (or undone): a fresh pull of settings:self, then the page's own settings
+        // watch draws it; "Changed" shows after that (founder, 2026-11-28 (k))
         let recordSyncForRepairs = self.recordSync
-        func pullChangedSettings(sidekickId: String) {
-            Task { @MainActor in
-                await recordSyncForRepairs.syncNow()
-            }
+        func pullChangedSettingsAndWaitForPage(sidekickId: String) async {
+            await recordSyncForRepairs.syncFresh()
+            try? await Task.sleep(for: RepairLaneSpec.pageRedrawWait)
         }
-        repairCenter.onSettingChanged = pullChangedSettings
+        repairCenter.onSettingChangedRedraw = pullChangedSettingsAndWaitForPage
         // jess_command: the words go to jess as if said to jess
         func handRepairWordsToJess(transcript: String, listenMs: Int) {
             Task { @MainActor in

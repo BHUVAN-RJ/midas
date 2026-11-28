@@ -2,7 +2,8 @@
   "header": {
     "what": "Golden set for the sort step's vague words (founder, 2026-11-22; PRODUCT.md D4, 2026-11-13: ask back when the words and the drawing don't say what it should become). Seen on staging 2026-11-22: To-Do, a to-do row circled, \"Make this different\", Jev 0.48, Haiku picked code and no question card showed. Group vague: change words with no target over a circled element, or words whose only object is that/this/it/everything with no specific part drawn (founder, 2026-11-23, job 08b4244b), expected ask_back. Group concrete: words that say what to build or change, expected code, setting or jess_command.",
     "fixes": "Group fixes (founder, 2026-11-26, build 46 testing): dislike of the page asks back; cut-off words are not a request; alarm or Time Sensitive per reminder is a jess command; the widget is code; removing a core part is refused (shell_cant); with a last repair (lastRepair, as the Worker passes it) 'undo that' is undo and 'even bigger' / 'the other one' act on it (setting).",
-    "used by": "backend/scripts/sort-bench.mjs (real Jev and Haiku calls, by hand) next to the 46 past requests from the runner's jobs; the deterministic prompt test reads the vague words from here."
+    "used by": "backend/scripts/sort-bench.mjs (real Jev and Haiku calls, by hand) next to the 46 past requests from the runner's jobs; the deterministic prompt test reads the vague words from here.",
+    "fixes 2026-11-28": "Group fixes-1128 (founder, 2026-11-28, repair fixes from the break tests): simple vague words pick a setting (g); deleting or renaming one of their lists is a jess command, never shell_cant (e); follow-ups to the last repair keep its context (h); 'undo the colour change' is undo (d); a multi-part look request is a setting (the setting lane sends it to code when any part can't be done, c)."
   },
   "cases": [
     { "id": "vague-01", "group": "vague", "sidekick": "todo", "transcript": "Make this different", "drawing": "1 stroke(s) covering x 18–384, y 236–298 on a 402×874 screen", "expected": "ask_back" },
@@ -48,6 +49,20 @@
     { "id": "fix-12", "group": "fixes", "sidekick": "reminders", "transcript": "Even bigger", "drawing": "no drawing", "lastRepair": { "reportId": "last-1", "words": "Make the list title bigger", "lane": "setting", "changes": ["List title size"], "minutesAgo": 2, "undone": false }, "expected": "setting" },
     { "id": "fix-13", "group": "fixes", "sidekick": "reminders", "transcript": "No, the other one", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "lastRepair": { "reportId": "last-2", "words": "Make the list title red", "lane": "setting", "changes": ["List title colour"], "minutesAgo": 1, "undone": false }, "expected": "setting" },
     { "id": "fix-14", "group": "fixes", "sidekick": "todo", "transcript": "I hate this", "drawing": "1 stroke(s) covering x 20–380, y 180–250 on a 402×874 screen", "expected": "ask_back" },
-    { "id": "fix-15", "group": "fixes", "sidekick": "reminders", "transcript": "Make the reminder titles bold", "drawing": "no drawing", "expected": "setting" }
+    { "id": "fix-15", "group": "fixes", "sidekick": "reminders", "transcript": "Make the reminder titles bold", "drawing": "no drawing", "expected": "setting" },
+
+    { "id": "fix1128-01", "group": "fixes-1128", "sidekick": "reminders", "transcript": "make it pop", "drawing": "no drawing", "expected": "setting" },
+    { "id": "fix1128-02", "group": "fixes-1128", "sidekick": "reminders", "transcript": "bigger", "drawing": "no drawing", "expected": "setting" },
+    { "id": "fix1128-03", "group": "fixes-1128", "sidekick": "reminders", "transcript": "make it lighter", "drawing": "no drawing", "expected": "setting" },
+    { "id": "fix1128-04", "group": "fixes-1128", "sidekick": "reminders", "transcript": "make it blue", "drawing": "no drawing", "expected": "setting" },
+    { "id": "fix1128-05", "group": "fixes-1128", "sidekick": "reminders", "transcript": "make it darker", "drawing": "no drawing", "expected": "setting" },
+    { "id": "fix1128-06", "group": "fixes-1128", "sidekick": "reminders", "transcript": "delete my groceries list", "drawing": "no drawing", "expected": "jess_command" },
+    { "id": "fix1128-07", "group": "fixes-1128", "sidekick": "reminders", "transcript": "rename this list to Shopping", "drawing": "1 stroke(s) covering x 20–260, y 100–160 on a 402×874 screen", "expected": "jess_command" },
+    { "id": "fix1128-08", "group": "fixes-1128", "sidekick": "reminders", "transcript": "not the title, the date under it", "drawing": "no drawing", "expected": "setting", "lastRepair": { "reportId": "last-3", "words": "Make the list title red", "lane": "setting", "changes": ["List title colour"], "minutesAgo": 1, "undone": false } },
+    { "id": "fix1128-09", "group": "fixes-1128", "sidekick": "reminders", "transcript": "a bit smaller", "drawing": "no drawing", "expected": "setting", "lastRepair": { "reportId": "last-4", "words": "Make the list title bigger", "lane": "setting", "changes": ["List title size"], "minutesAgo": 1, "undone": false } },
+    { "id": "fix1128-10", "group": "fixes-1128", "sidekick": "reminders", "transcript": "that's not what I asked for", "drawing": "no drawing", "expected": "undo", "lastRepair": { "reportId": "last-3", "words": "Make the list title red", "lane": "setting", "changes": ["List title colour"], "minutesAgo": 1, "undone": false } },
+    { "id": "fix1128-11", "group": "fixes-1128", "sidekick": "reminders", "transcript": "I liked it better before", "drawing": "no drawing", "expected": "undo", "lastRepair": { "reportId": "last-3", "words": "Make the list title red", "lane": "setting", "changes": ["List title colour"], "minutesAgo": 1, "undone": false } },
+    { "id": "fix1128-12", "group": "fixes-1128", "sidekick": "reminders", "transcript": "undo the colour change", "drawing": "no drawing", "expected": "undo", "lastRepair": { "reportId": "last-4", "words": "Make the list title bigger", "lane": "setting", "changes": ["List title size"], "minutesAgo": 1, "undone": false } },
+    { "id": "fix1128-13", "group": "fixes-1128", "sidekick": "reminders", "transcript": "make the title red and bigger and bold, the circles green and the New Reminder button purple", "drawing": "no drawing", "expected": "setting" }
   ]
 }

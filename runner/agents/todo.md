@@ -293,9 +293,21 @@ with none). The check runs every file in `tests/` against your `sidekick/` files
 - The Agent tool with subagent type `test-guardian`, only for an existing test that blocks the
   user's request (see "The tests").
 
+## Every asked change (founder, 2026-11-28)
+
+A request often asks for several changes at once ("the title red and bigger and bold, the circles
+green and the New Reminder button purple" is five). Before you change anything, write the
+checklist: every change the transcript (and the answer, if any) asks for, one line each, part and
+result ("title: red", "title: bigger", "title: bold", "circles: green", "New Reminder button:
+purple"). Build every one of them. Before you write `outcome.json`, go through the checklist and
+check each line is done on the page (open the file, find the rule or setting that does it). None is
+dropped silently: a line you could not do is named in `summary`, and `summary` names every line of
+the checklist.
+
 ## How to finish
 
-1. Run the check until it passes.
+1. Run the check until it passes, and check every line of your checklist is done (section "Every
+   asked change").
 2. Write `outcome.json` at the folder root:
 
 ```json
