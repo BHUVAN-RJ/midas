@@ -49,10 +49,8 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
 .coach.choice { top: 330px; padding: 26px 22px 18px; border-radius: 34px; }
 .coach.choice p { margin: 8px 0 16px; line-height: 1.3; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pair button { height: 96px; border-radius: 22px; border: 0; font-size: 15px; text-wrap: balance; font-weight: 600; line-height: 1.2; padding: 0 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.pair button i { font-style: normal; font-size: 22px; line-height: 1; }
+.pair button { height: 64px; border-radius: 22px; border: 0; font-size: 15px; text-wrap: balance; font-weight: 600; line-height: 1.2; padding: 0 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .pair .go { background: var(--ink); color: var(--paper); }
-.pair .go i { color: var(--volt); }
 .pair .next { background: rgba(255,255,255,0.9); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .name-title { font: 700 34px/1.1 MidasHand !important; white-space: normal !important; }
 .coach h2 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
@@ -115,6 +113,10 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
 .word { font: 700 76px/1 MidasHand; }
 .line { font-size: 17px; color: var(--ink-2); margin: 6px 0 24px; min-height: 22px; }
 .slab.tall { top: 200px; }
+.grow > * { opacity: 0; transform: translateY(10px); animation: rise 0.5s cubic-bezier(0.2,0.8,0.2,1) forwards; }
+.grow > *:nth-child(1) { animation-delay: 0.18s; } .grow > *:nth-child(2) { animation-delay: 0.28s; } .grow > *:nth-child(3) { animation-delay: 0.36s; } .grow > *:nth-child(4) { animation-delay: 0.44s; }
+@keyframes rise { to { opacity: 1; transform: none; } }
+.slab { overflow: hidden; }
 .name-title.small { font-size: 28px !important; margin-bottom: 14px !important; }
 .slab h2 { font-size: 23px; white-space: nowrap; letter-spacing: -0.4px; margin: 4px 0 4px; }
 .name { width: 100%; height: 50px; border-radius: 25px; border: 1px solid var(--rule); background: rgba(255,255,255,0.7); padding: 0 20px; font-size: 17px; outline: 0; margin-bottom: 10px; user-select: text; -webkit-user-select: text; }
@@ -144,19 +146,25 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
 @keyframes lift { from { transform: scale(0.9); } to { transform: scale(1.12); } }
 .spot .card { position: absolute; left: 20px; right: 20px; bottom: 44px; border-radius: 38px; padding: 26px 24px 20px; text-align: center; background: rgba(255,255,255,0.86); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.9), 0 24px 60px rgba(0,0,0,0.3); animation: cardin 0.55s 0.15s cubic-bezier(0.2,0.9,0.25,1) both; }
 @keyframes cardin { from { opacity: 0; transform: translateY(40px); } }
-.spot .card canvas { display: block; margin: -6px auto 2px; }
-.spot .card h2 { margin: 0; font: 700 40px/1.05 MidasHand; }
-.spot .card p { margin: 10px 0 18px; font-size: 17px; text-wrap: balance; line-height: 1.3; letter-spacing: -0.2px; color: var(--ink); }
+.spot .card h2 { margin: 0; font: 700 44px/1 MidasHand; }
+.spot .card p { margin: 14px 0 18px; font-size: 17px; text-wrap: balance; line-height: 1.3; letter-spacing: -0.2px; color: var(--ink); }
 .spot .card p b { white-space: nowrap; background: linear-gradient(transparent 58%, var(--volt) 58%); }
-.said { height: 46px; margin: 12px auto 0; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 8px; border-radius: 23px; background: #FFF; box-shadow: inset 0 0 0 1px var(--rule); font-size: 16px; max-width: 100%; white-space: nowrap; }
-.said canvas { flex: none; }
-.targets { display: flex; justify-content: center; gap: 14px; margin: 14px 0 4px; }
-.targets .tile { width: 44px; height: 44px; border-radius: 11px; margin: 0; transition: transform 0.3s cubic-bezier(0.2,0.9,0.25,1.3), box-shadow 0.3s, opacity 0.3s; opacity: 0.45; font-size: 18px; }
-.targets .tile svg { width: 44px; height: 44px; }
-.targets .tile.hit { opacity: 1; transform: scale(1.18); box-shadow: 0 0 0 2px #111, 0 0 0 5px var(--volt), 0 6px 16px rgba(0,0,0,0.18); }
-.makescreen { inset: 0; z-index: 30; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 44px; text-align: center; }
-.makescreen .hometitle { position: absolute; }
-.makescreen p { font-size: 20px; line-height: 1.35; margin: 0; }
+.said { position: relative; height: 50px; margin: 14px 0 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px; border-radius: 25px; background: #FFF; box-shadow: inset 0 0 0 1px var(--rule), 0 2px 8px rgba(0,0,0,0.05); font-size: 16px; text-align: left; white-space: nowrap; overflow: hidden; }
+.said canvas { flex: none; display: inline-block !important; margin: 0 !important; }
+.said span { flex: 1; overflow: hidden; text-overflow: clip; }
+.said span::after { content: ""; display: inline-block; width: 1.5px; height: 18px; margin-left: 1px; vertical-align: -3px; background: var(--ink); animation: caret 1s steps(1) infinite; }
+.said.sent span::after { display: none; }
+@keyframes caret { 50% { opacity: 0; } }
+.said em { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--volt); box-shadow: inset 0 0 0 1.5px #111; font-style: normal; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; transform: scale(0); transition: transform 0.35s cubic-bezier(0.2,0.9,0.25,1.4); }
+.said.done em { transform: scale(1); }
+.targets { display: flex; justify-content: space-between; margin: 18px 4px 2px; }
+.targets figure { margin: 0; width: 52px; text-align: center; font-size: 11px; font-weight: 500; color: var(--ink-2); transition: color 0.3s; }
+.targets figure.hit { color: var(--ink); font-weight: 600; }
+.targets .tile { width: 46px; height: 46px; border-radius: 12px; margin: 0 auto 5px; transition: transform 0.45s cubic-bezier(0.2,0.9,0.25,1.4), box-shadow 0.35s, filter 0.35s; filter: grayscale(1) opacity(0.4); font-size: 18px; }
+.targets .tile svg { width: 46px; height: 46px; }
+.targets figure.hit .tile { filter: none; transform: translateY(-3px) scale(1.14); box-shadow: 0 0 0 2px #111, 0 0 0 5px var(--volt), 0 8px 18px rgba(0,0,0,0.2); }
+.spot .lift.beat .tile { animation: beat 0.5s ease-out; }
+@keyframes beat { 40% { transform: scale(1.08); } }
 @media (max-width: 850px) {
   body { overflow: hidden; background: #FFF; }
   .side { display: none; } .layout { display: block; padding: 0; }
@@ -220,9 +228,7 @@ const CHOICE_LINE = "Change how any Sidekick looks, what it says and what it doe
 const NAME_TITLE = "What should we call you?";
 // The line under Midas (founder, 2026-11-28)
 const MIDAS_LINE = "Software with a personal touch";
-// Make's only words for now (founder, 2026-11-28)
-const MAKE_LINE = "Ask for any Sidekick, and its progress will be stored here.";
-const STEPS = [["swipe", "1 Swipe"], ["edit", "2 Edit"], ["changed", "3 Choose"], ["reveal", "4 Midas + name"], ["passkey", "5 Passkey"], ["home", "6 Home + Jess"], ["make", "7 Make"]];
+const STEPS = [["swipe", "1 Swipe"], ["edit", "2 Edit"], ["changed", "3 Choose"], ["reveal", "4 Midas + name"], ["passkey", "5 Passkey"], ["home", "6 Home + Jess"]];
 const EXAMPLE = "Make the font handwritten";
 const FONTS = [
   { match: /handwrit|cursive|script|hand/, family: '"Bradley Hand", "Noteworthy", "Segoe Print", cursive', chip: "Handwritten", say: "Make the font handwritten" },
@@ -681,9 +687,9 @@ function showChanged() {
   byId("coach").classList.add("choice");
   const pair = make("div", "pair");
   const more = makeButton("go", undefined, personalizeMore);
-  more.append(make("i", "", "✦"), document.createTextNode("Personalize More"));
+  more.textContent = "Personalize More";
   const onward = makeButton("next", undefined, keepPage);
-  onward.append(make("i", "", "→"), document.createTextNode("Continue to Sign In"));
+  onward.textContent = "Continue to Sign In";
   pair.append(more, onward);
   setCoach([make("h2", "", CHOICE_TITLE), make("p", "", CHOICE_LINE), pair]);
   drawJumps();
@@ -710,7 +716,8 @@ const TILES = {
   sleep: ["Sleep", lineIcon("#2E2E2E", "#FFFFFF", "M58 26a25 25 0 1 0 16 36a20 20 0 0 1-16-36Z")]
 };
 const REVEAL_IDS = ["reminders", "water", "habits", "money", "todo", "study", "meds", "sleep"];
-const HOME_IDS = ["jess", "make", "reminders", "water", "todo"];
+const HOME_IDS = ["jess", "reminders", "water", "todo"];
+const HOME_REMINDERS = HOME_IDS.indexOf("reminders");
 function cellSpot(index, top) {
   return { left: 20 + (index % 4) * 92.5, top: top + Math.floor(index / 4) * 103 };
 }
@@ -730,7 +737,6 @@ function buildGrid(ids, top, hidden) {
     function openTile() {
       if (state.step !== "home") { return; }
       if (id === "reminders" && state.kept) { openReminders(); }
-      if (id === "make") { openMake(); }
     }
     const cell = makeButton("tilecell" + (hidden ? " hide" : ""), undefined, openTile);
     cell.style.left = spot.left + "px";
@@ -798,7 +804,7 @@ function nameBlock() {
   }
   nameField.addEventListener("input", nameTyped);
   const title = make("h2", "name-title small", NAME_TITLE);
-  const block = make("div", "fadein");
+  const block = make("div", "grow");
   block.append(title, nameField, go, makeButton("btn plain", "Sign In", signInEarly));
   return block;
 }
@@ -814,12 +820,17 @@ function showMidas() {
     function typeLetter() { line.textContent = text.slice(0, index); }
     later(0.9 + index * 0.045, typeLetter);
   }
+  // The card grows open, then the name ask rises in line by line
   function askName() {
     state.step = "name";
-    byId("slab").append(nameBlock());
+    const slab = byId("slab");
+    const before = slab.offsetHeight;
+    slab.append(nameBlock());
+    const after = slab.offsetHeight;
+    slab.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 520, easing: "cubic-bezier(0.32,0.72,0,1)" });
     drawJumps();
   }
-  later(1.3 + text.length * 0.045, askName);
+  later(1.5 + text.length * 0.045, askName);
 }
 function showName() {
   clearTimers();
@@ -882,25 +893,37 @@ function goHome() {
   drawJumps();
   if (!state.jessShown) { later(0.7, showJessSpot); }
 }
-function listeningOrb() { return "listening"; }
-// Types a request into the bubble, then lights the Sidekick that does it; loops
-function playJessAsks(said, words, targets, round) {
-  if (!said.isConnected) { return; }
+const jessCard = { look: "listening" };
+function jessCardOrb() { return jessCard.look; }
+// Types a request into the bubble, Jess thinks, the Sidekick that does it lights up, a check; loops
+function playJessAsks(parts, round) {
+  if (!parts.said.isConnected) { return; }
   const ask = JESS_ASKS[round % JESS_ASKS.length];
-  for (const tile of targets.children) { tile.classList.remove("hit"); }
-  words.textContent = "";
+  for (const figure of parts.targets.children) { figure.classList.remove("hit"); }
+  parts.said.classList.remove("sent", "done");
+  parts.lift.classList.remove("beat");
+  jessCard.look = "listening";
+  parts.words.textContent = "";
   for (let index = 1; index <= ask[0].length; index += 1) {
-    function typeLetter() { words.textContent = ask[0].slice(0, index); }
-    window.setTimeout(typeLetter, index * 38);
+    function typeLetter() { parts.words.textContent = ask[0].slice(0, index); }
+    window.setTimeout(typeLetter, index * 42);
   }
-  const typed = ask[0].length * 38;
+  const typed = ask[0].length * 42;
+  function sendIt() {
+    parts.said.classList.add("sent");
+    jessCard.look = "thinking";
+    parts.lift.classList.add("beat");
+  }
   function lightTarget() {
-    const tile = targets.querySelector('[data-id="' + ask[1] + '"]');
-    tile.classList.add("hit");
+    jessCard.look = "idle";
+    parts.said.classList.add("done");
+    const figure = parts.targets.querySelector('[data-id="' + ask[1] + '"]');
+    figure.classList.add("hit");
   }
-  function nextAsk() { playJessAsks(said, words, targets, round + 1); }
-  window.setTimeout(lightTarget, typed + 300);
-  window.setTimeout(nextAsk, typed + 1900);
+  function nextAsk() { playJessAsks(parts, round + 1); }
+  window.setTimeout(sendIt, typed + 250);
+  window.setTimeout(lightTarget, typed + 950);
+  window.setTimeout(nextAsk, typed + 3300);
 }
 // Forced once: everything blurs, Jess lifts, no other taps until OK
 function showJessSpot() {
@@ -915,33 +938,28 @@ function showJessSpot() {
   const card = make("div", "card");
   const said = make("div", "said");
   const words = make("span");
-  said.append(createOrb(34, listeningOrb), words);
+  said.append(createOrb(34, jessCardOrb), words, make("em", "", "✓"));
   const targets = make("div", "targets");
   for (const id of ["reminders", "water", "todo", "habits", "money"]) {
-    const tile = makeTile(id);
-    tile.dataset.id = id;
-    targets.append(tile);
+    const figure = make("figure");
+    figure.dataset.id = id;
+    figure.append(makeTile(id), document.createTextNode(TILES[id][0]));
+    targets.append(figure);
   }
   const line = make("p", "", JESS_PICKS[state.chosen.jess]);
   function closeSpot() { spot.remove(); }
   card.append(make("h2", "", "Jess"), said, targets, line, makeButton("btn", "OK", closeSpot));
   spot.append(lift, card);
   byId("phone").append(spot);
-  function startAsks() { playJessAsks(said, words, targets, 0); }
+  const parts = { said: said, words: words, targets: targets, lift: lift };
+  function startAsks() { playJessAsks(parts, 0); }
   later(0.8, startAsks);
 }
-function openMake() {
-  state.step = "make";
-  const screen = make("div", "makescreen");
-  screen.id = "makescreen";
-  const title = make("div", "hometitle", "Make");
-  screen.append(title, make("p", "", MAKE_LINE));
-  byId("phone").append(screen);
-  drawJumps();
-}
+
+
 function openReminders() {
   byId("page").style.pointerEvents = "auto";
-  movePage(2, 136, true, showGestureEdge);
+  movePage(HOME_REMINDERS, 136, true, showGestureEdge);
 }
 // On the kept page taps reach Reminders; the swipe starts on the status bar strip
 function showGestureEdge() {
@@ -953,13 +971,11 @@ function showGestureEdge() {
   showNote("Prototype: drag down from the top to edit");
 }
 function homeTapped() {
-  const makeScreen = byId("makescreen");
-  if (makeScreen) { makeScreen.remove(); state.step = "home"; drawJumps(); return; }
   if (!state.kept || state.step === "reveal" || state.step === "passkey" || state.step === "name") { return; }
   if (byId("page").style.display === "none") { return; }
   closeEdit();
   byId("catcher").style.display = "none";
-  movePage(2, 136, false, goHome);
+  movePage(HOME_REMINDERS, 136, false, goHome);
 }
 function showNote(text) {
   byId("note").textContent = text;
@@ -978,7 +994,7 @@ function resetPhone() {
   byId("slab").classList.add("off");
   byId("slab").classList.remove("tall");
   byId("slab").removeAttribute("style");
-  for (const leftover of document.querySelectorAll(".shot, .fader, .spot, .makescreen")) { leftover.remove(); }
+  for (const leftover of document.querySelectorAll(".shot, .fader, .spot")) { leftover.remove(); }
   state.jessShown = false;
   state.styles = [];
   state.kept = false;
@@ -1001,7 +1017,6 @@ function goTo(step) {
   if (step === "changed") { showChanged(); return; }
   if (step === "reveal") { later(0.4, keepPage); return; }
   if (step === "home") { goHome(); return; }
-  if (step === "make") { state.jessShown = true; goHome(); openMake(); return; }
   state.kept = true;
   hidePage();
   buildGrid(REVEAL_IDS, 78, false);

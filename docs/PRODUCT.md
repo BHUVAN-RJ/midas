@@ -1144,29 +1144,31 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    page (ink outline, Volt halo; founder, 2026-11-28: "not exactly visible"). Send makes the change for
    real.
 3. **Two choices, in the middle.** After the change: "Make It Truly Yours", "Change how any Sidekick
-   looks, what it says and what it does.", then two boxes side by side: **Personalize More** (opens
+   looks, what it says and what it does.", then two plain-text boxes side by side (no icons; founder,
+   2026-11-28): **Personalize More** (opens
    Edit again) and **Continue to Sign In** (founder, 2026-11-28: no "try it out", no "play around", no
    "it's yours"; two options, left and right).
 4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
    Midas slab: "Midas", "Software with a personal touch".
-5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): "What
-   should we call you?" in the Midas hand (the font of the Midas wordmark), field "Your name",
+5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
+   card grows open and the ask rises in line by line, "What should we call you?" in the Midas hand (the font of the Midas wordmark), field "Your name",
    Continue, Sign In.
 6. **Passkey.** Continue raises Apple's passkey sheet, nothing more ("Save a passkey" is enough;
    founder, 2026-11-28). "No passwords. Just passkey." is dropped: the sheet's words are Apple's.
 7. **Home, Jess first.** Straight to the Midas home, modernised (soft background with a faint Volt
    glow, shadowed icons, glass initial). Jess and Make keep their own icons (founder, 2026-11-28:
    "Don't change the icon of Jess"). Once, the home blurs, Jess's tile lifts with a Volt glow and a
-   glass card shows Jess doing things rather than saying so: requests type into a bubble ("Remind me
-   to call Mom at 6", "I just drank two glasses", "Add milk to my list", "Make Reminders pink") and the
-   Sidekick that handles each lights up. The point: for any task, go to Jess; it is Siri for every
+   glass card shows Jess doing things rather than saying so (founder, 2026-11-28: "I like this Jess
+   thing. Love it."): requests type into a bubble ("Remind me to call Mom at 6", "I just drank two
+   glasses", "Add milk to my list", "Make Reminders pink"), Jess thinks, the Sidekick that handles each
+   lights up with its name and a Volt check lands in the bubble. The point: for any task, go to Jess; it is Siri for every
    Sidekick, never called Siri (founder, 2026-11-28). Line open between J1 "Ask for anything. Jess
    does it, in any Sidekick.", J2 "One place for everything you need done.", J3 "Say it once. Jess
    handles the rest." Then OK; no other tap until OK.
    Everywhere except the App Store listing, apps are called Sidekicks (founder, 2026-11-28).
-8. **Make.** The "Built by Hand" sheet (`MakeWelcomeSheet`) is removed ("redundant and not really
-   required"). Make's only words for now: "Ask for any Sidekick, and its progress will be stored
-   here." Make becomes the Sidekick being made later (`docs/ENHANCEMENTS.md` section 2).
+8. **Make: the founder's own work (2026-11-28).** Left out of this first run and its mockup ("I'll work
+   on it, but don't worry about make for now"). Earlier notes (remove the "Built by Hand" sheet; Make
+   becomes the Sidekick being made, `docs/ENHANCEMENTS.md` section 2) stand as his notes, not tasks.
 
 Defaults stated 2026-11-23, not overruled: a guest account before sign-in (passkey attached at step
 6); a font setting added to the fast settings lane; the AI consent sheet before the first Send; the
