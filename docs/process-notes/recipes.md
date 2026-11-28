@@ -17,3 +17,23 @@ What worked, what did not, what took long, what to change. Feeds the `create-sid
   sends `grocery-add:<id>`). Then found: cross-Sidekick read (`reads` + consent) is not built;
   one shared brief (written by daily-progress) covers it for every pair. Skill change: list the
   shell capabilities each link needs and check they exist before agents design around them.
+- **Research: three Opus agents by angle (apps, users, tech) worked well.** 4-17 min each, ran
+  while I read. The tech angle found the two blockers early (no outside fetch for pages, wake lock
+  unconfirmed in WKWebView). The users agent hit the Reddit MCP outage and fell back to the
+  pullpush archive; App Store reviews via iTunes lookup were the richest dated source.
+  Timing facts mattered: Paprika 4 went subscription two weeks ago (a migration opening).
+- **Check the shell before designing.** A 2-minute grep (share extension? keep-awake? outside
+  fetch? `putFile`? notification engine levels?) decided core vs on request for four patterns.
+  Skill change: make that grep a fixed step before "Pick".
+- **Shared briefs across agents.** Keep-awake and share-to-Sidekick are generic; wrote them once
+  and told the lead. Lead pointed me at study-timer's live-timer brief in return. Skill change:
+  a shared `shell/` brief index for the round, so agents check before writing.
+- **Prototype: one field table feeds both the Picks panel and in-phone Make It Yours.** Saved
+  time and keeps them in step. "First version: in / later" rows switch on-request features live.
+- **No browser in this environment.** Verified with: in-page `runChecks()` (16 checks, parser,
+  scaling, units, staples, hand-off shape) run in node with a stub DOM; a node driver that
+  clicks through every screen and option; and static snapshots of rendered states turned into
+  PNGs with `qlmanage -t` (Quick Look runs no JS, so render in node first, inject the HTML, turn
+  off animations). Skill change: ship that snapshot harness as a script.
+- **What took longest:** the prototype (~1,500 lines). The primitive docs went fast once the
+  to-do primitive was the template.

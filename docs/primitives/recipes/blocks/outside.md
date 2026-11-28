@@ -40,4 +40,7 @@ On request: one shared recipe book with a partner (build 2 sharing to named peop
 ### RC-OUT-06 Timer Live Activity
 
 On request: a running timer on the Lock Screen and Dynamic Island (Crouton, Pestle). Shell lacks
-Live Activities (ios-notifications-reference).
+Live Activities. Reuse study-timer's briefs, do not write a new one: Lock Screen / Dynamic Island
+countdown `docs/primitives/study-timer/shell/live-timer.md`; start/stop from a widget, Control
+Center or Siri `docs/primitives/study-timer/shell/timer-controls.md` (study-timer worktree). The
+end alert stays the `reminder:` record (RC-OUT-02).
