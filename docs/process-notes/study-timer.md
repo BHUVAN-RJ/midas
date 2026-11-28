@@ -30,6 +30,9 @@ Feeds the `create-sidekick` skill. What worked, what did not, what took long, wh
 - C's method (pull all App Store reviews, keyword counts per theme) gave the strongest ranked
   signal; worth making the default for "hates".
 - Did not wait for B to pick: A (pattern counts) + C (leave reasons) + D (checklist) were enough.
+  B (61 min) then added one real tension: its top love (stakes, 621) is the mechanism behind hates
+  6, 9, 10; shown as founder pick 5 instead of decided. The skill should cross-check loves against
+  hates explicitly and turn every overlap into a pick.
 
 ## Step 3-4, pick and primitive
 - Block template from daily-planner README kept the blocks consistent; wrote blocks grouped by
