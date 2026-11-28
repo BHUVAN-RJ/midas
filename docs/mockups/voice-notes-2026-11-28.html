@@ -1,0 +1,1849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voice Notes Prototype</title>
+<!--
+  Voice Notes primitive, clickable prototype (2026-11-28).
+  Blocks: docs/primitives/voice-notes/blocks. Every option is a field of settings:self
+  (records.md section 3), picked from the rows on the right or the in-page "…" menu.
+  Recording is real on a laptop browser (getUserMedia + MediaRecorder); if the mic is refused or
+  missing, a simulated recording runs instead. Transcripts use the browser's speech recognition
+  when it has one (Chrome), else sample words. Self-contained: no CDN, no network.
+-->
+<style>
+:root {
+  --accent: #E5484D;
+  --paper: #FFFFFF;
+  --paper-2: #F2F2F7;
+  --ink: #1C1C1E;
+  --ink-2: #8E8E93;
+  --line: rgba(60,60,67,.18);
+  --sheet: #FFFFFF;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+.dark {
+  --paper: #000000;
+  --paper-2: #1C1C1E;
+  --ink: #F2F2F7;
+  --ink-2: #8E8E93;
+  --line: rgba(84,84,88,.6);
+  --sheet: #1C1C1E;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { background: #E9E9EE; font-family: var(--font); color: #1C1C1E; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+
+/* ---------- Stage ---------- */
+.stage { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; gap: 28px; padding: 20px; }
+.device {
+  position: sticky; top: 20px;
+  width: 402px; height: min(874px, calc(100vh - 40px));
+  border-radius: 54px; overflow: hidden; flex: none;
+  box-shadow: 0 0 0 11px #111, 0 0 0 12px #3a3a3c, 0 30px 80px rgba(0,0,0,.35);
+  background: var(--paper); color: var(--ink); font-family: var(--font);
+}
+.statusbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 34px 0 46px; font: 600 16px var(--font); pointer-events: none;
+}
+.island {
+  position: absolute; top: 11px; left: 50%; transform: translateX(-50%); z-index: 50;
+  height: 37px; min-width: 126px; border-radius: 20px; background: #000;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+  color: #fff; font: 600 14px var(--font); font-variant-numeric: tabular-nums;
+  transition: min-width .25s;
+}
+.island.live { min-width: 200px; cursor: pointer; }
+.island .rdot { width: 10px; height: 10px; border-radius: 50%; background: #FF453A; }
+.screen { position: absolute; inset: 0; padding-top: 54px; display: flex; flex-direction: column; background: var(--paper); }
+.scroll { flex: 1; overflow-y: auto; padding-bottom: 120px; }
+.homebar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; border-radius: 3px; background: var(--ink); opacity: .9; z-index: 60; pointer-events: none; }
+
+/* ---------- Top bar ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; min-height: 44px; }
+.back { color: var(--accent); font-size: 17px; display: flex; align-items: center; gap: 2px; }
+.quiet {
+  width: 32px; height: 32px; border-radius: 16px; background: var(--paper-2);
+  display: grid; place-items: center; color: var(--ink-2); font-weight: 700; letter-spacing: 1px;
+}
+.big-title { font: 700 34px var(--font); margin: 2px 20px 10px; letter-spacing: .2px; }
+.small-title { font: 600 17px var(--font); }
+
+/* ---------- Record button ---------- */
+.rec-wrap { display: grid; place-items: center; }
+.rec {
+  width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--ink-2);
+  display: grid; place-items: center; transition: transform .1s;
+}
+.rec .core { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); transition: all .2s; }
+.rec:active { transform: scale(.92); }
+.rec.big { width: 132px; height: 132px; border-width: 5px; }
+.rec.big .core { width: 108px; height: 108px; }
+.rec.stop .core { width: 30px; height: 30px; border-radius: 7px; }
+.rec.big.stop .core { width: 46px; height: 46px; border-radius: 10px; }
+
+/* ---------- Rows ---------- */
+.day-h { font: 600 13px var(--font); color: var(--ink-2); text-transform: uppercase; letter-spacing: .4px; padding: 18px 20px 6px; }
+.row-wrap { position: relative; overflow: hidden; }
+.row-del { position: absolute; inset: 0; background: #FF3B30; color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; font-weight: 600; }
+.row {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 20px;
+  background: var(--paper); border-bottom: .5px solid var(--line); touch-action: pan-y; user-select: none;
+}
+.row .txt { flex: 1; min-width: 0; }
+.row .t { font: 600 17px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 14px; color: var(--ink-2); margin-top: 2px; display: flex; gap: 8px; align-items: center; }
+.row .pend { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-2); margin-left: 6px; vertical-align: middle; animation: blink 1s infinite; }
+.row .match { font-size: 14px; color: var(--ink-2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; border-radius: 3px; }
+.row .play { width: 34px; height: 34px; border-radius: 17px; background: var(--paper-2); display: grid; place-items: center; flex: none; }
+.row .prog { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); }
+.row.flash { animation: flash 1.2s; }
+.mini-wave { display: inline-flex; gap: 1.5px; align-items: center; height: 14px; }
+.mini-wave i { width: 2px; background: var(--ink-2); border-radius: 1px; opacity: .7; }
+.link-row { display: flex; justify-content: space-between; padding: 14px 20px; font-size: 17px; color: var(--accent); border-bottom: .5px solid var(--line); }
+.link-row span:last-child { color: var(--ink-2); }
+@keyframes blink { 50% { opacity: .2; } }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); } 100% { background: var(--paper); } }
+
+.search { margin: 0 16px 6px; display: flex; align-items: center; gap: 6px; background: var(--paper-2); border-radius: 10px; padding: 8px 10px; color: var(--ink-2); }
+.search input { flex: 1; border: 0; background: none; outline: none; font-size: 17px; color: var(--ink); }
+
+.empty { text-align: center; padding: 60px 20px; }
+.empty h2 { font: 700 22px var(--font); margin: 0 0 18px; }
+
+/* ---------- Record-first home ---------- */
+.rh-mid { flex: none; height: 330px; display: grid; place-items: center; }
+.recent-h { font: 600 13px var(--font); color: var(--ink-2); text-transform: uppercase; padding: 0 20px 6px; letter-spacing: .4px; }
+
+/* ---------- List-first bottom bar ---------- */
+.bottom-rec { position: absolute; left: 0; right: 0; bottom: 0; height: 128px; background: color-mix(in srgb, var(--paper-2) 92%, transparent); backdrop-filter: blur(20px); display: grid; place-items: center; padding-bottom: 22px; border-top: .5px solid var(--line); z-index: 5; }
+
+/* ---------- Recording sheet ---------- */
+.rec-sheet { position: absolute; inset: 0; z-index: 30; background: var(--sheet); display: flex; flex-direction: column; align-items: center; padding-top: 70px; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink-2); opacity: .5; margin-bottom: 26px; cursor: pointer; }
+.rec-title { font: 600 17px var(--font); color: var(--ink-2); }
+.timer { font: 300 64px var(--font); font-variant-numeric: tabular-nums; margin: 18px 0 8px; letter-spacing: -1px; }
+.timer.blink { animation: blink 1s infinite; }
+.state-line { height: 22px; font-size: 15px; color: var(--ink-2); }
+canvas.live { width: 360px; height: 120px; margin: 24px 0; }
+.rec-ctrls { display: flex; align-items: center; justify-content: space-between; width: 300px; margin-top: auto; margin-bottom: 70px; }
+.ctl { width: 70px; text-align: center; font-size: 17px; color: var(--accent); }
+.rec-bar { position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 25; height: 56px; border-radius: 16px; background: var(--sheet); box-shadow: 0 6px 24px rgba(0,0,0,.18); display: flex; align-items: center; gap: 10px; padding: 0 16px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.rec-bar .rdot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: blink 1s infinite; }
+
+/* ---------- Note ---------- */
+.n-title { font: 700 26px var(--font); margin: 4px 20px 2px; outline: none; border-radius: 6px; }
+.n-title:focus { background: var(--paper-2); }
+.n-meta { color: var(--ink-2); font-size: 15px; margin: 0 20px 14px; }
+.wave-big { height: 84px; margin: 6px 20px; display: flex; align-items: center; gap: 2px; position: relative; cursor: pointer; }
+.wave-big i { flex: 1; border-radius: 2px; background: var(--ink-2); opacity: .45; }
+.wave-big i.on { background: var(--accent); opacity: 1; }
+.times { display: flex; justify-content: space-between; margin: 0 20px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pctrls { display: flex; align-items: center; justify-content: center; gap: 34px; margin: 14px 0 6px; }
+.skip { width: 44px; height: 44px; display: grid; place-items: center; position: relative; color: var(--ink); }
+.skip b { position: absolute; font-size: 11px; font-weight: 700; top: 15px; }
+.pbig { width: 64px; height: 64px; border-radius: 32px; background: var(--ink); color: var(--paper); display: grid; place-items: center; }
+.speed { position: absolute; right: 20px; margin-top: -48px; background: var(--paper-2); border-radius: 14px; padding: 5px 10px; font: 600 14px var(--font); }
+.tr-h { font: 600 13px var(--font); color: var(--ink-2); text-transform: uppercase; margin: 22px 20px 6px; letter-spacing: .4px; display: flex; justify-content: space-between; }
+.tr-line { display: block; width: calc(100% - 28px); text-align: left; margin: 0 14px; padding: 6px; border-radius: 8px; font-size: 18px; line-height: 1.45; color: var(--ink-2); user-select: text; }
+.tr-line.cur { color: var(--ink); background: var(--paper-2); }
+.tr-line mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; }
+.text-style .tr-line { font-size: 20px; color: var(--ink); }
+.text-style .tr-line.cur { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.shimmer { height: 16px; margin: 10px 20px; border-radius: 6px; background: linear-gradient(90deg, var(--paper-2), var(--line), var(--paper-2)); background-size: 200% 100%; animation: shim 1.2s infinite; }
+@keyframes shim { to { background-position: -200% 0; } }
+.slim-player { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 34px; background: color-mix(in srgb, var(--paper-2) 94%, transparent); backdrop-filter: blur(20px); border-top: .5px solid var(--line); z-index: 6; }
+.slim-player .row1 { display: flex; align-items: center; gap: 12px; }
+.slim-player .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); position: relative; cursor: pointer; }
+.slim-player .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 2px; }
+.pmini { width: 40px; height: 40px; border-radius: 20px; background: var(--ink); color: var(--paper); display: grid; place-items: center; flex: none; }
+
+/* ---------- Sheets, menus, toasts ---------- */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 70; }
+.menu { position: absolute; right: 14px; top: 96px; z-index: 71; width: 230px; border-radius: 14px; background: var(--sheet); box-shadow: 0 10px 40px rgba(0,0,0,.25); overflow: hidden; }
+.menu button { display: flex; justify-content: space-between; width: 100%; padding: 12px 16px; font-size: 17px; border-bottom: .5px solid var(--line); text-align: left; }
+.menu button.red { color: #FF3B30; }
+.alert { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 72; width: 270px; border-radius: 14px; background: var(--sheet); text-align: center; overflow: hidden; }
+.alert h3 { margin: 18px 16px 4px; font: 600 17px var(--font); }
+.alert .btns { display: flex; border-top: .5px solid var(--line); margin-top: 16px; }
+.alert .btns button { flex: 1; padding: 12px; font-size: 17px; color: #0A84FF; }
+.alert .btns button + button { border-left: .5px solid var(--line); }
+.alert .btns button.red { color: #FF3B30; font-weight: 600; }
+.bsheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 71; background: var(--sheet); border-radius: 14px 14px 0 0; padding: 10px 0 34px; max-height: 80%; overflow-y: auto; }
+.bsheet h3 { text-align: center; margin: 6px 0 12px; font: 600 17px var(--font); }
+.share-grid { display: flex; gap: 18px; padding: 6px 20px 16px; }
+.share-grid div { text-align: center; font-size: 12px; }
+.share-grid i { display: block; width: 56px; height: 56px; border-radius: 13px; margin-bottom: 6px; }
+.toast { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); z-index: 80; background: rgba(30,30,30,.92); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 15px; white-space: nowrap; }
+.undo { position: absolute; left: 12px; right: 12px; bottom: 140px; z-index: 80; background: rgba(30,30,30,.94); color: #fff; padding: 12px 16px; border-radius: 14px; display: flex; justify-content: space-between; font-size: 15px; }
+.undo button { color: #FFD60A; font-weight: 600; }
+
+/* ---------- Outside views ---------- */
+.lock { position: absolute; inset: 0; z-index: 45; background: linear-gradient(160deg, #2b3a55, #121826 60%, #0b0f18); color: #fff; display: flex; flex-direction: column; align-items: center; padding-top: 90px; }
+.lock .ldate { font: 600 19px var(--font); opacity: .85; }
+.lock .ltime { font: 700 92px var(--font); letter-spacing: -2px; line-height: 1; margin-top: 4px; }
+.la { width: 370px; margin-top: auto; margin-bottom: 26px; border-radius: 24px; background: rgba(28,28,30,.92); padding: 16px; display: flex; align-items: center; gap: 12px; }
+.la .rdot { width: 12px; height: 12px; border-radius: 50%; background: #FF453A; animation: blink 1s infinite; }
+.la .lt { flex: 1; }
+.la .lt b { display: block; font-size: 15px; }
+.la .lt span { font: 600 26px var(--font); font-variant-numeric: tabular-nums; }
+.la button { width: 44px; height: 44px; border-radius: 22px; background: #3A3A3C; display: grid; place-items: center; color: #fff; }
+.la button.stopb { background: #FF453A; }
+.lock-note { margin-top: auto; margin-bottom: 26px; width: 340px; border-radius: 20px; background: rgba(255,255,255,.14); padding: 14px 16px; font-size: 15px; text-align: center; }
+.unlock-hint { margin-bottom: 40px; font-size: 14px; opacity: .7; cursor: pointer; }
+.springboard { position: absolute; inset: 0; z-index: 45; background: linear-gradient(170deg, #c9d6ff, #e2e2e2); padding: 70px 22px 0; color: #000; }
+.wgrid { display: grid; grid-template-columns: 170px 170px; gap: 18px; }
+.widget { border-radius: 22px; padding: 14px; height: 170px; position: relative; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.widget.med { grid-column: span 2; display: flex; gap: 14px; }
+.wmic { width: 64px; height: 64px; border-radius: 32px; display: grid; place-items: center; }
+.wlabel { font: 600 11px var(--font); text-align: center; margin-top: 5px; color: #333; }
+.cc { position: absolute; inset: 0; z-index: 45; background: rgba(40,40,46,.86); backdrop-filter: blur(20px); padding: 80px 26px 0; color: #fff; }
+.ccgrid { display: grid; grid-template-columns: repeat(4, 74px); gap: 14px; }
+.cc .tile { height: 74px; border-radius: 20px; background: rgba(255,255,255,.16); display: grid; place-items: center; font-size: 26px; }
+.cc .tile.wide { grid-column: span 2; border-radius: 37px; }
+.cc .tile.vn { cursor: pointer; }
+.call { position: absolute; inset: 0; z-index: 46; background: linear-gradient(#3a3a3c, #111); color: #fff; display: flex; flex-direction: column; align-items: center; padding-top: 120px; }
+.call h2 { font: 400 34px var(--font); margin: 0; }
+.call p { opacity: .7; }
+.call .endc { margin-top: auto; margin-bottom: 90px; width: 74px; height: 74px; border-radius: 37px; background: #FF3B30; display: grid; place-items: center; }
+.folder { position: absolute; inset: 0; z-index: 44; background: #F4F1EA; padding: 90px 24px; color: #111; }
+.folder .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 24px; }
+.folder .tile { text-align: center; font-size: 12px; cursor: pointer; }
+.folder .tile i { display: block; width: 64px; height: 64px; border-radius: 15px; margin: 0 auto 6px; }
+
+/* ---------- Panel ---------- */
+.panel { width: 440px; flex: none; background: #fff; border-radius: 20px; padding: 20px 22px 30px; box-shadow: 0 4px 20px rgba(0,0,0,.06); color: #1C1C1E; }
+.panel h2 { font: 700 20px var(--font); margin: 22px 0 8px; }
+.panel h2:first-child { margin-top: 0; }
+.panel .lede { color: #6b6b70; font-size: 14px; margin: 0 0 8px; }
+.opt-h { font: 600 12px var(--font); color: #8E8E93; text-transform: uppercase; letter-spacing: .4px; margin: 14px 0 4px; }
+.opt { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 15px; border: 1px solid #E5E5EA; margin-bottom: 5px; background: #fff; }
+.opt:hover { background: #F7F7FA; }
+.opt.on { border-color: #1C1C1E; background: #F2F2F7; font-weight: 600; }
+.opt .ck { width: 18px; text-align: right; }
+.opt small { color: #8E8E93; font-weight: 400; margin-left: 8px; }
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.abcard { border: 1.5px solid #E5E5EA; border-radius: 14px; padding: 12px; text-align: left; font-size: 13px; background: #fff; }
+.abcard.on { border-color: #1C1C1E; background: #F2F2F7; }
+.abcard b { display: block; font-size: 15px; margin-bottom: 6px; }
+.abcard div { margin: 3px 0; }
+.y { color: #30A46C; font-weight: 700; }
+.n { color: #E5484D; font-weight: 700; }
+.tries { display: flex; flex-wrap: wrap; gap: 6px; }
+.tries button { border: 1px solid #E5E5EA; border-radius: 18px; padding: 7px 12px; font-size: 14px; background: #fff; }
+.tries button:hover { background: #F2F2F7; }
+.tries button:disabled { opacity: .35; cursor: default; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ftile { font-size: 13px; padding: 7px 9px; border-radius: 8px; background: #F2F2F7; }
+.ftile.core::before { content: "✓ "; color: #30A46C; font-weight: 700; }
+.ftile.req { background: #fff; border: 1px dashed #C7C7CC; color: #6b6b70; }
+.ftile.req::before { content: "○ "; }
+.ftile.gone { background: #FFF1F1; color: #B42318; }
+.ftile.gone::before { content: "✕ "; font-weight: 700; }
+.note-small { font-size: 12px; color: #8E8E93; margin-top: 6px; }
+.swatches { display: flex; gap: 8px; margin-bottom: 6px; }
+.sw { width: 30px; height: 30px; border-radius: 15px; border: 3px solid #fff; box-shadow: 0 0 0 1px #D1D1D6; }
+.sw.on { box-shadow: 0 0 0 2px #1C1C1E; }
+.in-device-panel .opt { background: var(--paper); color: var(--ink); border-color: var(--line); }
+.in-device-panel .opt.on { background: var(--paper-2); border-color: var(--ink); }
+.in-device-panel { padding: 0 16px; }
+.in-device-panel .opt-h { color: var(--ink-2); }
+
+@media (max-width: 900px) {
+  .stage { flex-direction: column; align-items: center; padding: 0; }
+  .device { position: relative; top: 0; width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; }
+  .panel { width: 100%; border-radius: 0; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="statusbar"><span id="clock">9:41</span><span>●●● ▮</span></div>
+    <div class="island" id="island"></div>
+    <div id="app"></div>
+    <div id="overlay"></div>
+    <div class="homebar"></div>
+  </div>
+  <aside class="panel" id="panel"></aside>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   Stand-in store. Same record shapes as records.md; kept in page memory.
+   Settings are also kept in this browser's localStorage so picks survive
+   a reload of the prototype (the Sidekick itself uses midas-store.js).
+   ===================================================================== */
+var records = {};
+var audioBlobs = {};
+
+var DEFAULT_SETTINGS = {
+  home: 'record', noteStyle: 'audio', titleFrom: 'words', transcript: 'phone', quality: 'voice',
+  speed: '1', skipBack: '15', deleted: 'keep30', theme: 'auto', accent: '#E5484D'
+};
+var SETTINGS_KEY = 'vn-proto-settings-2026-11-28';
+var SHAPE_KEY = 'vn-proto-shape-2026-11-28';
+
+function loadSettings() {
+  var saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+  } catch (error) {
+    saved = null;
+  }
+  var merged = Object.assign({}, DEFAULT_SETTINGS, saved || {});
+  return merged;
+}
+var settings = loadSettings();
+var shape = localStorage.getItem(SHAPE_KEY) || 'A';
+
+function saveSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  localStorage.setItem(SHAPE_KEY, shape);
+}
+
+function makeId() {
+  var randomPart = Math.random().toString(36).slice(2, 10);
+  return randomPart;
+}
+
+/* =====================================================================
+   Seed notes
+   ===================================================================== */
+var SEED = [
+  { daysAgo: 0, at: '08:12', dur: 41000, text: 'Remember to call the plumber about the leak under the kitchen sink. Ask if Thursday morning works. Also get a quote for the bathroom tap while he is here.' },
+  { daysAgo: 0, at: '07:30', dur: 128000, text: 'Song idea. Verse in D minor, slow, something about the train at night. Hum the hook: da da daa, down to the fourth. Chorus lifts to F. Try it on the piano later.', title: 'Song idea, train at night' },
+  { daysAgo: 1, at: '18:44', dur: 63000, text: 'Gift ideas for mum. She liked the blue scarf in the window on Main Street. Maybe the book about Kyoto gardens. Budget around sixty dollars.' },
+  { daysAgo: 1, at: '09:05', dur: 210000, text: 'Notes from the lecture. Spaced repetition beats rereading. Test yourself before you feel ready. Sleep consolidates memory, so study the hard part in the evening. Read chapter four before Monday.' },
+  { daysAgo: 4, at: '21:17', dur: 95000, text: 'Today was long but good. Finished the draft, walked by the river, called Sam. Tomorrow start with the hardest thing first and keep the phone in the other room.' },
+  { daysAgo: 9, at: '12:02', dur: 22000, text: 'Parking level three, row F, near the lift.' }
+];
+
+function seededPeaks(seedNumber, count) {
+  var out = '';
+  var value = seedNumber * 9301 + 49297;
+  for (var index = 0; index < count; index++) {
+    value = (value * 9301 + 49297) % 233280;
+    var level = 2 + Math.floor((value / 233280) * 7);
+    out += String(level);
+  }
+  return out;
+}
+
+function splitIntoSegments(text, durationMs) {
+  var sentences = text.match(/[^.!?]+[.!?]*/g) || [text];
+  var totalChars = text.length;
+  var segments = [];
+  var charsSoFar = 0;
+  for (var index = 0; index < sentences.length; index++) {
+    var sentence = sentences[index].trim();
+    if (!sentence) continue;
+    var startMs = Math.round((charsSoFar / totalChars) * durationMs);
+    segments.push({ t: startMs, text: sentence });
+    charsSoFar += sentences[index].length;
+  }
+  return segments;
+}
+
+function seedNotes() {
+  records = {};
+  audioBlobs = {};
+  for (var index = 0; index < SEED.length; index++) {
+    var seed = SEED[index];
+    var when = new Date();
+    when.setDate(when.getDate() - seed.daysAgo);
+    var hm = seed.at.split(':');
+    when.setHours(Number(hm[0]), Number(hm[1]), 0, 0);
+    var noteId = 'seed' + index;
+    var note = {
+      $type: 'voice.note',
+      recordedAt: when.toISOString(),
+      timeZone: 'America/Los_Angeles',
+      durationMs: seed.dur,
+      peaks: seededPeaks(index + 3, 120),
+      transcript: seed.text,
+      segments: splitIntoSegments(seed.text, seed.dur),
+      transcriptStatus: 'done',
+      file: 'file:seed' + index,
+      mime: 'audio/mp4',
+      createdAt: when.toISOString()
+    };
+    if (seed.title) {
+      note.title = seed.title;
+      note.named = true;
+    }
+    records['voice:' + noteId] = note;
+  }
+}
+seedNotes();
+
+/* =====================================================================
+   View state
+   ===================================================================== */
+var view = { screen: 'home', noteId: null, query: '', outside: null, overlay: null };
+var rec = null;          // the recording in progress (VN-REC)
+var player = null;       // the note being played (VN-NOTE-01)
+var undoState = null;
+var speechAvailable = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+function esc(value) {
+  var text = String(value == null ? '' : value);
+  var escaped = text.replace(/&/g, '&amp;');
+  escaped = escaped.replace(/</g, '&lt;');
+  escaped = escaped.replace(/>/g, '&gt;');
+  escaped = escaped.replace(/"/g, '&quot;');
+  return escaped;
+}
+
+function formatLength(ms) {
+  var totalSeconds = Math.floor(ms / 1000);
+  var minutes = Math.floor(totalSeconds / 60);
+  var seconds = totalSeconds % 60;
+  var padded = seconds < 10 ? '0' + seconds : String(seconds);
+  return minutes + ':' + padded;
+}
+
+function formatTimer(ms) {
+  var tenths = Math.floor((ms % 1000) / 100);
+  return formatLength(ms) + '.' + tenths;
+}
+
+function formatClock(date) {
+  var options = { hour: 'numeric', minute: '2-digit' };
+  return date.toLocaleTimeString('en-US', options);
+}
+
+function dayLabel(date) {
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+  var that = new Date(date);
+  that.setHours(0, 0, 0, 0);
+  var diffDays = Math.round((today - that) / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  var options = { weekday: 'short', day: 'numeric', month: 'short' };
+  return that.toLocaleDateString('en-GB', options);
+}
+
+function dateTitle(date) {
+  var options = { weekday: 'short', day: 'numeric', month: 'short' };
+  var dayPart = date.toLocaleDateString('en-GB', options);
+  return dayPart + ', ' + formatClock(date);
+}
+
+// VN-LIST-03: first 6 words of the transcript; never replaces a title the person set.
+function displayTitle(note) {
+  if (note.named && note.title) return note.title;
+  var hasWords = note.transcript && note.transcriptStatus === 'done';
+  if (settings.titleFrom === 'words' && hasWords && settings.transcript !== 'off') {
+    var words = note.transcript.replace(/[.,!?;:]/g, '').split(/\s+/);
+    var firstSix = words.slice(0, 6).join(' ');
+    var capital = firstSix.charAt(0).toUpperCase() + firstSix.slice(1);
+    return capital;
+  }
+  return dateTitle(new Date(note.recordedAt));
+}
+
+function allNotes(includeDeleted) {
+  var list = [];
+  var keys = Object.keys(records);
+  for (var index = 0; index < keys.length; index++) {
+    var key = keys[index];
+    if (key.indexOf('voice:') !== 0) continue;
+    var note = records[key];
+    var isDeleted = !!note.deletedAt;
+    if (isDeleted !== !!includeDeleted) continue;
+    list.push({ id: key.slice(6), note: note });
+  }
+  list.sort(compareNewestFirst);
+  return list;
+}
+
+function compareNewestFirst(left, right) {
+  return right.note.recordedAt < left.note.recordedAt ? -1 : 1;
+}
+
+function getNote(noteId) {
+  return records['voice:' + noteId];
+}
+
+function miniWave(peaks) {
+  var html = '<span class="mini-wave">';
+  var step = Math.max(1, Math.floor(peaks.length / 24));
+  for (var index = 0; index < peaks.length; index += step) {
+    var height = 2 + Number(peaks.charAt(index)) * 1.4;
+    html += '<i style="height:' + height + 'px"></i>';
+  }
+  return html + '</span>';
+}
+
+var ICON = {
+  play: '<svg width="14" height="16" viewBox="0 0 14 16"><path d="M1 1.5v13l12-6.5z" fill="currentColor"/></svg>',
+  pause: '<svg width="14" height="16" viewBox="0 0 14 16"><rect x="1" y="1" width="4" height="14" rx="1" fill="currentColor"/><rect x="9" y="1" width="4" height="14" rx="1" fill="currentColor"/></svg>',
+  playBig: '<svg width="24" height="26" viewBox="0 0 14 16"><path d="M2 1.5v13l11-6.5z" fill="currentColor"/></svg>',
+  pauseBig: '<svg width="22" height="24" viewBox="0 0 14 16"><rect x="1" y="1" width="4" height="14" rx="1" fill="currentColor"/><rect x="9" y="1" width="4" height="14" rx="1" fill="currentColor"/></svg>',
+  back: '<svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  skipBack: '<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 5a12 12 0 1 1-11 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M6 4v8h8" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  skipFwd: '<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 5a12 12 0 1 0 11 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M28 4v8h-8" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  search: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M11 11l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  mic: '<svg width="26" height="30" viewBox="0 0 26 30"><rect x="8" y="1" width="10" height="18" rx="5" fill="currentColor"/><path d="M3 14a10 10 0 0 0 20 0M13 24v5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  phoneDown: '<svg width="34" height="14" viewBox="0 0 34 14"><path d="M2 9c8-8 22-8 30 0l-4 4-5-3v-4c-4-1-8-1-12 0v4l-5 3z" fill="#fff"/></svg>'
+};
+
+/* =====================================================================
+   Theme
+   ===================================================================== */
+function applyTheme() {
+  var device = document.getElementById('device');
+  var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var isDark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark);
+  device.classList.toggle('dark', isDark);
+  device.style.setProperty('--accent', settings.accent);
+}
+
+/* =====================================================================
+   Rendering: app screens
+   ===================================================================== */
+function render() {
+  applyTheme();
+  renderApp();
+  renderOverlay();
+  renderIsland();
+  renderPanel();
+}
+
+function renderApp() {
+  var app = document.getElementById('app');
+  var html = '';
+  if (view.screen === 'home') html = settings.home === 'record' ? renderRecordHome() : renderListScreen(false);
+  if (view.screen === 'list') html = renderListScreen(true);
+  if (view.screen === 'note') html = renderNoteScreen();
+  if (view.screen === 'deleted') html = renderDeletedScreen();
+  if (view.screen === 'settings') html = renderSettingsScreen();
+  app.innerHTML = html;
+  if (view.screen === 'note') syncPlayerUi();
+  var searchField = document.getElementById('searchField');
+  if (searchField && view.focusSearch) {
+    searchField.focus();
+    searchField.setSelectionRange(searchField.value.length, searchField.value.length);
+  }
+}
+
+function renderRecordHome() {
+  var notes = allNotes(false);
+  var html = '<div class="screen"><div class="topbar"><span class="small-title">Voice Notes</span>' +
+    '<button class="quiet" data-action="openMenu" aria-label="More">···</button></div>';
+  html += '<div class="rh-mid"><div class="rec-wrap"><button class="rec big" data-action="startRecording" aria-label="Record"><span class="core"></span></button></div></div>';
+  html += '<div class="scroll" style="padding-bottom:40px">';
+  if (notes.length) {
+    html += '<div class="recent-h">Recent</div>';
+    var shown = notes.slice(0, 3);
+    for (var index = 0; index < shown.length; index++) {
+      html += renderRow(shown[index].id, shown[index].note, '');
+    }
+    html += '<button class="link-row" style="width:100%" data-action="openList"><span>All Notes</span><span>' + notes.length + ' ›</span></button>';
+  } else {
+    html += '<div class="empty" style="padding-top:10px"><h2>No Notes</h2></div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+function matchingLine(note, query) {
+  var lowerQuery = query.toLowerCase();
+  var segments = note.segments || [];
+  for (var index = 0; index < segments.length; index++) {
+    if (segments[index].text.toLowerCase().indexOf(lowerQuery) >= 0) return segments[index];
+  }
+  return null;
+}
+
+function highlight(text, query) {
+  var safe = esc(text);
+  if (!query) return safe;
+  var pattern = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  var finder = new RegExp('(' + esc(pattern) + ')', 'ig');
+  return safe.replace(finder, '<mark>$1</mark>');
+}
+
+function renderListScreen(withBack) {
+  var notes = allNotes(false);
+  var deletedCount = allNotes(true).length;
+  var query = view.query.trim();
+  var html = '<div class="screen"><div class="topbar">';
+  html += withBack ? '<button class="back" data-action="goHome">' + ICON.back + ' Back</button>' : '<span></span>';
+  html += '<button class="quiet" data-action="openMenu" aria-label="More">···</button></div>';
+  html += '<h1 class="big-title">Notes</h1>';
+  html += '<div class="search">' + ICON.search + '<input id="searchField" placeholder="Search" value="' + esc(view.query) + '" data-input="search"></div>';
+  html += '<div class="scroll"' + (withBack ? '' : ' style="padding-bottom:150px"') + '>';
+  var shownCount = 0;
+  var lastDay = '';
+  for (var index = 0; index < notes.length; index++) {
+    var item = notes[index];
+    var matchText = '';
+    if (query) {
+      var titleHit = displayTitle(item.note).toLowerCase().indexOf(query.toLowerCase()) >= 0;
+      var line = matchingLine(item.note, query);
+      if (!titleHit && !line) continue;
+      if (line) matchText = line.text;
+    }
+    var label = dayLabel(new Date(item.note.recordedAt));
+    if (label !== lastDay && !query) {
+      html += '<div class="day-h">' + label + '</div>';
+      lastDay = label;
+    }
+    html += renderRow(item.id, item.note, matchText);
+    shownCount++;
+  }
+  if (!notes.length) html += '<div class="empty"><h2>No Notes</h2></div>';
+  else if (query && !shownCount) html += '<div class="empty"><h2>No Results</h2></div>';
+  if (!query && deletedCount && settings.deleted === 'keep30') {
+    html += '<button class="link-row" style="width:100%;margin-top:18px" data-action="openDeleted"><span>Recently Deleted</span><span>' + deletedCount + ' ›</span></button>';
+  }
+  html += '</div>';
+  if (!withBack) {
+    html += '<div class="bottom-rec"><button class="rec" data-action="startRecording" aria-label="Record"><span class="core"></span></button></div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderRow(noteId, note, matchText) {
+  var isPlaying = player && player.noteId === noteId && player.playing;
+  var pending = note.transcriptStatus === 'pending' ? '<span class="pend"></span>' : '';
+  var date = new Date(note.recordedAt);
+  var progress = 0;
+  if (player && player.noteId === noteId) progress = (player.currentMs / note.durationMs) * 100;
+  var html = '<div class="row-wrap"><div class="row-del">Delete</div>';
+  html += '<div class="row" data-row="' + noteId + '">';
+  html += '<div class="txt"><div class="t">' + esc(displayTitle(note)) + pending + '</div>';
+  html += '<div class="m"><span>' + formatClock(date) + ' · ' + formatLength(note.durationMs) + '</span>' + miniWave(note.peaks || '') + '</div>';
+  if (matchText) html += '<div class="match">' + highlight(matchText, view.query.trim()) + '</div>';
+  html += '</div>';
+  html += '<button class="play" data-action="rowPlay" data-id="' + noteId + '" aria-label="Play">' + (isPlaying ? ICON.pause : ICON.play) + '</button>';
+  html += '<div class="prog" style="width:' + progress + '%"></div>';
+  html += '</div></div>';
+  return html;
+}
+
+function renderNoteScreen() {
+  var note = getNote(view.noteId);
+  if (!note) return renderRecordHome();
+  var date = new Date(note.recordedAt);
+  var isText = settings.noteStyle === 'text';
+  var html = '<div class="screen' + (isText ? ' text-style' : '') + '">';
+  html += '<div class="topbar"><button class="back" data-action="goBackFromNote">' + ICON.back + ' Notes</button>';
+  html += '<button class="quiet" data-action="openNoteMenu" aria-label="More">···</button></div>';
+  html += '<div class="scroll"' + (isText ? ' style="padding-bottom:140px"' : '') + '>';
+  html += '<div class="n-title" contenteditable="true" spellcheck="false" data-edit="title">' + esc(displayTitle(note)) + '</div>';
+  html += '<div class="n-meta">' + dateTitle(date) + ' · ' + formatLength(note.durationMs) + '</div>';
+  if (!isText) html += renderBigPlayer(note);
+  html += renderTranscript(note);
+  html += '</div>';
+  if (isText) html += renderSlimPlayer(note);
+  html += '</div>';
+  return html;
+}
+
+function renderBigPlayer(note) {
+  var html = '<div class="wave-big" id="waveBig" data-action="scrubWave">';
+  var peaks = note.peaks || '';
+  for (var index = 0; index < peaks.length; index += 2) {
+    var height = 8 + Number(peaks.charAt(index)) * 8;
+    html += '<i style="height:' + height + 'px"></i>';
+  }
+  html += '</div>';
+  html += '<div class="times"><span id="tNow">0:00</span><span id="tLeft">-' + formatLength(note.durationMs) + '</span></div>';
+  html += '<div class="pctrls">';
+  html += '<button class="skip" data-action="skipBack" aria-label="Back">' + ICON.skipBack + '<b>' + settings.skipBack + '</b></button>';
+  html += '<button class="pbig" data-action="togglePlay" id="pBig" aria-label="Play">' + ICON.playBig + '</button>';
+  html += '<button class="skip" data-action="skipFwd" aria-label="Forward">' + ICON.skipFwd + '<b>' + settings.skipBack + '</b></button>';
+  html += '</div>';
+  html += '<div style="position:relative;height:0"><button class="speed" data-action="cycleSpeed">' + settings.speed + '×</button></div>';
+  return html;
+}
+
+function renderSlimPlayer(note) {
+  var html = '<div class="slim-player"><div class="row1">';
+  html += '<button class="skip" data-action="skipBack" aria-label="Back">' + ICON.skipBack + '<b>' + settings.skipBack + '</b></button>';
+  html += '<button class="pmini" data-action="togglePlay" id="pBig" aria-label="Play">' + ICON.play + '</button>';
+  html += '<div class="bar" data-action="scrubBar" id="slimBar"><i id="slimFill" style="width:0"></i></div>';
+  html += '<span id="tNow" style="font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums">0:00</span>';
+  html += '<button class="speed" style="position:static;margin:0" data-action="cycleSpeed">' + settings.speed + '×</button>';
+  html += '</div></div>';
+  return html;
+}
+
+function renderTranscript(note) {
+  if (settings.transcript === 'off' || note.transcriptStatus === 'off') return '';
+  var source = settings.transcript === 'phone' ? 'On iPhone' : 'Midas';
+  var html = '<div class="tr-h"><span>Transcript</span><span style="text-transform:none;font-weight:400">' + source + '</span></div>';
+  if (note.transcriptStatus === 'pending') {
+    html += '<div class="shimmer"></div><div class="shimmer" style="width:70%"></div><div class="shimmer" style="width:82%"></div>';
+    return html;
+  }
+  if (note.transcriptStatus === 'failed') {
+    html += '<div class="empty" style="padding:20px"><h2 style="font-size:17px">Transcript Failed</h2><button class="back" style="margin:auto" data-action="retryTranscript">Try Again</button></div>';
+    return html;
+  }
+  var segments = note.segments || [];
+  if (!segments.length) {
+    html += '<div class="empty" style="padding:20px"><h2 style="font-size:17px">No Words Found</h2></div>';
+    return html;
+  }
+  for (var index = 0; index < segments.length; index++) {
+    html += '<button class="tr-line" data-action="jumpLine" data-t="' + segments[index].t + '" data-i="' + index + '">' + highlight(segments[index].text, view.query.trim()) + '</button>';
+  }
+  return html;
+}
+
+function renderDeletedScreen() {
+  var notes = allNotes(true);
+  var html = '<div class="screen"><div class="topbar"><button class="back" data-action="openList">' + ICON.back + ' Notes</button><span></span></div>';
+  html += '<h1 class="big-title">Recently Deleted</h1><div class="scroll">';
+  if (!notes.length) html += '<div class="empty"><h2>No Notes</h2></div>';
+  for (var index = 0; index < notes.length; index++) {
+    var item = notes[index];
+    var daysGone = Math.floor((Date.now() - new Date(item.note.deletedAt)) / 86400000);
+    var daysLeft = 30 - daysGone;
+    html += '<div class="row"><div class="txt"><div class="t">' + esc(displayTitle(item.note)) + '</div><div class="m">' + daysLeft + ' days</div></div>';
+    html += '<button class="back" style="font-size:15px" data-action="recover" data-id="' + item.id + '">Recover</button>';
+    html += '<button class="back" style="font-size:15px;color:#FF3B30;margin-left:12px" data-action="deleteNow" data-id="' + item.id + '">Delete Now</button></div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+function renderSettingsScreen() {
+  var html = '<div class="screen"><div class="topbar"><button class="back" data-action="goHome">' + ICON.back + ' Back</button><span></span></div>';
+  html += '<h1 class="big-title">Make It Yours</h1><div class="scroll in-device-panel">';
+  html += renderSettingRows();
+  html += '</div></div>';
+  return html;
+}
+
+/* =====================================================================
+   Overlays: recording sheet, menus, alerts, outside views
+   ===================================================================== */
+function renderOverlay() {
+  var overlay = document.getElementById('overlay');
+  var html = '';
+  if (rec && !rec.minimized && view.outside === null) html += renderRecordingSheet();
+  if (rec && rec.minimized && view.outside === null) {
+    html += '<div class="rec-bar" data-action="expandRecording"><span class="rdot"></span><span id="barTime">' + formatLength(rec.elapsedMs) + '</span><span style="flex:1">' + (rec.paused ? 'Paused' : 'Recording') + '</span><span style="color:var(--accent)">Open</span></div>';
+  }
+  if (view.overlay === 'menu') html += renderMenu();
+  if (view.overlay === 'noteMenu') html += renderNoteMenu();
+  if (view.overlay === 'deleteAsk') html += renderDeleteAsk();
+  if (view.overlay === 'share') html += renderShareSheet();
+  if (view.overlay === 'micOff') html += renderMicOff();
+  if (view.overlay === 'cancelAsk') html += renderCancelAsk();
+  if (view.outside === 'lock') html += renderLockScreen();
+  if (view.outside === 'home') html += renderSpringboard();
+  if (view.outside === 'cc') html += renderControlCenter();
+  if (view.outside === 'call') html += renderCall();
+  if (view.outside === 'folder') html += renderFolder();
+  if (undoState) html += '<div class="undo"><span>Deleted “' + esc(undoState.title) + '”</span><button data-action="undoDelete">Undo</button></div>';
+  if (view.toast) html += '<div class="toast">' + esc(view.toast) + '</div>';
+  overlay.innerHTML = html;
+  if (rec && !rec.minimized && view.outside === null) drawLiveWave();
+}
+
+function renderRecordingSheet() {
+  var stateText = '';
+  if (rec.paused) stateText = rec.pauseReason || 'Paused';
+  if (rec.simulated && !rec.paused) stateText = '';
+  var html = '<div class="rec-sheet"><div class="grab" data-action="minimizeRecording" title="Swipe down"></div>';
+  html += '<div class="rec-title">' + esc(dateTitle(new Date(rec.startedAt))) + '</div>';
+  html += '<div class="timer' + (rec.paused ? ' blink' : '') + '" id="recTimer">' + formatTimer(rec.elapsedMs) + '</div>';
+  html += '<div class="state-line">' + esc(stateText) + '</div>';
+  html += '<canvas class="live" id="liveWave" width="720" height="240"></canvas>';
+  html += '<div class="rec-ctrls">';
+  html += '<button class="ctl" data-action="togglePauseRecording">' + (rec.paused ? 'Resume' : 'Pause') + '</button>';
+  html += '<button class="rec stop" data-action="stopRecording" data-long="cancelRecording" aria-label="Done"><span class="core"></span></button>';
+  html += '<button class="ctl" data-action="stopRecording">Done</button>';
+  html += '</div></div>';
+  return html;
+}
+
+function renderMenu() {
+  var html = '<div class="dim" data-action="closeOverlay"></div><div class="menu">';
+  html += '<button data-action="openSettings"><span>Make It Yours</span></button>';
+  html += '<button data-action="addWidget"><span>Add Widget</span></button>';
+  if (settings.deleted === 'keep30') html += '<button data-action="openDeleted"><span>Recently Deleted</span></button>';
+  html += '</div>';
+  return html;
+}
+
+function renderNoteMenu() {
+  var html = '<div class="dim" data-action="closeOverlay"></div><div class="menu">';
+  html += '<button data-action="shareAudio"><span>Share Audio</span></button>';
+  if (settings.transcript !== 'off') html += '<button data-action="copyText"><span>Copy Text</span></button>';
+  html += '<button data-action="renameNote"><span>Rename</span></button>';
+  html += '<button class="red" data-action="deleteNote"><span>Delete</span></button>';
+  html += '</div>';
+  return html;
+}
+
+function renderDeleteAsk() {
+  return '<div class="dim"></div><div class="alert"><h3>Delete Note?</h3><div class="btns">' +
+    '<button data-action="closeOverlay">Cancel</button><button class="red" data-action="confirmDelete">Delete</button></div></div>';
+}
+
+function renderCancelAsk() {
+  return '<div class="dim"></div><div class="alert"><h3>Delete Recording?</h3><div class="btns">' +
+    '<button data-action="closeOverlay">Cancel</button><button class="red" data-action="confirmCancelRecording">Delete</button></div></div>';
+}
+
+function renderMicOff() {
+  return '<div class="dim"></div><div class="alert"><h3>Microphone Off</h3><div class="btns">' +
+    '<button data-action="closeOverlay">Cancel</button><button data-action="simulateInstead">Open Settings</button></div></div>';
+}
+
+function renderShareSheet() {
+  var note = getNote(view.noteId);
+  var html = '<div class="dim" data-action="closeOverlay"></div><div class="bsheet">';
+  html += '<h3>' + esc(displayTitle(note)) + '.m4a</h3>';
+  html += '<div class="share-grid">';
+  html += '<div><i style="background:#34C759"></i>Messages</div><div><i style="background:#0A84FF"></i>Mail</div>';
+  html += '<div><i style="background:#FFD60A"></i>Notes</div><div><i style="background:#8E8E93"></i>Save to Files</div>';
+  html += '</div><div class="note-small" style="text-align:center">iOS share sheet (stand-in)</div></div>';
+  return html;
+}
+
+function renderLockScreen() {
+  var now = new Date();
+  var html = '<div class="lock"><div class="ldate">' + now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>';
+  html += '<div class="ltime">' + formatClock(now).replace(/\s?[AP]M/, '') + '</div>';
+  if (rec && shape === 'B') {
+    html += '<div class="la"><span class="rdot"></span><div class="lt"><b>Voice Notes</b><span id="laTime">' + formatLength(rec.elapsedMs) + '</span></div>';
+    html += '<button data-action="togglePauseRecording" aria-label="Pause">' + (rec.paused ? ICON.play : ICON.pause) + '</button>';
+    html += '<button class="stopb" data-action="stopFromLock" aria-label="Stop"><span style="width:14px;height:14px;background:#fff;border-radius:3px;display:block"></span></button></div>';
+  } else if (rec && shape === 'A') {
+    html += '<div class="lock-note">Page recording paused at ' + formatLength(rec.elapsedMs) + ' (shape A). Saved up to here.</div>';
+  }
+  html += '<div class="unlock-hint" data-action="unlock">Tap to unlock</div></div>';
+  return html;
+}
+
+function latestTwo() {
+  var notes = allNotes(false);
+  return notes.slice(0, 2);
+}
+
+function renderSpringboard() {
+  var dark = document.getElementById('device').classList.contains('dark');
+  var bg = dark ? '#1C1C1E' : '#FFFFFF';
+  var ink = dark ? '#F2F2F7' : '#1C1C1E';
+  var mic = dark ? '#FF6369' : '#E5484D';
+  var latest = latestTwo();
+  var html = '<div class="springboard"><div class="wgrid">';
+  html += '<div><div class="widget" style="background:' + bg + ';color:' + ink + '" data-action="widgetRecord">';
+  html += '<div class="wmic" style="background:' + mic + ';color:#fff">' + ICON.mic + '</div>';
+  if (latest.length) {
+    html += '<div style="margin-top:22px;font:600 14px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(displayTitle(latest[0].note)) + '</div>';
+    html += '<div style="font-size:13px;opacity:.6">' + formatLength(latest[0].note.durationMs) + '</div>';
+  } else {
+    html += '<div style="margin-top:22px;font:600 14px var(--font)">No Notes</div>';
+  }
+  html += '</div><div class="wlabel">Voice Notes</div></div>';
+  html += '<div></div>';
+  html += '<div style="grid-column:span 2"><div class="widget med" style="background:' + bg + ';color:' + ink + '">';
+  html += '<div data-action="widgetRecord" style="display:grid;place-items:center"><div class="wmic" style="background:' + mic + ';color:#fff;width:76px;height:76px;border-radius:38px">' + ICON.mic + '</div></div>';
+  html += '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px">';
+  if (!latest.length) html += '<div style="font:600 15px var(--font)">No Notes</div>';
+  for (var index = 0; index < latest.length; index++) {
+    var item = latest[index];
+    html += '<div data-action="widgetOpenNote" data-id="' + item.id + '"><div style="font:600 15px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px">' + esc(displayTitle(item.note)) + '</div>';
+    html += '<div style="font-size:13px;opacity:.6">' + formatClock(new Date(item.note.recordedAt)) + ' · ' + formatLength(item.note.durationMs) + '</div></div>';
+  }
+  html += '</div></div><div class="wlabel">Voice Notes</div></div>';
+  html += '</div><div class="note-small" style="margin-top:22px;color:#333">Tap the mic: opens and records (needs the widget "open with a route" gap, shell/widget-gaps.md). Tap a row: opens that note.</div>';
+  html += '<button class="tries" style="margin-top:14px" data-action="closeOutside"><span style="border:1px solid #999;border-radius:18px;padding:7px 12px">Back to the Sidekick</span></button></div>';
+  return html;
+}
+
+function renderControlCenter() {
+  var html = '<div class="cc"><div class="ccgrid">';
+  html += '<div class="tile">✈︎</div><div class="tile">📶</div><div class="tile wide">♫</div>';
+  html += '<div class="tile">🔦</div><div class="tile">⏱</div><div class="tile">📷</div>';
+  html += '<div class="tile vn" data-action="controlRecord" style="background:' + (shape === 'B' ? 'rgba(255,69,58,.9)' : 'rgba(255,255,255,.08)') + '">' + ICON.mic + '</div>';
+  html += '</div><div style="margin-top:18px;font-size:14px;opacity:.85">' + (shape === 'B' ? 'New Voice Note: opens the Sidekick recording (shape B).' : 'Shape A has no control. Pick B on the right to try it.') + '</div>';
+  html += '<div class="unlock-hint" style="margin-top:30px" data-action="closeOutside">Close</div></div>';
+  return html;
+}
+
+function renderCall() {
+  return '<div class="call"><h2>Sam</h2><p>mobile</p><button class="endc" data-action="endCall" aria-label="End">' + ICON.phoneDown + '</button></div>';
+}
+
+function renderFolder() {
+  var html = '<div class="folder"><div style="font:700 28px var(--font)">Midas</div><div class="tiles">';
+  html += '<div class="tile" data-action="closeOutside"><i style="background:' + settings.accent + '"></i>Voice Notes</div>';
+  html += '<div class="tile"><i style="background:#9CAF88"></i>Water</div><div class="tile"><i style="background:#2F6FEB"></i>Reminders</div>';
+  html += '</div>';
+  if (rec && shape === 'A') html += '<div class="lock-note" style="background:#fff;color:#111;margin-top:30px">Left the page: shape A saved the note at ' + formatLength(rec.elapsedMs) + ' and stopped.</div>';
+  if (rec && shape === 'B') html += '<div class="note-small" style="margin-top:30px;color:#333">Still recording: see the Dynamic Island. Tap Voice Notes to return.</div>';
+  html += '</div>';
+  return html;
+}
+
+function renderIsland() {
+  var island = document.getElementById('island');
+  var awayFromPage = view.outside !== null && view.outside !== 'call';
+  var showLive = rec && shape === 'B' && awayFromPage && !rec.paused;
+  island.classList.toggle('live', !!showLive);
+  island.innerHTML = showLive ? '<span class="rdot"></span><span id="islandTime">' + formatLength(rec.elapsedMs) + '</span>' : '';
+  island.dataset.action = showLive ? 'closeOutside' : '';
+}
+
+/* =====================================================================
+   Panel (picks as clickable rows)
+   ===================================================================== */
+var SETTING_ROWS = [
+  { field: 'home', label: 'Home', options: [['record', 'Record first', 'big button, recent 3'], ['list', 'List first', 'Voice Memos']] },
+  { field: 'noteStyle', label: 'Note', options: [['audio', 'Audio first', 'player on top'], ['text', 'Text first', 'transcript is the note']] },
+  { field: 'titleFrom', label: 'Title', options: [['words', 'First words said'], ['date', 'Date and time']] },
+  { field: 'transcript', label: 'Transcript', options: [['phone', 'On iPhone', 'on device, iOS 26+'], ['server', 'Midas', 'Whisper, $0.0005/min'], ['off', 'Off']] },
+  { field: 'quality', label: 'Quality', options: [['voice', 'Voice', '32 kbps, 83 min/file'], ['music', 'Music', '128 kbps, 20 min/file']] },
+  { field: 'speed', label: 'Play speed', options: [['1', '1×'], ['1.25', '1.25×'], ['1.5', '1.5×'], ['2', '2×']] },
+  { field: 'skipBack', label: 'Skip', options: [['15', '15 s'], ['10', '10 s'], ['30', '30 s']] },
+  { field: 'deleted', label: 'Delete', options: [['keep30', 'Recently Deleted', '30 days, Undo'], ['now', 'Ask, then delete']] },
+  { field: 'theme', label: 'Look', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] }
+];
+var ACCENTS = ['#E5484D', '#F76B15', '#2F6FEB', '#30A46C', '#1C1C1E'];
+
+function renderSettingRows() {
+  var html = '';
+  for (var rowIndex = 0; rowIndex < SETTING_ROWS.length; rowIndex++) {
+    var row = SETTING_ROWS[rowIndex];
+    html += '<div class="opt-h">' + row.label + '</div>';
+    for (var optIndex = 0; optIndex < row.options.length; optIndex++) {
+      var option = row.options[optIndex];
+      var isOn = settings[row.field] === option[0];
+      var hint = option[2] ? '<small>' + option[2] + '</small>' : '';
+      html += '<button class="opt' + (isOn ? ' on' : '') + '" data-action="setOption" data-field="' + row.field + '" data-value="' + option[0] + '"><span>' + option[1] + hint + '</span><span class="ck">' + (isOn ? '✓' : '') + '</span></button>';
+    }
+  }
+  html += '<div class="opt-h">Colour</div><div class="swatches">';
+  for (var accentIndex = 0; accentIndex < ACCENTS.length; accentIndex++) {
+    var colour = ACCENTS[accentIndex];
+    html += '<button class="sw' + (settings.accent === colour ? ' on' : '') + '" style="background:' + colour + '" data-action="setOption" data-field="accent" data-value="' + colour + '" aria-label="' + colour + '"></button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderPanel() {
+  var panel = document.getElementById('panel');
+  var html = '<h2>Voice Notes</h2><p class="lede">Prototype 2026-11-28. Tap the red button to record for real (mic). Every row below changes the phone live.</p>';
+
+  html += '<h2>How recording works</h2>';
+  html += '<div class="ab">';
+  html += '<button class="abcard' + (shape === 'A' ? ' on' : '') + '" data-action="setShape" data-value="A"><b>A. Page records ' + (shape === 'A' ? '✓' : '') + '</b>' +
+    '<div><span class="n">✕</span> stops when locked / left</div><div><span class="y">✓</span> keeps up to the cut</div><div><span class="n">✕</span> Live Activity, Control</div><div><span class="y">✓</span> 2 small shell pieces</div><div><span class="y">✓</span> only what Safari gives</div></button>';
+  html += '<button class="abcard' + (shape === 'B' ? ' on' : '') + '" data-action="setShape" data-value="B"><b>B. Shell records ' + (shape === 'B' ? '✓' : '') + '</b>' +
+    '<div><span class="y">✓</span> records locked / left</div><div><span class="y">✓</span> resumes after a call</div><div><span class="y">✓</span> Live Activity, Control</div><div><span class="n">✕</span> + native recorder</div><div><span class="n">✕</span> request record (4.7.2)</div></button>';
+  html += '</div>';
+
+  html += '<h2>Try</h2><div class="tries">';
+  var recording = !!rec;
+  html += '<button data-action="tryLock"' + (recording ? '' : ' disabled') + '>Lock Phone</button>';
+  html += '<button data-action="tryCall"' + (recording ? '' : ' disabled') + '>Phone Call</button>';
+  html += '<button data-action="tryLeave"' + (recording ? '' : ' disabled') + '>Leave Page</button>';
+  html += '<button data-action="tryWidget">Widget</button>';
+  html += '<button data-action="tryControl">Control Center</button>';
+  html += '<button data-action="tryFail">Transcript Fails</button>';
+  html += '<button data-action="resetDemo">Reset</button>';
+  html += '</div><div class="note-small">Lock / Call / Leave work while recording. ' + (speechAvailable ? 'Transcript: this browser\'s speech recognition.' : 'This browser has no speech recognition: sample words used for new notes.') + '</div>';
+
+  html += '<h2>Make It Yours</h2>' + renderSettingRows();
+
+  html += '<h2>First version</h2><div class="tiles">';
+  var CORE = ['One-tap record', 'Pause / resume', 'Saves as it records', 'Title from first words', 'Transcript, raw words', 'List by day', 'Search transcripts', 'Speed, 15 s skip', 'Tap line to jump', 'Rename', 'Recently Deleted', 'Share audio, copy text', 'Widget'];
+  var REQ = ['Append to a note', 'Favourites', 'Folders / tags', 'AI summary / cleanup', 'Trim, skip silence', 'Live transcript', 'Speaker labels', 'Apple Watch', 'Import audio', '"Remind me to" → Reminders', 'Note as alarm sound'];
+  var GONE = ['Minute caps / paywall', '"New Recording 47"', 'Rewrite replaces words', 'Silent cloud upload'];
+  for (var coreIndex = 0; coreIndex < CORE.length; coreIndex++) html += '<div class="ftile core">' + CORE[coreIndex] + '</div>';
+  for (var reqIndex = 0; reqIndex < REQ.length; reqIndex++) html += '<div class="ftile req">' + REQ[reqIndex] + '</div>';
+  for (var goneIndex = 0; goneIndex < GONE.length; goneIndex++) html += '<div class="ftile gone">' + GONE[goneIndex] + '</div>';
+  html += '</div><div class="note-small">✓ in · ○ on request · ✕ removed (hate list). Docs: docs/primitives/voice-notes/</div>';
+  panel.innerHTML = html;
+}
+
+/* =====================================================================
+   Recording (VN-REC)
+   ===================================================================== */
+var SAMPLE_WORDS = [
+  'Idea for the weekend. Take the bikes to the lake and bring the small stove. Check the weather on Friday.',
+  'Remind me to send the invoice to Priya before Wednesday. And book the dentist.',
+  'New melody. Starts low, climbs on the third bar, then falls back. Keep it simple.'
+];
+
+function startRecording() {
+  if (rec) return;
+  stopPlayback();
+  var noteId = makeId();
+  var startedAt = new Date();
+  // VN-REC-01: the note exists before the first sound, so a crash still leaves it.
+  records['voice:' + noteId] = {
+    $type: 'voice.note', recordedAt: startedAt.toISOString(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    createdAt: startedAt.toISOString(), transcriptStatus: 'pending', durationMs: 0, peaks: '', parts: []
+  };
+  rec = {
+    noteId: noteId, startedAt: startedAt, elapsedMs: 0, lastTick: performance.now(), paused: false,
+    minimized: false, levels: [], simulated: true, chunks: [], speechText: [], speechSegments: [],
+    mediaRecorder: null, stream: null, analyser: null, audioContext: null, recognition: null
+  };
+  view.overlay = null;
+  render();
+  requestMic();
+  rec.timerHandle = setInterval(tickRecording, 100);
+}
+
+function requestMic() {
+  var hasMediaDevices = navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder;
+  if (!hasMediaDevices) return;
+  var micPromise = navigator.mediaDevices.getUserMedia({ audio: true });
+  micPromise.then(onMicGranted, onMicRefused);
+}
+
+function onMicGranted(stream) {
+  if (!rec) {
+    stopStream(stream);
+    return;
+  }
+  rec.stream = stream;
+  rec.simulated = false;
+  var mimeType = pickMimeType();
+  var bitrate = settings.quality === 'music' ? 128000 : 32000;
+  var options = { audioBitsPerSecond: bitrate };
+  if (mimeType) options.mimeType = mimeType;
+  var mediaRecorder = new MediaRecorder(stream, options);
+  mediaRecorder.ondataavailable = onRecorderData;
+  // VN-REC-03: a piece every 10 s, as the Sidekick uploads them with putFile.
+  mediaRecorder.start(10000);
+  rec.mediaRecorder = mediaRecorder;
+  rec.mime = mediaRecorder.mimeType || mimeType || 'audio/mp4';
+  var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  rec.audioContext = new AudioContextClass();
+  var source = rec.audioContext.createMediaStreamSource(stream);
+  rec.analyser = rec.audioContext.createAnalyser();
+  rec.analyser.fftSize = 512;
+  source.connect(rec.analyser);
+  startSpeech();
+  render();
+}
+
+function onMicRefused() {
+  if (!rec) return;
+  // Mic refused or unavailable: keep a simulated recording so the prototype still works.
+  rec.simulated = true;
+  showToast('Mic off: simulated recording');
+}
+
+function pickMimeType() {
+  var candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+  for (var index = 0; index < candidates.length; index++) {
+    if (MediaRecorder.isTypeSupported(candidates[index])) return candidates[index];
+  }
+  return '';
+}
+
+function onRecorderData(event) {
+  if (!rec || !event.data || !event.data.size) return;
+  rec.chunks.push(event.data);
+  var note = getNote(rec.noteId);
+  if (note) note.parts.push('file:part' + rec.chunks.length);
+}
+
+function startSpeech() {
+  if (!speechAvailable || settings.transcript === 'off') return;
+  var RecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var recognition = new RecognitionClass();
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.lang = 'en-US';
+  recognition.onresult = onSpeechResult;
+  recognition.onend = onSpeechEnd;
+  recognition.onerror = onSpeechError;
+  rec.recognition = recognition;
+  try {
+    recognition.start();
+  } catch (error) {
+    rec.recognition = null;
+  }
+}
+
+function onSpeechResult(event) {
+  if (!rec) return;
+  for (var index = event.resultIndex; index < event.results.length; index++) {
+    if (!event.results[index].isFinal) continue;
+    var phrase = event.results[index][0].transcript.trim();
+    if (!phrase) continue;
+    var sentence = phrase.charAt(0).toUpperCase() + phrase.slice(1) + '.';
+    rec.speechSegments.push({ t: Math.max(0, rec.elapsedMs - 2500), text: sentence });
+  }
+}
+
+function onSpeechEnd() {
+  // Chrome ends recognition after silence; restart while still recording.
+  if (rec && rec.recognition && !rec.paused && !rec.stopping) {
+    try {
+      rec.recognition.start();
+    } catch (error) {
+      rec.recognition = null;
+    }
+  }
+}
+
+function onSpeechError() {
+  return null;
+}
+
+function tickRecording() {
+  if (!rec) return;
+  var now = performance.now();
+  if (!rec.paused) rec.elapsedMs += now - rec.lastTick;
+  rec.lastTick = now;
+  var level = readLevel();
+  if (!rec.paused) rec.levels.push(level);
+  updateRecordingText();
+  if (!rec.minimized && view.outside === null) drawLiveWave();
+}
+
+function readLevel() {
+  if (rec.paused) return 0;
+  if (rec.analyser) {
+    var buffer = new Uint8Array(rec.analyser.fftSize);
+    rec.analyser.getByteTimeDomainData(buffer);
+    var sumSquares = 0;
+    for (var index = 0; index < buffer.length; index++) {
+      var centred = (buffer[index] - 128) / 128;
+      sumSquares += centred * centred;
+    }
+    var rms = Math.sqrt(sumSquares / buffer.length);
+    return Math.min(1, rms * 5);
+  }
+  // Simulated speech: bursts with gaps.
+  var phase = rec.elapsedMs / 700;
+  var burst = Math.abs(Math.sin(phase)) * (0.4 + Math.random() * 0.6);
+  return burst;
+}
+
+function updateRecordingText() {
+  var ids = ['recTimer', 'barTime', 'laTime', 'islandTime'];
+  for (var index = 0; index < ids.length; index++) {
+    var element = document.getElementById(ids[index]);
+    if (!element) continue;
+    element.textContent = ids[index] === 'recTimer' ? formatTimer(rec.elapsedMs) : formatLength(rec.elapsedMs);
+  }
+}
+
+function drawLiveWave() {
+  var canvas = document.getElementById('liveWave');
+  if (!canvas || !rec) return;
+  var context = canvas.getContext('2d');
+  var styles = getComputedStyle(document.getElementById('device'));
+  var accent = styles.getPropertyValue('--accent').trim() || '#E5484D';
+  var inkColour = styles.getPropertyValue('--ink-2').trim() || '#8E8E93';
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  var barWidth = 6;
+  var gap = 4;
+  var barCount = Math.floor(canvas.width / (barWidth + gap));
+  var start = Math.max(0, rec.levels.length - barCount);
+  for (var index = start; index < rec.levels.length; index++) {
+    var level = rec.levels[index];
+    var height = Math.max(4, level * canvas.height * 0.9);
+    var x = (index - start) * (barWidth + gap);
+    var y = (canvas.height - height) / 2;
+    context.fillStyle = index === rec.levels.length - 1 ? accent : inkColour;
+    context.fillRect(x, y, barWidth, height);
+  }
+  context.fillStyle = accent;
+  context.fillRect(canvas.width - 2, 0, 2, canvas.height);
+}
+
+function pauseRecording(reason) {
+  if (!rec || rec.paused) return;
+  rec.paused = true;
+  rec.pauseReason = reason || 'Paused';
+  if (rec.mediaRecorder && rec.mediaRecorder.state === 'recording') {
+    rec.mediaRecorder.requestData();
+    rec.mediaRecorder.pause();
+  }
+  if (rec.recognition) {
+    try {
+      rec.recognition.stop();
+    } catch (error) {
+      rec.recognition = null;
+    }
+  }
+}
+
+function resumeRecording() {
+  if (!rec || !rec.paused) return;
+  rec.paused = false;
+  rec.pauseReason = '';
+  rec.lastTick = performance.now();
+  if (rec.mediaRecorder && rec.mediaRecorder.state === 'paused') rec.mediaRecorder.resume();
+  if (rec.recognition) {
+    try {
+      rec.recognition.start();
+    } catch (error) {
+      rec.recognition = null;
+    }
+  }
+}
+
+function togglePauseRecording() {
+  if (!rec) return;
+  if (rec.paused) resumeRecording();
+  else pauseRecording('Paused');
+  render();
+}
+
+function compressLevels(levels) {
+  var out = '';
+  var count = Math.min(120, Math.max(1, levels.length));
+  var bucket = levels.length / count;
+  for (var index = 0; index < count; index++) {
+    var from = Math.floor(index * bucket);
+    var to = Math.max(from + 1, Math.floor((index + 1) * bucket));
+    var peak = 0;
+    for (var cursor = from; cursor < to && cursor < levels.length; cursor++) peak = Math.max(peak, levels[cursor]);
+    out += String(Math.min(9, Math.round(peak * 9)));
+  }
+  return out;
+}
+
+function stopRecording() {
+  if (!rec) return;
+  var finished = rec;
+  finished.stopping = true;
+  clearInterval(finished.timerHandle);
+  rec = null;
+  view.outside = null;
+  view.overlay = null;
+  var note = getNote(finished.noteId);
+  note.durationMs = Math.max(1000, Math.round(finished.elapsedMs));
+  note.peaks = compressLevels(finished.levels);
+  if (finished.recognition) {
+    try {
+      finished.recognition.stop();
+    } catch (error) {
+      finished.recognition = null;
+    }
+  }
+  if (finished.mediaRecorder && finished.mediaRecorder.state !== 'inactive') {
+    finished.mediaRecorder.onstop = function joinPartsOnStop() {
+      joinParts(finished);
+    };
+    finished.mediaRecorder.stop();
+  } else {
+    joinParts(finished);
+  }
+  stopStream(finished.stream);
+  if (finished.audioContext) finished.audioContext.close();
+  view.flashId = finished.noteId;
+  if (view.screen !== 'list' && settings.home === 'list') view.screen = 'home';
+  if (view.screen === 'note' || view.screen === 'settings' || view.screen === 'deleted') view.screen = 'home';
+  render();
+  flashRow(finished.noteId);
+  scheduleTranscript(finished);
+}
+
+// VN-REC-03: on Done the pieces become one file and `parts` is cleared.
+function joinParts(finished) {
+  var note = getNote(finished.noteId);
+  if (!note) return;
+  if (finished.chunks.length) {
+    var joined = new Blob(finished.chunks, { type: finished.mime });
+    audioBlobs[finished.noteId] = joined;
+    note.bytes = joined.size;
+    note.mime = finished.mime;
+  }
+  note.file = 'file:' + finished.noteId;
+  delete note.parts;
+}
+
+function stopStream(stream) {
+  if (!stream) return;
+  var tracks = stream.getTracks();
+  for (var index = 0; index < tracks.length; index++) tracks[index].stop();
+}
+
+function flashRow(noteId) {
+  var row = document.querySelector('[data-row="' + noteId + '"]');
+  if (row) row.classList.add('flash');
+}
+
+// VN-NOTE-02: the transcript arrives a moment after Done (shell request in the Sidekick).
+function scheduleTranscript(finished) {
+  var note = getNote(finished.noteId);
+  if (settings.transcript === 'off') {
+    note.transcriptStatus = 'off';
+    render();
+    return;
+  }
+  setTimeout(function finishTranscript() {
+    var current = getNote(finished.noteId);
+    if (!current) return;
+    if (view.failNext) {
+      current.transcriptStatus = 'failed';
+      view.failNext = false;
+      render();
+      return;
+    }
+    fillTranscript(current, finished);
+    render();
+  }, 1600);
+}
+
+function fillTranscript(note, finished) {
+  var segments = finished ? finished.speechSegments : [];
+  if (!segments.length) {
+    var sample = SAMPLE_WORDS[Math.floor(Math.random() * SAMPLE_WORDS.length)];
+    segments = splitIntoSegments(sample, note.durationMs);
+  }
+  var texts = [];
+  for (var index = 0; index < segments.length; index++) texts.push(segments[index].text);
+  note.transcript = texts.join(' ');
+  note.segments = segments;
+  note.transcriptStatus = 'done';
+}
+
+function cancelRecording() {
+  view.overlay = 'cancelAsk';
+  render();
+}
+
+function confirmCancelRecording() {
+  if (!rec) return;
+  var cancelled = rec;
+  clearInterval(cancelled.timerHandle);
+  cancelled.stopping = true;
+  if (cancelled.mediaRecorder && cancelled.mediaRecorder.state !== 'inactive') cancelled.mediaRecorder.stop();
+  if (cancelled.recognition) {
+    try {
+      cancelled.recognition.stop();
+    } catch (error) {
+      cancelled.recognition = null;
+    }
+  }
+  stopStream(cancelled.stream);
+  delete records['voice:' + cancelled.noteId];
+  rec = null;
+  view.overlay = null;
+  render();
+}
+
+/* =====================================================================
+   Interruptions (VN-REC-04)
+   ===================================================================== */
+function tryLock() {
+  if (!rec) return;
+  // Shape A: the page loses the mic when locked; shape B keeps recording.
+  if (shape === 'A') pauseRecording('Paused');
+  view.outside = 'lock';
+  render();
+}
+
+function unlock() {
+  view.outside = null;
+  render();
+}
+
+function tryCall() {
+  if (!rec) return;
+  pauseRecording('Paused');
+  view.outside = 'call';
+  render();
+}
+
+function endCall() {
+  view.outside = null;
+  // Shape B: iOS hands the mic back and the shell resumes; shape A waits for Resume.
+  if (shape === 'B') resumeRecording();
+  render();
+}
+
+function tryLeave() {
+  if (!rec) return;
+  view.outside = 'folder';
+  if (shape === 'A') {
+    pauseRecording('Paused');
+    var savedId = rec.noteId;
+    stopRecording();
+    view.outside = 'folder';
+    view.lastSaved = savedId;
+  }
+  render();
+}
+
+function stopFromLock() {
+  stopRecording();
+  view.outside = 'lock';
+  render();
+}
+
+/* =====================================================================
+   Playback (VN-NOTE-01)
+   ===================================================================== */
+function playNote(noteId, fromMs) {
+  var note = getNote(noteId);
+  if (!note) return;
+  if (player && player.noteId !== noteId) stopPlayback();
+  if (!player) {
+    player = { noteId: noteId, currentMs: 0, playing: false, audio: null, handle: null, last: 0 };
+    var blob = audioBlobs[noteId];
+    if (blob) {
+      player.audio = new Audio(URL.createObjectURL(blob));
+      player.audio.onended = onAudioEnded;
+    }
+  }
+  if (typeof fromMs === 'number') seekTo(fromMs);
+  player.playing = true;
+  var rate = Number(settings.speed);
+  if (player.audio) {
+    player.audio.playbackRate = rate;
+    player.audio.preservesPitch = true;
+    player.audio.play();
+  }
+  player.last = performance.now();
+  clearInterval(player.handle);
+  player.handle = setInterval(tickPlayback, 100);
+  refreshPlayingUi();
+}
+
+function onAudioEnded() {
+  if (!player) return;
+  player.playing = false;
+  player.currentMs = 0;
+  clearInterval(player.handle);
+  refreshPlayingUi();
+}
+
+function tickPlayback() {
+  if (!player || !player.playing) return;
+  var note = getNote(player.noteId);
+  var now = performance.now();
+  if (player.audio) {
+    player.currentMs = player.audio.currentTime * 1000;
+  } else {
+    player.currentMs += (now - player.last) * Number(settings.speed);
+  }
+  player.last = now;
+  if (player.currentMs >= note.durationMs) {
+    onAudioEnded();
+    return;
+  }
+  syncPlayerUi();
+  syncRowProgress();
+}
+
+function pausePlayback() {
+  if (!player) return;
+  player.playing = false;
+  if (player.audio) player.audio.pause();
+  clearInterval(player.handle);
+  refreshPlayingUi();
+}
+
+function stopPlayback() {
+  if (!player) return;
+  if (player.audio) player.audio.pause();
+  clearInterval(player.handle);
+  player = null;
+}
+
+function seekTo(ms) {
+  if (!player) return;
+  var note = getNote(player.noteId);
+  var clamped = Math.max(0, Math.min(note.durationMs - 100, ms));
+  player.currentMs = clamped;
+  if (player.audio) player.audio.currentTime = clamped / 1000;
+  syncPlayerUi();
+}
+
+function refreshPlayingUi() {
+  if (view.screen === 'note') {
+    syncPlayerUi();
+  } else {
+    renderApp();
+  }
+}
+
+function syncRowProgress() {
+  if (!player || view.screen === 'note') return;
+  var row = document.querySelector('[data-row="' + player.noteId + '"] .prog');
+  var note = getNote(player.noteId);
+  if (row) row.style.width = (player.currentMs / note.durationMs) * 100 + '%';
+}
+
+function syncPlayerUi() {
+  var note = getNote(view.noteId);
+  if (!note) return;
+  var isThis = player && player.noteId === view.noteId;
+  var currentMs = isThis ? player.currentMs : 0;
+  var playing = isThis && player.playing;
+  var fraction = currentMs / note.durationMs;
+  var bars = document.querySelectorAll('#waveBig i');
+  for (var index = 0; index < bars.length; index++) bars[index].classList.toggle('on', index / bars.length <= fraction && currentMs > 0);
+  var nowLabel = document.getElementById('tNow');
+  if (nowLabel) nowLabel.textContent = formatLength(currentMs);
+  var leftLabel = document.getElementById('tLeft');
+  if (leftLabel) leftLabel.textContent = '-' + formatLength(note.durationMs - currentMs);
+  var fill = document.getElementById('slimFill');
+  if (fill) fill.style.width = fraction * 100 + '%';
+  var button = document.getElementById('pBig');
+  if (button) {
+    var isSlim = button.classList.contains('pmini');
+    if (playing) button.innerHTML = isSlim ? ICON.pause : ICON.pauseBig;
+    else button.innerHTML = isSlim ? ICON.play : ICON.playBig;
+  }
+  highlightCurrentLine(note, currentMs, isThis);
+}
+
+function highlightCurrentLine(note, currentMs, isThis) {
+  var lines = document.querySelectorAll('.tr-line');
+  var segments = note.segments || [];
+  var currentIndex = -1;
+  for (var index = 0; index < segments.length; index++) {
+    if (segments[index].t <= currentMs) currentIndex = index;
+  }
+  for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    lines[lineIndex].classList.toggle('cur', isThis && lineIndex === currentIndex);
+  }
+}
+
+/* =====================================================================
+   Actions
+   ===================================================================== */
+function showToast(text) {
+  view.toast = text;
+  renderOverlay();
+  clearTimeout(view.toastHandle);
+  view.toastHandle = setTimeout(function hideToast() {
+    view.toast = null;
+    renderOverlay();
+  }, 1600);
+}
+
+function openNote(noteId, fromMs) {
+  view.screen = 'note';
+  view.noteId = noteId;
+  view.overlay = null;
+  render();
+  if (typeof fromMs === 'number') playNote(noteId, fromMs);
+}
+
+function deleteNoteById(noteId) {
+  var note = getNote(noteId);
+  if (!note) return;
+  if (player && player.noteId === noteId) stopPlayback();
+  if (settings.deleted === 'now') {
+    delete records['voice:' + noteId];
+    return;
+  }
+  note.deletedAt = new Date().toISOString();
+  undoState = { noteId: noteId, title: displayTitle(note) };
+  clearTimeout(view.undoHandle);
+  view.undoHandle = setTimeout(function hideUndo() {
+    undoState = null;
+    renderOverlay();
+  }, 5000);
+}
+
+var ACTIONS = {
+  startRecording: function onStartRecording() { startRecording(); },
+  stopRecording: function onStopRecording() { stopRecording(); },
+  cancelRecording: function onCancelRecording() { cancelRecording(); },
+  confirmCancelRecording: function onConfirmCancel() { confirmCancelRecording(); },
+  togglePauseRecording: function onTogglePause() { togglePauseRecording(); },
+  minimizeRecording: function onMinimize() { rec.minimized = true; render(); },
+  expandRecording: function onExpand() { rec.minimized = false; render(); },
+  openList: function onOpenList() { view.screen = 'list'; view.overlay = null; render(); },
+  goHome: function onGoHome() { view.screen = 'home'; view.query = ''; render(); },
+  goBackFromNote: function onBackFromNote() { view.screen = settings.home === 'list' ? 'home' : (view.cameFromList ? 'list' : 'home'); render(); },
+  openMenu: function onOpenMenu() { view.overlay = 'menu'; render(); },
+  openNoteMenu: function onOpenNoteMenu() { view.overlay = 'noteMenu'; render(); },
+  closeOverlay: function onCloseOverlay() { view.overlay = null; render(); },
+  openSettings: function onOpenSettings() { view.overlay = null; view.screen = 'settings'; render(); },
+  openDeleted: function onOpenDeleted() { view.overlay = null; view.screen = 'deleted'; render(); },
+  addWidget: function onAddWidget() { view.overlay = null; view.outside = 'home'; render(); },
+  rowPlay: function onRowPlay(element) {
+    var noteId = element.dataset.id;
+    if (player && player.noteId === noteId && player.playing) pausePlayback();
+    else playNote(noteId);
+  },
+  togglePlay: function onTogglePlay() {
+    if (player && player.noteId === view.noteId && player.playing) pausePlayback();
+    else playNote(view.noteId);
+  },
+  skipBack: function onSkipBack() {
+    if (!player || player.noteId !== view.noteId) playNote(view.noteId);
+    seekTo(player.currentMs - Number(settings.skipBack) * 1000);
+  },
+  skipFwd: function onSkipFwd() {
+    if (!player || player.noteId !== view.noteId) playNote(view.noteId);
+    seekTo(player.currentMs + Number(settings.skipBack) * 1000);
+  },
+  cycleSpeed: function onCycleSpeed() {
+    var order = ['1', '1.25', '1.5', '2'];
+    var nextIndex = (order.indexOf(settings.speed) + 1) % order.length;
+    settings.speed = order[nextIndex];
+    saveSettings();
+    if (player && player.audio) player.audio.playbackRate = Number(settings.speed);
+    render();
+  },
+  jumpLine: function onJumpLine(element) { playNote(view.noteId, Number(element.dataset.t)); },
+  shareAudio: function onShareAudio() { view.overlay = 'share'; render(); },
+  copyText: function onCopyText() {
+    var note = getNote(view.noteId);
+    if (navigator.clipboard && note.transcript) navigator.clipboard.writeText(note.transcript);
+    view.overlay = null;
+    render();
+    showToast('Copied');
+  },
+  renameNote: function onRenameNote() {
+    view.overlay = null;
+    render();
+    var titleElement = document.querySelector('[data-edit="title"]');
+    if (titleElement) {
+      titleElement.focus();
+      document.execCommand('selectAll', false, null);
+    }
+  },
+  deleteNote: function onDeleteNote() {
+    if (settings.deleted === 'now') {
+      view.overlay = 'deleteAsk';
+      render();
+      return;
+    }
+    deleteNoteById(view.noteId);
+    view.overlay = null;
+    view.screen = 'home';
+    render();
+  },
+  confirmDelete: function onConfirmDelete() {
+    deleteNoteById(view.noteId);
+    view.overlay = null;
+    view.screen = 'home';
+    render();
+  },
+  undoDelete: function onUndoDelete() {
+    var note = getNote(undoState.noteId);
+    if (note) delete note.deletedAt;
+    undoState = null;
+    render();
+  },
+  recover: function onRecover(element) {
+    var note = getNote(element.dataset.id);
+    delete note.deletedAt;
+    render();
+    showToast('Recovered');
+  },
+  deleteNow: function onDeleteNow(element) {
+    delete records['voice:' + element.dataset.id];
+    render();
+  },
+  retryTranscript: function onRetry() {
+    var note = getNote(view.noteId);
+    note.transcriptStatus = 'pending';
+    render();
+    setTimeout(function retryDone() {
+      fillTranscript(note, null);
+      render();
+    }, 1400);
+  },
+  setOption: function onSetOption(element) {
+    settings[element.dataset.field] = element.dataset.value;
+    saveSettings();
+    if (element.dataset.field === 'home' && view.screen === 'list') view.screen = 'home';
+    render();
+  },
+  setShape: function onSetShape(element) { shape = element.dataset.value; saveSettings(); render(); },
+  tryLock: function onTryLock() { tryLock(); },
+  tryCall: function onTryCall() { tryCall(); },
+  tryLeave: function onTryLeave() { tryLeave(); },
+  tryWidget: function onTryWidget() { view.outside = 'home'; render(); },
+  tryControl: function onTryControl() { view.outside = 'cc'; render(); },
+  tryFail: function onTryFail() { view.failNext = true; showToast('Next transcript fails'); },
+  resetDemo: function onReset() {
+    if (rec) confirmCancelRecording();
+    stopPlayback();
+    seedNotes();
+    view = { screen: 'home', noteId: null, query: '', outside: null, overlay: null };
+    undoState = null;
+    render();
+  },
+  unlock: function onUnlock() { unlock(); },
+  endCall: function onEndCall() { endCall(); },
+  stopFromLock: function onStopFromLock() { stopFromLock(); },
+  closeOutside: function onCloseOutside() { view.outside = null; render(); },
+  widgetRecord: function onWidgetRecord() { view.outside = null; view.screen = 'home'; startRecording(); },
+  widgetOpenNote: function onWidgetOpenNote(element) { view.outside = null; openNote(element.dataset.id); },
+  controlRecord: function onControlRecord() {
+    if (shape !== 'B') return;
+    view.outside = null;
+    view.screen = 'home';
+    startRecording();
+  },
+  simulateInstead: function onSimulate() { view.overlay = null; render(); },
+  scrubWave: function onScrubWave(element, event) {
+    var box = element.getBoundingClientRect();
+    var fraction = (event.clientX - box.left) / box.width;
+    var note = getNote(view.noteId);
+    playNote(view.noteId, fraction * note.durationMs);
+  },
+  scrubBar: function onScrubBar(element, event) {
+    var box = element.getBoundingClientRect();
+    var fraction = (event.clientX - box.left) / box.width;
+    var note = getNote(view.noteId);
+    playNote(view.noteId, fraction * note.durationMs);
+  }
+};
+
+/* =====================================================================
+   Events: one delegated handler; rows get tap, long press, swipe left.
+   ===================================================================== */
+var press = null;
+
+function handleClick(event) {
+  if (press && press.consumed) {
+    press = null;
+    return;
+  }
+  var actionElement = event.target.closest('[data-action]');
+  if (actionElement && actionElement.dataset.action) {
+    var handler = ACTIONS[actionElement.dataset.action];
+    if (handler) {
+      event.stopPropagation();
+      handler(actionElement, event);
+      return;
+    }
+  }
+  var rowElement = event.target.closest('[data-row]');
+  if (rowElement) {
+    view.cameFromList = view.screen === 'list' || settings.home === 'list';
+    var query = view.query.trim();
+    var fromMs;
+    if (query) {
+      var line = matchingLine(getNote(rowElement.dataset.row), query);
+      if (line) fromMs = line.t;
+    }
+    openNote(rowElement.dataset.row, fromMs);
+  }
+}
+
+function handlePointerDown(event) {
+  var rowElement = event.target.closest('[data-row]');
+  var longElement = event.target.closest('[data-long]');
+  if (!rowElement && !longElement) return;
+  press = { row: rowElement, long: longElement, x: event.clientX, y: event.clientY, dx: 0, consumed: false };
+  press.timer = setTimeout(onLongPress, 550);
+}
+
+function onLongPress() {
+  if (!press) return;
+  press.consumed = true;
+  if (press.long) {
+    ACTIONS[press.long.dataset.long]();
+    return;
+  }
+  if (press.row && Math.abs(press.dx) < 8) {
+    view.noteId = press.row.dataset.row;
+    view.overlay = 'noteMenu';
+    renderOverlay();
+  }
+}
+
+function handlePointerMove(event) {
+  if (!press || !press.row) return;
+  press.dx = event.clientX - press.x;
+  if (Math.abs(press.dx) > 8) clearTimeout(press.timer);
+  if (press.dx < 0) press.row.style.transform = 'translateX(' + Math.max(press.dx, -120) + 'px)';
+}
+
+function handlePointerUp() {
+  if (!press) return;
+  clearTimeout(press.timer);
+  if (press.row) {
+    var swiped = press.dx < -80;
+    press.row.style.transform = '';
+    if (swiped) {
+      press.consumed = true;
+      deleteNoteById(press.row.dataset.row);
+      render();
+    } else if (Math.abs(press.dx) > 8) {
+      press.consumed = true;
+    }
+  }
+  if (!press.consumed) press = null;
+}
+
+function handleInput(event) {
+  if (event.target.dataset.input === 'search') {
+    view.query = event.target.value;
+    view.focusSearch = true;
+    renderApp();
+    view.focusSearch = false;
+  }
+}
+
+// VN-NOTE-04: rename in place; empty goes back to the auto title.
+function handleTitleBlur(event) {
+  if (!event.target.dataset || event.target.dataset.edit !== 'title') return;
+  var note = getNote(view.noteId);
+  if (!note) return;
+  var typed = event.target.textContent.trim();
+  var autoTitle = displayTitle(Object.assign({}, note, { named: false }));
+  if (!typed || typed === autoTitle) {
+    delete note.title;
+    delete note.named;
+  } else if (typed !== displayTitle(note)) {
+    note.title = typed;
+    note.named = true;
+  }
+  render();
+}
+
+function handleKeyDown(event) {
+  if (event.target.dataset && event.target.dataset.edit === 'title' && event.key === 'Enter') {
+    event.preventDefault();
+    event.target.blur();
+  }
+}
+
+function tickClock() {
+  var clock = document.getElementById('clock');
+  var now = new Date();
+  clock.textContent = formatClock(now).replace(/\s?[AP]M/, '');
+}
+
+var device = document.getElementById('device');
+document.addEventListener('click', handleClick);
+device.addEventListener('pointerdown', handlePointerDown);
+device.addEventListener('pointermove', handlePointerMove);
+device.addEventListener('pointerup', handlePointerUp);
+device.addEventListener('pointercancel', handlePointerUp);
+device.addEventListener('input', handleInput);
+device.addEventListener('focusout', handleTitleBlur);
+device.addEventListener('keydown', handleKeyDown);
+tickClock();
+setInterval(tickClock, 30000);
+render();
+</script>
+</body>
+</html>
