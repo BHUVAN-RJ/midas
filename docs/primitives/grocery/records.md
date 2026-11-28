@@ -28,6 +28,9 @@ Sidekick sends ingredients in the **item input** shape of section 5.
 | `doneBy` | string | Person id who ticked it (shared lists) |
 | `deletedAt`, `deletedBy` | ISO time, person id | Soft delete on shared lists, so "who deleted it" can be shown (tombstones are hidden from `store.query`); removed for good 30 days later [U] |
 | `photo` | string | `file:<id>` (R2), on request |
+| `repeat` | `week`, `2weeks`, `month` | Repeat item (founder, 2026-11-28): after it is bought and the cart cleared, it comes back on the list `backOn` |
+| `waiting` | boolean, always written | Bought, cleared, and waiting to come back (hidden). The widget reads `where: { done: false, waiting: false }` |
+| `backOn` | `YYYY-MM-DD` | Day a waiting repeat item comes back (done day + 7, 14 days or 1 month); the page brings it back on open |
 
 **Merge rule (owned here; research `sharing-and-recipe-import.md` 5.2).** Adding an item whose
 normalised name (lower case, trimmed, simple singular: "Eggs" = "egg") matches an open item in the
@@ -116,7 +119,8 @@ The same item shape is the input of the `grocery.add` tool (jess). Needs cross-a
 ## 6. `settings:self` (`grocery.settings`, "Make It Yours", GR-SET-01)
 
 Every variation in the blocks is one field, plus `preset` (`basic`, `paper`, `store`, `cook`, or
-`custom` after one option changed). Basic value first; the prototype's Basic preset uses it.
+`custom` after one option changed). Basic value first. The Sidekick starts on the founder's pick
+(2026-11-28): the Cook preset with `look: paper`, saved as `preset: custom`.
 
 | Field | Values (basic first) | Block |
 |---|---|---|

@@ -32,6 +32,20 @@ Shell gaps (briefs, not built): `shell/widget-sort.md`; cross-Sidekick read is t
 | `blocks/look.md` | GR-LOOK, GR-SET | look, theme, accent, text size; Make It Yours, presets, first open, import |
 | `blocks/outside.md` | GR-OUT | widget, voice through jess, location, Watch, notifications |
 
+## Founder picks (2026-11-28)
+
+"Let's keep it simple. Let's go with cook for the preset and go with paper. The scroller should not
+be very offputting. It has to be integrated. … The groceries, you can go and build. … repeat items
+… is something you can add."
+
+- Start: the **Cook** preset with the **Paper** look (group by recipe, recipe tags on, amount
+  before the name, paper look). Every other option stays in Make It Yours.
+- The list's scrollbar blends in: the page scrolls as one, with iOS's own indicator; no boxed
+  scroll area.
+- Widget kept (founder: "if the user wants, he can put it right").
+- **Repeat items** added (GR-ITEM-04, `records.md` 1 `repeat`, `waiting`, `backOn`).
+- Build approved. Not deployed.
+
 ## Status
 
 Docs and a prototype, 2026-11-28. Building waits for the founder's go.
