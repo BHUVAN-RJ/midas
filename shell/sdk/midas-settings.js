@@ -25,6 +25,9 @@
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
 //
 // Every value lives in one record, settings:self, next to anything else the page keeps there.
@@ -47,12 +50,30 @@ var MidasSettings = (function createMidasSettings() {
   'use strict';
 
   var RECORD_KEY = 'settings:self';
-  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice'];
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font'];
   var SIZES = ['s', 'm', 'l', 'xl'];
   // How much each size scales a part; m is the page as drawn
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
   var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
   var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
   var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
@@ -109,6 +130,23 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'choice') {
       return Array.isArray(entry.values) ? entry.values : [];
     }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
     return null;
   }
 
@@ -153,9 +191,9 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.values !== undefined) {
       var listFits = Array.isArray(entry.values) && entry.values.length > 0;
       if (!listFits || entry.type === 'colour' || entry.type === 'show') {
-        problems.push(where + '.values must be a list, for size, dateFormat and choice only');
-      } else if (entry.type === 'size' || entry.type === 'dateFormat') {
-        var known = entry.type === 'size' ? SIZES : DATE_FORMATS;
+        problems.push(where + '.values must be a list, for size, dateFormat, choice and font only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
         for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
           if (known.indexOf(entry.values[valueIndex]) === -1) {
             problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
@@ -337,7 +375,26 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'show') {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
     }
+    if (entry.type === 'font') {
+      return fontRuleFor(entry.selector, value);
+    }
     return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
   }
 
   // The style sheet for the stored settings. A setting left at its default draws nothing, so the
@@ -588,6 +645,9 @@ var MidasSettings = (function createMidasSettings() {
     SIZES: SIZES,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
     catalogueProblems: catalogueProblems,
     entryFor: entryFor,
     allowedValues: allowedValues,

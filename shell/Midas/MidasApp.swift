@@ -98,7 +98,8 @@ struct MidasApp: App {
 /// Nothing past the welcome screen is reachable without a session.
 struct RootView: View {
     let auth: AuthModel
-    /// Onboarding (docs/briefs/onboarding-build.md): intro, sign in, teaching cards, once per user
+    /// First run, edit first (founder, 2026-11-28, docs/briefs/first-run-edit-first.md): a new
+    /// install's guest edits its own Reminders, then names itself and saves a passkey; Jess once.
     @State private var onboarding = OnboardingProgress()
 
     var body: some View {
@@ -112,14 +113,18 @@ struct RootView: View {
                 } actions: {
                     Button(RestoreCopy.retryButton, action: retrySignIn)
                 }
-            case .intro:
-                OnboardingIntroView(auth: auth, onSignInStarted: onboarding.signInFromIntro)
-                    .transition(.opacity)
+            case .startingGuest:
+                ProgressView()
+                    .task {
+                        await auth.startGuest()
+                    }
+            case .firstRun:
+                if case .signedIn(let user) = auth.state {
+                    FirstRunView(auth: auth, user: user, progress: onboarding)
+                        .transition(.opacity)
+                }
             case .welcome:
                 WelcomeView(auth: auth)
-                    .transition(.opacity)
-            case .teach:
-                OnboardingTeachView(onContinue: finishTeach)
                     .transition(.opacity)
             case .home:
                 if AIConsentRules.showsOnboardingScreen(stage: .home, answer: ShellServices.shared.aiConsent.answer) {
@@ -147,6 +152,13 @@ struct RootView: View {
             // Another account's records leave the phone before this one's restore
             RestoreGate(recordSync: ShellServices.shared.recordSync, beforeRestore: adoptAccount(user)) {
                 SidekickListView(router: ShellServices.shared.router, directory: ShellServices.shared.directory, remindersImport: ShellServices.shared.remindersImport, userName: user.name)
+                    // Step 8: Jess, once, over the new home
+                    .overlay {
+                        if onboarding.isJessSpotlightDue {
+                            JessSpotlightView(entries: ShellServices.shared.directory.entries, stage: ShellServices.shared.make.builtStage, onOK: finishJessSpotlight)
+                                .transition(.opacity)
+                        }
+                    }
             }
             // Microphone and speech recognition, asked when Midas opens (founder, 2026-10-15);
             // then notifications, once, and the push token on every launch (Make, contract
@@ -169,9 +181,12 @@ extension RootView {
         ShellServices.shared.account.endSession = auth.signOut
     }
 
-    /// Someone already signed in when onboarding arrived is marked as having seen it.
+    /// A guest saving its passkey (or signing in) finishes the first run; someone already signed
+    /// in when this build arrived is marked as done.
     fileprivate func noteAuthState(_ oldState: AuthState, _ newState: AuthState) {
-        onboarding.noteAuthState(newState)
+        withAnimation(.easeInOut(duration: 0.45)) {
+            onboarding.noteAuthState(from: oldState, to: newState)
+        }
         // Signed out: the next person to sign in on this phone is asked about AI again
         if newState == .signedOut {
             ShellServices.shared.aiConsent.forget()
@@ -195,9 +210,9 @@ extension RootView {
         }
     }
 
-    /// Continue on the last card: the Sidekicks, then the permission prompts.
-    fileprivate func finishTeach() {
-        withAnimation(.easeInOut(duration: 0.35), onboarding.finishTeach)
+    /// OK on the Jess card: the home, for good.
+    fileprivate func finishJessSpotlight() {
+        withAnimation(.easeInOut(duration: 0.35), onboarding.finishJessSpotlight)
     }
 
     fileprivate func adoptAccount(_ user: MidasUser) -> @MainActor () -> Void {
@@ -475,10 +490,19 @@ struct SidekickScreen: View {
     /// Words over the page for a moment: "Already Deleted" from a jess work log card.
     var notice: String? = nil
     var repairCenter: RepairCenter = ShellServices.shared.repairCenter
+    /// The first run (founder, 2026-11-28) follows Edit opening and closing, and opens it without
+    /// the swipe through the page handle. Nil everywhere else.
+    var onRepairOpened: ((RepairSession) -> Void)? = nil
+    var onRepairEnded: ((RepairFinish?) -> Void)? = nil
+    var sharedPage: SidekickPageHandle? = nil
     /// The repair layer, shown over the frozen Sidekick from the three-finger swipe until Send or Cancel.
     @State private var repairSession: RepairSession?
     @State private var chrome = RepairChrome()
-    @State private var page = SidekickPageHandle()
+    @State private var ownPage = SidekickPageHandle()
+
+    private var page: SidekickPageHandle {
+        sharedPage ?? ownPage
+    }
 
     var body: some View {
         // Also takes the web view to the bottom edge (`ignoresSafeArea`), between the repair
@@ -527,11 +551,13 @@ struct SidekickScreen: View {
         session.aiConsent = ShellServices.shared.aiConsent
         chrome.swipeLocked()
         repairSession = session
+        onRepairOpened?(session)
     }
 
     private func dismissRepair() {
         let finish = repairSession?.finish
         chrome.sessionEnded(finish)
+        onRepairEnded?(finish)
         // Send: the pill drops after 200 ms, 320 ms ease-in; Cancel: it goes in 200 ms
         let removal = finish == .sent ? Animation.easeIn(duration: RepairPillSpec.drop).delay(RepairPillSpec.dropDelay) : Animation.easeIn(duration: RepairRimSpec.cancelFade)
         withAnimation(removal) {

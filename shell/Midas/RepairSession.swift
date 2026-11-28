@@ -586,6 +586,7 @@ final class RepairSession: Identifiable {
     /// Setting lane: the change is made; repair mode closes like Cancel (no edit tag, nothing on
     /// its way) and the phone pulls the record.
     private func finishSettingDone() {
+        madeSettingChange = true
         stopListening()
         waitingReport = nil
         waitingDrawing = nil
@@ -637,6 +638,22 @@ final class RepairSession: Identifiable {
         isTyping = false
         clearWords()
         typedText = option.label
+    }
+
+    /// The setting lane changed the Sidekick at once (the first run counts it as a change;
+    /// `.answered` alone also means "can't" or "handed to jess").
+    private(set) var madeSettingChange = false
+
+    /// The first run's font chips (founder, 2026-11-28): listening stops and the chip's words
+    /// replace what was heard or typed, ready for Send.
+    func replaceWords(with words: String) {
+        guard finish == nil else {
+            return
+        }
+        stopListening()
+        isTyping = false
+        clearWords()
+        typedText = words
     }
 
     /// Empty pill, jess listening again from nothing: the card's answer, or the next try after

@@ -7,6 +7,102 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: first run, edit first: four requests (all ACCEPTED)
+
+- Asked by: the first-run builder agent (worktree `first-run`, branch `agent/first-run`).
+- Decision for all four: `docs/PRODUCT.md`, "Plan additions, 2026-11-28: first run, edit first":
+  "Replaces the "Onboarding" entry in "Plan additions, 2026-10-31: build 22" (Touch and Hold, the
+  popup sign-in, the four teach cards) ... Approved to build ... (founder, 2026-11-28: "this is the
+  finalized product we need to build")"; defaults "a guest account before sign-in ... a font
+  setting added to the fast settings lane; the AI consent sheet before the first Send". Brief
+  `docs/briefs/first-run-edit-first.md` section 4: "Exactly what is removed: Touch and Hold, the
+  black hole intro, the old Midas popup sign-in ... and the four teach cards". Mirrored in
+  midas-intel `docs/designs/jess-personal-assistant-shell.md`.
+- Baseline before any change: backend 2018 passed / 2 failed (`settings-engine-sdk` "refuses what
+  the engine could not draw or check", and `legacy-quarantine-shell-pages`, which flags
+  `legacyIntroSeenKey` in the new app file `shell/Midas/FirstRunFlow.swift`; app code, not a
+  test change, not part of this request). The shell test target did not compile (the old tests
+  named removed types).
+
+### 1. Deleted `shell/MidasTests/OnboardingFlowTests.swift`, `OnboardingSignInPopupTests.swift`, `OnboardingTypedLineTests.swift`
+
+- Change: deleted all three files. They test only the black hole intro's physics, the popup's
+  beats/lift/typed line, the teach-card words and `OnboardingRules`/`OnboardingMemory`
+  intro/teach flags. All of those types and screens were removed from the app by the decision.
+- What survives into the new flow is covered by the new `shell/MidasTests/FirstRunTests.swift`
+  (`FirstRunFlagTests`): stages per sign-in state, a user signed in before this build goes home
+  and gets Welcome after Sign Out (`testSomeoneAlreadySignedInNeverSeesTheFirstRunOrJess`),
+  remembered across launches (`testSavingThePasskeyEndsTheFirstRunWithJessOnce`,
+  `testTheFirstRunIsShownOncePerInstall`), an install that saw the old intro is done
+  (`testAnInstallThatSawTheOldIntroIsDone`).
+- Proof: not applicable to a deletion; the behaviours that still exist are covered above.
+
+### 2. `shell/MidasTests/Build22DeadEndTests.swift`, `testOfflineLaunchWithAStoredSessionShowsCantConnectNotTheSignUpScreen`, lines 63-64
+
+- Change: the two `OnboardingRules.stage(for:introSeen:teachSeen:)` asserts became
+  `FirstRunRules.stage(for: model.state, firstRunDone: true)` and `(..., firstRunDone: false)`,
+  both still `== .cannotConnect`. Same intent: an offline launch with a stored session shows Can't
+  Connect whatever the onboarding state.
+
+### 3. `shell/MidasTests/AIConsentTests.swift`, A1 section
+
+- `testScreenShowsOnlyOnHomeUntilAnswered`: stage list `[.checking, .cannotConnect, .intro,
+  .welcome, .teach]` became `[.checking, .cannotConnect, .startingGuest, .firstRun, .welcome]`
+  (every non-home case of the new `OnboardingStage`).
+- `testNewUserSeesItAfterTheCardsThenHome` replaced by
+  `testGuestWhoSavedThePasskeyReachesHomeAndSeesItOnlyIfNotAnswered`: a guest's stage is
+  `.firstRun` and shows no Allow AI?; after `noteAuthState(from: .signedIn(guest), to:
+  .signedIn(user))` the stage is `.home` and it shows while not asked; after `decline()` it does
+  not. No cards exist any more; the consent sheet normally comes before the first Send, this keeps
+  the home fallback covered.
+- `testUserSignedInBeforeThisBuildSeesItOnce`: `OnboardingMemory` became `FirstRunMemory`
+  (same per-test `UserDefaults` suite; keys `midas.firstRun.*` do not clash with
+  `AIConsentMemory`), `noteAuthState(.signedIn(user))` became `noteAuthState(from: .checking,
+  to: .signedIn(user))`. Assertions unchanged.
+- MARK and file header comments no longer say "after the four cards".
+
+### 4. `backend/test/settings-engine-sdk.test.ts`, "refuses what the engine could not draw or check", line 43
+
+- Change: the unknown-type example `type: "font"` became `type: "gradient"`; expected message
+  `.type must be one of` unchanged. "font" is now a real type (`shell/sdk/midas-settings.js`
+  `TYPES`, added for the decision's font setting), so the old example no longer exercised the
+  unknown-type check.
+- Proof: added `'gradient'` to `TYPES` in `shell/sdk/midas-settings.js`; the test failed
+  (1 failed / 17 passed; received "settings.entries[0].default must be one of its values" instead
+  of ".type must be one of"). File restored from a copy; `cmp` with the copy identical.
+
+### 5. `shell/MidasTests/FirstRunTests.swift`, `testAnInstallThatSawTheOldIntroIsDone`, line 256
+
+- Asked by the same agent, later the same day. The app constant
+  `FirstRunMemory.legacyIntroSeenKey` was renamed `oldIntroSeenKey` in
+  `shell/Midas/FirstRunFlow.swift` because `backend/test/legacy-quarantine-shell-pages.test.ts`
+  (founder, 2026-10-20) refuses the word "legacy" in shell code; that test was right and is
+  unchanged. The value (`midas.onboarding.introSeen`) is unchanged.
+- Change: `FirstRunMemory.legacyIntroSeenKey` became `FirstRunMemory.oldIntroSeenKey`. Nothing
+  else. (`shell/MidasTests` is not in the quarantine's scanned paths.)
+- Proof: in a copy of the worktree's `shell/` (`/tmp/first-run-proof`, the worktree's app code
+  untouched) `FirstRunMemory.isDone` stopped reading `oldIntroSeenKey`. The test failed on
+  Midas Sim 2: line 257 `XCTAssertTrue failed`, line 258 `("startingGuest") is not equal to
+  ("welcome")`.
+
+### Proof for 2 and 3 (shell)
+
+- In the same copy (not the worktree's app code): `FirstRunRules.stage` returned `.startingGuest`
+  for `.cannotConnect` when the first run was not done; `AIConsentRules.showsOnboardingScreen`
+  also returned true on `.firstRun`; a signed-in non-guest got `.welcome` until the first run was
+  done, and `FirstRunRules.finish` ignored a `.checking` old state. All four tests failed on
+  Midas Sim 2 (4 executed, 4 failures):
+  - `Build22DeadEndTests.testOfflineLaunch...`: line 64 `("startingGuest") is not equal to
+    ("cannotConnect")`.
+  - `AIConsentTests.testScreenShowsOnlyOnHomeUntilAnswered`: "firstRun must not show Allow AI?".
+  - `AIConsentTests.testGuestWhoSavedThePasskeyReachesHomeAndSeesItOnlyIfNotAnswered`: "not over
+    the first run".
+  - `AIConsentTests.testUserSignedInBeforeThisBuildSeesItOnce`: line 167 `XCTAssertTrue failed`.
+
+### Suite after
+
+- SUITE_AFTER_PENDING
+
 ## 2026-11-13: runner-repair-data-job "records do not fit the new schema": no copy tests run (ACCEPTED)
 
 - Asked by: the W4 repair-lanes agent (worktree `repair-one-agent`, branch `agent/repair-one-agent`).

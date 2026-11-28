@@ -3,6 +3,38 @@ import Foundation
 struct MidasUser: Codable, Equatable, Sendable {
     let id: String
     let name: String
+    /// An account with no passkey yet: a new install's first run (founder, 2026-11-28,
+    /// docs/briefs/first-run-edit-first.md section 3). The server says `"guest": true`; a saved
+    /// account leaves it out.
+    var isGuest: Bool = false
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case isGuest = "guest"
+    }
+
+    init(id: String, name: String, isGuest: Bool = false) {
+        self.id = id
+        self.name = name
+        self.isGuest = isGuest
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        isGuest = try container.decodeIfPresent(Bool.self, forKey: .isGuest) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        if isGuest {
+            try container.encode(isGuest, forKey: .isGuest)
+        }
+    }
 }
 
 struct AuthSession: Codable, Equatable, Sendable {
@@ -54,6 +86,37 @@ protocol AuthAPI: Sendable {
     func loginChallenge() async throws -> LoginChallenge
     func completeLogin(challengeId: String, assertion: PasskeyAssertion) async throws -> AuthSession
     func currentUser(token: String) async throws -> MidasUser
+
+    // First run (founder, 2026-11-28): the guest account, its passkey, and a Sign In that carries
+    // the guest's session so the server discards it.
+
+    /// POST /auth/guest: a new account with no passkey and its session.
+    func createGuest() async throws -> AuthSession
+    /// POST /auth/guest/register/options with the guest's session: a passkey for this account.
+    func guestRegistrationChallenge(token: String, name: String) async throws -> RegistrationChallenge
+    /// POST /auth/guest/register/verify: the passkey and the name are on the account; the session stays.
+    func completeGuestRegistration(token: String, challengeId: String, registration: PasskeyRegistration) async throws -> MidasUser
+    /// POST /auth/login/verify, presenting the phone's session (a guest's, to be discarded).
+    func completeLogin(challengeId: String, assertion: PasskeyAssertion, presentingToken: String?) async throws -> AuthSession
+}
+
+/// What an AuthAPI without the first run answers: no guests, Sign In as before.
+extension AuthAPI {
+    func createGuest() async throws -> AuthSession {
+        throw AuthAPIError.badResponse
+    }
+
+    func guestRegistrationChallenge(token: String, name: String) async throws -> RegistrationChallenge {
+        throw AuthAPIError.badResponse
+    }
+
+    func completeGuestRegistration(token: String, challengeId: String, registration: PasskeyRegistration) async throws -> MidasUser {
+        throw AuthAPIError.badResponse
+    }
+
+    func completeLogin(challengeId: String, assertion: PasskeyAssertion, presentingToken: String?) async throws -> AuthSession {
+        try await completeLogin(challengeId: challengeId, assertion: assertion)
+    }
 }
 
 /// Builds the JSON bodies the backend's WebAuthn verification expects
@@ -145,6 +208,32 @@ struct RemoteAuthAPI: AuthAPI {
         let user: MidasUser
     }
 
+    private struct SavedGuestReply: Decodable {
+        let user: MidasUser
+    }
+
+    func createGuest() async throws -> AuthSession {
+        let data = try await post(path: "auth/guest", body: [:])
+        return try JSONDecoder().decode(AuthSession.self, from: data)
+    }
+
+    func guestRegistrationChallenge(token: String, name: String) async throws -> RegistrationChallenge {
+        let data = try await post(path: "auth/guest/register/options", body: ["name": name], token: token)
+        return try AuthOptionsParser.registration(from: data)
+    }
+
+    func completeGuestRegistration(token: String, challengeId: String, registration: PasskeyRegistration) async throws -> MidasUser {
+        let body = WebAuthnPayload.registration(challengeId: challengeId, registration: registration)
+        let data = try await post(path: "auth/guest/register/verify", body: body, token: token)
+        return try JSONDecoder().decode(SavedGuestReply.self, from: data).user
+    }
+
+    func completeLogin(challengeId: String, assertion: PasskeyAssertion, presentingToken: String?) async throws -> AuthSession {
+        let body = WebAuthnPayload.assertion(challengeId: challengeId, assertion: assertion)
+        let data = try await post(path: "auth/login/verify", body: body, token: presentingToken)
+        return try JSONDecoder().decode(AuthSession.self, from: data)
+    }
+
     func registrationChallenge(name: String) async throws -> RegistrationChallenge {
         let data = try await post(path: "auth/register/options", body: ["name": name])
         return try AuthOptionsParser.registration(from: data)
@@ -174,10 +263,13 @@ struct RemoteAuthAPI: AuthAPI {
         return try JSONDecoder().decode(MeReply.self, from: data).user
     }
 
-    private func post(path: String, body: [String: Any]) async throws -> Data {
+    private func post(path: String, body: [String: Any], token: String? = nil) async throws -> Data {
         var request = URLRequest(url: platformOrigin.appendingPathComponent(path))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return try await send(request)
     }

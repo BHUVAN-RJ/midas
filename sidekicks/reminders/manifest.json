@@ -92,6 +92,7 @@
           "order": { "type": "array", "maxItems": 200, "items": { "type": "string", "maxLength": 200 } },
           "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "text.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
           "accent.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "page.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
           "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
@@ -804,7 +805,7 @@
       },
       {
         "name": "reminders.set_setting",
-        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the font, the date format.",
         "_meta": { "midas/page-actions": ["drawSettings"] },
         "inputSchema": {
           "type": "object",
@@ -816,6 +817,7 @@
               "enum": [
                 "page.colour",
                 "text.colour",
+                "font.family",
                 "accent.colour",
                 "page.size",
                 "title.colour",
@@ -863,7 +865,7 @@
             },
             "value": {
               "type": "string",
-              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a font: system, rounded, serif, mono, typewriter, handwriting, marker or chalkboard; a date format such as day-month or month-day-year; else one of the setting's choices."
             }
           }
         }
@@ -883,6 +885,7 @@
     "entries": [
       { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--bg", "default": "#FFFFFF" },
       { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--label", "default": "#000000" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": ".screen", "default": "system" },
       { "key": "accent.colour", "label": "Main colour (buttons and links)", "type": "colour", "part": "accent", "selector": ":root", "css": "--blue", "default": "#007AFF" },
       { "key": "page.size", "label": "Size of the reminder list", "type": "size", "part": "page", "selector": ".content", "default": "m" },
       { "key": "title.colour", "label": "List title colour", "type": "colour", "part": "title", "selector": ".large-title", "css": "color", "default": "#007AFF" },
