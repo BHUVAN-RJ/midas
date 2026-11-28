@@ -101,7 +101,9 @@ the test can still fail for the reason it exists.
 
 ### Suite after
 
-- SUITE_AFTER_PENDING
+- Test guard: 42 tests OK. Backend (after the builder's `oldIntroSeenKey` rename): 2020 passed
+  / 0 failed, typecheck clean. Shell (worktree, leased simulator): 1295 tests, 0 failures, TEST
+  SUCCEEDED. midas-intel: 31 tests OK.
 
 ## 2026-11-13: runner-repair-data-job "records do not fit the new schema": no copy tests run (ACCEPTED)
 
