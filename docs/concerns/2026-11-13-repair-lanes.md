@@ -53,3 +53,5 @@ Out-of-brief findings from the repair-lanes build (`docs/briefs/repair-lanes.md`
     with it later"):** today a Sidekick page loads from the server; find which parts (page HTML/JS, tools.js,
     settings engine, a repaired copy's new version, records) could be kept on the phone so the Sidekick opens
     and works offline, and which cannot (and why). Founder decides later; nothing built.
+13. **TODO after the current round (founder, 2026-11-28): add auto-evolve**, "our auto bug fix thing", to the
+    repair work. Not started; discuss before building.

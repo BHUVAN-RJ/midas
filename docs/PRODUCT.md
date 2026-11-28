@@ -1044,6 +1044,26 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **Repair fixes from the 2026-11-28 break tests (founder, 2026-11-28, Reminders first):** two report-only agents
+  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) every visible colour stays readable against
+  what it sits on (circles, buttons, colours the person names, sheets). (b) A request the settings cannot do
+  exactly (other apps, gradients, one list only, a look the catalogue lacks) goes to the code agent to build, never
+  the nearest setting. (c) Multi-part requests: the agent makes a list of every asked change, builds all of them
+  and checks each one is done before publishing; none is dropped silently. (d) Undo targets the right change:
+  undo twice steps back, never re-applies; "undo the colour" undoes the colour; X after a change landed takes it
+  back. (e) Delete means hide: when a person asks to delete something ("delete my groceries list"), it is hidden
+  from them and the data is kept; hide is always the option, even where an old test blocks it. Founder: "in the
+  POV of a user, delete means him not seeing it". (f) Bold reaches every text, including the title. (g) Simple
+  vague words ("make it pop", "bigger", "lighter", "make it blue") pick a setting, steadily. (h) A repair is
+  one thread until it is completed and published: follow-ups keep its context. (i) A question card stays until
+  answered; if the answer could not be sent, the card shows again when the app is next open and online. (j) A new
+  Send never clears a waiting question or "Tap to update". (k) A rollback after "Edit done" is shown; a change
+  made on the page never overwrites a repair's change; "Changed" only after the page redraws. Not fixed (founder):
+  "hide everything", dictation word loss, upload failures, slow-call timing.
+- **Tests that pin taste are removed (founder, 2026-11-28):** "when I've added the number of sounds, should it not
+  be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
+  (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
+  tests that pin user-changeable content.
 - **Five repair rules (founder, 2026-11-26, picked in a question after the fix agents reported):**
   (1) an answer to a question card after it expires is still used: the request goes to code with that answer
   (was 410, dropped); (2) speech cut off to a bare fragment such as "Can you" is not_a_request (no card);
