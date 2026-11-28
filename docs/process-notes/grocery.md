@@ -42,3 +42,8 @@ For the `create-sidekick` skill. What worked, what did not, what took long.
   Skill: ship both as round tools so every agent can check its prototype the same way.
 - Keep the prototype's logic in plain named functions over records, so the check script can call
   them directly; the Sidekick build can lift them as-is.
+- Bug the founder hit (2026-11-28): pick rows did nothing. `esc()` built on `div.innerHTML` does
+  not escape quotes, so `data-value="${esc(JSON.stringify('dark'))}"` broke the attribute and
+  `JSON.parse('')` threw on every text option. My checks called functions directly and never
+  clicked. Fix: escape `"` and `'`; check now clicks all 48 pick buttons in WKWebView and compares
+  the setting. Skill: prototype checks must dispatch real clicks on every pick, not call handlers.

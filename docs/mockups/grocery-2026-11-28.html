@@ -173,6 +173,7 @@ input, select { font: inherit; color: inherit; }
 </style>
 </head>
 <body>
+<noscript><p style="padding:20px;font:17px system-ui">This prototype needs JavaScript. Open it in Safari or Chrome.</p></noscript>
 <div class="stage">
   <div class="device" id="device">
     <div class="island"></div>
@@ -222,20 +223,53 @@ input, select { font: inherit; color: inherit; }
 const STORE_KEY = 'grocery-proto-2026-11-28';
 const RECIPES_KEY = 'grocery-proto-recipes-2026-11-28';
 
+// Browser storage can be blocked (sandboxed viewers, private modes). Then the prototype keeps its
+// data in memory only, so every button still works; data resets on reload.
+const memoryStorage = {};
+const safeStorage = {
+  getItem: function safeGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (error) {
+      return memoryStorage[key] || null;
+    }
+  },
+  setItem: function safeSet(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (error) {
+      memoryStorage[key] = value;
+    }
+  },
+  clear: function safeClear() {
+    try {
+      window.localStorage.removeItem(STORE_KEY);
+      window.localStorage.removeItem(RECIPES_KEY);
+    } catch (error) {
+      delete memoryStorage[STORE_KEY];
+      delete memoryStorage[RECIPES_KEY];
+    }
+  }
+};
+
 function loadBucket(key) {
-  const raw = localStorage.getItem(key);
+  const raw = safeStorage.getItem(key);
   if (!raw) {
     return {};
   }
-  return JSON.parse(raw);
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    return {};
+  }
 }
 
 const db = loadBucket(STORE_KEY);
 const recipesDb = loadBucket(RECIPES_KEY);
 
 function saveAll() {
-  localStorage.setItem(STORE_KEY, JSON.stringify(db));
-  localStorage.setItem(RECIPES_KEY, JSON.stringify(recipesDb));
+  safeStorage.setItem(STORE_KEY, JSON.stringify(db));
+  safeStorage.setItem(RECIPES_KEY, JSON.stringify(recipesDb));
 }
 
 const store = {
@@ -1106,10 +1140,16 @@ function partnerTicks() {
 /* =====================================================================
    Rendering
    ===================================================================== */
+// Escapes text for HTML content and for attribute values (quotes included, so a JSON value such
+// as "dark" survives inside data-value="...").
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+function escapeChar(char) {
+  return ESCAPES[char];
+}
+
 function esc(text) {
-  const div = document.createElement('div');
-  div.textContent = String(text);
-  return div.innerHTML;
+  return String(text).replace(/[&<>"']/g, escapeChar);
 }
 
 function aisleById(id) {
@@ -2013,7 +2053,10 @@ function start() {
   document.getElementById('tryRow').addEventListener('click', onTryClick);
   document.getElementById('widgets').addEventListener('click', onWidgetClick);
   document.getElementById('fab').addEventListener('click', onFab);
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  if (darkQuery.addEventListener) {
+    darkQuery.addEventListener('change', renderAll);
+  }
   renderTries();
   takeHandoffs();
   renderAll();

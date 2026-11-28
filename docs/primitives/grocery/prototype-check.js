@@ -80,6 +80,7 @@ undo();
 check('add undo restores merged qty', byName('Bananas').qty === 6);
 T.addItem(T.parseEntry('2 cans chopped tomatoes'), null, 'main');
 check('cans go to pantry', byName('Chopped tomatoes').aisle === 'pantry');
+check('attribute quotes escaped', T.esc(JSON.stringify('dark')) === '&quot;dark&quot;');
 // Escaping
 check('name escaped', T.rowHtml({ key: 'item:x', name: '<img src=x onerror=1>' }).indexOf('<img') < 0);
 // Every pick option renders without error; every sheet opens.
