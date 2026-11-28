@@ -16,3 +16,35 @@ Feeds the `create-sidekick` skill. What worked, what did not, what took long, wh
 ## Step 2, research
 - Three Opus subagents, split by: apps (goals), mechanics (streaks/progress/review), user voice
   (loves/hates). Split by question, not by app list, so each note has one job.
+- Took ~6-10 min per subagent in parallel. Reddit unreachable (BrowserOS neo down, reddit.com
+  blocked for fetch); group C fell back to 6,250 App Store reviews + HN. Skill should check the
+  Reddit tool is up before spawning, or say up front which sources replace it.
+- Asking each subagent to end with a fixed summary (top patterns, ranked loves/leaves, a
+  "choices a design must make" table) made ANALYSIS.md fast to write: mostly a merge.
+
+## Step 3, pick
+- Wrote the pick as a table at the end of ANALYSIS.md (feature | why, by section | default). Every
+  default cites a number or a leave reason. Founder still picks; the prototype shows the default.
+
+## Step 4, primitive
+- The guard hook blocks Bash heredocs whose text mentions tests (checklist, recipe). Use the Write
+  tool for docs. Cost one retry.
+- Cross-agent record shapes settled by direct agent-to-agent messages (lead introduced us), then
+  one line to the lead. Took ~3 messages; one rename came after (`activity:` → `track:`, clash with
+  a proposed shell prefix). Skill: check proposed prefixes against every `shell/` brief before
+  agreeing.
+- Writing blocks compactly (one table per file, short pattern sections) was enough for this
+  category; the to-do blocks are 300-600 lines each, these 60-120.
+
+## Step 5, prototype
+- Phone frame + picks panel (To-Do mockup layout) reused. "Try" rows (time of day, timer allowed /
+  not / absent, timer running, empty data) were needed to make states clickable, not just settings.
+- Headless check with an existing Playwright install (playwright-core from another project +
+  `~/Library/Caches/ms-playwright/chromium_headless_shell-*`), screenshots read back: found 5 real
+  issues (ring overflow, duplicate count line, 0% dot, review silently answering tomorrow's carry
+  question, week count). Skill should make this check a required step before "ready".
+
+## Would change
+- Step 0: list overlapping research and existing primitives; list shared shell briefs already
+  written in the round (lead's round brief) before writing one.
+- Give every agent the shared-brief ownership up front (who writes cross-read, keep-awake, share).

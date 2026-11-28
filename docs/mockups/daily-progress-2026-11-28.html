@@ -1,0 +1,1657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Progress</title>
+<!--
+  Daily progress primitive, clickable prototype (2026-11-28).
+  Spec: docs/primitives/daily-progress/ (blocks PG-*, records.md). Research: midas-intel
+  docs/research/daily-progress/ANALYSIS.md.
+  Left: the Sidekick on an iPhone 16 Pro frame (402 x 874). Right: the picks, one clickable row
+  per setting (each is a field of settings:self), plus "Try" rows that change the simulated time,
+  the study timer's state and the data, and the widget previews.
+  Data uses the real record shapes (goal:, day:, settings:self, and the timer's session:/track:)
+  in an in-memory stand-in store. Nothing is saved: reload starts again.
+-->
+<style>
+:root {
+  --accent: #2F9E6B;
+  --bg: #FFFFFF;
+  --surface: #F4F6F5;
+  --ink: #151816;
+  --ink-2: #6A716D;
+  --ink-3: #B9C0BC;
+  --line: rgba(21,24,22,.10);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+.dark {
+  --bg: #0F1311;
+  --surface: #1A201D;
+  --ink: #E8EEEA;
+  --ink-2: #9AA39E;
+  --ink-3: #4A524E;
+  --line: rgba(232,238,234,.12);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body { background: #E6E8E7; font-family: var(--font); color: #1C1C1E; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+
+/* ---------- Stage ---------- */
+.stage { display: flex; gap: 28px; padding: 24px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+.device {
+  position: relative; width: 402px; height: 874px; border-radius: 54px; overflow: hidden; flex: none;
+  box-shadow: 0 0 0 11px #111, 0 0 0 12px #3a3a3c, 0 30px 80px rgba(0,0,0,.35);
+  background: var(--bg); color: var(--ink);
+  position: sticky; top: 24px;
+}
+.statusbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between; padding: 14px 34px 0 46px;
+  font: 600 16px var(--font); color: var(--ink);
+}
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 41; }
+.screen { position: absolute; inset: 54px 0 0 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; overflow-y: auto; padding: 6px 20px 120px; }
+.home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 138px; height: 5px; border-radius: 3px; background: var(--ink); opacity: .85; z-index: 41; }
+
+/* ---------- Top ---------- */
+.top { display: flex; align-items: flex-start; justify-content: space-between; padding: 8px 0 4px; }
+.top h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.5px; }
+.date { font-size: 15px; color: var(--ink-2); margin-top: 2px; }
+.date button { color: var(--accent); font-size: 15px; margin-left: 8px; }
+.quiet-ctrls { display: flex; gap: 8px; margin-top: 6px; }
+.chip-btn { background: var(--surface); border-radius: 16px; padding: 6px 12px; font-size: 15px; font-weight: 500; }
+.chip-btn.dots { padding: 6px 10px; letter-spacing: 1px; }
+
+/* ---------- Day progress ---------- */
+.dayhead { display: flex; align-items: center; gap: 16px; margin: 14px 0 12px; }
+.ringwrap { position: relative; width: 96px; height: 96px; flex: none; }
+.ringwrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ringwrap .num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.daymeta { display: flex; flex-direction: column; gap: 3px; }
+.daymeta .big { font-size: 17px; font-weight: 600; }
+.daymeta .small { font-size: 13px; color: var(--ink-2); }
+.barwrap { flex: 1; }
+.bar { height: 12px; border-radius: 6px; background: var(--surface); overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 6px; transition: width .4s; }
+.dotsrow { display: flex; gap: 8px; margin-top: 6px; }
+.dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent); position: relative; overflow: hidden; }
+.dot > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
+.alldone-wash { animation: wash .6s ease-out; }
+@keyframes wash { 0% { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--accent) 22%, transparent); } 100% { box-shadow: inset 0 0 0 999px transparent; } }
+.glow { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+
+/* ---------- Rows ---------- */
+.carry { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 12px; padding: 12px 14px; margin: 4px 0 10px; font-size: 15px; }
+.carry .grow { flex: 1; }
+.carry .act { color: var(--accent); font-weight: 600; }
+.carry .x { color: var(--ink-2); font-size: 18px; padding: 0 4px; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line); background: var(--bg); touch-action: pan-y; user-select: none; transition: transform .18s; }
+.ctl { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink-3); display: flex; align-items: center; justify-content: center; }
+.ctl.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ctl.on svg { width: 14px; height: 14px; }
+.ctl.pop { animation: pop .18s ease-out; }
+@keyframes pop { 50% { transform: scale(1.18); } }
+.chipctl { flex: none; min-width: 52px; height: 28px; border-radius: 14px; background: var(--surface); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.chipctl.on { background: var(--accent); color: #fff; }
+.live { width: 7px; height: 7px; border-radius: 50%; background: #E5484D; margin-right: 5px; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.rowtext { flex: 1; min-width: 0; }
+.rowtitle { font-size: 17px; overflow-wrap: anywhere; }
+.row.done .rowtitle { color: var(--ink-2); }
+.rowsub { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.prog { height: 3px; border-radius: 2px; background: var(--surface); margin-top: 6px; overflow: hidden; }
+.prog > i { display: block; height: 100%; background: var(--accent); }
+.carried { font-size: 12px; color: var(--ink-2); margin-left: 4px; }
+.win { font-size: 12px; color: var(--accent); margin-left: 4px; font-weight: 600; }
+
+/* ---------- Add ---------- */
+.add { margin-top: 10px; }
+.addline { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.addline .plus { width: 28px; height: 28px; border-radius: 50%; border: 2px dashed var(--ink-3); display: flex; align-items: center; justify-content: center; color: var(--ink-2); flex: none; }
+.addline input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 17px; }
+.addline input::placeholder { color: var(--ink-3); }
+.readchips, .trackchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0 40px; }
+.rchip { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+.rchip.off { background: var(--surface); color: var(--ink-3); text-decoration: line-through; }
+.tchip { font-size: 13px; padding: 5px 10px; border-radius: 12px; background: var(--surface); font-weight: 500; }
+.capline { display: flex; align-items: center; gap: 12px; margin-left: 40px; font-size: 15px; color: var(--ink-2); min-height: 44px; }
+.capline button { color: var(--accent); font-weight: 600; }
+.empty { text-align: center; padding: 40px 0 10px; }
+.empty h2 { font-size: 20px; margin: 0 0 6px; }
+
+/* ---------- Week ---------- */
+.weekrings { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 18px 0 8px; }
+.wd { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.wd svg { width: 40px; height: 40px; transform: rotate(-90deg); }
+.wd.today .lbl { color: var(--ink); font-weight: 700; }
+.wd .mood { font-size: 14px; height: 16px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.stat { background: var(--surface); border-radius: 14px; padding: 12px 14px; }
+.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 13px; color: var(--ink-2); }
+.sec-h { font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--ink-2); margin: 20px 0 8px; font-weight: 600; }
+.monthhead { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 8px; }
+.monthhead b { font-size: 17px; }
+.monthhead button { color: var(--accent); font-size: 20px; padding: 0 10px; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cell { aspect-ratio: 1; border-radius: 6px; background: var(--surface); font-size: 11px; color: var(--ink-2); display: flex; align-items: flex-end; justify-content: flex-end; padding: 3px 4px; }
+.cell.blank { background: transparent; }
+.cell.rest { background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 3px, transparent 3px, transparent 6px); }
+.cell.today { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* ---------- Tabs ---------- */
+.tabs { position: absolute; left: 20px; right: 20px; bottom: 30px; display: flex; background: var(--surface); border-radius: 12px; padding: 3px; z-index: 20; }
+.tabs button { flex: 1; padding: 8px 0; border-radius: 9px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.tabs button.on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+/* ---------- Sheets, menus, toast ---------- */
+.backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.28); z-index: 50; display: none; }
+.backdrop.show { display: block; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--bg); border-radius: 22px 22px 0 0; padding: 10px 20px 40px; max-height: 86%; overflow-y: auto; transform: translateY(105%); transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+.sheet.show { transform: none; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink-3); margin: 0 auto 12px; }
+.sheet h3 { margin: 0 0 12px; font-size: 22px; }
+.sheet .list { margin: 0 0 10px; padding: 0; list-style: none; }
+.sheet .list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+.sheet .list li .grow { flex: 1; }
+.toggle { font-size: 14px; padding: 5px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); font-weight: 600; }
+.toggle.on { background: var(--accent); color: #fff; }
+.moods { display: flex; justify-content: space-between; margin: 10px 0; }
+.moods button { font-size: 30px; width: 54px; height: 54px; border-radius: 27px; opacity: .45; }
+.moods button.on { opacity: 1; background: var(--surface); }
+.note { width: 100%; min-height: 70px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--surface); outline: 0; resize: none; font-size: 16px; }
+.primary { display: block; width: 100%; background: var(--ink); color: var(--bg); border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 600; margin-top: 14px; }
+.textbtn { color: var(--accent); font-weight: 600; font-size: 16px; padding: 10px 0; }
+.menu { position: absolute; z-index: 60; top: 100px; right: 16px; width: 230px; background: var(--bg); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.22); overflow: hidden; display: none; }
+.menu.show { display: block; }
+.menu button { display: block; width: 100%; text-align: left; padding: 13px 16px; font-size: 16px; border-bottom: 1px solid var(--line); }
+.menu button:last-child { border-bottom: 0; }
+.menu button.red { color: #E5484D; }
+.toast { position: absolute; left: 16px; right: 16px; bottom: 90px; z-index: 70; background: #1C1F1D; color: #fff; border-radius: 14px; padding: 13px 16px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: none; pointer-events: auto; }
+.toast button { color: #7DDCAA; font-weight: 700; }
+.consent { position: absolute; inset: 0; z-index: 80; background: rgba(0,0,0,.4); display: none; align-items: center; justify-content: center; }
+.consent.show { display: flex; }
+.consent .box { width: 290px; background: #fff; color: #111; border-radius: 16px; text-align: center; overflow: hidden; }
+.consent .box h4 { margin: 0; padding: 20px 18px 16px; font-size: 17px; }
+.consent .box .tag { font-size: 11px; color: #888; padding: 0 0 10px; }
+.consent .box button { display: block; width: 100%; padding: 13px; border-top: 1px solid #ddd; font-size: 17px; color: #0A7AFF; }
+.consent .box button.b { font-weight: 600; }
+
+/* ---------- Panel ---------- */
+.panel { width: 460px; background: #fff; border-radius: 18px; padding: 20px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+.panel h2 { margin: 0 0 2px; font-size: 22px; }
+.panel .lede { margin: 0 0 14px; color: #6B6B6B; font-size: 14px; }
+.panel h4 { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: #6B6B6B; }
+.pick { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #EEE; }
+.pick .lab { width: 130px; font-size: 14px; font-weight: 600; flex: none; }
+.pick .lab small { display: block; font-weight: 400; color: #999; font-size: 11px; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { border: 1px solid #DDD; border-radius: 16px; padding: 5px 11px; font-size: 13px; background: #fff; position: relative; }
+.opt.on { background: #111; color: #fff; border-color: #111; }
+.opt .def { font-size: 9px; vertical-align: super; color: #2F9E6B; margin-left: 2px; }
+.opt.on .def { color: #9FE5BF; }
+.swatch { width: 26px; height: 26px; border-radius: 13px; border: 2px solid #fff; box-shadow: 0 0 0 1px #DDD; }
+.swatch.on { box-shadow: 0 0 0 2px #111; }
+.flash { animation: flash 1s; }
+@keyframes flash { 0%, 60% { background: #F0FFE0; } 100% { background: #fff; } }
+.statusline { font-size: 13px; color: #333; background: #F5F5F5; border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
+.widgets { display: flex; gap: 14px; align-items: flex-start; margin-top: 8px; flex-wrap: wrap; }
+.wg { border-radius: 22px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+.wg.s { width: 158px; height: 158px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.wg.m { width: 338px; height: 158px; display: flex; gap: 14px; align-items: center; }
+.wg svg { transform: rotate(-90deg); }
+.wg .wring { position: relative; }
+.wg .wring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.wg .wl { flex: 1; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.wg .wl div { display: flex; align-items: center; gap: 7px; }
+.wg .wl i { width: 16px; height: 16px; border-radius: 8px; border: 1.5px solid currentColor; flex: none; opacity: .6; cursor: pointer; }
+.wg .wl i.on { background: currentColor; opacity: 1; }
+.wg .cap { font-size: 12px; opacity: .65; }
+.notes { font-size: 12px; color: #777; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="island"></div>
+    <div class="statusbar"><span id="clock">9:41</span><span>●●●● ▮</span></div>
+    <div class="screen">
+      <div class="scroll" id="scroll"></div>
+      <div class="tabs"><button id="tabToday" class="on">Today</button><button id="tabWeek">Week</button></div>
+    </div>
+    <div class="backdrop" id="backdrop"></div>
+    <div class="sheet" id="sheet"></div>
+    <div class="menu" id="menu"></div>
+    <div class="toast" id="toast"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
+    <div class="consent" id="consent">
+      <div class="box">
+        <div class="tag" style="padding-top:12px">Midas (shell sheet)</div>
+        <h4>Allow Daily Progress to Read Study Timer?</h4>
+        <button class="b" id="consentAllow">Allow</button>
+        <button id="consentNo">Not Now</button>
+      </div>
+    </div>
+    <div class="home-ind"></div>
+  </div>
+
+  <div class="panel" id="panel">
+    <h2>Daily Progress: Picks</h2>
+    <p class="lede">Tap a row to change it. Green dot = proposed default. Every row is a field of settings:self.</p>
+    <div id="picks"></div>
+    <h4>Widget (small, medium)</h4>
+    <div class="widgets" id="widgets"></div>
+    <div class="notes">
+      Records: goal:&lt;id&gt; (progress.goal), day:&lt;YYYY-MM-DD&gt; (progress.day), settings:self, reminder:review.
+      Read only from the study timer: session:&lt;id&gt; (timer.session), track:&lt;id&gt; (timer.track).
+      Gestures: tap the circle or chip to log; long press a row for the menu; swipe a row left to delete.
+      Type "Read 20 pages", "2h physics" or "Call mum" in Add Goal.
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ======================================================================
+   Stand-in store: same calls as shell/sdk/midas-store.js, kept in memory.
+   ====================================================================== */
+var records = new Map();
+
+function storeSet(key, value) {
+  records.set(key, JSON.parse(JSON.stringify(value)));
+}
+function storeGet(key) {
+  var value = records.get(key);
+  return value ? JSON.parse(JSON.stringify(value)) : null;
+}
+function storeDelete(key) {
+  records.delete(key);
+}
+function storeQuery(prefix) {
+  var found = [];
+  records.forEach(function collectMatching(value, key) {
+    if (key.indexOf(prefix) === 0) {
+      found.push({ key: key, value: value });
+    }
+  });
+  found.sort(compareByKey);
+  return found;
+}
+function compareByKey(a, b) {
+  return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+}
+
+/* ======================================================================
+   Settings (settings:self) and the "Try" state (not records).
+   ====================================================================== */
+var DEFAULTS = {
+  cap: 3, counts: 'one', unfinished: 'ask', visual: 'ring', streak: 'show', restDays: [],
+  logYesterday: true, review: true, reviewTime: '21:00', celebrate: 'quiet', timerLink: true,
+  theme: 'auto', accent: '#2F9E6B'
+};
+var trial = { time: 'morning', timer: 'allowed', running: false, data: 'sample' };
+var view = { tab: 'today', monthOffset: 0, addText: '', readOff: false, capOverride: false, liveMinutes: 0, carryPicks: {} };
+var undoAction = null;
+var toastTimer = null;
+var BASE_DAY = '2026-11-28';
+
+function settings() {
+  return storeGet('settings:self') || JSON.parse(JSON.stringify(DEFAULTS));
+}
+function setSetting(field, value) {
+  var current = settings();
+  current[field] = value;
+  storeSet('settings:self', current);
+  syncReminderRecord();
+  render();
+}
+
+/* ======================================================================
+   Days: always local YYYY-MM-DD strings, never through UTC.
+   ====================================================================== */
+function parseDay(dayString) {
+  var parts = dayString.split('-');
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+function dayKeyOf(date) {
+  var month = String(date.getMonth() + 1).padStart(2, '0');
+  var dayOfMonth = String(date.getDate()).padStart(2, '0');
+  return date.getFullYear() + '-' + month + '-' + dayOfMonth;
+}
+function addDays(dayString, count) {
+  var date = parseDay(dayString);
+  date.setDate(date.getDate() + count);
+  return dayKeyOf(date);
+}
+function today() {
+  return trial.time === 'next' ? addDays(BASE_DAY, 1) : BASE_DAY;
+}
+function nowHour() {
+  if (trial.time === 'evening') { return 21.5; }
+  if (trial.time === 'next') { return 8.5; }
+  return 9;
+}
+var WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dayLabel(dayString) {
+  var date = parseDay(dayString);
+  return WEEKDAY[date.getDay()] + ' ' + date.getDate() + ' ' + MONTH[date.getMonth()];
+}
+
+/* ======================================================================
+   Study timer records (read only) behind the cross-Sidekick read.
+   ====================================================================== */
+function timerRead(type) {
+  // Mirrors shell/cross-sidekick-read.md: no source → [], no grant → not granted.
+  if (trial.timer === 'none') { return { ok: true, records: [] }; }
+  if (trial.timer === 'notAllowed') { return { ok: false, error: 'not granted' }; }
+  var prefix = type === 'timer.track' ? 'track:' : 'session:';
+  return { ok: true, records: storeQuery(prefix) };
+}
+function timerReadable() {
+  var s = settings();
+  return s.timerLink && trial.timer === 'allowed';
+}
+function dailyTracks() {
+  var reply = timerRead('timer.track');
+  var offered = [];
+  if (!reply.ok) { return offered; }
+  for (var i = 0; i < reply.records.length; i++) {
+    var track = reply.records[i].value;
+    if (track.goalPer === 'day' && !track.archivedAt) {
+      offered.push({ id: reply.records[i].key.slice(6), track: track });
+    }
+  }
+  return offered;
+}
+function timerMinutes(trackId, dayString) {
+  var reply = timerRead('timer.session');
+  var total = 0;
+  if (!reply.ok) { return 0; }
+  for (var i = 0; i < reply.records.length; i++) {
+    var session = reply.records[i].value;
+    var countsForGoal = session.trackId === trackId && session.dayKey === dayString;
+    // Count only finished, not deleted sessions (records.md section 5).
+    if (countsForGoal && session.durationSec && !session.deletedAt) {
+      total += session.durationSec / 60;
+    }
+  }
+  var isRunningHere = trial.running && trackId === 't1' && dayString === today();
+  if (isRunningHere) { total += view.liveMinutes; }
+  return Math.round(total);
+}
+function timerMinutesForDay(dayString) {
+  var reply = timerRead('timer.session');
+  var total = 0;
+  if (!reply.ok) { return 0; }
+  for (var i = 0; i < reply.records.length; i++) {
+    var session = reply.records[i].value;
+    if (session.dayKey === dayString && session.durationSec && !session.deletedAt) {
+      total += session.durationSec / 60;
+    }
+  }
+  if (trial.running && dayString === today()) { total += view.liveMinutes; }
+  return Math.round(total);
+}
+
+/* ======================================================================
+   Goals and the day summary.
+   ====================================================================== */
+function goalsOf(dayString) {
+  var all = storeQuery('goal:');
+  var mine = [];
+  for (var i = 0; i < all.length; i++) {
+    var goal = all[i].value;
+    if (goal.day === dayString && !goal.deletedAt) {
+      mine.push({ key: all[i].key, goal: goal });
+    }
+  }
+  mine.sort(compareByOrder);
+  return mine;
+}
+function compareByOrder(a, b) {
+  return (a.goal.order || 0) - (b.goal.order || 0);
+}
+function goalAmount(goal) {
+  if (goal.kind === 'time' && goal.trackId && timerReadable()) {
+    return timerMinutes(goal.trackId, goal.day);
+  }
+  return goal.value || 0;
+}
+function goalFraction(goal) {
+  if (goal.done) { return 1; }
+  if (goal.kind === 'tick') { return 0; }
+  var amount = goalAmount(goal);
+  return Math.min(amount / (goal.target || 1), 1);
+}
+function summarize(dayString) {
+  var entries = goalsOf(dayString);
+  var planned = 0;
+  var doneCount = 0;
+  var plannedDone = 0;
+  var fractionSum = 0;
+  for (var i = 0; i < entries.length; i++) {
+    var goal = entries[i].goal;
+    if (goal.done) { doneCount += 1; }
+    if (!goal.win) {
+      planned += 1;
+      fractionSum += goalFraction(goal);
+      if (goal.done) { plannedDone += 1; }
+    }
+  }
+  var pct = planned ? Math.round(fractionSum / planned * 100) : 0;
+  return { of: planned, done: doneCount, plannedDone: plannedDone, pct: pct };
+}
+function isRestDay(dayString) {
+  var day = storeGet('day:' + dayString);
+  var weekday = parseDay(dayString).getDay();
+  var restDays = settings().restDays;
+  return (day && day.rest) || restDays.indexOf(weekday) >= 0;
+}
+function dayMet(summary, dayString) {
+  // PG-DAY-02: one, half or all; a rest day counts.
+  if (isRestDay(dayString)) { return 1; }
+  var rule = settings().counts;
+  if (rule === 'one') { return summary.done >= 1 ? 1 : 0; }
+  if (rule === 'half') { return summary.of > 0 && summary.done >= Math.ceil(summary.of / 2) ? 1 : 0; }
+  return summary.of > 0 && summary.plannedDone === summary.of ? 1 : 0;
+}
+function writeDaySummary(dayString) {
+  var existing = storeGet('day:' + dayString) || {};
+  var hasGoals = goalsOf(dayString).length > 0;
+  if (!hasGoals && !existing.rest && existing.done === undefined && !existing.reviewed) {
+    return;
+  }
+  var summary = summarize(dayString);
+  existing.done = summary.done;
+  existing.of = summary.of;
+  existing.pct = summary.pct;
+  existing.met = dayMet(summary, dayString);
+  existing.minutes = timerMinutesForDay(dayString);
+  existing.top = topGoals(dayString);
+  storeSet('day:' + dayString, existing);
+}
+function topGoals(dayString) {
+  var entries = goalsOf(dayString);
+  var top = [];
+  for (var i = 0; i < entries.length && top.length < 4; i++) {
+    top.push({ key: entries[i].key, title: entries[i].goal.title, done: !!entries[i].goal.done });
+  }
+  return top;
+}
+function dayIsMet(dayString) {
+  if (dayString === today() || dayString === addDays(today(), -1)) {
+    writeDaySummary(dayString);
+  }
+  var day = storeGet('day:' + dayString);
+  if (isRestDay(dayString)) { return true; }
+  return !!(day && day.met);
+}
+function streakDays() {
+  // Same rule as the shell's streak source: an unmet today does not break it until it is over.
+  var count = 0;
+  var cursor = today();
+  if (dayIsMet(cursor)) { count += 1; }
+  cursor = addDays(cursor, -1);
+  for (var guard = 0; guard < 400; guard++) {
+    if (!dayIsMet(cursor)) { break; }
+    count += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return count;
+}
+function bestStreak() {
+  var best = 0;
+  var run = 0;
+  var cursor = addDays(today(), -120);
+  for (var i = 0; i <= 120; i++) {
+    if (dayIsMet(cursor)) {
+      run += 1;
+      best = Math.max(best, run);
+    } else if (cursor !== today()) {
+      run = 0;
+    }
+    cursor = addDays(cursor, 1);
+  }
+  return best;
+}
+
+/* ======================================================================
+   Writes (each is also a jess tool, PG-OUT-04).
+   ====================================================================== */
+var idCounter = 100;
+function newId() {
+  idCounter += 1;
+  return 'g' + idCounter;
+}
+function nextOrder(dayString) {
+  var entries = goalsOf(dayString);
+  return entries.length ? (entries[entries.length - 1].goal.order || 0) + 1 : 1;
+}
+function addGoal(fields) {
+  var goal = Object.assign({ day: today(), kind: 'tick', createdAt: new Date().toISOString() }, fields);
+  goal.order = nextOrder(goal.day);
+  storeSet('goal:' + newId(), goal);
+  writeDaySummary(goal.day);
+}
+function updateGoal(key, patch) {
+  var goal = storeGet(key);
+  var wasMet = summarize(goal.day).plannedDone;
+  Object.assign(goal, patch);
+  storeSet(key, goal);
+  writeDaySummary(goal.day);
+  return wasMet;
+}
+function completeGoal(key, done) {
+  var patch = done ? { done: true, doneAt: new Date().toISOString() } : { done: false };
+  var goal = storeGet(key);
+  if (done && goal.done) { return; }   // double tick never counts twice (checklist 11)
+  updateGoal(key, patch);
+  if (!done) {
+    goal = storeGet(key);
+    delete goal.doneAt;
+    storeSet(key, goal);
+  }
+}
+function logAmount(key, amountToAdd, setTo) {
+  var goal = storeGet(key);
+  var next = setTo !== undefined ? setTo : (goal.value || 0) + amountToAdd;
+  var patch = { value: Math.max(0, next) };
+  if (patch.value >= (goal.target || 1) && !goal.done) {
+    patch.done = true;
+    patch.doneAt = new Date().toISOString();
+  }
+  updateGoal(key, patch);
+}
+function deleteGoal(key) {
+  var goal = storeGet(key);
+  updateGoal(key, { deletedAt: new Date().toISOString() });
+  showToast('Deleted ' + goal.title, function undoDelete() {
+    var restored = storeGet(key);
+    delete restored.deletedAt;
+    storeSet(key, restored);
+    writeDaySummary(restored.day);
+    render();
+  });
+}
+function moveGoal(key, dayString) {
+  var goal = storeGet(key);
+  var oldDay = goal.day;
+  goal.day = dayString;
+  goal.order = nextOrder(dayString);
+  storeSet(key, goal);
+  writeDaySummary(oldDay);
+  showToast('Moved to Tomorrow', null);
+}
+function openGoalsOf(dayString) {
+  var entries = goalsOf(dayString);
+  var open = [];
+  for (var i = 0; i < entries.length; i++) {
+    if (!entries[i].goal.done && !entries[i].goal.win) { open.push(entries[i]); }
+  }
+  return open;
+}
+function carryOver(fromDay, toDay, keys) {
+  var open = openGoalsOf(fromDay);
+  for (var i = 0; i < open.length; i++) {
+    if (keys && keys.indexOf(open[i].key) < 0) { continue; }
+    var source = open[i].goal;
+    var copy = { title: source.title, kind: source.kind, day: toDay, carriedFrom: fromDay };
+    if (source.target) { copy.target = source.target; }
+    if (source.unit) { copy.unit = source.unit; }
+    if (source.trackId) { copy.trackId = source.trackId; }
+    addGoal(copy);
+  }
+  markCarryAsked(toDay);
+}
+function markCarryAsked(dayString) {
+  var day = storeGet('day:' + dayString) || { done: 0 };
+  day.carryAsked = 1;
+  storeSet('day:' + dayString, day);
+}
+function setRestToday(on) {
+  var day = storeGet('day:' + today()) || { done: 0 };
+  day.rest = on;
+  storeSet('day:' + today(), day);
+  writeDaySummary(today());
+  render();
+}
+function saveReview(mood, note) {
+  var day = storeGet('day:' + today()) || { done: 0 };
+  day.reviewed = 1;
+  if (mood) { day.mood = mood; } else { delete day.mood; }
+  if (note) { day.note = note; } else { delete day.note; }
+  storeSet('day:' + today(), day);
+  writeDaySummary(today());
+}
+function syncReminderRecord() {
+  var s = settings();
+  if (!s.review) {
+    storeDelete('reminder:review');
+    return;
+  }
+  storeSet('reminder:review', {
+    title: 'Review Today', repeat: { every: 'day' }, reminderType: 'normal', time: s.reviewTime,
+    listen: { key: 'day:{today}', field: 'reviewed', goal: 1 }
+  });
+}
+
+/* ======================================================================
+   Reading the words in Add Goal (PG-GOAL-02).
+   ====================================================================== */
+function readGoalWords(text) {
+  var trimmed = text.trim();
+  var hours = trimmed.match(/(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?\b/i);
+  var minutes = trimmed.match(/(\d+)\s*m(?:in(?:utes?)?)?\b/i);
+  if (hours || minutes) {
+    var total = (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
+    var title = trimmed.replace(hours ? hours[0] : '', '').replace(minutes ? minutes[0] : '', '').replace(/\s+/g, ' ').trim();
+    return { kind: 'time', target: total, title: capitalize(title || trimmed), chip: formatMinutes(total) };
+  }
+  var amount = trimmed.match(/(\d+)\s+([a-zA-Z]+)/);
+  if (amount) {
+    return { kind: 'amount', target: Number(amount[1]), unit: amount[2], title: capitalize(trimmed), chip: amount[1] + ' ' + amount[2] };
+  }
+  return { kind: 'tick', title: capitalize(trimmed), chip: '' };
+}
+function capitalize(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+function formatMinutes(total) {
+  var hoursPart = Math.floor(total / 60);
+  var minutesPart = Math.round(total % 60);
+  if (hoursPart && minutesPart) { return hoursPart + 'h ' + minutesPart + 'm'; }
+  if (hoursPart) { return hoursPart + 'h'; }
+  return minutesPart + 'm';
+}
+function linkTrackByTitle(read) {
+  if (read.kind !== 'time' || !timerReadable()) { return read; }
+  var tracks = dailyTracks();
+  for (var i = 0; i < tracks.length; i++) {
+    if (tracks[i].track.title.toLowerCase() === read.title.toLowerCase()) {
+      read.trackId = tracks[i].id;
+      read.chip += ' · Linked to ' + tracks[i].track.title;
+    }
+  }
+  return read;
+}
+
+/* ======================================================================
+   Rendering helpers.
+   ====================================================================== */
+function esc(text) {
+  var holder = document.createElement('div');
+  holder.textContent = text == null ? '' : String(text);
+  return holder.innerHTML;
+}
+var CHECK = '<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function ringSvg(size, stroke, fraction, color, trackColor) {
+  var radius = (size - stroke) / 2;
+  var circumference = 2 * Math.PI * radius;
+  var dash = Math.max(0, Math.min(1, fraction)) * circumference;
+  var arcWidth = dash > 0 ? stroke : 0;
+  return '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '">' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + radius + '" fill="none" stroke="' + trackColor + '" stroke-width="' + stroke + '"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + radius + '" fill="none" stroke="' + color + '" stroke-width="' + arcWidth + '" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + circumference + '" style="transition:stroke-dasharray .4s"/></svg>';
+}
+function isDark() {
+  var theme = settings().theme;
+  if (theme === 'dark') { return true; }
+  if (theme === 'light') { return false; }
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function cssVar(name) {
+  return getComputedStyle(document.getElementById('device')).getPropertyValue(name).trim();
+}
+
+/* ======================================================================
+   Today screen.
+   ====================================================================== */
+var lastAllDone = false;
+
+function renderToday() {
+  var s = settings();
+  var dayString = today();
+  enterDay(dayString);
+  var entries = goalsOf(dayString);
+  var summary = summarize(dayString);
+  var restToday = isRestDay(dayString);
+  var allDone = summary.of > 0 && summary.plannedDone === summary.of;
+  var html = '';
+
+  html += '<div class="top"><div><h1>Today</h1><div class="date">' + dayLabel(dayString);
+  if (s.logYesterday && nowHour() < 12) {
+    html += '<button id="openYesterday">Yesterday</button>';
+  }
+  html += '</div></div><div class="quiet-ctrls">';
+  if (s.review && nowHour() >= 17) {
+    html += '<button class="chip-btn" id="openReview">Review</button>';
+  }
+  html += '<button class="chip-btn dots" id="openMenu">•••</button></div></div>';
+
+  html += renderDayHead(summary, allDone, restToday);
+  html += renderCarryRow(dayString);
+
+  if (!entries.length) {
+    html += '<div class="empty"><h2>' + (restToday ? 'Rest Day' : 'No Goals Today') + '</h2></div>';
+  }
+  html += '<ul class="rows">';
+  for (var i = 0; i < entries.length; i++) {
+    html += renderRow(entries[i]);
+  }
+  html += '</ul>';
+  html += renderAdd(summary);
+  document.getElementById('scroll').innerHTML = html;
+  wireToday();
+
+  var device = document.getElementById('device');
+  device.classList.toggle('glow', allDone && s.celebrate === 'glow');
+  if (allDone && !lastAllDone && s.celebrate === 'quiet') {
+    device.classList.remove('alldone-wash');
+    void device.offsetWidth;
+    device.classList.add('alldone-wash');
+  }
+  lastAllDone = allDone;
+}
+
+function renderDayHead(summary, allDone, restToday) {
+  var s = settings();
+  var streak = s.streak === 'show' ? streakDays() : 0;
+  var accent = s.accent;
+  var trackColor = cssVar('--surface') || '#eee';
+  var label = summary.of ? (summary.done + '/' + summary.of) : (summary.done ? String(summary.done) : '');
+  var html = '<div class="dayhead">';
+  var countLine = summary.of ? summary.done + ' of ' + summary.of + ' done' : '';
+  var stateLine = restToday ? 'Rest Day' : (allDone && s.celebrate !== 'off' ? 'All Done' : '');
+  // The ring already shows the count, so its side line only names a state.
+  var bigLine = s.visual === 'ring' ? stateLine : (stateLine || countLine);
+  var smallLine = streak > 0 ? streak + (streak === 1 ? ' day' : ' days') : '';
+  var minutes = timerReadable() ? timerMinutesForDay(today()) : 0;
+  var timerLine = minutes ? formatMinutes(minutes) + ' on Timer' : '';
+
+  if (s.visual === 'ring') {
+    html += '<div class="ringwrap">' + ringSvg(96, 11, summary.pct / 100, accent, trackColor) + '<div class="num">' + esc(label) + '</div></div>';
+    html += '<div class="daymeta"><div class="big">' + esc(bigLine) + '</div><div class="small">' + esc(smallLine) + '</div><div class="small">' + esc(timerLine) + '</div></div>';
+  } else if (s.visual === 'bar') {
+    html += '<div class="barwrap"><div class="daymeta"><div class="big">' + esc(bigLine || label) + '</div></div>' +
+      '<div class="bar"><i style="width:' + summary.pct + '%"></i></div>' +
+      '<div class="daymeta" style="margin-top:6px"><div class="small">' + esc([smallLine, timerLine].filter(Boolean).join(' · ')) + '</div></div></div>';
+  } else {
+    html += '<div class="barwrap"><div class="daymeta"><div class="big">' + esc(bigLine || label) + '</div></div><div class="dotsrow">';
+    var entries = goalsOf(today());
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].goal.win) { continue; }
+      html += '<span class="dot"><i style="height:' + Math.round(goalFraction(entries[i].goal) * 100) + '%"></i></span>';
+    }
+    html += '</div><div class="daymeta" style="margin-top:6px"><div class="small">' + esc([smallLine, timerLine].filter(Boolean).join(' · ')) + '</div></div></div>';
+  }
+  return html + '</div>';
+}
+
+function enterDay(dayString) {
+  // PG-DAY-04 carry: once per day, open goals of the day before come over by themselves.
+  var day = storeGet('day:' + dayString);
+  var alreadyAsked = day && day.carryAsked;
+  if (settings().unfinished === 'carry' && !alreadyAsked && openGoalsOf(addDays(dayString, -1)).length) {
+    carryOver(addDays(dayString, -1), dayString, null);
+  }
+}
+
+function renderCarryRow(dayString) {
+  var s = settings();
+  if (s.unfinished !== 'ask') { return ''; }
+  var day = storeGet('day:' + dayString);
+  if (day && day.carryAsked) { return ''; }
+  var open = openGoalsOf(addDays(dayString, -1));
+  if (!open.length) { return ''; }
+  return '<div class="carry"><span class="grow" id="carryList">' + open.length + ' Left From Yesterday</span>' +
+    '<button class="act" id="carryAll">Carry Over</button><button class="x" id="carryNo" aria-label="Close">×</button></div>';
+}
+
+function renderRow(entry) {
+  var goal = entry.goal;
+  var html = '<li class="row' + (goal.done ? ' done' : '') + '" data-key="' + entry.key + '">';
+  var amount = goalAmount(goal);
+  var linked = goal.kind === 'time' && goal.trackId && timerReadable();
+  var liveHere = linked && trial.running && goal.trackId === 't1';
+  if (goal.kind === 'tick' || goal.win) {
+    html += '<button class="ctl' + (goal.done ? ' on' : '') + '" data-act="tick">' + (goal.done ? CHECK : '') + '</button>';
+  } else if (goal.kind === 'amount') {
+    html += '<button class="chipctl' + (goal.done ? ' on' : '') + '" data-act="plus">' + amount + '/' + goal.target + '</button>';
+  } else {
+    html += '<button class="chipctl' + (goal.done ? ' on' : '') + '" data-act="' + (linked ? 'linked' : 'plus15') + '">' +
+      (liveHere ? '<span class="live"></span>' : '') + formatMinutes(amount) + '</button>';
+  }
+  html += '<div class="rowtext"><div class="rowtitle">' + esc(goal.title);
+  if (goal.carriedFrom) { html += '<span class="carried">↻</span>'; }
+  if (goal.win) { html += '<span class="win">Win</span>'; }
+  html += '</div>';
+  if (goal.kind === 'amount') {
+    html += '<div class="rowsub">' + amount + ' of ' + goal.target + ' ' + esc(goal.unit || '') + '</div>';
+  } else if (goal.kind === 'time') {
+    html += '<div class="rowsub">' + formatMinutes(amount) + ' of ' + formatMinutes(goal.target) + (linked ? ' · Study Timer' : '') + '</div>';
+  }
+  if (goal.kind !== 'tick' && !goal.win && !goal.done) {
+    html += '<div class="prog"><i style="width:' + Math.round(goalFraction(goal) * 100) + '%"></i></div>';
+  }
+  return html + '</div></li>';
+}
+
+function renderAdd(summary) {
+  var s = settings();
+  var html = '<div class="add">';
+  var atCap = s.cap > 0 && summary.of >= s.cap && !view.capOverride;
+  if (atCap) {
+    html += '<div class="capline">' + summary.of + ' of ' + s.cap + ' Set <button id="addAnyway">Add Anyway</button></div>';
+  } else {
+    html += '<div class="addline"><span class="plus">+</span><input id="addInput" placeholder="Add Goal" autocomplete="off" value="' + esc(view.addText) + '"></div>';
+    html += '<div class="readchips" id="readChips"></div>';
+    html += renderTrackChips();
+  }
+  return html + '</div>';
+}
+
+function renderTrackChips() {
+  var s = settings();
+  if (!s.timerLink || trial.timer === 'none') { return ''; }
+  if (trial.timer === 'notAllowed') {
+    return '<div class="trackchips"><button class="tchip" id="useTimer">Use Study Timer</button></div>';
+  }
+  var tracks = dailyTracks();
+  var existing = goalsOf(today());
+  var html = '<div class="trackchips">';
+  for (var i = 0; i < tracks.length; i++) {
+    var alreadyAdded = false;
+    for (var j = 0; j < existing.length; j++) {
+      if (existing[j].goal.trackId === tracks[i].id) { alreadyAdded = true; }
+    }
+    if (alreadyAdded) { continue; }
+    html += '<button class="tchip" data-track="' + tracks[i].id + '">' + esc((tracks[i].track.emoji || '') + ' ' + tracks[i].track.title + ' ' + formatMinutes(tracks[i].track.goalMin)) + '</button>';
+  }
+  return html + '</div>';
+}
+
+function updateReadChips() {
+  var holder = document.getElementById('readChips');
+  if (!holder) { return; }
+  if (!view.addText.trim()) {
+    holder.innerHTML = '';
+    return;
+  }
+  var read = linkTrackByTitle(readGoalWords(view.addText));
+  holder.innerHTML = read.chip ? '<button class="rchip' + (view.readOff ? ' off' : '') + '" id="readChip">' + esc(read.chip) + '</button>' : '';
+  var chip = document.getElementById('readChip');
+  if (chip) {
+    chip.addEventListener('click', function toggleRead() {
+      view.readOff = !view.readOff;
+      updateReadChips();
+    });
+  }
+}
+
+function submitAdd() {
+  var text = view.addText.trim();
+  if (!text) { return; }
+  var read = linkTrackByTitle(readGoalWords(text));
+  var fields = view.readOff ? { title: capitalize(text), kind: 'tick' } : { title: read.title, kind: read.kind };
+  if (!view.readOff && read.target) { fields.target = read.target; }
+  if (!view.readOff && read.unit) { fields.unit = read.unit; }
+  if (!view.readOff && read.trackId) { fields.trackId = read.trackId; }
+  addGoal(fields);
+  view.addText = '';
+  view.readOff = false;
+  view.capOverride = false;
+  render();
+  var input = document.getElementById('addInput');
+  if (input) { input.focus(); }
+}
+
+function wireToday() {
+  var input = document.getElementById('addInput');
+  if (input) {
+    input.addEventListener('input', function onAddInput(event) {
+      view.addText = event.target.value;
+      updateReadChips();
+    });
+    input.addEventListener('keydown', function onAddKey(event) {
+      if (event.key === 'Enter') { submitAdd(); }
+    });
+    updateReadChips();
+  }
+  bindClick('addAnyway', function addAnyway() {
+    view.capOverride = true;
+    render();
+    document.getElementById('addInput').focus();
+  });
+  bindClick('openMenu', openMenu);
+  bindClick('openReview', openReview);
+  bindClick('openYesterday', openYesterday);
+  bindClick('carryAll', function carryAll() {
+    carryOver(addDays(today(), -1), today(), null);
+    render();
+  });
+  bindClick('carryNo', function carryNo() {
+    markCarryAsked(today());
+    render();
+  });
+  bindClick('carryList', openCarryPicker);
+  bindClick('useTimer', showConsent);
+  var trackButtons = document.querySelectorAll('[data-track]');
+  for (var i = 0; i < trackButtons.length; i++) {
+    trackButtons[i].addEventListener('click', onTrackChip);
+  }
+  var rows = document.querySelectorAll('.row');
+  for (var r = 0; r < rows.length; r++) {
+    wireRow(rows[r]);
+  }
+}
+
+function onTrackChip(event) {
+  var trackId = event.currentTarget.getAttribute('data-track');
+  var track = storeGet('track:' + trackId);
+  addGoal({ title: track.title, kind: 'time', target: track.goalMin, trackId: trackId });
+  render();
+}
+
+function bindClick(id, handler) {
+  var element = document.getElementById(id);
+  if (element) { element.addEventListener('click', handler); }
+}
+
+/* Row gestures: tap the control, long press for the menu, swipe left to delete. */
+function wireRow(row) {
+  var key = row.getAttribute('data-key');
+  var startX = 0;
+  var deltaX = 0;
+  var pressTimer = null;
+  var longPressed = false;
+
+  function onDown(event) {
+    startX = event.clientX;
+    deltaX = 0;
+    longPressed = false;
+    pressTimer = setTimeout(function fireLongPress() {
+      pressTimer = null;
+      longPressed = true;
+      openRowMenu(key);
+    }, 480);
+  }
+  function onMove(event) {
+    if (!pressTimer && !deltaX) { return; }
+    deltaX = event.clientX - startX;
+    if (Math.abs(deltaX) > 8) {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+    if (deltaX < 0) { row.style.transform = 'translateX(' + Math.max(deltaX, -120) + 'px)'; }
+  }
+  function onUp(event) {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    row.style.transform = '';
+    if (deltaX < -70) {
+      deltaX = 0;
+      deleteGoal(key);
+      render();
+      return;
+    }
+    if (longPressed || Math.abs(deltaX) > 8) { deltaX = 0; return; }
+    deltaX = 0;
+    var control = event.target.closest('[data-act]');
+    if (control) { onRowControl(key, control.getAttribute('data-act')); }
+  }
+  row.addEventListener('pointerdown', onDown);
+  row.addEventListener('pointermove', onMove);
+  row.addEventListener('pointerup', onUp);
+  row.addEventListener('pointerleave', function cancelPress() {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    row.style.transform = '';
+  });
+}
+
+function onRowControl(key, action) {
+  var goal = storeGet(key);
+  if (action === 'tick') {
+    completeGoal(key, !goal.done);
+  } else if (action === 'plus') {
+    if (goal.done) { completeGoal(key, false); } else { logAmount(key, 1); }
+  } else if (action === 'plus15') {
+    if (goal.done) { completeGoal(key, false); } else { logAmount(key, 15); }
+  } else if (action === 'linked') {
+    showToast(formatMinutes(goalAmount(goal)) + ' from Study Timer', null);
+    var minutes = goalAmount(goal);
+    if (minutes >= goal.target && !goal.done) { completeGoal(key, true); }
+  }
+  render();
+  var control = document.querySelector('.row[data-key="' + key + '"] [data-act]');
+  if (control) { control.classList.add('pop'); }
+}
+
+/* ======================================================================
+   Menus and sheets.
+   ====================================================================== */
+function openRowMenu(key) {
+  var goal = storeGet(key);
+  var items = [];
+  if (goal.kind === 'amount' || (goal.kind === 'time' && !(goal.trackId && timerReadable()))) {
+    items.push(['Set ' + (goal.kind === 'amount' ? (goal.unit || 'Amount') : 'Time'), function setAmountItem() { openSetSheet(key); }]);
+  }
+  items.push(['Edit', function editItem() { openEditSheet(key); }]);
+  items.push(['Move to Tomorrow', function moveItem() { moveGoal(key, addDays(today(), 1)); render(); }]);
+  items.push(['Delete', function deleteItem() { deleteGoal(key); render(); }, true]);
+  showMenu(items, 260);
+}
+function openMenu() {
+  var restNow = isRestDay(today());
+  showMenu([
+    [restNow ? 'Not a Rest Day' : 'Rest Today', function restItem() { setRestToday(!restNow); }],
+    ['Make It Yours', function yoursItem() { flashPanel(); }],
+    ['Add Widget', function widgetItem() { flashWidgets(); }],
+    ['How Daily Progress Works', function howItem() { showToast('Help page (shell "?" menu)', null); }]
+  ], 100);
+}
+function showMenu(items, top) {
+  var menu = document.getElementById('menu');
+  menu.innerHTML = '';
+  for (var i = 0; i < items.length; i++) {
+    var button = document.createElement('button');
+    button.textContent = items[i][0];
+    if (items[i][2]) { button.className = 'red'; }
+    button.addEventListener('click', makeMenuHandler(items[i][1]));
+    menu.appendChild(button);
+  }
+  menu.style.top = top + 'px';
+  menu.classList.add('show');
+  document.getElementById('backdrop').classList.add('show');
+}
+function makeMenuHandler(action) {
+  return function runMenuItem() {
+    closeOverlays();
+    action();
+  };
+}
+function closeOverlays() {
+  document.getElementById('menu').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+  document.getElementById('backdrop').classList.remove('show');
+}
+function openSheet(html, wire) {
+  var sheet = document.getElementById('sheet');
+  sheet.innerHTML = '<div class="grab"></div>' + html;
+  document.getElementById('backdrop').classList.add('show');
+  sheet.classList.add('show');
+  if (wire) { wire(sheet); }
+}
+
+function openSetSheet(key) {
+  var goal = storeGet(key);
+  var isTime = goal.kind === 'time';
+  var current = isTime ? goalAmount(goal) : (goal.value || 0);
+  openSheet('<h3>' + esc(goal.title) + '</h3><input id="setValue" type="number" inputmode="numeric" class="note" style="min-height:0;font-size:22px" value="' + current + '">' +
+    '<div class="rowsub" style="margin-top:6px">' + (isTime ? 'Minutes' : esc(goal.unit || '')) + ' of ' + goal.target + '</div><button class="primary" id="setSave">Set</button>',
+    function wireSet() {
+      bindClick('setSave', function saveSet() {
+        var value = Number(document.getElementById('setValue').value) || 0;
+        logAmount(key, 0, value);
+        closeOverlays();
+        render();
+      });
+    });
+}
+
+function openEditSheet(key) {
+  var goal = storeGet(key);
+  openSheet('<h3>Edit Goal</h3><input id="editTitle" class="note" style="min-height:0" value="' + esc(goal.title) + '">' +
+    (goal.target ? '<div class="rowsub" style="margin:10px 0 4px">Target</div><input id="editTarget" type="number" class="note" style="min-height:0" value="' + goal.target + '">' : '') +
+    '<button class="primary" id="editSave">Save</button>',
+    function wireEdit() {
+      bindClick('editSave', function saveEdit() {
+        var patch = { title: document.getElementById('editTitle').value.trim() || goal.title };
+        var targetInput = document.getElementById('editTarget');
+        if (targetInput) { patch.target = Number(targetInput.value) || goal.target; }
+        updateGoal(key, patch);
+        closeOverlays();
+        render();
+      });
+    });
+}
+
+function openCarryPicker() {
+  var yesterday = addDays(today(), -1);
+  var open = openGoalsOf(yesterday);
+  var html = '<h3>Left From Yesterday</h3><ul class="list">';
+  for (var i = 0; i < open.length; i++) {
+    var picked = view.carryPicks[open[i].key] !== false;
+    html += '<li><span class="grow">' + esc(open[i].goal.title) + '</span><button class="toggle' + (picked ? ' on' : '') + '" data-pick="' + open[i].key + '">' + (picked ? 'Today' : 'Leave') + '</button></li>';
+  }
+  html += '</ul><button class="primary" id="carryPicked">Carry Over</button>';
+  openSheet(html, function wireCarry(sheet) {
+    var toggles = sheet.querySelectorAll('[data-pick]');
+    for (var t = 0; t < toggles.length; t++) {
+      toggles[t].addEventListener('click', onCarryToggle);
+    }
+    bindClick('carryPicked', function carryPicked() {
+      var keys = [];
+      for (var k = 0; k < open.length; k++) {
+        if (view.carryPicks[open[k].key] !== false) { keys.push(open[k].key); }
+      }
+      carryOver(yesterday, today(), keys);
+      closeOverlays();
+      render();
+    });
+  });
+}
+function onCarryToggle(event) {
+  var key = event.currentTarget.getAttribute('data-pick');
+  view.carryPicks[key] = view.carryPicks[key] === false;
+  openCarryPicker();
+}
+
+function openYesterday() {
+  var yesterday = addDays(today(), -1);
+  var entries = goalsOf(yesterday);
+  var html = '<h3>Yesterday</h3><div class="rowsub" style="margin-top:-8px;margin-bottom:8px">' + dayLabel(yesterday) + '</div><ul class="list">';
+  for (var i = 0; i < entries.length; i++) {
+    var goal = entries[i].goal;
+    html += '<li><button class="ctl' + (goal.done ? ' on' : '') + '" data-ytick="' + entries[i].key + '">' + (goal.done ? CHECK : '') + '</button><span class="grow">' + esc(goal.title) + '</span></li>';
+  }
+  if (!entries.length) { html += '<li>No Goals</li>'; }
+  html += '</ul><button class="textbtn" id="yWin">Add a Win</button>';
+  openSheet(html, function wireYesterday(sheet) {
+    var ticks = sheet.querySelectorAll('[data-ytick]');
+    for (var t = 0; t < ticks.length; t++) {
+      ticks[t].addEventListener('click', onYesterdayTick);
+    }
+    bindClick('yWin', function yesterdayWin() { openWinSheet(yesterday, openYesterday); });
+  });
+}
+function onYesterdayTick(event) {
+  var key = event.currentTarget.getAttribute('data-ytick');
+  var goal = storeGet(key);
+  completeGoal(key, !goal.done);
+  openYesterday();
+  render();
+}
+
+function openWinSheet(dayString, reopen) {
+  openSheet('<h3>Add a Win</h3><input id="winTitle" class="note" style="min-height:0" placeholder="Win"><button class="primary" id="winSave">Add</button>',
+    function wireWin() {
+      document.getElementById('winTitle').focus();
+      bindClick('winSave', function saveWin() {
+        var title = document.getElementById('winTitle').value.trim();
+        if (title) { addGoal({ title: capitalize(title), kind: 'tick', win: true, done: true, day: dayString }); }
+        render();
+        reopen();
+      });
+    });
+}
+
+var reviewMood = '';
+function openReview() {
+  var dayString = today();
+  var entries = goalsOf(dayString);
+  var day = storeGet('day:' + dayString) || {};
+  var s = settings();
+  var summary = summarize(dayString);
+  reviewMood = reviewMood || day.mood || '';
+  var html = '<h3>Review Today</h3><div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">' +
+    '<div class="ringwrap" style="width:60px;height:60px">' + ringSvg(60, 8, summary.pct / 100, s.accent, cssVar('--surface')) + '</div>' +
+    '<div class="daymeta"><div class="big">' + summary.done + ' of ' + summary.of + ' done</div>' +
+    (timerReadable() && timerMinutesForDay(dayString) ? '<div class="small">' + formatMinutes(timerMinutesForDay(dayString)) + ' on Timer</div>' : '') + '</div></div>';
+  html += '<div class="sec-h">Done</div><ul class="list">';
+  var anyDone = false;
+  var notDone = [];
+  for (var i = 0; i < entries.length; i++) {
+    if (entries[i].goal.done) {
+      anyDone = true;
+      html += '<li><span class="grow">' + esc(entries[i].goal.title) + '</span>' + (entries[i].goal.win ? '<span class="win">Win</span>' : '') + '</li>';
+    } else {
+      notDone.push(entries[i]);
+    }
+  }
+  if (!anyDone) { html += '<li style="color:var(--ink-2)">None</li>'; }
+  html += '</ul><button class="textbtn" id="reviewWin">Add a Win</button>';
+  if (notDone.length) {
+    html += '<div class="sec-h">Not Done</div><ul class="list">';
+    for (var n = 0; n < notDone.length; n++) {
+      var picked = view.carryPicks[notDone[n].key] === true;
+      html += '<li><span class="grow">' + esc(notDone[n].goal.title) + '</span>' +
+        (s.unfinished === 'ask' ? '<button class="toggle' + (picked ? ' on' : '') + '" data-tomorrow="' + notDone[n].key + '">Tomorrow</button>' : '') + '</li>';
+    }
+    html += '</ul>';
+  }
+  html += '<div class="moods">';
+  var faces = ['😣', '😕', '😐', '🙂', '😄'];
+  for (var f = 0; f < faces.length; f++) {
+    html += '<button data-mood="' + faces[f] + '" class="' + (reviewMood === faces[f] ? 'on' : '') + '">' + faces[f] + '</button>';
+  }
+  html += '</div><textarea class="note" id="reviewNote" placeholder="Note">' + esc(day.note || '') + '</textarea>';
+  html += '<button class="primary" id="reviewDone">Done</button>';
+  openSheet(html, function wireReview(sheet) {
+    var moods = sheet.querySelectorAll('[data-mood]');
+    for (var m = 0; m < moods.length; m++) { moods[m].addEventListener('click', onMoodTap); }
+    var tomorrowToggles = sheet.querySelectorAll('[data-tomorrow]');
+    for (var t = 0; t < tomorrowToggles.length; t++) { tomorrowToggles[t].addEventListener('click', onTomorrowToggle); }
+    bindClick('reviewWin', function reviewWin() { openWinSheet(today(), openReview); });
+    bindClick('reviewDone', function reviewDone() {
+      saveReview(reviewMood, document.getElementById('reviewNote').value.trim());
+      if (s.unfinished === 'ask') { carryChosenTonight(notDone); }
+      reviewMood = '';
+      closeOverlays();
+      render();
+      showToast('Reviewed', null);
+    });
+  });
+}
+function onMoodTap(event) {
+  var face = event.currentTarget.getAttribute('data-mood');
+  reviewMood = reviewMood === face ? '' : face;
+  var buttons = document.querySelectorAll('[data-mood]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].classList.toggle('on', buttons[i].getAttribute('data-mood') === reviewMood);
+  }
+}
+function onTomorrowToggle(event) {
+  var key = event.currentTarget.getAttribute('data-tomorrow');
+  view.carryPicks[key] = !view.carryPicks[key];
+  event.currentTarget.classList.toggle('on', view.carryPicks[key]);
+}
+function carryChosenTonight(notDone) {
+  // Answers tomorrow's carry question tonight (PG-REV-01).
+  var chosen = [];
+  for (var i = 0; i < notDone.length; i++) {
+    if (view.carryPicks[notDone[i].key]) { chosen.push(notDone[i].key); }
+  }
+  // Nothing picked leaves tomorrow's morning question open.
+  if (chosen.length) { carryOver(today(), addDays(today(), 1), chosen); }
+}
+
+/* ======================================================================
+   Week screen (PG-REV-04, 05).
+   ====================================================================== */
+function weekStart(dayString) {
+  var weekday = parseDay(dayString).getDay();
+  var sinceMonday = (weekday + 6) % 7;
+  return addDays(dayString, -sinceMonday);
+}
+function renderWeek() {
+  var s = settings();
+  var start = weekStart(today());
+  var trackColor = cssVar('--surface');
+  var html = '<div class="top"><div><h1>Week</h1><div class="date">' + dayLabel(start) + ' – ' + dayLabel(addDays(start, 6)) + '</div></div></div>';
+  html += '<div class="weekrings">';
+  var daysMet = 0;
+  var daysSoFar = 0;
+  var minutesWeek = 0;
+  for (var i = 0; i < 7; i++) {
+    var dayString = addDays(start, i);
+    var future = dayString > today();
+    var day = storeGet('day:' + dayString) || {};
+    var rest = isRestDay(dayString);
+    var met = !future && dayIsMet(dayString);
+    var countsSoFar = !future && (dayString !== today() || met);
+    if (countsSoFar) { daysSoFar += 1; }
+    if (met) { daysMet += 1; }
+    minutesWeek += future ? 0 : (timerReadable() ? timerMinutesForDay(dayString) : 0);
+    var pct = rest ? 0 : (dayString === today() ? summarize(dayString).pct : (day.pct || 0));
+    var ring = rest ? '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="16" fill="none" stroke="' + trackColor + '" stroke-width="6" stroke-dasharray="4 4"/></svg>' : ringSvg(40, 6, future ? 0 : pct / 100, s.accent, trackColor);
+    html += '<button class="wd' + (dayString === today() ? ' today' : '') + '" data-day="' + dayString + '">' + ring +
+      '<span class="lbl">' + WEEKDAY[parseDay(dayString).getDay()].charAt(0) + '</span><span class="mood">' + esc(day.mood || '') + '</span></button>';
+  }
+  html += '</div><div class="stats"><div class="stat"><b>' + daysMet + ' of ' + daysSoFar + '</b><span>Days</span></div>';
+  if (timerReadable()) {
+    html += '<div class="stat"><b>' + formatMinutes(minutesWeek) + '</b><span>on Timer</span></div>';
+  }
+  if (s.streak === 'show') {
+    html += '<div class="stat"><b>' + streakDays() + '</b><span>Days in a Row</span></div><div class="stat"><b>' + bestStreak() + '</b><span>Best</span></div>';
+  }
+  html += '</div>';
+  html += renderMonth();
+  document.getElementById('scroll').innerHTML = html;
+  var dayButtons = document.querySelectorAll('[data-day]');
+  for (var d = 0; d < dayButtons.length; d++) { dayButtons[d].addEventListener('click', onWeekDayTap); }
+  bindClick('monthPrev', function monthPrev() { view.monthOffset -= 1; render(); });
+  bindClick('monthNext', function monthNext() { view.monthOffset = Math.min(0, view.monthOffset + 1); render(); });
+  document.getElementById('device').classList.remove('glow');
+}
+function renderMonth() {
+  var s = settings();
+  var base = parseDay(today());
+  var first = new Date(base.getFullYear(), base.getMonth() + view.monthOffset, 1);
+  var daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  var lead = (first.getDay() + 6) % 7;
+  var html = '<div class="monthhead"><button id="monthPrev">‹</button><b>' + MONTH[first.getMonth()] + ' ' + first.getFullYear() + '</b><button id="monthNext">›</button></div><div class="grid">';
+  for (var b = 0; b < lead; b++) { html += '<div class="cell blank"></div>'; }
+  for (var dayNumber = 1; dayNumber <= daysInMonth; dayNumber++) {
+    var dayString = dayKeyOf(new Date(first.getFullYear(), first.getMonth(), dayNumber));
+    var day = storeGet('day:' + dayString);
+    var classes = 'cell';
+    var style = '';
+    if (isRestDay(dayString) && dayString <= today()) {
+      classes += ' rest';
+    } else if (day && dayString <= today()) {
+      var pct = dayString === today() ? summarize(dayString).pct : (day.pct || 0);
+      var step = pct >= 100 ? 1 : (pct >= 66 ? .7 : (pct >= 33 ? .45 : (pct > 0 ? .22 : 0)));
+      if (step) { style = 'background:color-mix(in srgb,' + s.accent + ' ' + Math.round(step * 100) + '%, var(--surface));' + (step >= .7 ? 'color:#fff' : ''); }
+    }
+    if (dayString === today()) { classes += ' today'; }
+    html += '<div class="' + classes + '" style="' + style + '">' + dayNumber + '</div>';
+  }
+  return html + '</div>';
+}
+function onWeekDayTap(event) {
+  var dayString = event.currentTarget.getAttribute('data-day');
+  if (dayString > today()) { return; }
+  var day = storeGet('day:' + dayString) || {};
+  var entries = goalsOf(dayString);
+  var html = '<h3>' + dayLabel(dayString) + '</h3>';
+  if (isRestDay(dayString)) { html += '<div class="rowsub">Rest Day</div>'; }
+  html += '<div class="daymeta"><div class="big">' + (day.done || 0) + ' of ' + (day.of || 0) + ' done</div></div><ul class="list">';
+  for (var i = 0; i < entries.length; i++) {
+    html += '<li><span class="ctl' + (entries[i].goal.done ? ' on' : '') + '">' + (entries[i].goal.done ? CHECK : '') + '</span><span class="grow">' + esc(entries[i].goal.title) + '</span></li>';
+  }
+  html += '</ul>';
+  if (day.mood || day.note) { html += '<div style="font-size:28px">' + esc(day.mood || '') + '</div><p>' + esc(day.note || '') + '</p>'; }
+  openSheet(html, null);
+}
+
+/* ======================================================================
+   Toast, consent, panel flashes.
+   ====================================================================== */
+function showToast(text, undo) {
+  var toast = document.getElementById('toast');
+  document.getElementById('toastText').textContent = text;
+  document.getElementById('toastUndo').style.display = undo ? '' : 'none';
+  undoAction = undo;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function hideToast() { toast.classList.remove('show'); }, 4000);
+}
+function showConsent() {
+  document.getElementById('consent').classList.add('show');
+}
+function flashPanel() {
+  var panel = document.getElementById('panel');
+  panel.classList.remove('flash');
+  void panel.offsetWidth;
+  panel.classList.add('flash');
+  panel.scrollIntoView({ behavior: 'smooth' });
+}
+function flashWidgets() {
+  var widgets = document.getElementById('widgets');
+  widgets.scrollIntoView({ behavior: 'smooth' });
+  widgets.classList.remove('flash');
+  void widgets.offsetWidth;
+  widgets.classList.add('flash');
+}
+
+/* ======================================================================
+   Picks panel.
+   ====================================================================== */
+var PICKS = [
+  { group: 'Goals' },
+  { field: 'cap', label: 'Goals a Day', block: 'PG-GOAL-01', options: [[3, '3'], [5, '5'], [0, 'No Cap']] },
+  { field: 'counts', label: 'Day Counts When', block: 'PG-DAY-02', options: [['one', 'One Done'], ['half', 'Half Done'], ['all', 'All Done']] },
+  { field: 'unfinished', label: 'Unfinished', block: 'PG-DAY-04', options: [['ask', 'Ask'], ['carry', 'Carry Over'], ['drop', 'Start Fresh']] },
+  { field: 'logYesterday', label: 'Log Yesterday', block: 'PG-DAY-05', options: [[true, 'On'], [false, 'Off']] },
+  { group: 'Look' },
+  { field: 'visual', label: 'Progress', block: 'PG-DAY-01', options: [['ring', 'Ring'], ['bar', 'Bar'], ['dots', 'Dots']] },
+  { field: 'celebrate', label: 'All Done', block: 'PG-DAY-03', options: [['quiet', 'Quiet'], ['glow', 'Glow'], ['off', 'Off']] },
+  { field: 'theme', label: 'Theme', block: 'PG-SET-04', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
+  { field: 'accent', label: 'Colour', block: 'PG-SET-04', swatches: ['#2F9E6B', '#2F6FEB', '#E0703A', '#151816'] },
+  { group: 'Streak' },
+  { field: 'streak', label: 'Streak', block: 'PG-STK-01', options: [['show', 'Show'], ['hide', 'Hide']] },
+  { field: 'restDays', label: 'Rest Days', block: 'PG-STK-02', weekdays: true },
+  { group: 'Review and Outside' },
+  { field: 'review', label: 'Evening Review', block: 'PG-REV-01, PG-OUT-01', options: [[true, 'On'], [false, 'Off']] },
+  { field: 'reviewTime', label: 'Reminder At', block: 'PG-OUT-01', options: [['20:00', '8 PM'], ['21:00', '9 PM'], ['22:00', '10 PM']] },
+  { field: 'timerLink', label: 'Study Timer', block: 'PG-SRC-01', options: [[true, 'Use'], [false, 'Off']] },
+  { group: 'Try (not settings)' },
+  { trial: 'time', label: 'Time', options: [['morning', 'Sat 9 AM'], ['evening', 'Sat 9:30 PM'], ['next', 'Sun 8:30 AM']] },
+  { trial: 'timer', label: 'Study Timer Is', options: [['allowed', 'Allowed'], ['notAllowed', 'Not Allowed'], ['none', 'Not Installed']] },
+  { trial: 'running', label: 'Timer Running', options: [[true, 'Yes'], [false, 'No']] },
+  { trial: 'data', label: 'Data', options: [['sample', 'Sample'], ['empty', 'Empty']] }
+];
+
+function renderPicks() {
+  var s = settings();
+  var html = '';
+  for (var i = 0; i < PICKS.length; i++) {
+    var pick = PICKS[i];
+    if (pick.group) {
+      html += '<h4>' + pick.group + '</h4>';
+      continue;
+    }
+    html += '<div class="pick"><div class="lab">' + pick.label + (pick.block ? '<small>' + pick.block + '</small>' : '') + '</div><div class="opts">';
+    if (pick.swatches) {
+      for (var w = 0; w < pick.swatches.length; w++) {
+        html += '<button class="swatch' + (s.accent === pick.swatches[w] ? ' on' : '') + '" style="background:' + pick.swatches[w] + '" data-field="accent" data-value="' + pick.swatches[w] + '" data-type="string" title="' + pick.swatches[w] + '"></button>';
+      }
+    } else if (pick.weekdays) {
+      var order = [1, 2, 3, 4, 5, 6, 0];
+      for (var d = 0; d < order.length; d++) {
+        var on = s.restDays.indexOf(order[d]) >= 0;
+        html += '<button class="opt' + (on ? ' on' : '') + '" data-weekday="' + order[d] + '">' + WEEKDAY[order[d]] + '</button>';
+      }
+    } else {
+      for (var o = 0; o < pick.options.length; o++) {
+        var value = pick.options[o][0];
+        var current = pick.trial ? trial[pick.trial] : s[pick.field];
+        var isDefault = !pick.trial && DEFAULTS[pick.field] === value;
+        html += '<button class="opt' + (current === value ? ' on' : '') + '" ' +
+          (pick.trial ? 'data-trial="' + pick.trial + '"' : 'data-field="' + pick.field + '"') +
+          ' data-value="' + value + '" data-type="' + typeof value + '">' + pick.options[o][1] + (isDefault ? '<span class="def">●</span>' : '') + '</button>';
+      }
+    }
+    html += '</div></div>';
+    if (pick.field === 'reviewTime') { html += '<div class="statusline" id="reminderStatus"></div>'; }
+  }
+  document.getElementById('picks').innerHTML = html;
+  wirePicks();
+  renderReminderStatus();
+}
+function parseOption(button) {
+  var raw = button.getAttribute('data-value');
+  var type = button.getAttribute('data-type');
+  if (type === 'number') { return Number(raw); }
+  if (type === 'boolean') { return raw === 'true'; }
+  return raw;
+}
+function wirePicks() {
+  var buttons = document.querySelectorAll('#picks [data-field], #picks [data-trial], #picks [data-weekday]');
+  for (var i = 0; i < buttons.length; i++) { buttons[i].addEventListener('click', onPickTap); }
+}
+function onPickTap(event) {
+  var button = event.currentTarget;
+  if (button.hasAttribute('data-weekday')) {
+    toggleRestWeekday(Number(button.getAttribute('data-weekday')));
+    return;
+  }
+  var value = parseOption(button);
+  if (button.hasAttribute('data-trial')) {
+    setTrial(button.getAttribute('data-trial'), value);
+    return;
+  }
+  setSetting(button.getAttribute('data-field'), value);
+}
+function toggleRestWeekday(weekday) {
+  var restDays = settings().restDays.slice();
+  var at = restDays.indexOf(weekday);
+  if (at >= 0) { restDays.splice(at, 1); } else { restDays.push(weekday); }
+  setSetting('restDays', restDays);
+}
+function setTrial(field, value) {
+  trial[field] = value;
+  if (field === 'data') { seed(value); }
+  if (field === 'running') { view.liveMinutes = 0; }
+  view.carryPicks = {};
+  render();
+}
+function renderReminderStatus() {
+  var holder = document.getElementById('reminderStatus');
+  if (!holder) { return; }
+  var s = settings();
+  var day = storeGet('day:' + today()) || {};
+  var hasGoals = goalsOf(today()).length > 0;
+  var text;
+  if (!s.review) {
+    text = 'Reminder: none (reminder:review deleted).';
+  } else if (day.reviewed) {
+    text = 'Reminder "Review Today" at ' + s.reviewTime + ': quiet today, reviewed (listen on day:{today}.reviewed).';
+  } else if (!hasGoals) {
+    text = 'Reminder "Review Today" at ' + s.reviewTime + ': not set yet (made at the first goal of the day).';
+  } else {
+    text = 'Reminder "Review Today" at ' + s.reviewTime + ': will fire, level Normal, notes "' + summarize(today()).done + ' of ' + summarize(today()).of + ' done".';
+  }
+  holder.textContent = text;
+}
+
+/* ======================================================================
+   Widget previews (PG-OUT-03), drawn from day:{today} and the streak.
+   ====================================================================== */
+function renderWidgets() {
+  var s = settings();
+  var dark = isDark();
+  var background = dark ? '#141816' : '#FFFFFF';
+  var ink = dark ? '#E8EEEA' : '#151816';
+  var accent = dark ? lighten(s.accent) : s.accent;
+  var track = dark ? '#26302B' : '#E9EEEB';
+  writeDaySummary(today());
+  var day = storeGet('day:' + today()) || { done: 0, of: 0, pct: 0, top: [] };
+  var streak = s.streak === 'show' ? streakDays() : 0;
+  var allDone = day.of > 0 && day.done >= day.of;
+  var center = day.of ? day.done + '/' + day.of : '';
+  var under = !day.of ? 'No Goals' : (allDone ? 'All Done' : (streak ? streak + ' days' : ''));
+
+  var small = '<div class="wg s" style="background:' + background + ';color:' + ink + '"><div class="wring">' + ringSvg(92, 11, (day.pct || 0) / 100, accent, track) + '<b>' + center + '</b></div><div class="cap">' + under + '</div></div>';
+  var list = '';
+  var top = day.top || [];
+  for (var i = 0; i < top.length; i++) {
+    list += '<div><i class="' + (top[i].done ? 'on' : '') + '" data-wtick="' + top[i].key + '" style="color:' + accent + '"></i><span style="' + (top[i].done ? 'opacity:.55' : '') + '">' + esc(top[i].title) + '</span></div>';
+  }
+  if (!top.length) { list = '<div class="cap">No Goals</div>'; }
+  var medium = '<div class="wg m" style="background:' + background + ';color:' + ink + '"><div class="wring">' + ringSvg(100, 12, (day.pct || 0) / 100, accent, track) + '<b>' + center + '</b></div>' +
+    '<div class="wl">' + list + (streak ? '<div class="cap">' + streak + ' days</div>' : '') + '</div></div>';
+  document.getElementById('widgets').innerHTML = small + medium;
+  var ticks = document.querySelectorAll('[data-wtick]');
+  for (var t = 0; t < ticks.length; t++) { ticks[t].addEventListener('click', onWidgetTick); }
+}
+function onWidgetTick(event) {
+  // A widget tick writes done: true on the goal key (WIDGETS "Taps": tick).
+  completeGoal(event.currentTarget.getAttribute('data-wtick'), true);
+  render();
+}
+function lighten(hex) {
+  var value = parseInt(hex.slice(1), 16);
+  var red = Math.min(255, ((value >> 16) & 255) + 60);
+  var green = Math.min(255, ((value >> 8) & 255) + 60);
+  var blue = Math.min(255, (value & 255) + 60);
+  return 'rgb(' + red + ',' + green + ',' + blue + ')';
+}
+
+/* ======================================================================
+   Sample data.
+   ====================================================================== */
+function seed(kind) {
+  var keep = storeGet('settings:self');
+  records.clear();
+  if (keep) { storeSet('settings:self', keep); }
+  storeSet('track:t1', { title: 'Physics', goalMin: 120, goalPer: 'day', color: '#2F6FEB', emoji: '⚛️', order: 1 });
+  storeSet('track:t2', { title: 'Spanish', goalMin: 30, goalPer: 'day', color: '#E0703A', emoji: '🇪🇸', order: 2 });
+  storeSet('track:t3', { title: 'Essay', goalMin: 300, goalPer: 'week', order: 3 });
+  syncReminderRecord();
+  if (kind === 'empty') { return; }
+
+  // History: a 21-day run, a gap, then 12 days in a row up to yesterday.
+  var mood = ['🙂', '😄', '😐', '🙂', '😕', '', '🙂'];
+  for (var back = 60; back >= 2; back--) {
+    var dayString = addDays(BASE_DAY, -back);
+    var missing = back === 13 || back === 39 || back === 45 || back === 52;
+    if (missing) { continue; }
+    var of = 3;
+    var done = back % 5 === 0 ? 1 : (back % 3 === 0 ? 2 : 3);
+    var record = { done: done, of: of, pct: Math.round(done / of * 100), met: 1, reviewed: back % 2, minutes: 60 + (back % 4) * 25 };
+    if (back === 20 || back === 27) { record = { done: 0, of: 0, pct: 0, met: 1, rest: true }; }
+    if (mood[back % 7]) { record.mood = mood[back % 7]; }
+    storeSet('day:' + dayString, record);
+    storeSet('session:h' + back, { trackId: 't1', title: 'Physics', dayKey: dayString, startedAt: dayString + 'T09:00', endedAt: dayString + 'T10:00', durationSec: (record.minutes || 0) * 60, source: 'timer', mode: 'stopwatch' });
+  }
+  // Yesterday, with one goal left open.
+  var yesterday = addDays(BASE_DAY, -1);
+  addGoal({ title: 'Gym', kind: 'tick', day: yesterday, done: true });
+  addGoal({ title: 'Physics', kind: 'time', target: 120, trackId: 't1', day: yesterday, done: true });
+  addGoal({ title: 'Email Prof. Lee', kind: 'tick', day: yesterday });
+  storeSet('session:y1', { trackId: 't1', title: 'Physics', dayKey: yesterday, startedAt: yesterday + 'T08:00', endedAt: yesterday + 'T10:05', durationSec: 125 * 60, source: 'timer', mode: 'pomodoro' });
+  var yesterdayRecord = storeGet('day:' + yesterday) || {};
+  yesterdayRecord.mood = '🙂';
+  yesterdayRecord.note = 'Slow start, good afternoon.';
+  yesterdayRecord.reviewed = 1;
+  storeSet('day:' + yesterday, yesterdayRecord);
+  writeDaySummary(yesterday);
+
+  // Today.
+  addGoal({ title: 'Physics', kind: 'time', target: 120, trackId: 't1', day: BASE_DAY });
+  addGoal({ title: 'Read', kind: 'amount', target: 20, unit: 'pages', value: 12, day: BASE_DAY });
+  addGoal({ title: 'Call mum', kind: 'tick', day: BASE_DAY });
+  storeSet('session:s1', { trackId: 't1', title: 'Physics', dayKey: BASE_DAY, startedAt: BASE_DAY + 'T07:30', endedAt: BASE_DAY + 'T08:20', durationSec: 50 * 60, source: 'timer', mode: 'stopwatch' });
+  storeSet('session:s2', { trackId: 't1', title: 'Physics', dayKey: BASE_DAY, startedAt: BASE_DAY + 'T08:30', endedAt: BASE_DAY + 'T09:00', durationSec: 30 * 60, source: 'timer', mode: 'pomodoro' });
+  storeSet('session:s3', { trackId: 't1', title: 'Physics', dayKey: BASE_DAY, startedAt: BASE_DAY + 'T06:00', endedAt: BASE_DAY + 'T06:40', durationSec: 40 * 60, deletedAt: BASE_DAY + 'T06:41' });
+}
+
+/* ======================================================================
+   Render and start.
+   ====================================================================== */
+function render() {
+  var s = settings();
+  var device = document.getElementById('device');
+  device.classList.toggle('dark', isDark());
+  device.style.setProperty('--accent', s.accent);
+  document.getElementById('clock').textContent = trial.time === 'evening' ? '9:30' : (trial.time === 'next' ? '8:30' : '9:00');
+  document.getElementById('tabToday').classList.toggle('on', view.tab === 'today');
+  document.getElementById('tabWeek').classList.toggle('on', view.tab === 'week');
+  if (view.tab === 'today') { renderToday(); } else { renderWeek(); }
+  renderPicks();
+  renderWidgets();
+}
+
+function tickRunningTimer() {
+  // While "Timer Running" is on, one second here is one minute of study (to watch it fill).
+  if (!trial.running) { return; }
+  view.liveMinutes += 1;
+  var typing = document.activeElement && document.activeElement.id === 'addInput';
+  var sheetOpen = document.getElementById('sheet').classList.contains('show');
+  if (!typing && !sheetOpen) { render(); }
+}
+
+function start() {
+  storeSet('settings:self', JSON.parse(JSON.stringify(DEFAULTS)));
+  seed('sample');
+  document.getElementById('tabToday').addEventListener('click', function showToday() { view.tab = 'today'; render(); });
+  document.getElementById('tabWeek').addEventListener('click', function showWeek() { view.tab = 'week'; render(); });
+  document.getElementById('backdrop').addEventListener('click', closeOverlays);
+  document.getElementById('toastUndo').addEventListener('click', function runUndo() {
+    if (undoAction) { undoAction(); }
+    document.getElementById('toast').classList.remove('show');
+  });
+  document.getElementById('consentAllow').addEventListener('click', function allowTimer() {
+    trial.timer = 'allowed';
+    document.getElementById('consent').classList.remove('show');
+    render();
+  });
+  document.getElementById('consentNo').addEventListener('click', function denyTimer() {
+    document.getElementById('consent').classList.remove('show');
+  });
+  setInterval(tickRunningTimer, 1000);
+  render();
+}
+start();
+</script>
+</body>
+</html>
