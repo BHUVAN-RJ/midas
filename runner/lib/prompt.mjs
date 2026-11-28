@@ -15,6 +15,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   "care-reminders": "care-reminders",
   // Founder, 2026-10-25: every personal Sidekick has repair; Water (hydration) included.
   hydration: "hydration",
+  // Founder, 2026-11-28: Recipes is built basic and "we can repair and finalize it later".
+  recipes: "recipes",
 };
 
 export function templateNameForSidekick(sidekickId) {

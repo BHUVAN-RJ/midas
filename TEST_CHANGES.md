@@ -7,6 +7,56 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: Recipes repair-prompt tests check the template and skip record fields (ACCEPTED; test bugs)
+
+- Asked by: the recipes agent (worktree `midas-worktrees/recipes`, branch `agent/recipes`), 2026-11-28.
+  The file is new in that session (untracked, never committed, never passed). Build go: founder,
+  2026-11-28, Recipes Sidekick.
+- Test file: `backend/test/runner-recipes-prompt.test.ts`, describe "Recipes' repair agent".
+- "the prompt is Recipes', with its records, the grocery contract and the notification contract":
+  `expect(prompt).not.toMatch(/hydration|Water/)` replaced by the same check on
+  `runner/agents/recipes.md`. Bug: the built prompt embeds the shared widgets doc, which names Water
+  legitimately (all nine matches came from it; the template and the manifest have none). The
+  check is meant to catch Water leftovers in the Recipes template. Every other prompt assertion is
+  unchanged.
+- "names in the repair map only page functions that exist in the page": names that are fields of
+  the manifest's `recipe:` schema (`deletedAt`, `createdAt`, …) are skipped. Bug: the base-as-built
+  section names record fields too, and these are not page functions. 43 names are still checked
+  after the change; the `> 30` floor is unchanged.
+- Proof: added a line containing `fooBar` (in backticks) under "## The base as built" in
+  `docs/primitives/recipes/repair.md` and a "Water leftover" line to `runner/agents/recipes.md`.
+  The tests failed with "fooBar: expected '<!doctype html>…' to match /function fooBar\(/" and
+  "expected '# You repair one user's copy of the …' not to match /hydration|Water/". Restored both
+  files from copies; `cmp` identical.
+- Suite after: `npm test` in `backend/`, first run 2 failed by 5 s timeout
+  (`runner-deploy.test.ts` "an unreadable pointer after a clean deploy…", `runner-job.test.ts`
+  "a failing Sidekick test ends the job as failed…"; both untouched, both passed alone and in the
+  earlier full run); second run 111 files / 1241 tests passed.
+
+## 2026-11-28: Recipes tools tests read copied blocks and page actions the way the gate does (ACCEPTED; test bugs)
+
+- Asked by: the recipes agent (worktree `midas-worktrees/recipes`, branch `agent/recipes`), 2026-11-28.
+  The file is new in that session (untracked, never committed, never passed); the guard hook
+  blocked the author's own fixes. Build go: founder, 2026-11-28, Recipes Sidekick.
+- Test file: `backend/test/recipes-tools.test.ts`, describe "recipes: the files agree".
+- "tools.js carries the page's RecipesLogic block, character for character": `blocks[0]` replaced
+  by `blocks[0].text` in both assertions. Bug: `copiedBlocks` (`backend/scripts/bundle-tools.mjs`)
+  returns `{ text }` objects, so the test compared an object and could never pass.
+- "has a tool for every verb and a handler for every tool, page actions named in the page":
+  `expect(html, action).toContain('"' + action + '"')` replaced by
+  `expect(pageOffersAction(html, action), action).toBe(true)`, importing `pageOffersAction` from
+  `../scripts/bundle-tools.mjs`. Bug: the test required the name in double quotes; the deploy
+  gate's rule (`data-action="x"`, `action === 'x'`, `function x(`) is what the test mirrors, and
+  the page offers `confirm-stop-timer` as `action === 'confirm-stop-timer'`. The gate's rule is also
+  stricter than "the quoted name appears anywhere". Nothing else in the file changed.
+- Proof: in `sidekicks/recipes/index.html` inserted a comment line inside the RecipesLogic block
+  and renamed the handler to `action === 'confirm-stop-timerX'`. The copied-block test failed
+  ("expected '<!doctype html>…' to contain 'var RecipesLogic = …'") and the page-actions test failed
+  ("confirm-stop-timer: expected false to be true"). Restored from a copy; `cmp` identical.
+- Full suite after: test guard OK (42), backend 110 files / 1236 tests passed, midas-intel OK (31);
+  shell FAILED before and after on an environment error (xcodebuild found no matching simulator
+  destination), not a test failure.
+
 ## 2026-10-30: Reminders sidebar tests check relative position (ACCEPTED; founder decision 2026-10-30)
 
 - Asked by: the lead session (`~/Desktop/Midas/midas`, `main`), 2026-10-30, after repair `5700cf94`

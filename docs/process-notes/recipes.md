@@ -37,3 +37,19 @@ What worked, what did not, what took long, what to change. Feeds the `create-sid
   off animations). Skill change: ship that snapshot harness as a script.
 - **What took longest:** the prototype (~1,500 lines). The primitive docs went fast once the
   to-do primitive was the template.
+
+## 2026-11-28: build (founder go)
+
+- Founder voice note: steps as cards one after another with the timer on the card (like Claude's
+  recipe display), no tags, no images, no Cook Soon, no design picks, "keep it basic"; units and
+  other options through repair; "give all the primitives as needed for repair".
+- Built `sidekicks/recipes/` (page, manifest, tools.js with the copied RecipesLogic block), widget
+  (running timer else recent 3), "?" menu (Add Widget, Trash, How Recipes Works).
+- Link import left out of the base: needs the backend (`shell/recipe-import.md`).
+- Repair: `runner/agents/recipes.md`, registered in `runner/lib/prompt.mjs`; primitives readable
+  through the intel catalog (`recipes-repair`, `recipes-block-*`, research); `repair.md` maps
+  every option to fields, functions and tools.
+- Checks: recipes-logic, recipes-tools, recipes-page, runner-recipes-prompt. My own authoring
+  bugs in new check files went through test-guardian (logged in TEST_CHANGES.md); the guard
+  blocks editing a just-created file, so write each one once, after a scratch run.
+- Real bug the checks caught: "crushed tomatoes" went to produce; canned tomato items now pantry.

@@ -13,6 +13,9 @@ Sidekick without researching the category again:
 2. **Records** (`records.md`): unified `$type` records kept through `store`.
 3. **Recipe** (`recipe.md`): how to assemble one, the **basic preset** (default) and the looks.
 4. **Completeness** (`checklist.md`): what a complete recipe book must handle, tied to blocks.
+5. **Repair map** (`repair.md`): the basic Recipes Sidekick as built 2026-11-28 (founder: no photos,
+   no tags, no Cook Soon, one look) and, for every option left off, the exact fields, page functions
+   and tools repair changes to add it. The repair agent reads it first.
 5. **Make it yours**: every variation is a field of `settings:self`, changed on the page.
 6. **Shell pieces** the shell lacks (`shell/`): briefs only, not built.
 

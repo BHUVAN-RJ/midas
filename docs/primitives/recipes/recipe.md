@@ -63,6 +63,10 @@ tonight", "Show the lasagna recipe", "Switch to metric".
 
 ## 5. Widget blueprint
 
+> Superseded for the built Sidekick (founder, 2026-11-28: no Cook Soon). The built widget shows a
+> running step timer, else the 3 recipes cooked most lately (`repair.md`, "The base as built").
+> The Cook Soon widget below comes back with Cook Soon on request.
+
 One glance answers: **"what am I cooking next?"**
 
 | Size | Shows | Taps |

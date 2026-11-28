@@ -21,6 +21,20 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "primitives-brief": { path: join(intelRoot, "docs", "research", "primitives-BRIEF.md"), about: "What a Sidekick can and cannot do in the shell" },
     "ios-notifications": { path: join(intelRoot, "docs", "research", "ios-notifications-reference.md"), about: "Every way iOS can reach a user outside the app, and what Midas supports" },
     "design-process": { path: join(intelRoot, "docs", "process", "sidekick-design-process.md"), about: "How the Reminders Sidekick was designed" },
+    // Recipes' primitives (founder, 2026-11-28: built basic, the rest added through repair)
+    "recipes-repair": { path: join(repoRoot, "docs", "primitives", "recipes", "repair.md"), about: "Recipes: what is built, and how to add each option (photos, tags, Cook Soon, units, cook view, ...)" },
+    "recipes-records": { path: join(repoRoot, "docs", "primitives", "recipes", "records.md"), about: "Recipes: every record shape, the grocery hand-off" },
+    "recipes-block-library": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "library.md"), about: "Recipes: home list, order, search, tags, Cook Soon, favourites" },
+    "recipes-block-add": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "add.md"), about: "Recipes: adding (link, text, typing, photo, share, Paprika import, duplicates)" },
+    "recipes-block-recipe": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "recipe.md"), about: "Recipes: the recipe page (layout, scaling, units, cross off, notes, Trash)" },
+    "recipes-block-cook": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "cook.md"), about: "Recipes: cooking (cook view, screen on, step timers, amounts in steps)" },
+    "recipes-block-groceries": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "groceries.md"), about: "Recipes: Add to Groceries" },
+    "recipes-block-look": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "look.md"), about: "Recipes: look, light and dark, text size" },
+    "recipes-block-outside": { path: join(repoRoot, "docs", "primitives", "recipes", "blocks", "outside.md"), about: "Recipes: widget, alarms, export, meal plan, sharing, Live Activity" },
+    "recipes-analysis": { path: join(intelRoot, "docs", "research", "recipes", "ANALYSIS.md"), about: "What users love and leave in recipe apps" },
+    "recipes-apps": { path: join(intelRoot, "docs", "research", "recipes", "APPS.md"), about: "Recipe apps compared, feature by feature" },
+    "recipes-users": { path: join(intelRoot, "docs", "research", "recipes", "USERS.md"), about: "Recipe app users: what they ask for, in their words" },
+    "recipes-tech": { path: join(intelRoot, "docs", "research", "recipes", "TECH.md"), about: "Recipe import, parsing, units, keep-awake: how it works" },
   };
 }
 
