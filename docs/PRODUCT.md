@@ -1141,8 +1141,10 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    Sidekick", "Swipe down with three fingers.", a small Sign In.
 2. **A real edit.** The three-finger swipe opens Edit; the ask is a font change ("Change the Font",
    three font chips, or say it), raised toward the middle above the pill, in the same card as "Make It
-   Truly Yours" (title "Change the Font", then the chips or "Say “Make the font handwritten”"; founder,
-   2026-11-28). The pill is the same glass as
+   Truly Yours": "Say", then "“Make the font handwritten”", big and bold, no "Change the Font" (founder,
+   2026-11-28). "Handwritten" is the Midas hand, the same face as the wordmark; every other word follows
+   `docs/DESIGN.md` (SF Pro, no gradients, no spring bounces; founder, 2026-11-28: "Use one design
+   language"). The pill is the same glass as
    every other card (frosted, blurred, thin rule, soft shadow; founder, 2026-11-28: "Use the
    Midas-style pill ... the glassy-look pill that everything else uses"). Send makes the change for
    real.
