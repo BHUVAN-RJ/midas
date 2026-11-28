@@ -119,13 +119,25 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
 .ostag { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; color: var(--ink-2); margin-bottom: 10px; }
 .note { left: 60px; right: 60px; bottom: 110px; z-index: 92; text-align: center; background: var(--frost); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--rule); padding: 9px 14px; font-size: 13px; transition: opacity 0.3s; }
 .note.off { opacity: 0; pointer-events: none; }
-.spot { inset: 0; z-index: 80; }
-.spot .ring { position: absolute; width: 78px; height: 78px; border-radius: 22px; box-shadow: 0 0 0 3px #111, 0 0 0 7px var(--volt), 0 0 0 2000px rgba(0,0,0,0.38); pointer-events: none; animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { transform: scale(1.06); } }
-.spot .bubble { position: absolute; left: 20px; width: 290px; background: var(--paper); border-radius: 24px; padding: 18px 18px 14px; box-shadow: 0 12px 36px var(--shadow); }
-.spot .bubble h2 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
-.spot .bubble p { margin: 4px 0 12px; font-size: 17px; color: var(--ink-2); }
-.spot .bubble::before { content: ""; position: absolute; left: 30px; top: -9px; width: 18px; height: 18px; background: var(--paper); transform: rotate(45deg); }
+.grid.modern { background: radial-gradient(120% 60% at 85% 0%, rgba(206,255,0,0.16), rgba(206,255,0,0) 55%), linear-gradient(180deg, #FFFFFF 0%, #F4F3EF 100%); }
+.grid.modern .tilecell { font-size: 12px; font-weight: 500; letter-spacing: -0.1px; }
+.grid.modern .tile { border-radius: 15px; box-shadow: 0 1px 1px rgba(0,0,0,0.05), 0 8px 20px rgba(0,0,0,0.09); }
+.grid.modern .tile::after { box-shadow: inset 0 0 0 0.5px rgba(17,17,17,0.10); }
+.grid.modern .initial { background: rgba(255,255,255,0.7); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: var(--ink); box-shadow: inset 0 0 0 0.5px var(--rule), 0 4px 12px rgba(0,0,0,0.08); }
+.tile.jesstile { background: #111; }
+.tile.jesstile canvas { position: absolute; left: 0; top: 0; }
+.tile.maketile { background: #FFF; }
+.spot { inset: 0; z-index: 80; background: rgba(10,10,10,0.5); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); animation: spotin 0.45s ease-out both; }
+@keyframes spotin { from { opacity: 0; } }
+.spot .lift { position: absolute; width: 84px; text-align: center; color: #FFF; font-size: 12px; font-weight: 600; animation: lift 0.6s cubic-bezier(0.2,0.9,0.25,1.2) both; }
+.spot .lift .tile { box-shadow: 0 0 0 2px #111, 0 0 0 5px var(--volt), 0 0 34px 10px rgba(206,255,0,0.55), 0 14px 30px rgba(0,0,0,0.35); }
+@keyframes lift { from { transform: scale(0.9); } to { transform: scale(1.12); } }
+.spot .card { position: absolute; left: 20px; right: 20px; bottom: 44px; border-radius: 38px; padding: 26px 24px 20px; text-align: center; background: rgba(255,255,255,0.86); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.9), 0 24px 60px rgba(0,0,0,0.3); animation: cardin 0.55s 0.15s cubic-bezier(0.2,0.9,0.25,1) both; }
+@keyframes cardin { from { opacity: 0; transform: translateY(40px); } }
+.spot .card canvas { display: block; margin: -6px auto 2px; }
+.spot .card h2 { margin: 0; font: 700 40px/1.05 MidasHand; }
+.spot .card p { margin: 8px 0 20px; font-size: 19px; line-height: 1.3; letter-spacing: -0.2px; color: var(--ink); }
+.spot .card p b { white-space: nowrap; background: linear-gradient(transparent 58%, var(--volt) 58%); }
 .makescreen { inset: 0; z-index: 30; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 44px; text-align: center; }
 .makescreen .hometitle { position: absolute; }
 .makescreen p { font-size: 20px; line-height: 1.35; margin: 0; }
@@ -180,12 +192,22 @@ const REMINDERS_PAGE = "PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KPGhlYWQ+Cjxt
 "use strict";
 const PICKS = {
   ask: { title: "The ask", options: [["A1", "Say it"], ["A2", "Pick a font, or say it"]] },
-  start: { title: "Reminders at the start", options: [["B1", "Sample reminders"], ["B2", "Empty"]] }
+  start: { title: "Reminders at the start", options: [["B1", "Sample reminders"], ["B2", "Empty"]] },
+  more: { title: "After the first change", options: [["T1", "Try It Out · Undo anytime."], ["T2", "Keep Playing · Nothing breaks."], ["T3", "Play Around · Try anything."], ["T4", "Your Playground · Undo anytime."]] },
+  name: { title: "The name ask", options: [["N1", "What should we call you?"], ["N2", "What do we call you?"], ["N3", "Hi! What's your name?"]] }
 };
+// After a change: title, line (founder, 2026-11-28: give the impression it's a sandbox)
+const MORE_WORDS = {
+  T1: ["Try It Out", "Swipe down again. Undo anytime."],
+  T2: ["Keep Playing", "Change anything. Nothing breaks."],
+  T3: ["Play Around", "It's yours. Try anything."],
+  T4: ["Your Playground", "Swipe down again. Undo anytime."]
+};
+const NAME_WORDS = { N1: "What should we call you?", N2: "What do we call you?", N3: "Hi! What's your name?" };
 // The line under Midas (founder, 2026-11-28)
 const MIDAS_LINE = "Software with a personal touch";
 // Make's only words for now (founder, 2026-11-28)
-const MAKE_LINE = "Ask for any app, and its progress will be stored here.";
+const MAKE_LINE = "Ask for any Sidekick, and its progress will be stored here.";
 // Shown over the iOS passkey sheet, after the name (founder, 2026-11-28)
 const PASSKEY_TITLE = "No passwords. Just passkey.";
 const STEPS = [["swipe", "1 Swipe"], ["edit", "2 Edit"], ["changed", "3 More or Skip"], ["reveal", "4 Midas"], ["name", "5 Name"], ["passkey", "6 Passkey"], ["home", "7 Home + Jess"], ["make", "8 Make"]];
@@ -201,7 +223,7 @@ const FONTS = [
 const COLOURS = { red: "#E5484D", pink: "#F06BA8", orange: "#FF8A1F", yellow: "#FFD93B", green: "#2FA65A", mint: "#B8EBD3", blue: "#2F7BFF", purple: "#8A5CF6", black: "#111111", cream: "#FBF4E4", beige: "#F4EEE3" };
 const CHOSEN_KEY = "midas-onboarding-edit-first-2026-11-23";
 
-const state = { step: "swipe", chosen: { ask: "A2", start: "B1" }, jessShown: false, styles: [], allowed: false, kept: false, listening: false, strokes: [], name: "", timers: [], drag: null, stroke: null, progress: 0, editing: false };
+const state = { step: "swipe", chosen: { ask: "A2", start: "B1", more: "T1", name: "N1" }, jessShown: false, styles: [], allowed: false, kept: false, listening: false, strokes: [], name: "", timers: [], drag: null, stroke: null, progress: 0, editing: false };
 
 function byId(id) { return document.getElementById(id); }
 function make(tagName, className, text) {
@@ -393,7 +415,12 @@ function drawOrb(orb, time) {
   context.fillStyle = listening ? "#CEFF00" : "#000000";
   context.fill();
 }
+// Orbs whose tile was thrown away stop drawing
+function orbStillShown(orb) { return orb.canvas.isConnected || orb.side === 66 || orb.side === 28; }
 function tick(now) {
+  const shown = orbs.filter(orbStillShown);
+  orbs.length = 0;
+  orbs.push(...shown);
   for (const orb of orbs) { drawOrb(orb, now / 1000); }
   window.requestAnimationFrame(tick);
 }
@@ -639,9 +666,8 @@ function showChanged() {
   state.step = "changed";
   byId("fingers").classList.add("off");
   byId("fingers").classList.remove("off");
-  // Skip until they make a second change, then Done
-  const leave = state.styles.length > 1 ? "Done" : "Skip";
-  setCoach([make("h2", "", "Change Something Else"), make("p", "", "Swipe down with three fingers."), makeButton("btn plain", leave, keepPage)]);
+  const words = MORE_WORDS[state.chosen.more];
+  setCoach([make("h2", "", words[0]), make("p", "", words[1]), makeButton("btn", "Continue", keepPage)]);
   drawJumps();
 }
 function signInEarly() { showPasskeySheet("Sign In", "Use your saved passkey.", goHome); }
@@ -666,6 +692,24 @@ const HOME_IDS = ["jess", "make", "reminders", "water", "todo"];
 function cellSpot(index, top) {
   return { left: 20 + (index % 4) * 92.5, top: top + Math.floor(index / 4) * 103 };
 }
+const MAKE_ICON = '<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFF"/><circle cx="50" cy="50" r="24" fill="#CEFF00" stroke="#111" stroke-width="4"/><path d="M50 39V61M39 50H61" stroke="#111" stroke-width="5" stroke-linecap="round"/></svg>';
+function jessOrbState() { return "idle"; }
+// Jess is its orb; Make is a plus
+function makeTile(id) {
+  const tile = make("div", "tile");
+  if (id === "jess") {
+    tile.classList.add("jesstile");
+    tile.append(createOrb(60, jessOrbState));
+    return tile;
+  }
+  if (id === "make") {
+    tile.classList.add("maketile");
+    tile.innerHTML = MAKE_ICON;
+    return tile;
+  }
+  tile.innerHTML = TILES[id][1];
+  return tile;
+}
 function buildGrid(ids, top, hidden) {
   const grid = byId("grid");
   grid.replaceChildren();
@@ -680,8 +724,7 @@ function buildGrid(ids, top, hidden) {
     const cell = makeButton("tilecell" + (hidden ? " hide" : ""), undefined, openTile);
     cell.style.left = spot.left + "px";
     cell.style.top = spot.top + "px";
-    const tile = make("div", "tile");
-    if (TILES[id][1] === null) { tile.textContent = TILES[id][0]; } else { tile.innerHTML = TILES[id][1]; }
+    const tile = makeTile(id);
     cell.append(tile, document.createTextNode(TILES[id][0]));
     grid.append(cell);
   }
@@ -748,7 +791,7 @@ function showName() {
   clearTimers();
   state.step = "name";
   const nameField = make("input", "name");
-  nameField.placeholder = "Name";
+  nameField.placeholder = "Your name";
   nameField.value = state.name;
   const go = makeButton("btn", "Continue", createPasskey);
   go.disabled = state.name.trim() === "";
@@ -757,7 +800,7 @@ function showName() {
     go.disabled = state.name.trim() === "";
   }
   nameField.addEventListener("input", nameTyped);
-  const title = make("h2", "fadein", "Your Name");
+  const title = make("h2", "fadein", NAME_WORDS[state.chosen.name]);
   title.style.marginBottom = "24px";
   byId("slab").replaceChildren(title, nameField, go, makeButton("btn plain", "Sign In", signInEarly));
   byId("slab").classList.remove("off");
@@ -812,6 +855,7 @@ function goHome() {
   byId("slab").classList.add("off");
   hidePage();
   buildGrid(HOME_IDS, 136, false);
+  byId("grid").classList.add("modern");
   byId("grid").style.filter = "";
   const letter = state.name.trim().charAt(0) || "B";
   byId("grid").append(make("div", "hometitle", "Midas"), make("div", "initial", letter.toUpperCase()));
@@ -819,20 +863,22 @@ function goHome() {
   drawJumps();
   if (!state.jessShown) { later(0.7, showJessSpot); }
 }
-// Forced once: ring on Jess, no other taps until OK
+// Forced once: everything blurs, Jess lifts, no other taps until OK
 function showJessSpot() {
   state.jessShown = true;
   const spot = make("div", "spot");
   spot.id = "spot";
   const where = cellSpot(0, 136);
-  const ring = make("div", "ring");
-  ring.style.left = where.left + 3 + "px";
-  ring.style.top = where.top - 9 + "px";
-  const bubble = make("div", "bubble");
-  bubble.style.top = where.top + 92 + "px";
+  const lift = make("div", "lift");
+  lift.style.left = where.left + "px";
+  lift.style.top = where.top + "px";
+  lift.append(makeTile("jess"), document.createTextNode("Jess"));
+  const card = make("div", "card");
+  const line = make("p");
+  line.append("Knows and can access ", make("b", "", "every Sidekick"), ".");
   function closeSpot() { spot.remove(); }
-  bubble.append(make("h2", "", "Jess"), make("p", "", "Your assistant. Knows every app."), makeButton("btn", "OK", closeSpot));
-  spot.append(ring, bubble);
+  card.append(createOrb(64, jessOrbState), make("h2", "", "Jess"), line, makeButton("btn", "OK", closeSpot));
+  spot.append(lift, card);
   byId("phone").append(spot);
 }
 function openMake() {
@@ -889,6 +935,7 @@ function resetPhone() {
   state.allowed = false;
   state.name = "";
   byId("grid").replaceChildren();
+  byId("grid").classList.remove("modern");
   const page = byId("page");
   page.style.display = "block";
   for (const motion of page.getAnimations()) { motion.cancel(); }
@@ -924,7 +971,7 @@ function drawJumps() {
     jumps.append(button);
   }
 }
-const PICK_STEP = { ask: "edit", start: "swipe" };
+const PICK_STEP = { ask: "edit", start: "swipe", more: "changed", name: "name" };
 function drawPicks() {
   const holder = byId("picks");
   holder.replaceChildren();
@@ -954,6 +1001,8 @@ function start() {
     const savedPicks = JSON.parse(saved);
     state.chosen.ask = savedPicks.ask || state.chosen.ask;
     state.chosen.start = savedPicks.start || state.chosen.start;
+    state.chosen.more = savedPicks.more || state.chosen.more;
+    state.chosen.name = savedPicks.name || state.chosen.name;
   }
   buildRim();
   const orbSlot = byId("orb");

@@ -1140,21 +1140,27 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    it). Card: "Change This App", "Swipe down with three fingers.", a small Sign In.
 2. **A real edit.** The three-finger swipe opens Edit; the ask is a font change ("Change the Font",
    three font chips, or say it). Send makes the change for real.
-3. **More, or Skip.** After the change: "Change Something Else", "Swipe down with three fingers.",
-   Skip (Done once they have made a second change). No "Keep" and no "Change Again" (founder,
-   2026-11-28: "we don't need that").
+3. **Try more, as a sandbox.** After the change a card that feels like a playground, with Continue
+   (founder, 2026-11-28: "We cannot say 'change something else' or 'skip.' We have to give the
+   impression that it's sandbox"). Words open between T1 "Try It Out" / "Swipe down again. Undo
+   anytime.", T2 "Keep Playing" / "Change anything. Nothing breaks.", T3 "Play Around" / "It's yours.
+   Try anything.", T4 "Your Playground" / "Swipe down again. Undo anytime." No Keep, Change Again or
+   Skip.
 4. **Midas.** On Skip, Reminders shrinks into its tile on the home grid, then the Midas slab:
    "Midas", "Software with a personal touch", Continue.
-5. **Name.** "Your Name", a name field, Continue, Sign In.
+5. **Name, asked personally.** Open between N1 "What should we call you?", N2 "What do we call
+   you?", N3 "Hi! What's your name?" (founder, 2026-11-28: "Be a bit more personal"); field "Your
+   name", Continue, Sign In.
 6. **Passkey.** Continue raises the iOS passkey sheet; the slab above it reads only "No passwords.
    Just passkey." (founder, 2026-11-23 "no passwords just passkey thats the whole thing"; placed
    with the sheet, 2026-11-28). The sheet's own words are Apple's.
-7. **Home, Jess first.** Straight to the Midas home. Once, Jess is ringed and every other tap is
-   blocked until OK: "Jess", "Your assistant. Knows every app." (founder, 2026-11-28: "circle Jess
-   and indicate that your personal assistant has context of every app"; "we can force them for
-   Jess").
+7. **Home, Jess first.** Straight to a modernised Midas home (founder, 2026-11-28: the old one "looks
+   ancient"): Jess's tile is its orb, Make's a plus. Once, the home blurs, Jess's tile lifts with a
+   Volt glow and a glass card says "Jess", "Knows and can access every Sidekick.", OK; no other tap
+   until OK ("we can force them for Jess"). The word is "Sidekick", never "app" (founder,
+   2026-11-28).
 8. **Make.** The "Built by Hand" sheet (`MakeWelcomeSheet`) is removed ("redundant and not really
-   required"). Make's only words for now: "Ask for any app, and its progress will be stored here."
+   required"). Make's only words for now: "Ask for any Sidekick, and its progress will be stored here."
    Make becomes the app being made later (`docs/ENHANCEMENTS.md` section 2).
 
 Defaults stated 2026-11-23, not overruled: a guest account before sign-in (passkey attached at step
