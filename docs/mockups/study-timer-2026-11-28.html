@@ -389,10 +389,14 @@ function fmtDur(totalSec) {
 function fmtTime(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
+/* Escapes for text and attribute values alike (quotes included: data-val holds JSON strings). */
 function esc(text) {
-  var div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
-  return div.innerHTML;
+  var value = text == null ? '' : String(text);
+  value = value.replace(/&/g, '&amp;');
+  value = value.replace(/</g, '&lt;');
+  value = value.replace(/>/g, '&gt;');
+  value = value.replace(/"/g, '&quot;');
+  return value.replace(/'/g, '&#39;');
 }
 
 /* =====================================================================================
