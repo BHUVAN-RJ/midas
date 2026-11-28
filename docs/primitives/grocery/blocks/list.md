@@ -29,7 +29,7 @@ group recipe → items with `from` grouped under the recipe title, the rest unde
 
 ### GR-LIST-02 Aisle picked for you, corrections remembered
 
-**What it is.** A new item gets its aisle from `known:` first, then from a built-in word list
+**What it is.** A new item gets its aisle from `known:` first, then cans to Pantry [U], then from a built-in word list
 (about 400 common groceries) [U], else "Other". Moving an item to another aisle (item card or
 long press "Move to…") writes `known.aisle`, so next time it lands there (Reminders, OurGroceries).
 

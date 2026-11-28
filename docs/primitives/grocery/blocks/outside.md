@@ -7,6 +7,8 @@
 | GR-OUT-03 | Reminder at the store (location) | on request | shell lacks location; not briefed |
 | GR-OUT-04 | Apple Watch | on request | none in Midas |
 | GR-OUT-05 | Notifications | none by default | — (shared: GR-SHARE-03) |
+| GR-OUT-06 | Keep the screen on while shopping (Store preset) | on request | shared shell brief: recipes worktree `docs/primitives/recipes/shell/keep-awake.md` |
+| GR-OUT-07 | Share a list into Groceries (text from Messages or Notes → one item per line, GR-ADD-04) | on request | shared shell brief: recipes worktree `docs/primitives/recipes/shell/share-to-sidekick.md` |
 
 ### GR-OUT-01 Widget
 

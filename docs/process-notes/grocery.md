@@ -18,3 +18,27 @@ For the `create-sidekick` skill. What worked, what did not, what took long.
 
 ## Step 2: research
 - One Opus agent for love/hate + sharing + recipe import.
+- Reddit unreadable this round: reddit.com blocked for fetch and search, the Reddit connector
+  (BrowserOS neo) not connected, MacRumors 403. App Store review feed (public RSS/JSON) and HN
+  carried the quotes. Skill: check the Reddit connector is up before spawning researchers, or tell
+  them to start from the App Store review feed.
+- One agent covering love/hate, sharing and recipe import took ~14 min and was enough for a
+  narrow category. Two would only help for a wide category (to-do needed four).
+
+## Step 3-4: pick and primitive
+- Writing records first (because recipes needed them) made the blocks faster: every block's
+  Data line pointed at a field already settled.
+- Fewer, denser block files than To-Do (8 files, about 45 patterns). Enough for a narrow Sidekick.
+- Shared shell briefs (cross-read, keep-awake, share-to-sidekick) came from other agents through
+  the lead mid-round. Skill: the round brief lists shared shell briefs and owners up front.
+
+## Step 5: prototype
+- No browser on the laptop (no Chrome, no Playwright). Two things worked:
+  1. `docs/primitives/grocery/prototype-check.js`: runs the page's script in node with a tiny DOM
+     stub; 29 checks on parsing, merge, recipe hand-off, undo, learned aisles, escaping, and every
+     pick/sheet running without error.
+  2. A 40-line Swift WKWebView snapshot tool (`takeSnapshot`) for PNGs. Gotcha: CSS transitions
+     do not advance off-window, so set `transition: none` before the snapshot.
+  Skill: ship both as round tools so every agent can check its prototype the same way.
+- Keep the prototype's logic in plain named functions over records, so the check script can call
+  them directly; the Sidekick build can lift them as-is.
