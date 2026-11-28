@@ -42,6 +42,12 @@ A match in the cart (done) is moved back to the list with the new amount. A sour
 updates its `from` entry. Removing a recipe's share subtracts its `from` amount and drops the
 entry; an item left with no `from` and no `mine` is removed (Undo).
 
+**Duplicate pass (shared lists).** Two members adding the same name at once write two rows (there
+is no atomic claim in the SDK). On open and after each sync, open items with the same normalised
+name in the same list are merged into the oldest (`createdAt`): amounts added by the rule above,
+`from` entries joined, `mine` kept if either had it; the newer row is soft-deleted with
+`deletedBy` the page's person [U].
+
 ## 2. `list:<id>` (`grocery.list`)
 
 `{ name, emoji, color, order, store }`, `name` required. `main` ("Groceries") shows without a

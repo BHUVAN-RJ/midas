@@ -27,7 +27,10 @@ press (GR-GEST-01, 02), item card (GR-ITEM-01), recipe hand-off with tags and re
 Removed (what people hate, section 2): ads, paywall, account, icon grid, items vanishing on tick,
 auto-adding suggestions, AI categories that cannot be fixed.
 
-On request (in the blocks, off): several lists and stores, sharing and who added, Shopping Now,
+Sharing: core, through the general sharing protocol (founder, 2026-11-28; API pending), with who
+added and who ticked (GR-SHARE-01, 02, 04).
+
+On request (in the blocks, off): several lists and stores, Shopping Now,
 staples and pantry, photos, prices, drag reorder, tick sound, location, Watch, Apple Reminders
 import, looks other than clean.
 
