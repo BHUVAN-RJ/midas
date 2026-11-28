@@ -46,9 +46,13 @@ export type SettingRequest = {
 
 export type SettingChange = { key: string; label: string; value: SettingValue; previous: SettingValue | null };
 
+// limit: the part is already at its largest or smallest size ("even bigger" at xl; founder,
+// 2026-11-28 h): the person is told so, nothing goes to code.
+export type SizeLimit = "biggest" | "smallest";
+
 export type SettingMapping =
   | { ok: true; changes: SettingChange[]; latencyMs: number; costUsd: number }
-  | { ok: false; reason: string; latencyMs: number; costUsd: number };
+  | { ok: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -102,7 +106,16 @@ export const CIRCLED_RULE =
   "When they circled something, change what they circled: pick from the settings listed under their circle, not another part " +
   "and not the whole page, unless their words name another part. " +
   '"This", "it" and "that" mean what they circled; "bigger" or "smaller" alone is the size of what they circled.';
-export const LAST_CHANGE_RULE = '"Even bigger", "more", "again", "a bit more" or "the other one" build on their last change.';
+export const LAST_CHANGE_RULE =
+  '"Even bigger", "more", "again", "a bit more" or "the other one" build on their last change. ' +
+  // Founder, 2026-11-28 (h): a repair is one thread until it is published.
+  'Size words with no part named right after a size change ("a bit smaller", "too big", "smaller") size that same part, not the page. ' +
+  '"Not the title, the date under it" puts the last change on the part they name instead; the part they did not mean goes back only to a "from" value shown above, never to a guessed one. ' +
+  "Bigger at the largest size, or smaller at the smallest, keeps that value: answer it unchanged.";
+// Founder, 2026-11-28 (c): multi-part requests never silently drop a part.
+export const EVERY_PART_RULE =
+  'First list in "asked" every change their words ask for, one per part and kind ("the title red and bigger" is two: title red, title bigger). ' +
+  'Then give a change for every one of them; never leave one out. An asked change no setting here can do goes in "missing".';
 export const DARK_RULE = "Darker in dark mode, where the background is already near black, means a deeper main colour, never a lighter background.";
 
 function appearanceText(look: PageLook): string {
@@ -152,14 +165,14 @@ export function buildSettingPrompt(request: SettingRequest): string {
     appearanceText(look) +
     lastChangeText(request.lastChange) +
     `\nThe app's settings (key | what it changes | allowed values | value now):\n${catalogueLines(request.catalogue, request.record, look)}\n\n` +
-    "Pick the setting changes that do what they asked, at most 3 (text colours set with a background do not count). A colour is #RRGGBB: pick a clear, " +
+    "Pick the setting changes that do what they asked and nothing more: most requests are 1 to 3 changes (text colours set with a background are extra). A colour is #RRGGBB: pick a clear, " +
     "pleasant shade of the colour they named; darker or lighter is relative to the value now. Bigger or " +
     "smaller is one size step from the value now. Remove, hide or get rid of is false; bring back or show is true. " +
     "Date formats: day-month 13 Nov, month-day Nov 13, day-month-year 13 Nov 2026, month-day-year Nov 13, 2026, " +
     "weekday-day-month Thu 13 Nov, weekday-month-day Thu, Nov 13, numeric-day-first 13/11/2026, numeric-month-first 11/13/2026, auto as built. " +
     `${VAGUE_WORDS_RULE} ${EMPTY_ONLY_RULE}\n` +
-    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n\n` +
-    'Answer only JSON: {"changes": [{"key": "...", "value": ...}]}'
+    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n${EVERY_PART_RULE}\n\n` +
+    'Answer only JSON: {"asked": ["..."], "changes": [{"key": "...", "value": ...}], "missing": ["..."]}'
   );
 }
 
@@ -177,6 +190,59 @@ export function buildSettingRequest(request: SettingRequest): Record<string, unk
 /* ---------- Reading the answer ---------- */
 
 type RawChange = { key: unknown; value: unknown };
+
+// What the person asked for, part by part, and what no setting does (EVERY_PART_RULE); null when the
+// answer did not say (an older answer shape: only the changes are checked then).
+export type AskedParts = { asked: string[] | null; missing: string[] };
+
+function textList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const texts: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && item.trim().length > 0) {
+      texts.push(item.trim().slice(0, 120));
+    }
+  }
+  return texts;
+}
+
+function answerObject(json: Record<string, unknown> | null): Record<string, unknown> | null {
+  const choices = json?.choices as Array<{ message?: { content?: unknown; reasoning?: unknown } }> | undefined;
+  const message = choices?.[0]?.message;
+  const content = typeof message?.content === "string" && message.content.length > 0 ? message.content : message?.reasoning;
+  if (typeof content !== "string") {
+    return null;
+  }
+  const jsonText = content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1);
+  try {
+    const parsed = JSON.parse(jsonText) as unknown;
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readAskedParts(json: Record<string, unknown> | null): AskedParts {
+  const parsed = answerObject(json);
+  if (parsed === null) {
+    return { asked: null, missing: [] };
+  }
+  return { asked: textList(parsed.asked), missing: textList(parsed.missing) ?? [] };
+}
+
+// A part asked for and not done sends the whole request to code (founder, 2026-11-28, c): the
+// code agent then builds every part. Null when every asked part has a change.
+export function droppedPartsProblem(parts: AskedParts, rawChanges: RawChange[]): string | null {
+  if (parts.missing.length > 0) {
+    return `no setting does: ${parts.missing.join("; ").slice(0, 200)}`;
+  }
+  if (parts.asked !== null && parts.asked.length > rawChanges.length) {
+    return `asked ${parts.asked.length} changes, mapped ${rawChanges.length}: ${parts.asked.join("; ").slice(0, 200)}`;
+  }
+  return null;
+}
 
 // The changes in Haiku's JSON text (some providers put it in the reasoning field only), or null
 export function readSettingAnswer(json: Record<string, unknown> | null): RawChange[] | null {
@@ -220,12 +286,32 @@ function countedChanges(catalogue: SettingsCatalogue, changes: SettingChange[]):
   return counted;
 }
 
+// Every change a size already at the end of its values: "biggest" (all at the largest) or
+// "smallest"; null otherwise.
+export function sizeLimitOf(catalogue: SettingsCatalogue, changes: SettingChange[]): SizeLimit | null {
+  let atLargest = changes.length > 0;
+  let atSmallest = changes.length > 0;
+  for (const change of changes) {
+    const entry = MidasSettings.entryFor(catalogue, change.key);
+    const values = entry === null || entry.type !== "size" ? [] : (MidasSettings.allowedValues(entry) ?? []);
+    if (values.length === 0) {
+      return null;
+    }
+    atLargest = atLargest && change.value === values[values.length - 1];
+    atSmallest = atSmallest && change.value === values[0];
+  }
+  if (atLargest) {
+    return "biggest";
+  }
+  return atSmallest ? "smallest" : null;
+}
+
 export function checkedChanges(
   catalogue: SettingsCatalogue,
   record: Record<string, unknown> | null,
   rawChanges: RawChange[],
   look: PageLook = NO_LOOK,
-): { changes: SettingChange[] } | { problem: string } {
+): { changes: SettingChange[] } | { problem: string; limit?: SizeLimit } {
   if (rawChanges.length === 0) {
     return { problem: "no setting does it" };
   }
@@ -262,7 +348,8 @@ export function checkedChanges(
     return current[change.key] !== change.value;
   });
   if (!changesAnything) {
-    return { problem: "already set" };
+    const limit = sizeLimitOf(catalogue, changes);
+    return limit === null ? { problem: "already set" } : { problem: `already the ${limit}`, limit };
   }
   const readable = readableChanges(catalogue, record, look, changes);
   return { changes: changes.concat(readable) };
@@ -321,6 +408,14 @@ export async function mapSetting(request: SettingRequest, apiKey: string | undef
     return { ok: false, reason: "haiku: unreadable answer", latencyMs: call.ms, costUsd };
   }
   const checked = checkedChanges(request.catalogue, request.record, rawChanges, request.look ?? NO_LOOK);
+  if ("problem" in checked && checked.limit !== undefined) {
+    return { ok: false, reason: checked.problem, latencyMs: call.ms, costUsd, limit: checked.limit };
+  }
+  // Checked after the size limit: "even bigger" at the largest is one asked part with its value kept
+  const dropped = droppedPartsProblem(readAskedParts(call.json), rawChanges);
+  if (dropped !== null) {
+    return { ok: false, reason: dropped, latencyMs: call.ms, costUsd };
+  }
   if ("problem" in checked) {
     return { ok: false, reason: checked.problem, latencyMs: call.ms, costUsd };
   }

@@ -351,7 +351,7 @@ async function main() {
   for (const model of models) {
     const results = await runModel(model, cases);
     allResults.push(...results);
-    for (const group of ["past", "vague", "concrete", "fixes", "all"]) {
+    for (const group of ["past", "vague", "concrete", "fixes", "fixes-1128", "all"]) {
       const groupResults = results.filter(function inGroup(result) { return group === "all" || result.group === group; });
       const summary = summarise(model, group, groupResults);
       summaries.push(summary);
