@@ -39,8 +39,11 @@ Never promotional, never nags on old balances (D10).
 
 ### SB-OUT-03 Receipt from the share sheet
 
-On request. Shared brief `docs/primitives/recipes/shell/share-to-sidekick.md` (`accepts:
-["image"]` would need adding there: tell the lead). Opens Add Expense with the photo attached.
+On request. Shared brief `docs/primitives/recipes/shell/share-to-sidekick.md` (image support
+added on agent/recipes 3335eab). The manifest declares `accepts: ["image"]`; the shell stores the
+image in R2 like `putFile` (max 20 MB) and writes one `share:<id>` record per image with
+`image: "file:<id>"`. The page reads it, opens Add Expense with the photo attached (the expense's
+`receipt` = that file id, SB-EXP-06), then deletes the `share:` record.
 
 ### SB-OUT-04 Agent tools
 
