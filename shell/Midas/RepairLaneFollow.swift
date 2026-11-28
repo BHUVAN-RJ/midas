@@ -70,6 +70,10 @@ enum RepairLaneSpec {
     /// The Worker drops a card unanswered this long (backend ANSWER_WINDOW_MS); "1 question" goes
     /// then. Used only when the server sends no `expiresAt`.
     static let questionWindowSeconds: Double = 120
+    /// After the fresh pull of settings:self, the page's settings watch (shell/sdk/midas-settings.js,
+    /// WATCH_INTERVAL_MS 1000) reads it within a second; "Changed" waits that long (founder,
+    /// 2026-11-28 (k): "Changed" only after the page redraws).
+    static let pageRedrawWait: Duration = .milliseconds(1100)
 }
 
 /// What the lane route said about one report.

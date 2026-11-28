@@ -14,6 +14,11 @@ struct JessRepairNotice: Decodable, Equatable, Sendable {
     var kind: RepairResultKind?
     var summary: String?
     var clientReportId: String?
+    /// A failure after the edit was live: the server put the old version back (founder,
+    /// 2026-11-28 (k)); `text` then says "Couldn't keep that edit."
+    var rolledBack: Bool = false
+    /// The Sidekick the repair was for, when the server says.
+    var sidekickId: String? = nil
 
     /// What the repair came to; an older server only ever sent fixed ones.
     var resultKind: RepairResultKind {
