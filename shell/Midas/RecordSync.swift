@@ -97,18 +97,46 @@ final class RecordSync {
         if let runningSync {
             return await runningSync.value
         }
+        return await startSync().value
+    }
+
+    /// A sync whose pull starts after this call: a running sync is waited for, then a new one
+    /// runs (founder, 2026-11-28 (k)). For a change the server just made (a repair's setting):
+    /// joining a sync already under way could return a pull from before that change.
+    @discardableResult
+    func syncFresh() async -> Bool {
+        if let runningSync {
+            _ = await runningSync.value
+        }
+        // The finished sync cleared itself before its waiters resumed: a sync running now started
+        // after this call, so joining it is fresh enough
+        return await syncNow()
+    }
+
+    private func startSync() -> Task<Bool, Never> {
+        syncGeneration += 1
+        let generation = syncGeneration
         let newSync = Task { @MainActor in
-            await self.runSyncRounds()
+            let didFinish = await self.runSyncRounds()
+            self.syncEnded(generation: generation)
+            return didFinish
         }
         runningSync = newSync
         isSyncing = true
-        let didFinish = await newSync.value
+        return newSync
+    }
+
+    /// Clears the running sync inside its own task, so nobody resuming after it joins it again.
+    private func syncEnded(generation: Int) {
+        guard generation == syncGeneration else {
+            return
+        }
         runningSync = nil
         isSyncing = false
-        return didFinish
     }
 
     private var runningSync: Task<Bool, Never>?
+    private var syncGeneration = 0
 
     // A write that lands while ops are being pulled is pushed in another round rather than
     // waiting for the next trigger. Bounded so a Sidekick writing nonstop cannot keep it going.
@@ -117,6 +145,12 @@ final class RecordSync {
         for _ in 0..<maxRounds {
             do {
                 try await pushPendingFiles()
+                // A whole-record write (settings:self) first takes in what the server changed
+                // since the last pull, so its push never puts back a repair's change (founder,
+                // 2026-11-28 (k))
+                if store.hasFieldMergedPendingOps {
+                    try await pullAll()
+                }
                 try await pushOutbox()
                 try await pullAll()
             } catch {

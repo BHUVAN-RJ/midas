@@ -7,6 +7,8 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/fix2-phone into agent/fix2-all (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
 ## 2026-11-28: Reminders manifest declares reminders.hidden (ACCEPTED)
 
 - Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28, after its
@@ -59,6 +61,27 @@ the test can still fail for the reason it exists.
   `done([deleteOp(entry.key)], ...)` again (real deletion, no hidden: record); the same run failed this test
   (ops diff, the hidden: set missing). tools.js restored from a copy (`cmp` identical); both files then 80/80.
 - Full suite: not run (caller: Mac memory-starved; the lead runs `scripts/test-all.sh` once at the end).
+
+## 2026-11-28: RepairOneResultTagTests a new Send keeps "Tap to update" (ACCEPTED)
+
+- Asked by: the fix agent in worktree `fix2-phone` (branch `agent/fix2-phone`), 2026-11-28.
+- Test: `shell/MidasTests/RepairTagPhoneFixesTests.swift`, `testANewSendClearsAShownAlreadyThereAndAFixButKeepsADeeperLook`
+  renamed `testANewSendClearsAShownAlreadyThereButKeepsTapToUpdateAndADeeperLook`.
+- Change: after a2's fix lands while the Sidekick is open ("Edit done. Tap to update") and a3 is sent,
+  `XCTAssertTrue(center.state.outcomes.isEmpty)` became
+  `XCTAssertEqual(center.state.outcomes.map(\.clientReportId), ["a2"], ...)` (a1's Already There is still
+  cleared, a2's Tap to update is kept). The `.repairing(count: 1, ...)` display check and the rest of the test
+  are unchanged. File header comment notes the (j) exception to "Send clears any old result at once".
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)", item (j): "A new Send never clears a waiting question or "Tap to update"."
+  This amends the 2026-11-26 (a) rule "Send clears any old result at once" for those two results.
+- Proof it can still fail: in `RepairCenter.clearResults` (`shell/Midas/RepairCenter.swift`) removed `&& !Self.waitsForTap($0)`
+  from the outcomes filter (the 2026-11-26 behaviour: Send clears every shown result); ran
+  `-only-testing:MidasTests/RepairOneResultTagTests` on Midas Sim 1: this test failed at line 427
+  (`("[]") is not equal to ("["a2"]") - Tap to update is kept through a new Send`), the other 5 passed.
+  File restored from a copy taken before the break (cmp identical). With the restored code the class
+  passes (6/6). Full suite not run by the guardian: the requesting agent runs `scripts/test-all.sh` once
+  at the end.
 
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 

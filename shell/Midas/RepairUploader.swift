@@ -17,6 +17,9 @@ enum RepairCancelOutcome: Equatable, Sendable {
     /// Too late: the edit is already live (200 with `cancelled: false`, status deployed_live). The
     /// tag says "Already done" and waits for its notice (founder, 2026-11-26, finding 18).
     case alreadyDone
+    /// A setting change already on the page was taken back by the cancel (200 with
+    /// `takenBack: true`, founder 2026-11-28 (d)): the page pulls the old values, the tag goes.
+    case takenBack
     /// Offline, 401, 429, 5xx: kept and sent again later.
     case retryLater
 }
@@ -206,6 +209,9 @@ struct RemoteRepairUploadAPI: RepairUploadAPI {
         let status = reply["status"] as? String
         if cancelled == false && status == "deployed_live" {
             return .alreadyDone
+        }
+        if reply["takenBack"] as? Bool == true {
+            return .takenBack
         }
         return outcome
     }
@@ -513,7 +519,7 @@ final class RepairUploader {
     private func sendCancel(_ clientReportId: String) async -> RepairCancelOutcome {
         let outcome = await api.cancel(clientReportId: clientReportId)
         switch outcome {
-        case .done, .alreadyDone:
+        case .done, .alreadyDone, .takenBack:
             queuedCancels.removeAll { $0 == clientReportId }
         case .retryLater:
             if !queuedCancels.contains(clientReportId) {
