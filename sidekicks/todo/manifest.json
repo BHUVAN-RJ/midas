@@ -1,0 +1,507 @@
+{
+  "id": "todo",
+  "name": "To-Do",
+  "icon": { "symbol": "checklist.checked", "background": "#C9F24D", "backgroundDark": "#8DA936" },
+  "reads": [],
+  "agent": {
+    "description": "A to-do list: Today, Upcoming, Someday and own lists, with done ones in the Logbook and deleted ones in the Trash for 30 days. A to-do can have a day, a time, a part of day and a repeat, or none.",
+    "rules": [
+      "One to-do per request.",
+      "A to-do is named by its title; copy it from the to-dos listed. Two to-dos that fit the words: do not act.",
+      "Lists are named by their own names; Today, Upcoming, Someday, Logbook and Trash are views, not lists. New lists are made on the page.",
+      "Repeats are daily, weekdays, weekly or monthly only.",
+      "Delete moves a to-do to the Trash; Restore brings it back from there.",
+      "Import from Apple Reminders runs only on the page."
+    ],
+    "notFor": [
+      "Medicine, doses and appointments someone is caring for: the care Sidekick, when the user has one.",
+      "Drinking water: the Water Sidekick, when the user has one."
+    ],
+    "examples": [
+      "Add call dad tomorrow at 5",
+      "Add eggs to groceries",
+      "Put learn piano on someday",
+      "Mark laundry as done",
+      "I didn't finish the report, untick it",
+      "Move pay rent to Friday",
+      "Move eggs to the groceries list",
+      "Make gym repeat every weekday",
+      "Rename email Sam to email Sam about the trip",
+      "Delete the dentist to-do",
+      "Bring back the dentist to-do",
+      "What's on today?",
+      "Find milk",
+      "Switch to the heat look",
+      "Turn off the tick sound"
+    ],
+    "tools": [
+      {
+        "name": "todo.add",
+        "description": "Add a to-do, with a day, time, repeat and list when said.",
+        "_meta": { "midas/when": "when", "midas/page-actions": ["inline-add", "empty-add", "saveQuick"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "notes", "list", "someday", "when"],
+          "properties": {
+            "title": { "type": "string", "description": "The thing to do, in the person's words, without the when or list words. First letter capital." },
+            "notes": { "type": ["string", "null"], "description": "Extra detail the person asked to note, else null." },
+            "list": { "type": ["string", "null"], "description": "The list named, as listed, else null." },
+            "someday": { "type": ["boolean", "null"], "description": "true when the person said someday or one day, else null." },
+            "when": { "anyOf": [{ "$ref": "#/$defs/when" }, { "type": "null" }] }
+          },
+          "$defs": {
+            "repeat": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["every", "interval", "weekdays"],
+              "properties": {
+                "every": { "type": "string", "enum": ["day", "week", "month", "year"] },
+                "interval": { "type": "integer", "description": "The N in every N weeks; 1 if not said." },
+                "weekdays": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6] }, "description": "Days named for a weekly repeat, 0 = Sunday; every weekday is [1,2,3,4,5]; else []." }
+              }
+            },
+            "when": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The when words, copied as said. Midas works out the date; never do date arithmetic.",
+              "required": ["whenKind", "minutesFromNow", "daysFromNow", "date", "yearMissing", "weekday", "weekdayNext", "time", "ampmStated", "partOfDay", "repeat", "whenText"],
+              "properties": {
+                "whenKind": { "type": "string", "enum": ["none", "relative", "absolute"] },
+                "minutesFromNow": { "type": ["integer", "null"] },
+                "daysFromNow": { "type": ["integer", "null"] },
+                "date": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
+                "yearMissing": { "type": "boolean" },
+                "weekday": { "type": ["integer", "null"], "enum": [0, 1, 2, 3, 4, 5, 6, null] },
+                "weekdayNext": { "type": "boolean" },
+                "time": { "type": ["string", "null"], "description": "HH:MM, 24-hour, as said" },
+                "ampmStated": { "type": "boolean" },
+                "partOfDay": { "type": ["string", "null"], "enum": ["morning", "afternoon", "evening", "tonight", null] },
+                "repeat": { "anyOf": [{ "$ref": "#/$defs/repeat" }, { "type": "null" }] },
+                "whenText": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "todo.complete",
+        "description": "Tick an open to-do as done; a repeating one gets its next one.",
+        "_meta": { "midas/page-actions": ["tick"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item"],
+          "properties": { "item": { "type": "string", "description": "The to-do's title, as listed." } }
+        }
+      },
+      {
+        "name": "todo.uncomplete",
+        "description": "Untick a done to-do.",
+        "_meta": { "midas/page-actions": ["tick"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item"],
+          "properties": { "item": { "type": "string", "description": "The to-do's title, as listed." } }
+        }
+      },
+      {
+        "name": "todo.move",
+        "description": "Move an open to-do to another day, to someday, to no date, or to another list.",
+        "_meta": { "midas/when": "when", "midas/page-actions": ["setWhen", "moveToTomorrow", "handleDetailField"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item", "when", "someday", "clearDate", "list"],
+          "properties": {
+            "item": { "type": "string", "description": "The to-do's title, as listed." },
+            "when": { "anyOf": [{ "$ref": "#/$defs/when" }, { "type": "null" }] },
+            "someday": { "type": ["boolean", "null"], "description": "true for someday, else null." },
+            "clearDate": { "type": ["boolean", "null"], "description": "true when the person asked for no date, else null." },
+            "list": { "type": ["string", "null"], "description": "The list to move it to, as listed, else null." }
+          },
+          "$defs": {
+            "repeat": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["every", "interval", "weekdays"],
+              "properties": {
+                "every": { "type": "string", "enum": ["day", "week", "month", "year"] },
+                "interval": { "type": "integer", "description": "The N in every N weeks; 1 if not said." },
+                "weekdays": { "type": "array", "items": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6] }, "description": "Days named for a weekly repeat, 0 = Sunday; every weekday is [1,2,3,4,5]; else []." }
+              }
+            },
+            "when": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The when words, copied as said. Midas works out the date; never do date arithmetic.",
+              "required": ["whenKind", "minutesFromNow", "daysFromNow", "date", "yearMissing", "weekday", "weekdayNext", "time", "ampmStated", "partOfDay", "repeat", "whenText"],
+              "properties": {
+                "whenKind": { "type": "string", "enum": ["none", "relative", "absolute"] },
+                "minutesFromNow": { "type": ["integer", "null"] },
+                "daysFromNow": { "type": ["integer", "null"] },
+                "date": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
+                "yearMissing": { "type": "boolean" },
+                "weekday": { "type": ["integer", "null"], "enum": [0, 1, 2, 3, 4, 5, 6, null] },
+                "weekdayNext": { "type": "boolean" },
+                "time": { "type": ["string", "null"], "description": "HH:MM, 24-hour, as said" },
+                "ampmStated": { "type": "boolean" },
+                "partOfDay": { "type": ["string", "null"], "enum": ["morning", "afternoon", "evening", "tonight", null] },
+                "repeat": { "anyOf": [{ "$ref": "#/$defs/repeat" }, { "type": "null" }] },
+                "whenText": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "todo.edit",
+        "description": "Change an open to-do's title, notes, part of day or repeat.",
+        "_meta": { "midas/page-actions": ["open", "handleDetailField"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item", "title", "notes", "part", "repeat", "repeatFrom"],
+          "properties": {
+            "item": { "type": "string", "description": "The to-do's title, as listed." },
+            "title": { "type": ["string", "null"], "description": "The new title when renamed, else null." },
+            "notes": { "type": ["string", "null"], "description": "The new notes when said, else null." },
+            "part": { "type": ["string", "null"], "enum": ["morning", "afternoon", "evening", "anytime", null], "description": "Part of day when said, else null." },
+            "repeat": { "type": ["string", "null"], "enum": ["day", "weekday", "week", "month", "never", null], "description": "day: daily; weekday: every weekday; week: weekly; month: monthly; never: stop repeating. Else null." },
+            "repeatFrom": { "type": ["string", "null"], "enum": ["schedule", "done", null], "description": "done: the next one counts from when it is done; schedule: on a fixed schedule. Else null." }
+          }
+        }
+      },
+      {
+        "name": "todo.delete",
+        "description": "Delete a to-do (it goes to the Trash for 30 days).",
+        "_meta": { "midas/page-actions": ["deleteTodo"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item"],
+          "properties": { "item": { "type": "string", "description": "The to-do's title, as listed." } }
+        }
+      },
+      {
+        "name": "todo.restore",
+        "description": "Bring a deleted to-do back from the Trash.",
+        "_meta": { "midas/page-actions": ["restore"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["item"],
+          "properties": { "item": { "type": "string", "description": "The to-do's title, as listed in the trash." } }
+        }
+      },
+      {
+        "name": "todo.search",
+        "description": "Find to-dos by words in the title or notes, done ones included.",
+        "_meta": { "midas/page-actions": ["go-search"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": { "query": { "type": "string", "description": "The words to find." } }
+        }
+      },
+      {
+        "name": "todo.today",
+        "description": "The open to-dos on Today.",
+        "_meta": { "midas/page-actions": ["tab"] },
+        "inputSchema": { "type": "object", "additionalProperties": false, "required": [], "properties": {} }
+      },
+      {
+        "name": "todo.set_setting",
+        "description": "Change how the list looks and works (Make It Yours): a whole look, or one option.",
+        "_meta": { "midas/page-actions": ["panel", "handlePanelClick"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["preset", "field", "value"],
+          "properties": {
+            "preset": { "type": ["string", "null"], "enum": ["mine", "paper", "notebook", "soft", "wallpaper", "heat", null], "description": "A whole look; mine is the person's own start. Else null." },
+            "field": { "type": ["string", "null"], "enum": ["look", "theme", "accent", "textSize", "density", "font", "checkbox", "showMeta", "dateColors", "tickSound", "haptic", "celebrate", "doneGoes", "add", "parse", "swipeRight", "swipeLeft", "home", "todayModel", "dayParts", "page.colour", "text.colour", "fadedText.colour", "lines.colour", "title.colour", "title.size", "title.show", "subtitle.colour", "subtitle.show", "headings.colour", "headings.size", "rows.colour", "rows.textColour", "rows.size", "details.colour", "details.size", "checkbox.colour", "checkbox.size", "addRow.colour", "addButton.colour", "addButton.size", "topButtons.size", "makeItYours.show", "help.show", "search.show", "tabs.show", "tabs.size", "tabs.colour", "upcomingDays.colour", "suggestions.show", "trash.show", "toast.colour", "dates.format", null], "description": "One option, else null." },
+            "value": { "type": ["string", "null"], "description": "The option's value: look paper/notebook/soft/wallpaper/heat; theme auto/light/dark; accent #2F6FEB/#E5484D/#F76B15/#FFB224/#30A46C/#12A594/#E93D82/#1C1C1E; textSize s/m/l/xl; density comfy/compact; font system/serif/rounded/mono; checkbox circle/square/end/none; tickSound ding/chimes/pop/off; celebrate allDone/confetti/off; doneGoes stay/sink/hide/logbook; add fab/dragFab/bar/row; swipeRight and swipeLeft complete/tomorrow/delete/none; home list/tiles/tabs; todayModel carry/stay/fresh/gated; showMeta, dateColors, haptic, parse, dayParts on/off. Other fields: .colour and .textColour #RRGGBB; .size s/m/l/xl; .show on/off; dates.format auto/day-month/month-day/day-month-year/month-day-year/weekday-day-month/weekday-month-day/numeric-day-first/numeric-month-first. Else null." }
+          }
+        }
+      }
+    ]
+  },
+  "types": {
+    "reminder:": {
+      "$type": "todo.item",
+      "schema": {
+        "type": "object",
+        "required": ["title"],
+        "$defs": {
+          "instant": { "type": "string", "format": "date-time" },
+          "day": { "type": "string", "format": "date" }
+        },
+        "properties": {
+          "$type": { "type": "string" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "notes": { "type": "string", "maxLength": 21000 },
+          "list": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "when": { "$ref": "#/$defs/day" },
+          "part": { "type": "string", "enum": ["morning", "afternoon", "evening"] },
+          "time": { "type": "string", "format": "wall-time" },
+          "deadline": { "$ref": "#/$defs/day" },
+          "recur": {
+            "type": "object",
+            "required": ["every", "from"],
+            "additionalProperties": false,
+            "properties": {
+              "every": { "type": "string", "enum": ["day", "weekday", "week", "month"] },
+              "from": { "type": "string", "enum": ["schedule", "done"] }
+            }
+          },
+          "subtasks": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "done"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+                "done": { "type": "boolean" }
+              }
+            }
+          },
+          "done": { "type": "boolean" },
+          "completedAt": { "$ref": "#/$defs/instant" },
+          "createdAt": { "$ref": "#/$defs/instant" },
+          "order": { "type": "number" },
+          "emoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "inToday": { "$ref": "#/$defs/day" },
+          "someday": { "type": "boolean" },
+          "deletedAt": { "$ref": "#/$defs/instant" },
+          "externalId": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "nextId": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "at": { "$ref": "#/$defs/instant" },
+          "timeZone": { "type": "string", "format": "time-zone" },
+          "alerts": { "type": "array", "maxItems": 10, "items": { "type": "object" } },
+          "reminderType": { "type": "string", "enum": ["normal", "timeSensitive", "alarm"] },
+          "snoozedUntil": { "$ref": "#/$defs/instant" },
+          "snoozes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/instant" } },
+          "lastDoneAt": { "$ref": "#/$defs/instant" },
+          "doneThrough": { "$ref": "#/$defs/instant" }
+        }
+      }
+    },
+    "list:": {
+      "$type": "todo.list",
+      "schema": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "$type": { "type": "string" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "emoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "wallpaper": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "order": { "type": "number" },
+          "externalId": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "todo.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": { "type": "string" },
+          "preset": { "type": "string", "enum": ["mine", "paper", "notebook", "soft", "wallpaper", "heat", "custom"] },
+          "look": { "type": "string", "enum": ["paper", "notebook", "soft", "wallpaper", "heat"] },
+          "theme": { "type": "string", "enum": ["auto", "light", "dark"] },
+          "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "textSize": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "density": { "type": "string", "enum": ["comfy", "compact"] },
+          "font": { "type": "string", "enum": ["system", "serif", "rounded", "mono"] },
+          "checkbox": { "type": "string", "enum": ["circle", "square", "end", "none"] },
+          "showMeta": { "type": "boolean" },
+          "dateColors": { "type": "boolean" },
+          "tickSound": { "type": "string", "enum": ["ding", "chimes", "pop", "off"] },
+          "haptic": { "type": "boolean" },
+          "celebrate": { "type": "string", "enum": ["allDone", "confetti", "off"] },
+          "doneGoes": { "type": "string", "enum": ["stay", "sink", "hide", "logbook"] },
+          "add": { "type": "string", "enum": ["fab", "dragFab", "bar", "row"] },
+          "parse": { "type": "boolean" },
+          "swipeRight": { "type": "string", "enum": ["complete", "tomorrow", "delete", "none"] },
+          "swipeLeft": { "type": "string", "enum": ["delete", "tomorrow", "complete", "none"] },
+          "home": { "type": "string", "enum": ["list", "tiles", "tabs"] },
+          "todayModel": { "type": "string", "enum": ["carry", "stay", "fresh", "gated"] },
+          "dayParts": { "type": "boolean" },
+          "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "text.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "fadedText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "lines.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.show": { "type": "boolean" },
+          "subtitle.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "subtitle.show": { "type": "boolean" },
+          "headings.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "headings.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "rows.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "rows.textColour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "rows.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "details.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "details.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "checkbox.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "checkbox.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "addRow.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "addButton.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "addButton.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "topButtons.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "makeItYours.show": { "type": "boolean" },
+          "help.show": { "type": "boolean" },
+          "search.show": { "type": "boolean" },
+          "tabs.show": { "type": "boolean" },
+          "tabs.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "tabs.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "upcomingDays.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "suggestions.show": { "type": "boolean" },
+          "trash.show": { "type": "boolean" },
+          "toast.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "dates.format": {
+            "type": "string",
+            "enum": ["auto", "day-month", "month-day", "day-month-year", "month-day-year", "weekday-day-month", "weekday-month-day", "numeric-day-first", "numeric-month-first"]
+          }
+        }
+      }
+    },
+    "import:": {
+      "$type": "todo.import",
+      "schema": {
+        "type": "object",
+        "required": ["source", "part", "parts"],
+        "properties": {
+          "$type": { "type": "string" },
+          "source": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "origin": { "type": "string", "maxLength": 80 },
+          "exportedAt": { "type": "string", "format": "date-time" },
+          "timeZone": { "type": "string", "format": "time-zone" },
+          "part": { "type": "integer", "minimum": 0 },
+          "parts": { "type": "integer", "minimum": 1 },
+          "lists": { "type": "array", "items": { "type": "object" } },
+          "reminders": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    }
+  },
+  "repair": {
+    "keep": [
+      "A field with no value is left out, never written as `null` (the schemas refuse `null`).",
+      "Ticking a repeating to-do sets `done`, `completedAt` and `nextId` on it and writes the next copy as a new `reminder:`; a second tick within 2 s does nothing, so a double tick never makes another copy.",
+      "`at` and `timeZone` are written only when the to-do has `when` and `time` and is not in the Trash; an untimed to-do has no `at` and never notifies."
+    ]
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "look",
+        "label": "Look (Paper, Notebook, Soft, Wallpaper, Heat)",
+        "type": "choice",
+        "part": "page",
+        "values": ["paper", "notebook", "soft", "wallpaper", "heat"],
+        "default": "notebook"
+      },
+      { "key": "theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
+      { "key": "accent", "label": "Accent colour (buttons, ticks, Today)", "type": "colour", "part": "accent", "default": "#2F6FEB" },
+      { "key": "textSize", "label": "Text size", "type": "choice", "part": "text", "values": ["s", "m", "l", "xl"], "default": "m" },
+      { "key": "density", "label": "Spacing between to-dos", "type": "choice", "part": "rows", "values": ["comfy", "compact"], "default": "comfy" },
+      { "key": "font", "label": "Font", "type": "choice", "part": "text", "values": ["system", "serif", "rounded", "mono"], "default": "system" },
+      { "key": "checkbox", "label": "Checkbox shape and place", "type": "choice", "part": "checkbox", "values": ["circle", "square", "end", "none"], "default": "end" },
+      { "key": "showMeta", "label": "Details line under each to-do", "type": "choice", "part": "details", "values": [true, false], "default": true },
+      { "key": "dateColors", "label": "Date colours (late in red, today in green)", "type": "choice", "part": "details", "values": [true, false], "default": true },
+      { "key": "tickSound", "label": "Tick sound", "type": "choice", "part": "sound", "values": ["ding", "chimes", "pop", "off"], "default": "chimes" },
+      { "key": "haptic", "label": "Vibration on tick", "type": "choice", "part": "sound", "values": [true, false], "default": true },
+      { "key": "celebrate", "label": "Celebrate (all done or every tick)", "type": "choice", "part": "celebrate", "values": ["allDone", "confetti", "off"], "default": "allDone" },
+      { "key": "doneGoes", "label": "Where done to-dos go", "type": "choice", "part": "rows", "values": ["stay", "sink", "hide", "logbook"], "default": "stay" },
+      { "key": "add", "label": "How to add a to-do (button, drag, bar, new row)", "type": "choice", "part": "add", "values": ["fab", "dragFab", "bar", "row"], "default": "row" },
+      { "key": "parse", "label": "Read dates from typed words", "type": "choice", "part": "add", "values": [true, false], "default": true },
+      { "key": "swipeRight", "label": "Swipe right does", "type": "choice", "part": "gestures", "values": ["complete", "tomorrow", "delete", "none"], "default": "complete" },
+      { "key": "swipeLeft", "label": "Swipe left does", "type": "choice", "part": "gestures", "values": ["delete", "tomorrow", "complete", "none"], "default": "delete" },
+      { "key": "home", "label": "Home style (list, tiles, tabs)", "type": "choice", "part": "home", "values": ["list", "tiles", "tabs"], "default": "tabs" },
+      {
+        "key": "todayModel",
+        "label": "Unfinished to-dos (carry over, overdue, fresh start, start dates)",
+        "type": "choice",
+        "part": "today",
+        "values": ["carry", "stay", "fresh", "gated"],
+        "default": "carry"
+      },
+      { "key": "dayParts", "label": "Morning, afternoon and evening in Today", "type": "choice", "part": "today", "values": [false, true], "default": false },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ".screen", "css": ["--bg", "--surface"], "default": "#FCFBF7" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ".screen", "css": "--ink", "default": "#191919" },
+      {
+        "key": "fadedText.colour",
+        "label": "Grey text colour (dates, counts)",
+        "type": "colour",
+        "part": "faded-text",
+        "selector": ".screen",
+        "css": "--ink-2",
+        "default": "#8D8A82"
+      },
+      { "key": "lines.colour", "label": "Divider lines colour", "type": "colour", "part": "lines", "selector": ".screen", "css": "--line", "default": "#E7E3D8" },
+      { "key": "title.colour", "label": "Big title colour", "type": "colour", "part": "title", "selector": ".big-title", "css": "color", "default": "#191919" },
+      { "key": "title.size", "label": "Big title size", "type": "size", "part": "title", "selector": ".big-title", "default": "m" },
+      { "key": "title.show", "label": "Big title", "type": "show", "part": "title", "selector": ".title-wrap", "default": true },
+      { "key": "subtitle.colour", "label": "Date under Today colour", "type": "colour", "part": "subtitle", "selector": ".subtitle", "css": "color", "default": "#8D8A82" },
+      { "key": "subtitle.show", "label": "Date under Today", "type": "show", "part": "subtitle", "selector": ".subtitle", "default": true },
+      { "key": "headings.colour", "label": "Section headings colour", "type": "colour", "part": "headings", "selector": ".sec-h", "css": "color", "default": "#191919" },
+      { "key": "headings.size", "label": "Section headings size", "type": "size", "part": "headings", "selector": ".sec-h", "default": "m" },
+      { "key": "rows.colour", "label": "To-do rows background colour", "type": "colour", "part": "rows", "selector": ".row-inner", "css": "background-color", "default": "#FCFBF7" },
+      { "key": "rows.textColour", "label": "To-do text colour", "type": "colour", "part": "rows", "selector": ".row-title", "css": "color", "default": "#191919" },
+      { "key": "rows.size", "label": "To-do text size", "type": "size", "part": "rows", "selector": ".row-title", "default": "m" },
+      { "key": "details.colour", "label": "Details line colour", "type": "colour", "part": "details", "selector": ".row-meta", "css": "color", "default": "#8D8A82" },
+      { "key": "details.size", "label": "Details line size", "type": "size", "part": "details", "selector": ".row-meta", "default": "m" },
+      { "key": "checkbox.colour", "label": "Checkbox ring colour", "type": "colour", "part": "checkbox", "selector": ".check", "css": "--ring", "default": "#CFCBC0" },
+      { "key": "checkbox.size", "label": "Checkbox size", "type": "size", "part": "checkbox", "selector": ".check", "default": "m" },
+      { "key": "addRow.colour", "label": "New To-Do row colour", "type": "colour", "part": "add-row", "selector": ".add-row", "css": "color", "default": "#8D8A82" },
+      {
+        "key": "addButton.colour",
+        "label": "Round add (+) button colour",
+        "type": "colour",
+        "part": "add-button",
+        "selector": ".fab",
+        "css": "background-color",
+        "default": "#2F6FEB"
+      },
+      { "key": "addButton.size", "label": "Round add (+) button size", "type": "size", "part": "add-button", "selector": ".fab", "default": "m" },
+      { "key": "topButtons.size", "label": "Top buttons size", "type": "size", "part": "top-buttons", "selector": ".topbar .glass", "default": "m" },
+      { "key": "makeItYours.show", "label": "Make It Yours (gear) button", "type": "show", "part": "make-it-yours", "selector": ".topbar [data-action=\"panel\"]", "default": true },
+      { "key": "help.show", "label": "Help (?) button", "type": "show", "part": "help", "selector": ".help-q", "default": true },
+      {
+        "key": "search.show",
+        "label": "Search (tab, button and box)",
+        "type": "show",
+        "part": "search",
+        "selector": "[data-action=\"go-search\"], .tab[data-view=\"search\"]",
+        "default": true,
+        "tools": ["todo.search"]
+      },
+      { "key": "tabs.show", "label": "Tab bar at the bottom", "type": "show", "part": "tabs", "selector": ".tabbar", "default": true },
+      { "key": "tabs.size", "label": "Tab bar size", "type": "size", "part": "tabs", "selector": ".tabbar", "default": "m" },
+      { "key": "tabs.colour", "label": "Tab labels colour", "type": "colour", "part": "tabs", "selector": ".tab", "css": "color", "default": "#8D8A82" },
+      {
+        "key": "upcomingDays.colour",
+        "label": "Upcoming day numbers colour",
+        "type": "colour",
+        "part": "upcoming-days",
+        "selector": ".day-num",
+        "css": "color",
+        "default": "#191919"
+      },
+      { "key": "suggestions.show", "label": "Add to Today suggestions", "type": "show", "part": "suggestions", "selector": ".suggest", "default": true },
+      { "key": "trash.show", "label": "Trash", "type": "show", "part": "trash", "selector": ".nav-row[data-view=\"trash\"]", "default": true, "tools": ["todo.restore"] },
+      { "key": "toast.colour", "label": "Undo message colour", "type": "colour", "part": "toast", "selector": ".toast", "css": "background-color", "default": "#1C1C1E" },
+      { "key": "dates.format", "label": "Date format", "type": "dateFormat", "part": "dates", "default": "auto" }
+    ],
+    "alsoSet": { "preset": "custom" }
+  }
+}

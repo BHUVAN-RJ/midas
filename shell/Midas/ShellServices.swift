@@ -42,6 +42,10 @@ final class ShellServices {
     let make: MakeCenter
     /// Notifications permission and the push token for Make.
     let pushRegistration: PushRegistration
+    /// Settings: deleting a Sidekick, Sign Out, Delete Account (founder, 2026-10-31).
+    let account: AccountCenter
+    /// "Allow AI?" (Apple 5.1.2(i), founder 2026-11-02): asked before jess or Edit sends anything.
+    let aiConsent: AIConsentCenter
 
     /// Records the shell reads, checked when a Sidekick writes them: a bad reminder or a broken
     /// `widget:` description is refused with the reason.
@@ -55,7 +59,15 @@ final class ShellServices {
         KeychainSessionStore().loadToken()
     }
 
+    /// The session token for jess and Edit requests, which send data to AI: none until the person
+    /// tapped Allow (AIConsent.swift), so nothing reaches OpenRouter or Anthropic before that.
+    nonisolated static func aiRequestSessionToken() -> String? {
+        AIConsentRules.tokenForAIRequest(memory: AIConsentMemory(), sessionToken: currentSessionToken)
+    }
+
     private init() {
+        let aiConsent = AIConsentCenter()
+        self.aiConsent = aiConsent
         let store = LocalRecordStore(fileURL: LocalRecordStore.defaultFileURL())
         self.store = store
         self.storeChannel = SidekickStoreChannel(store: store, reservedValidators: Self.reservedRecordValidators)
@@ -109,7 +121,7 @@ final class ShellServices {
         // The Reminders widget was retired for the Sidekick widget (founder, 2026-10-26): its files go.
         RetiredRemindersWidgetFiles.remove()
         // Repair reports: queued on disk first, sent now or on a later launch.
-        let repairAPI = RemoteRepairUploadAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        let repairAPI = RemoteRepairUploadAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let repairOutbox = RepairOutbox(directoryURL: RepairOutbox.defaultDirectoryURL())
         self.repairUploader = RepairUploader(api: repairAPI, outbox: repairOutbox)
         // The Sidekick widget: every Sidekick's `widget:` records, filled from its records.
@@ -122,10 +134,10 @@ final class ShellServices {
         sidekickWidgets.writingQueuedTap = notificationEngine.noteWrites(tappedAt:_:)
         sidekickWidgets.startWatchingStore()
         sidekickWidgets.publish()
-        let voiceAPI = RemoteVoiceReminderAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
-        let jessAPI = RemoteJessRouter(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        let voiceAPI = RemoteVoiceReminderAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
+        let jessAPI = RemoteJessRouter(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let jessRouter = JessRouter(dependencies: Self.liveJessRouterDependencies(store: store, directory: directory, tools: sidekickTools, api: jessAPI))
-        let jessResults = JessResults(file: JessResultsFile(fileURL: JessResultsFile.defaultFileURL()), dependencies: Self.liveJessResultsDependencies(router: jessRouter))
+        let jessResults = JessResults(file: JessResultsFile(fileURL: JessResultsFile.defaultFileURL()), dependencies: Self.liveJessResultsDependencies(router: jessRouter, api: jessAPI))
         self.jessResults = jessResults
         var voiceDependencies = Self.liveVoiceReminderDependencies(store: store, api: voiceAPI)
         // jess router (founder, 2026-10-21): the Action button's Listening screen sends what was
@@ -135,6 +147,11 @@ final class ShellServices {
             await jessResults.submit(transcript: transcript, listenMs: listenMs)
         }
         voiceDependencies.route = submitToJess
+        // jess's camera (founder, 2026-11-02): a photo and the words heard go to jess together
+        func submitPhotoToJess(transcript: String, listenMs: Int, photo: Data) async {
+            await jessResults.submit(transcript: transcript, listenMs: listenMs, photo: photo)
+        }
+        voiceDependencies.routePhoto = submitPhotoToJess
         // The jess screen opening is a chance to send a cut-off request again (founder, 2026-10-22)
         func resumeJessQueue() {
             Task { @MainActor in
@@ -142,6 +159,12 @@ final class ShellServices {
             }
         }
         voiceDependencies.opened = resumeJessQueue
+        // "Allow AI?" before the Listening screen opens (founder, 2026-11-02, D1)
+        func isAIAllowed() -> Bool {
+            aiConsent.isAllowed
+        }
+        voiceDependencies.aiAllowed = isAIAllowed
+        voiceDependencies.askForAI = aiConsent.run
         let voiceReminders = VoiceReminderFlow(dependencies: voiceDependencies)
         self.voiceReminders = voiceReminders
         let jessGrowFollowUp = JessGrowFollowUp(api: jessAPI, present: jessResults.present)
@@ -170,6 +193,62 @@ final class ShellServices {
             await pushAPI.register(body)
         }
         self.pushRegistration = PushRegistration(system: LivePushSystem(), send: registerToken)
+        let accountAPI = RemoteAccountAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        self.account = AccountCenter(dependencies: Self.liveAccountDependencies(api: accountAPI, store: store, directory: directory, recordSync: recordSync, notificationEngine: notificationEngine, sidekickWidgets: sidekickWidgets, router: router))
+    }
+
+    /// The live steps of Settings' flows (AccountCenter).
+    private static func liveAccountDependencies(api: RemoteAccountAPI, store: LocalRecordStore, directory: SidekickDirectory, recordSync: RecordSync, notificationEngine: NotificationEngine, sidekickWidgets: SidekickWidgetPublisher, router: SidekickRouter) -> AccountCenter.Dependencies {
+        func syncNow() async {
+            await recordSync.syncNow()
+        }
+        func removeSidekickOnServer(_ sidekickId: String) async throws {
+            try await api.removeSidekick(id: sidekickId)
+        }
+        func forgetSidekickLocally(_ sidekickId: String) {
+            try? store.forgetSidekick(sidekickId)
+            directory.removeEntry(withId: sidekickId)
+        }
+        // A deleted Reminders' notifications are taken off, the widget redrawn, the list refetched
+        func afterRecordsLeft() async {
+            await notificationEngine.refresh()
+            sidekickWidgets.publish()
+            await directory.refresh()
+        }
+        func signOutOnServer() async throws {
+            try await api.signOut()
+        }
+        func requestDeletionOnServer() async throws {
+            try await api.requestAccountDeletion()
+        }
+        func eraseAccountLocally() {
+            try? store.eraseAll()
+            directory.clear()
+            Task { @MainActor in
+                await notificationEngine.refresh()
+                sidekickWidgets.publish()
+            }
+        }
+        func goHome() {
+            router.goHome()
+        }
+        return AccountCenter.Dependencies(syncNow: syncNow, removeSidekickOnServer: removeSidekickOnServer, forgetSidekickLocally: forgetSidekickLocally, afterRecordsLeft: afterRecordsLeft, signOutOnServer: signOutOnServer, requestDeletionOnServer: requestDeletionOnServer, eraseAccountLocally: eraseAccountLocally, goHome: goHome)
+    }
+
+    /// Before the restore of a signed-in account: another account's records and list leave the
+    /// phone first (LocalRecordStore.adoptOwner), and its notifications with them.
+    func adoptAccount(userId: String) {
+        let wasEmptied = (try? store.adoptOwner(userId)) ?? false
+        guard wasEmptied else {
+            return
+        }
+        directory.clear()
+        let notificationEngine = self.notificationEngine
+        let sidekickWidgets = self.sidekickWidgets
+        Task { @MainActor in
+            await notificationEngine.refresh()
+            sidekickWidgets.publish()
+        }
     }
 
     /// Make's records live in the shared store and sync with everything else. A DEBUG run with
@@ -202,7 +281,7 @@ final class ShellServices {
 
     /// The real pieces behind jess's background requests: the router, iOS background time, the
     /// session and the clock.
-    private static func liveJessResultsDependencies(router: JessRouter) -> JessResultsDependencies {
+    private static func liveJessResultsDependencies(router: JessRouter, api: RemoteJessRouter) -> JessResultsDependencies {
         func route(transcript: String, listenMs: Int, saidAt: Date, timeZone: TimeZone, onApplied: @escaping @MainActor (JessResult) -> Void) async -> JessResult {
             await router.route(transcript: transcript, listenMs: listenMs, saidAt: saidAt, timeZone: timeZone, onApplied: onApplied)
         }
@@ -218,7 +297,13 @@ final class ShellServices {
         func timeZone() -> TimeZone {
             TimeZone.current
         }
-        return JessResultsDependencies(route: route, backgroundTime: SystemJessBackgroundTime(), isSignedIn: isSignedIn, isInForeground: isInForeground, now: now, timeZone: timeZone)
+        // A task deleted before it finished is dropped on the server too (founder, 2026-11-02)
+        func cancelOnServer(_ cancel: JessServerCancel) async -> Bool {
+            await api.cancel(cancel)
+        }
+        var dependencies = JessResultsDependencies(route: route, backgroundTime: SystemJessBackgroundTime(), isSignedIn: isSignedIn, isInForeground: isInForeground, now: now, timeZone: timeZone)
+        dependencies.cancelOnServer = cancelOnServer
+        return dependencies
     }
 
     /// The real pieces behind the jess router: the listed Sidekicks with an agent block, their

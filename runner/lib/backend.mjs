@@ -7,6 +7,9 @@
 //   POST /repairs/<id>/jess-rerun       -> the routed re-run of a pending jess request (200) or
 //                                          none (204) (jess grows the Sidekick, 2026-10-21)
 //   POST /repairs/<id>/jess-rerun/ops   -> { status: "done", ops } | { status: "failed", reason }
+//   GET  /repairs/jess-reruns           -> { reports: [{ id, userId, sidekickId, kind }] }: live
+//                                          reports a jess request still waits on (an edit the
+//                                          founder made by hand; founder 2026-11-02)
 // Asset names the runner asks for. "bundle.html", "bundle.manifest.json" and "bundle.tools.js"
 // are the reporter's current copy of the Sidekick, served by the backend from the live bucket
 // (tools.js only when the copy has the jess router's tools, else 404).
@@ -57,7 +60,15 @@ export function normalizeJob(reply) {
     appVersion: pickFirstDefined(report, ["appVersion", "app_version"]),
     createdAt: pickFirstDefined(report, ["createdAt", "created_at"]),
     leaseExpiresAt: pickFirstDefined(reply, ["leaseExpiresAt", "lease_expires_at"]) ?? pickFirstDefined(report, ["leaseExpiresAt", "lease_expires_at"]),
+    // The sort step's result (repair lanes W2, 2026-11-13): { status, lane, confidence, model,
+    // answer }. The prompt shows sort.answer, the person's answer to the ask-back card, with the
+    // transcript. Null on a report from before the sort.
+    sort: isPlainObject(report.sort) ? report.sort : null,
   };
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 // environment: "live" or "staging", the Worker this client talks to (the runner serves both,
@@ -169,5 +180,94 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     return response.json();
   }
 
-  return { environment, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps };
+  // Live reports a jess request still waits on, as jobs ({ id, userId, sidekickId, kind })
+  async function listJessReruns() {
+    const response = await fetchImplementation(`${baseUrl}/repairs/jess-reruns`, { headers: authorizationHeader });
+    if (!response.ok) {
+      throw new Error(`jess re-runs failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    const reply = await response.json();
+    if (reply === null || typeof reply !== "object" || !Array.isArray(reply.reports)) {
+      throw new Error("jess re-runs reply has no reports list");
+    }
+    const jobs = [];
+    for (const report of reply.reports) {
+      const job = normalizeJob(report);
+      if (environment !== null) {
+        job.environment = environment;
+      }
+      jobs.push(job);
+    }
+    return jobs;
+  }
+
+  // Account deletion (founder, 2026-11-02): done deletions whose job folders this Mac still has
+  async function listForgets() {
+    const response = await fetchImplementation(`${baseUrl}/account-deletions/runner/pending`, { headers: authorizationHeader });
+    if (!response.ok) {
+      throw new Error(`deletion list failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    const reply = await response.json();
+    if (reply === null || typeof reply !== "object" || !Array.isArray(reply.deletions)) {
+      throw new Error("deletion list reply has no deletions list");
+    }
+    return reply.deletions;
+  }
+
+  async function confirmForget(userId, result) {
+    const response = await postJson(`/account-deletions/runner/${encodeURIComponent(userId)}/cleaned`, { result });
+    if (!response.ok) {
+      throw new Error(`deletion clean-up report failed: ${response.status}${await errorSuffix(response)}`);
+    }
+  }
+
+  // Publish first (W7, 2026-11-13; backend/src/repair-publish.ts): long poll until a job can be
+  // claimed. Resolves true when one waits, false when the wait ran out. A Worker without the route
+  // (404) throws; the loop then falls back to its plain poll.
+  async function waitForJob(seconds) {
+    const response = await fetchImplementation(`${baseUrl}/repairs/jobs/wait?seconds=${encodeURIComponent(seconds)}`, { headers: authorizationHeader });
+    if (!response.ok) {
+      throw new Error(`wait failed: ${response.status}`);
+    }
+    const reply = await response.json();
+    return reply?.ready === true;
+  }
+
+  async function postPublish(reportId, step, body) {
+    const response = await postJson(`/repairs/${encodeURIComponent(reportId)}/publish/${step}`, body);
+    if (!response.ok) {
+      throw new Error(`publish ${step} failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    return response.json();
+  }
+
+  // files: [{ name, body }] of one new version, stored beside the person's copy, not yet live
+  async function publishFiles(reportId, { version, files }) {
+    return postPublish(reportId, "files", { version, files });
+  }
+
+  // Points the person at the version. Resolves { version, previousVersion }.
+  async function flipPointer(reportId, { version, pointer }) {
+    return postPublish(reportId, "pointer", { version, pointer });
+  }
+
+  // Puts the person back on the version the flip replaced. Resolves { rolledBack, version }.
+  async function rollBackPointer(reportId, { version, reason }) {
+    return postPublish(reportId, "rollback", { version, reason });
+  }
+
+  // The tests stored with the version the person has now: { scope, version, files: { name: body } }
+  async function copyTests(reportId) {
+    const response = await fetchImplementation(`${baseUrl}/repairs/${encodeURIComponent(reportId)}/copy-tests`, { headers: authorizationHeader });
+    if (!response.ok) {
+      throw new Error(`copy tests failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    const reply = await response.json();
+    if (reply === null || typeof reply !== "object" || typeof reply.files !== "object" || reply.files === null) {
+      throw new Error("copy tests reply has no files");
+    }
+    return reply;
+  }
+
+  return { environment, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests };
 }

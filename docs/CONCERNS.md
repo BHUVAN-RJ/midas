@@ -62,6 +62,23 @@ the old one. The same happens if the user loses their Apple Account. Known ways 
 a second passkey on another device, a recovery code, an email or phone fallback, or the founder
 moving the data by hand. Revisit before external TestFlight.
 
+**Decided 2026-11-02 (founder): W1, manual recovery by email.** `/support` has a "Lost passkey"
+section: "Email bhuvanrj73@gmail.com with your Midas name." Nothing in the app (no line under the
+sign-in popup, no Recover button). The founder answers each email by hand and decides later how to
+check who the person is and how to give the account back. Options worked out, none chosen:
+- Check: V1 the person names things only the owner knows (list names, reminders, when they joined),
+  checked against `ops`; V2 the founder knows them (text or call).
+- Give back: A1 a founder script makes a one-time code (hashed, 24 h, single use, 5 tries), the
+  founder emails a `/recover?code=` link, the person creates a new passkey in Safari on the same
+  domain (RP ID), attached to the old user id (`passkeys` already allows several per user; needs a
+  phone trial); A2 the same code typed in the app (app build, clashes with the onboarding popup);
+  A3 the person makes a new account and a founder script copies the old account's ops and
+  assignments to it (ops are append only, so copy, never update).
+- Out of scope: self-serve recovery, email or phone at sign-up, recovery codes at sign-up, a
+  passkey list in Settings, merging accounts.
+Until a give-back path is built, a recovery email cannot be completed: no script attaches a
+passkey or copies data today. Revisit when the first recovery email arrives.
+
 ## 6. Expired sign-in and unsynced changes (raised 2026-10-13)
 
 The session token lasts 90 days. On a 401 the phone stops syncing (`RecordSync.swift:198`); the
@@ -261,7 +278,14 @@ failed claim then), so it was never sent or only said aloud. Water already has i
 Gaps: the × sits behind Log, and earlier days' drinks cannot be removed. The founder tells Amogh
 where it is; build it in his copy only if he still asks.
 
-## 20. Repair keeps listening while the person types (raised 2026-10-29, founder) — fix ASAP
+## 20. Repair keeps listening while the person types (raised 2026-10-29, founder) — FIXED in build 22
+
+**Fixed (checked 2026-11-02):** `c720617` (build 22 edit-voice). The keyboard stops the
+transcriber, the words already heard stay, it does not listen again by itself; tapping the orb
+listens again and puts the keyboard down (`RepairSession.isTyping`). Tests:
+`testTheKeyboardStopsVoiceAndKeepsTheWordsHeard`,
+`testTappingTheOrbListensAgainAfterTheWordsAndPutsTheKeyboardDown` (`Build22EditVoiceTests`).
+Reaches the phone with the 0.1.0 (22) upload. Original report below.
 
 After the three-finger swipe, voice starts and transcribes correctly. When the person starts
 typing, the orb goes grey but the microphone keeps listening and words keep landing in the pill.
@@ -271,7 +295,11 @@ never stopped, and `RepairPillTextView.swift:91` deliberately inserts words hear
 Fix: stop the transcriber when typing starts (keep what was already heard). Open: whether tapping
 the orb restarts listening.
 
-## 21. jess ends listening too soon when the person pauses to think (raised 2026-10-29, founder) — fix ASAP
+## 21. jess ends listening too soon when the person pauses to think (raised 2026-10-29, founder) — FIXED in build 22
+
+**Fixed (checked 2026-11-02):** `c720617` (build 22 edit-voice), founder 2026-10-31: listening ends
+2.5 s after the last word, 30 s at most (`VoiceReminderListening`, `shell/Midas/VoiceReminderFlow.swift`).
+Tested in `Build22EditVoiceTests`. Reaches the phone with the 0.1.0 (22) upload. Original report below.
 
 When jess is listening and the person stops to think, listening ends at once and the half-said
 request is acted on. Current setting: listening ends after 1.2 s of silence after the first word
@@ -297,6 +325,29 @@ Left open:
 - **Stale Herdr workspaces** whose worktree folders are gone: notif-levels-shell,
   notif-levels-reminders, reminders-widget-builder, home-screen-sheet, widget-entry, widget-dark,
   widget-tap-speed. The lead session closes them.
+
+## 23. Notification levels, Reminders side: leftovers (raised 2026-10-24, Reminders agent)
+
+Built and merged: `agent/notif-levels-reminders` (`c808441`, `da5b590`). Open points (§17) are the
+decisions; these are what the build left out.
+
+Status 2026-11-01 (lead, merging this handoff): the toolbar Alert choice is built in build 22;
+Apple "Urgent" cannot import as Alarm (EventKit does not expose the flag; PRODUCT.md build 22).
+
+- **No Alert choice while typing a new reminder.** The Normal / Time Sensitive / Alarm menu is
+  only in the Details sheet (`sidekicks/reminders/index.html`, `sheetMainHtml`), not in the
+  toolbar shown while typing a reminder. A reminder typed there stays Time Sensitive until opened in Details.
+  Founder's call whether the toolbar gets it.
+- **Apple Reminders "Urgent" is not imported as Alarm.** `mapAppleExport` ignores it; imported
+  reminders are Time Sensitive. Founder's call.
+- **No jess eval cases for the new words.** `backend/scripts/jess-golden.json` has no "set an
+  alarm …" or "… not time sensitive" case; existing cases still hold (missing nullable args
+  default to null). Add cases with the next eval run.
+- **Possibly flaky check:** `backend/test/repair-data-review-fixes.test.ts` ("refuses the repair
+  when the reporter's record already has a priority field …") timed out at 5 s once on
+  2026-10-24 while the shell suite ran in parallel; passed on every rerun. Watch it.
+- **Not deployed by the agent:** Reminders Sidekick with `reminderType` goes out with the lead's
+  next Sidekick deploy (`docs/DEPLOY.md`); check whether it already went to staging and live.
 
 ## 24. Leftovers from the Sidekick test guardian (raised 2026-10-30, lead session)
 
@@ -361,3 +412,95 @@ Rule: `docs/WIDGETS.md`, "Every Sidekick ships a widget" (founder, 2026-11-02). 
   repair agents only through `{{WIDGETS}}`. Its file is a guard file: founder only.
 - **No generator yet.** Make's builder does not exist, so the rule binds the agents that build
   Sidekicks by hand today; the generator must follow it when it is built.
+
+## 26. Custom notification sounds, parked until people ask (raised 2026-11-02, founder)
+
+Founder, 2026-11-02: "Let's not do this, but put it into concerns, and then we'll figure out more
+about this if and when people ask for it." Mockup: `docs/mockups/custom-sounds-2026-11-02.html`.
+Today every notification plays `.default` (`shell/Midas/NotificationBooking.swift`, `content.sound`)
+and repair refuses sound requests (shell limit). Two ideas, neither built:
+
+- **A, one sound per Sidekick, shipped in the app.** `.caf` files in the app bundle; the Sidekick's
+  `manifest.json` names one. Each new sound is an app build and App Review; users cannot add their own.
+  Open: where the files come from (made by us, supplied by the founder, or a CC0 pack).
+- **B, a sound the user picks per reminder.** File picked in the Sidekick → `store.putFile` → shell
+  copies it into `Library/Sounds` and books `UNNotificationSound(named:)`; an optional `sound` field
+  on `reminder:` (additive, repair-safe). Apple lists `Library/Sounds` of the app container as a
+  search location; copying files there at runtime is UNVERIFIED (try once on a device first). aiff,
+  wav or caf, Linear PCM / IMA4 / µLaw / aLaw, under 30 s or the default plays; mp3 / m4a would need
+  converting by the shell. No recording in a Sidekick (no microphone); no custom vibration (Apple).
+- **Order if both:** the reminder's sound, else the Sidekick's, else the iPhone default.
+- **Smallest step without new files:** iOS's own sounds a Sidekick could pick by name are only the
+  default, the critical default (needs Apple's critical-alerts entitlement, not held) and the ringtone
+  default (`defaultRingtone`, iOS 15.2; its rules not checked), plus no sound. iOS's named tones
+  (Tri-tone, Chord, ...) cannot be referenced by an app; copying them into the bundle means
+  redistributing Apple's files (not checked whether allowed).
+- **Plan when it comes back:** shell support generic, Reminders page picker first, repair agents
+  (Reminders, To-Do) learn the `sound` field, `docs/NOTIFICATIONS.md` and intel reference N04 updated.
+
+Revisit when a user asks for a sound (a repair ending unsupported for a sound is the signal).
+
+## 27. IMMEDIATE, next build: home tiles keep jiggling after the minus badges go (raised 2026-11-02, founder)
+
+Founder, 2026-11-02, on build 23: press and hold a tile, the tiles jiggle and show the minus
+badges. Tap somewhere else: the minus badges go, but the tiles keep jiggling, which should not be
+possible. Closing and reopening the app stops it. "A big fucking bug fix ... add this to immediate
+changes. Don't make changes." Not fixed; first item of the next build.
+
+Where to look (not verified): the jiggle is `HomeTileJiggle` (`shell/Midas/SettingsView.swift`,
+around line 487). It starts a `repeatForever` animation on `isTilted` and stops it by setting
+`isTilted = false` inside a new `withAnimation`; in SwiftUI that does not reliably cancel a
+repeating animation, so the rotation can keep swinging after `isOn` is false. The badges come from
+`showsMinus` in `shell/Midas/SidekickHomeGrid.swift` (lines 85-123), which is why they go while the
+jiggle stays. Also check that every way out of arranging (tap elsewhere, "Done", opening a tile,
+leaving the home screen) ends the jiggle, and add a test for it.
+
+## 28. Edit (repair) check after the public TestFlight: findings (raised 2026-11-05, lead session)
+
+Founder asked whether Edit was stuck (friends said it was not working). Checked 2026-11-05 on the
+Mac mini, read-only except the one founder-approved settle below:
+
+- **Not stuck.** Runner (`com.midas.repair-runner`) up, both servers answer `/health` 200, no report
+  `received`, `queued` or `running` on live or staging; `repair_blocked` empty. Live 2026-11-05: three
+  edits, all published in 2-7 min (`4c9ec881`, `dbc32614` from new public tester `cTtee9…`;
+  `14402759` from `CkL16r…`). Friends' failures did not reach the server: not signed up yet, or the
+  phone's send failed and is waiting in its outbox. Open: watch `wrangler tail` (live) while one of
+  them sends an edit, to see whether anything arrives.
+- **Founder's replies in an edit thread never reach the agent.** Report `0616a34f` (To-Do, "All of
+  them", unsupported 2026-11-03): one minute later the founder answered in its Make Inbox thread
+  ("The person doesn't want those features so remove them"); nothing sends that to the runner, so the
+  edit stayed "Taking a Deeper Look". Today the only ways out are a hand fix or a new edit. Founder's
+  call whether a reply should re-run the edit with the answer.
+- **`0616a34f` settled by hand, 2026-11-06 (founder: "mark the job as complete").** The two
+  statements of `closingStatements` (`backend/src/edit-failed.ts`) were run on live D1:
+  `deployed_live` / `fixed`, summary "Sent again as a new edit", user `deployed_live` notice. The
+  inbox record `req:PrGgyZ7ZCO7mo3wKxuShcA:edit-0616a34f…` still says `sent`: founder taps Built to
+  close the thread (no second notice). Founder sends the clear edit himself: "Remove (or hide) Add
+  Subtask, When, Part of Day, Time, Deadline, Repeat and List from this sheet" (remove also drops
+  jess's tools for them; hide keeps them).
+- **Runner log noise** (`~/Library/Logs/midas-runner/runner.log`, before the restart ~2026-11-04):
+  hundreds of `live: jess re-runs failed: 400 bad report id`, and `live: account deletion clean-up:
+  deletion list failed: 404` (live server older than the runner's deletion route, or route missing).
+  Not seen since the restart; `staging: fetch failed` twice right after it. Not investigated.
+- **Reading live D1 from a Claude session** needs the command run outside the sandbox (inside it,
+  Cloudflare answers 7403). A multi-statement write also got 7403 once; one statement per call worked.
+
+## 29. Sidekick icons are not customisable from the manifest (raised 2026-11-09, founder)
+
+Founder: "every icon should be highly customisable after build 24 right if not add this to concerns
+and will make sure to add support for that".
+
+- **As built (build 24):** a manifest `icon` is only `symbol` (an SF Symbol name), `background` and
+  `backgroundDark`. Any custom drawing is hard-coded in Swift per Sidekick id
+  (`SidekickArtwork.artwork(forSidekickId:)` in `shell/Shared/SidekickIcon.swift`: `hydration` →
+  Glass, `money` → Wallet). A new or changed custom icon therefore needs a new build, and phones on
+  older builds fall back to the SF Symbol (founder saw the green tile with a dollar on build 23 for
+  Money, 2026-11-09).
+- **Required (founder, 2026-11-09: "I fkn want every icon to be customizable"):** every icon, on
+  every Sidekick (starters, Water and Money included, and every generated one), fully customisable from its manifest, shipped by a Sidekick
+  deploy with no app build (e.g. the manifest carries the artwork as SVG or vector paths plus
+  colours, the shell renders it everywhere `SidekickIconView` draws: home grid, Sidekicks folder and
+  folder widget, Make, Settings list and delete sheet). Repair and the generator can then change
+  icons too.
+- **Status:** not designed or built. Founder will add support; design to be discussed first. Until
+  then, Money's manifest fallback stays `dollarsign.circle.fill` (founder, 2026-11-09: "its fine").

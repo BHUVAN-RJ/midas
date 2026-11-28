@@ -82,10 +82,11 @@ struct VoiceBanner: Equatable, Identifiable, Sendable {
     }
 }
 
-/// The Listening screen's settings for the shared transcriber (brief item 3).
+/// The Listening screen's settings for the shared transcriber (brief item 3). Listening ends 2.5 s
+/// after the last word, at most 30 s in all (founder, 2026-10-31; was 1.2 s and 15 s).
 enum VoiceReminderListening {
-    static let endOfSpeechSilence: Duration = .milliseconds(1200)
-    static let maximumDuration: Duration = .seconds(15)
+    static let endOfSpeechSilence: Duration = .milliseconds(2500)
+    static let maximumDuration: Duration = .seconds(30)
 
     /// Hint words: the user's Reminders list names.
     static func transcriberOptions(lists: [VoiceReminderList]) -> VoiceTranscriberOptions {
@@ -111,8 +112,15 @@ struct VoiceReminderDependencies {
     /// The jess router: one sentence to one Sidekick tool, finished in the background with its
     /// result on a home page card (JessResults.submit). Nil keeps the reminder parse above.
     var route: (@MainActor (_ transcript: String, _ listenMs: Int) async -> Void)? = nil
+    /// jess's camera (founder, 2026-11-02): the words heard and a JPEG, finished like `route`.
+    /// Nil: no camera button.
+    var routePhoto: (@MainActor (_ transcript: String, _ listenMs: Int, _ photo: Data) async -> Void)? = nil
     /// The jess screen opened (the queue sends a cut-off request again).
     var opened: (@MainActor () -> Void)? = nil
+    /// "Allow AI?" (founder, 2026-11-02): whether the person allowed sending to AI. Nil: no ask.
+    var aiAllowed: (@MainActor () -> Bool)? = nil
+    /// Shows "Allow AI?" and keeps the request for Allow (AIConsentCenter.run).
+    var askForAI: (@MainActor (_ onAllow: @escaping @MainActor () -> Void) -> Void)? = nil
 }
 
 @MainActor
@@ -135,6 +143,8 @@ final class VoiceReminderFlow {
     /// A request went to jess since the screen opened: an empty listen then returns to the
     /// Workdesk instead of closing it.
     @ObservationIgnored private var hasSentSinceOpen = false
+    /// Words heard before the camera opened, waiting for the photo.
+    @ObservationIgnored private var heldWords = ""
 
     init(dependencies: VoiceReminderDependencies) {
         self.dependencies = dependencies
@@ -144,6 +154,11 @@ final class VoiceReminderFlow {
     /// Welcome screen is what Midas shows then.
     func request() {
         guard dependencies.isSignedIn() else {
+            return
+        }
+        // Not allowed yet (never asked, or Not Now): "Allow AI?" first; Allow opens the screen
+        if let aiAllowed = dependencies.aiAllowed, !aiAllowed() {
+            dependencies.askForAI?(request)
             return
         }
         transcript = ""
@@ -202,6 +217,143 @@ final class VoiceReminderFlow {
             return
         }
         await startListening()
+    }
+
+    /// The orb answers a tap while listening or once a request is on its card (founder,
+    /// 2026-11-02, build 22 feedback: tap to start, tap again to stop).
+    var orbTapWorks: Bool {
+        phase == .listening || phase == .ready
+    }
+
+    /// The camera button shows where photos can be sent, and works while listening or waiting.
+    var hasCamera: Bool {
+        dependencies.routePhoto != nil
+    }
+
+    var cameraTapWorks: Bool {
+        hasCamera && (phase == .listening || phase == .ready)
+    }
+
+    /// The camera opened: listening stops so the silence timer cannot send the words without the
+    /// photo; the words heard so far wait for it.
+    func holdForCamera() {
+        guard cameraTapWorks, isPresented else {
+            return
+        }
+        guard phase == .listening else {
+            heldWords = ""
+            return
+        }
+        attempt += 1
+        let stoppingTranscriber = transcriber
+        transcriber = nil
+        stoppingTranscriber?.stop()
+        if let listeningStartedAt {
+            listenMs = Int((dependencies.now().timeIntervalSince(listeningStartedAt) * 1000).rounded())
+        }
+        heldWords = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        phase = .ready
+    }
+
+    /// Use Photo: the photo and the words held for it go to jess together.
+    func sendPhoto(_ jpeg: Data) {
+        guard let routePhoto = dependencies.routePhoto, isPresented else {
+            return
+        }
+        let words = heldWords
+        heldWords = ""
+        attempt += 1
+        let sendAttempt = attempt
+        transcript = words
+        hasSentSinceOpen = true
+        phase = .sending
+        let heardMs = listenMs
+        Task { @MainActor [weak self] in
+            await routePhoto(words, heardMs, jpeg)
+            guard let self, sendAttempt == self.attempt else {
+                return
+            }
+            self.phase = .ready
+        }
+    }
+
+    /// The camera closed without a photo: words held for it are sent as they are; with none, jess
+    /// listens again.
+    func cameraCancelled() async {
+        let words = heldWords
+        heldWords = ""
+        guard isPresented, phase == .ready else {
+            return
+        }
+        guard !words.isEmpty else {
+            await startListening()
+            return
+        }
+        transcript = words
+        if dependencies.route != nil {
+            hasSentSinceOpen = true
+        }
+        attempt += 1
+        let sendAttempt = attempt
+        phase = .sending
+        await send(words, attempt: sendAttempt)
+    }
+
+    /// Tapping the orb on the Workdesk: listening stops (what was heard is sent); otherwise it
+    /// listens again.
+    func orbTapped() async {
+        if phase == .listening {
+            stopListeningAndSend()
+            return
+        }
+        await listenAgain()
+    }
+
+    /// Ends listening now, as the silence timer would: the words heard are sent; with nothing
+    /// heard nothing is sent and the Workdesk stays up with the orb idle.
+    func stopListeningAndSend() {
+        guard phase == .listening, isPresented else {
+            return
+        }
+        // A new attempt, so the transcriber's own "stopped" end is ignored
+        attempt += 1
+        let sendAttempt = attempt
+        let stoppingTranscriber = transcriber
+        transcriber = nil
+        stoppingTranscriber?.stop()
+        if let listeningStartedAt {
+            listenMs = Int((dependencies.now().timeIntervalSince(listeningStartedAt) * 1000).rounded())
+        }
+        let saidText = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !saidText.isEmpty else {
+            phase = .ready
+            return
+        }
+        if dependencies.route != nil {
+            hasSentSinceOpen = true
+        }
+        phase = .sending
+        Task { @MainActor [weak self] in
+            await self?.send(saidText, attempt: sendAttempt)
+        }
+    }
+
+    /// A Workdesk card is about to open its Sidekick over jess. While listening with no words yet,
+    /// listening stops quietly and jess stays up; with words heard the tap is ignored, so nothing
+    /// said is lost. Returns whether the Sidekick may open.
+    func prepareToOpenSidekick() -> Bool {
+        guard phase == .listening else {
+            return true
+        }
+        guard transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return false
+        }
+        attempt += 1
+        let stoppingTranscriber = transcriber
+        transcriber = nil
+        stoppingTranscriber?.stop()
+        phase = .ready
+        return true
     }
 
     /// Cancel: nothing is sent, nothing saved, no banner. Once the words are in, jess's request
@@ -320,7 +472,11 @@ enum VoiceReminderCopy {
     static let openSettings = "Open Settings"
     static let voiceUnavailable = "Voice Not Available"
     static let notDone = "Not Done"
-    static let sentToRepair = "Sent to Repair"
+    /// "Repair" is "Edit" everywhere a person sees it (founder, 2026-10-31).
+    static let sentToRepair = "Sent to Edit"
+    /// A repair jess sent that the agent could not make, while the founder makes it by hand
+    /// (founder, 2026-11-01): the same words as the Edit tag.
+    static let takingDeeperLook = RepairTagCopy.couldntFix
 
     static func problemTitle(_ problem: VoiceCaptureProblem) -> String {
         switch problem {
@@ -375,7 +531,7 @@ enum VoiceReminderCopy {
         case .notDone:
             return notDone
         case .sentToRepair:
-            return sentToRepair
+            return card.takingDeeperLook == true ? takingDeeperLook : sentToRepair
         case .waitingForConnection:
             return waitingForConnection
         }
@@ -397,7 +553,16 @@ enum VoiceReminderCopy {
 
     /// The Workdesk card's main line (founder, 2026-10-22): the whole task; the Sidekick's own line
     /// once done; what was said, in quotes, while jess is on it.
+    /// A card for a photo sent with no words (jess's camera, founder 2026-11-02).
+    static let photo = "Photo"
+
     static func workdeskLine(_ card: JessResultCard) -> String {
+        if card.transcript.isEmpty, card.hasPhoto == true {
+            if case .done(let text, _, _, _) = card.kind {
+                return text
+            }
+            return photo
+        }
         switch card.kind {
         case .working:
             return card.transcript.isEmpty ? "" : "“" + card.transcript + "”"
@@ -416,6 +581,9 @@ enum VoiceReminderCopy {
         case .waitingForConnection:
             return waitingForConnection
         case .sentToRepair(let sidekickName, _):
+            if card.takingDeeperLook == true {
+                return takingDeeperLook
+            }
             return card.sidekickName ?? sidekickName
         case .done, .notDone:
             return card.sidekickName ?? ""

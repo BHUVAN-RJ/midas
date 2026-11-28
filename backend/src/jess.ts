@@ -19,6 +19,12 @@ export const MAX_CONTEXT_BYTES = 64 * 1024;
 export const MAX_AGENT_BYTES = 128 * 1024;
 export const MAX_REPLY_TOKENS = 2000;
 export const WHEN_META_KEY = "midas/when";
+// A tool that keeps the request's photo (founder, 2026-11-08: Money keeps a receipt with its
+// expense): _meta["midas/photo"] names an input field that is not in inputSchema, so the model
+// never sees or fills it. When that tool is chosen for a request with a photo, the server stores
+// the photo as the user's file and puts "file:<id>" in that field (jess-route.ts). Every other
+// request keeps the rule that the photo is never stored.
+export const PHOTO_META_KEY = "midas/photo";
 export const REPAIR_TOOL = "midas.repair_request";
 export const CANNOT_ACT_TOOL = "midas.cannot_act";
 // jess grows the Sidekick (founder 2026-10-21): a clear request the Sidekick has no option for
@@ -62,7 +68,21 @@ export type JessContext = {
   sidekicks: JessSidekick[];
   // midas.grow_sidekick is offered: the flag is on and this is not the re-run of a pending request
   grow?: boolean;
+  // A photo taken with jess's camera (founder, 2026-11-02, docs/mockups/jess-camera-2026-11-02.html):
+  // read by a model that sees images; never stored
+  photo?: JessPhoto;
 };
+
+export type JessPhoto = { mediaType: "image/jpeg"; data: string };
+
+// jess's camera: a photo request goes to a model that reads images and calls tools (founder,
+// 2026-11-02; text-only requests stay on JESS_MODEL)
+export const JESS_PHOTO_MODEL = "deepseek/deepseek-v4.1-flash";
+// About 1.5 MB of JPEG; the phone sends 1024 px at most
+export const MAX_PHOTO_BASE64_LENGTH = 2_000_000;
+
+const PHOTO_RULE =
+  "The person also sent a photo with this request. Read it: the request is what the photo shows together with the sentence, which may be empty. Take titles, dates and times from the photo when the sentence does not give them.";
 
 export type ResolvedWhen = {
   date: string | null;
@@ -83,6 +103,8 @@ export type JessNotDoneReason =
   | "no-tools"
   // The re-run of a pending request (jess grows the Sidekick) chose a repair instead of acting
   | "still-cannot-act"
+  // Deleted on the Workdesk while the model answered (jess-cancel.ts, founder 2026-11-02)
+  | "deleted"
   | (typeof CANNOT_ACT_REASONS)[number]
   // From the when, as resolveReply words them
   | "when-not-confident"
@@ -279,8 +301,21 @@ export function buildJessPrompt(context: JessContext): { system: string; user: s
     "",
     sidekickSections.join("\n\n"),
   ].join("\n");
-  const user = JSON.stringify({ sentence: context.transcript });
-  return { system, user };
+  const withPhoto = context.photo === undefined ? system : system + "\n\n" + PHOTO_RULE;
+  const user = JSON.stringify(context.photo === undefined ? { sentence: context.transcript } : { sentence: context.transcript, photo: true });
+  return { system: withPhoto, user };
+}
+
+// The user message: the sentence, and the photo as an image part when there is one
+function userContent(context: JessContext, userText: string): string | Array<Record<string, unknown>> {
+  if (context.photo === undefined) {
+    return userText;
+  }
+  const imageUrl = "data:" + context.photo.mediaType + ";base64," + context.photo.data;
+  return [
+    { type: "text", text: userText },
+    { type: "image_url", image_url: { url: imageUrl } },
+  ];
 }
 
 /* ---------- The tools ---------- */
@@ -376,10 +411,10 @@ export function buildJessRequest(context: JessContext, options: { model?: string
   const prompt = buildJessPrompt(context);
   const reasoning = options.reasoning === "off" ? { enabled: false } : { effort: "low" };
   return {
-    model: options.model || JESS_MODEL,
+    model: options.model || (context.photo === undefined ? JESS_MODEL : JESS_PHOTO_MODEL),
     messages: [
       { role: "system", content: prompt.system },
-      { role: "user", content: prompt.user },
+      { role: "user", content: userContent(context, prompt.user) },
     ],
     tools: buildJessTools(context.sidekicks, { grow: context.grow === true }),
     tool_choice: "required",
@@ -547,6 +582,11 @@ export function outcomeFromToolCall(call: ToolCall | null, context: JessContext)
     return notDone("bad-arguments", context);
   }
   const input: Record<string, unknown> = { ...argumentsValue };
+  // The photo field is Midas's alone: whatever stands there is dropped, the server fills it
+  const photoField = photoFieldOf(found.tool);
+  if (photoField !== null) {
+    delete input[photoField];
+  }
   const whenField = found.tool._meta?.[WHEN_META_KEY];
   if (typeof whenField === "string" && isPlainObject(input[whenField])) {
     const resolved = resolveWhen(input[whenField] as Record<string, unknown>, context);
@@ -556,6 +596,29 @@ export function outcomeFromToolCall(call: ToolCall | null, context: JessContext)
     input[whenField] = resolved.when;
   }
   return { status: "done", sidekickId: found.sidekick.id, tool: found.tool.name, input };
+}
+
+// The input field a tool keeps the request's photo in, or null when it keeps none. Only a plain
+// field name that inputSchema does not have counts: the model must never be able to fill it.
+export function photoFieldOf(tool: JessTool): string | null {
+  const field = tool._meta?.[PHOTO_META_KEY];
+  if (typeof field !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(field)) {
+    return null;
+  }
+  const properties = isPlainObject(tool.inputSchema.properties) ? tool.inputSchema.properties : {};
+  if (Object.hasOwn(properties, field)) {
+    return null;
+  }
+  return field;
+}
+
+// For a done outcome: the field its tool keeps the photo in, or null
+export function photoFieldForOutcome(outcome: JessOutcome, sidekicks: JessSidekick[]): string | null {
+  if (outcome.status !== "done") {
+    return null;
+  }
+  const found = findTool(wireToolName(outcome.tool), sidekicks);
+  return found === null ? null : photoFieldOf(found.tool);
 }
 
 // The phone's clock and zone cannot be used to work out a date

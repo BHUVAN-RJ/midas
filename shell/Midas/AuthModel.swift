@@ -3,6 +3,10 @@ import Observation
 
 enum AuthState: Equatable {
     case checking
+    /// A stored session could not be checked because the server could not be reached. The token
+    /// is kept; the shell shows "Can't Connect" with "Try Again" (build 22 dead-end sweep,
+    /// 2026-11-01: was the sign-up screen until the next launch, with no way to retry).
+    case cannotConnect
     case signedOut
     case signedIn(MidasUser)
 }
@@ -27,7 +31,7 @@ final class AuthModel {
     }
 
     /// On launch: a stored token is checked with the server. Only a 401 signs the user out; a
-    /// network failure keeps the token and shows the welcome screen until the next launch.
+    /// network failure keeps the token and shows "Can't Connect" until Try Again reaches it.
     func start() async {
         guard let token = store.loadToken() else {
             state = .signedOut
@@ -41,8 +45,18 @@ final class AuthModel {
             state = .signedOut
         } catch {
             errorMessage = AuthCopy.cannotConnect
-            state = .signedOut
+            state = .cannotConnect
         }
+    }
+
+    /// Try Again on the "Can't Connect" screen: checks the stored session again.
+    func retryStart() async {
+        guard state == .cannotConnect else {
+            return
+        }
+        errorMessage = nil
+        state = .checking
+        await start()
     }
 
     func createAccount(name: String) async {
@@ -64,6 +78,22 @@ final class AuthModel {
             let assertion = try await self.passkeys.signIn(with: challenge)
             return try await self.api.completeLogin(challengeId: challenge.challengeId, assertion: assertion)
         }
+    }
+
+    /// The signed-in person, or nil.
+    var user: MidasUser? {
+        if case .signedIn(let signedInUser) = state {
+            return signedInUser
+        }
+        return nil
+    }
+
+    /// Sign Out and the end of Delete Account (settings-delete, 2026-10-31): the token leaves the
+    /// Keychain and the welcome screen shows. The server side is the caller's (AccountCenter).
+    func signOut() {
+        store.clearToken()
+        errorMessage = nil
+        state = .signedOut
     }
 
     private func runFlow(failureMessage: String, _ flow: () async throws -> AuthSession) async {

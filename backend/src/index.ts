@@ -1,12 +1,16 @@
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
+import { accountRoutes, alertFounder } from "./account";
+import { accountDeletionRoutes, remindOpenDeletions } from "./account-deletion";
 import { authRoutes, handleAppleAppSiteAssociation, requireSession } from "./auth";
 import { filesRoutes } from "./files";
 import { jessRerunRoutes } from "./jess-rerun";
 import { jessRoutes } from "./jess-route";
 import { makeRoutes } from "./make";
+import { publicPageRoutes } from "./public-pages";
 import { pushRoutes } from "./push";
 import { repairBlockedRoutes } from "./repair-blocked";
+import { repairPublishRoutes } from "./repair-publish";
 import { repairRoutes } from "./repairs";
 import { sidekickRoutes } from "./sidekicks";
 import { syncRoutes } from "./sync";
@@ -30,6 +34,9 @@ type Bindings = {
   APNS_KEY_P8?: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
+  // Account deletion (founder, 2026-11-02): the founder's script presents it
+  // (wrangler secret put ACCOUNT_DELETION_TOKEN); without it the deletion routes answer 401.
+  ACCOUNT_DELETION_TOKEN?: string;
 };
 
 type AppContext = Context<{ Bindings: Bindings }>;
@@ -84,6 +91,8 @@ async function handleHealth(c: AppContext) {
 
 app.use("*", sidekickCors);
 app.get("/health", handleHealth);
+// App Store Connect's privacy policy and support URLs (build 22, 2026-10-31): no sign-in
+app.route("/", publicPageRoutes);
 app.route("/sidekicks", sidekickRoutes);
 app.route("/sync", syncRoutes);
 app.route("/files", filesRoutes);
@@ -91,6 +100,7 @@ app.route("/files", filesRoutes);
 app.route("/repairs", repairBlockedRoutes);
 // The jess re-run's runner-only routes (jess grows the Sidekick), beside the repair routes
 app.route("/repairs", jessRerunRoutes);
+app.route("/repairs", repairPublishRoutes);
 app.route("/repairs", repairRoutes);
 // One sign-in check for every /voice request, the jess router's included (founder, 2026-10-21:
 // one session lookup per request); neither route group checks it again
@@ -99,7 +109,21 @@ app.route("/voice/jess", jessRoutes);
 app.route("/voice", voiceRoutes);
 app.get("/.well-known/apple-app-site-association", handleAppleAppSiteAssociation);
 app.route("/auth", authRoutes);
+// Settings: Sign Out and Delete Account (founder, 2026-10-31)
+app.route("/account", accountRoutes);
+// Carrying out a deletion: the founder's script and the runner only (account-deletion.ts)
+app.route("/account-deletions", accountDeletionRoutes);
 app.route("/push", pushRoutes);
 app.route("/make", makeRoutes);
 
-export default app;
+// The daily cron (a "triggers.crons" entry in wrangler.jsonc): an account deletion alert that
+// reached no phone is sent again, and the founder is reminded on day 6 of the 7.
+async function handleScheduled(_controller: ScheduledController, env: Bindings, executionContext: ExecutionContext): Promise<void> {
+  const reminding = remindOpenDeletions(env, Date.now(), alertFounder);
+  executionContext.waitUntil(reminding);
+  await reminding;
+}
+
+const worker = { fetch: app.fetch, request: app.request, scheduled: handleScheduled };
+
+export default worker;

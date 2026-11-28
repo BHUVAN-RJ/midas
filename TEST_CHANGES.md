@@ -7,6 +7,846 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-13: runner-repair-data-job "records do not fit the new schema": no copy tests run (ACCEPTED)
+
+- Asked by: the W4 repair-lanes agent (worktree `repair-one-agent`, branch `agent/repair-one-agent`).
+- Test: `backend/test/runner-repair-data-job.test.ts`, "does not publish when one of the
+  reporter's records does not fit the new schema", line 218.
+- Decision: `docs/PRODUCT.md`, "Plan additions, 2026-11-13: repair lanes (founder)": "D3, the
+  shield (founder, 2026-11-13): core checks owned by Midas ... They check: ... every stored record
+  fits". Brief `docs/briefs/repair-lanes.md` W1. `runner/lib/check.mjs` `checkRepair` runs gate,
+  then shield, then copy tests, and skips the copy tests when the shield refuses ("A copy the
+  shield refuses is not published whatever its tests say: skip the slow test run").
+  `runner/lib/run-job.mjs` now reads the records once before the agent and runs
+  `checkReporterRecords` before `checkRepair`, so the specific reason is kept (fix for the 5
+  failures listed in the previous entry). In either order a repair whose records do not fit never
+  reaches the copy's tests.
+- Change made: `expect(testRuns).toEqual(["reminders"])` became `expect(testRuns).toEqual([])`,
+  with a comment giving the order and date. The reason, the `reminder:2` detail, the statuses and
+  the no-deploy assertions are unchanged. The expected value is exact, not widened.
+- Proof: in `runner/lib/run-job.mjs` moved the `checkReporterRecords` call back after the
+  `checkRepair` failure check, and in `runner/lib/check.mjs` removed the `if (!shield.ok)` early
+  return, so a records-refused repair reached the copy's tests. The test failed:
+  `AssertionError: expected [ 'reminders' ] to deeply equal []` at line 219. Both files restored
+  from copies.
+- Suite after (`scripts/test-all.sh`): test guard OK; backend 1762 passed / 0 failed; shell 1264
+  tests, 0 failures, TEST SUCCEEDED; midas-intel OK. The run before this change had shell TEST
+  FAILED with "1 failure (0 unexpected)" out of 1264 and no failing test case named in the output.
+  It passed on the next run with no shell code changed, so it is intermittent and not caused by
+  this change.
+
+## 2026-11-13: runner-fixture makeScratch carries the shield and a WebKit stand-in (ACCEPTED)
+
+- Asked by: the W4 repair-lanes agent (worktree `repair-one-agent`, branch `agent/repair-one-agent`).
+- Decision: `docs/PRODUCT.md`, "Plan additions, 2026-11-13: repair lanes (founder)": "D3, the
+  shield (founder, 2026-11-13): core checks owned by Midas ... They check: the page opens in WebKit
+  ...; every jess tool ...; the settings engine is present; every stored record fits; the widget
+  record is still written; the primitive's block checks pass." Brief `docs/briefs/repair-lanes.md`
+  W1: "Core checks run on every repair". `runner/lib/run-job.mjs` now calls `checkRepair`, which
+  loads `<checkoutRoot>/runner/core-checks/shield.mjs` (and it imports `runner/lib/user-records.mjs`).
+- Change made (`backend/test/helpers/runner-fixture.ts` only): `makeScratch` copies
+  `runner/core-checks` and `runner/lib` into the scratch checkout (comment says so); new exported
+  `cleanPagesForRunnerTests` (same shape as `cleanPages` in `repair-shield-runner.test.ts`) stands
+  in for WebKit drawing; `makeScratch`'s settings carry `openPageImplementation:
+  cleanPagesForRunnerTests`. No assertion touched. The shield's other five checks run for real;
+  WebKit drawing stays covered by `backend/test/repair-shield-*.test.ts`.
+- Proof: added `problems.push("PROBE: settings engine broken")` before the return of
+  `checkSettingsEngine` in `runner/core-checks/settings-engine.mjs`; `runner-job.test.ts` and
+  `runner-deploy.test.ts` then failed 8 tests (`expected 'failed' to be 'deployed_live'`,
+  `expected 'check failed' to be 'deploy failed'`, `'shield settings-engine: PROBE: settin…'`).
+  Restored from a copy; `git diff runner/core-checks/` empty.
+- Suite after: backend 5 failed / 1757 passed (was 29 failed before; the 29 "Cannot find module
+  .../shield.mjs" failures are gone). The 5 left are run-job.mjs behaviour, not this helper:
+  `runner-repair-data-job.test.ts` (3: `listRecords` called twice, `['rep-data-1','rep-data-1']`;
+  two `'check failed'` instead of `'records do not fit schema'`), `runner-link-and-clash.test.ts`
+  16 (`'check failed'` instead of `'schema not backward compatible'`),
+  `repair-data-review-fixes.test.ts` 7 (`'check failed'` instead of `'records do not fit schema'`).
+  Test guard, shell, midas-intel pass.
+
+## 2026-11-13: four runner job-folder file lists gain tests/PERSON_NOTES.md (ACCEPTED)
+
+- Asked by: the W4 repair-lanes agent (worktree `repair-one-agent`, branch `agent/repair-one-agent`).
+- Decision: `docs/PRODUCT.md`, "Plan additions, 2026-11-13: repair lanes (founder)": "D5 = 1, one
+  repair agent for every Sidekick (founder, 2026-11-13): ... The agent reads shared rules, the
+  Sidekick's own manifest and the primitive it was built from, and this person's notes: a short
+  log, written by each repair, of what this person's copy changed and why." Brief
+  `docs/briefs/repair-lanes.md` W4: "each repair reads it and appends one line. Agent decides where
+  it is stored with the copy." Stored as `tests/PERSON_NOTES.md` in the copy
+  (`runner/lib/person-notes.mjs`), appended by `runner/lib/run-job.mjs` after compareTests and
+  before fix_ready, so a fixed job folder now holds one more file.
+- Change made (one entry added in sorted position, nothing else):
+  - `backend/test/runner-job.test.ts` "builds a job folder holding only the guard, the Sidekick,
+    the report, the copy's tests and outcome.json": `"tests/PERSON_NOTES.md"` before
+    `"tests/TEST_CHANGES.md"`.
+  - `backend/test/runner-copy-tests.test.ts` "a job with stored copy tests holds those tests, the
+    log and the guard files, and nothing else new": same.
+  - `backend/test/runner-feature-kind.test.ts` "a voice-only feature request runs to deployed_live
+    without a drawing or strokes": same.
+  - `backend/test/runner-fetch-and-stage.test.ts` "fetches the reporter's copy tests first, runs
+    them, and deploys them from the staged folder": the job folder tests/ list expects
+    `"PERSON_NOTES.md"` first. The `testRuns[0]` check (the check run happens before the append)
+    unchanged.
+- Proof: replaced the `appendPersonNoteFromOutcome(...)` call in `runner/lib/run-job.mjs` with
+  `{ appended: false }`; all four failed (`expected [ …(15) ] to deeply equal [ …(16) ]`, `(13)` vs
+  `(14)`, `[ 'TEST_CHANGES.md', …(1) ]` vs `[ 'PERSON_NOTES.md', …(2) ]`). Restored from a copy.
+  The lists are still exact, so any other stray file still fails them.
+
+## 2026-11-13: HydrationSidekickTests.testToolsLoadInJavaScriptCoreWithAHandlerForEveryTool (ACCEPTED)
+
+- Asked by: the agent/repair-settings worktree session (W5 coordinator).
+- Decision: `docs/PRODUCT.md` "Plan additions, 2026-11-13: repair lanes", D1: "The settings
+  engine and `set_setting` are core in every Sidekick". Brief W5: `set_setting` is core in Water.
+- Change made: `shell/MidasTests/HydrationSidekickTests.swift`, the exact expected verb list gains
+  `"set_setting"` (7 tools to 8), with a comment citing D1. The handler-equals-manifest assertion
+  is unchanged.
+- Proof the test can still fail: removed `hydration.set_setting` from
+  `sidekicks/hydration/manifest.json` and ran only this test: it failed at line 333 (handlers list
+  set_setting, the manifest does not) and line 335 (7 verbs, 8 expected). Manifest restored from a
+  backup; shasum matches.
+- Full suite after (the coordinator had moved WaterLogic back to the first copied block in
+  `sidekicks/hydration/tools.js`, which clears the 11 block-order failures noted below without a
+  test change): shell 1306 passed, 0 failed, TEST SUCCEEDED (leased simulator, full xcodebuild
+  log); backend 1856/1856; test guard 42 OK; midas-intel 31 OK.
+
+## 2026-11-13: RepairSettingLaneTests line 47, raw-string delimiters (ACCEPTED)
+
+- Asked by: the agent/repair-settings worktree session (W5 agent, author of the file; the file is
+  new on this branch and never committed).
+- Decision: the same as the entry below (D1, `docs/PRODUCT.md` "Plan additions, 2026-11-13";
+  brief W5). Bug: `shell/MidasTests/RepairSettingLaneTests.swift:47`
+  (`RepairSettingContractTests.testTheWorkersSettingReplyDecodes`) wrote its JSON as
+  `#"{...}"#`, and the JSON holds `"#1E6FD9"`, whose `"#` ends a single-# raw string, so the
+  MidasTests target did not compile and no shell test ran.
+- Change made: delimiters only, `#"{...}"#` to `##"{...}"##`. The JSON text and every assertion
+  are unchanged.
+- Proof the test can still fail: in `shell/Midas/RepairSort.swift` `RepairSortReply` decoding,
+  `setting: try? container.decodeIfPresent(RepairSettingResult.self, forKey: .setting)` replaced
+  with `setting: nil`; `-only-testing:MidasTests/RepairSettingContractTests`:
+  `testTheWorkersSettingReplyDecodes` failed at line 51 (`reply?.setting` nil, not `seaChange`),
+  and `testABoolValueOrAnUnknownShapeStillDecodesTheLane` failed at line 56. File restored from a
+  backup; shasum matches.
+- Full suite after (`scripts/test-all.sh`, leased simulator): test guard 42 OK; backend 1856/1856;
+  midas-intel 31 OK; shell compiles, all RepairSettingContractTests (3) and
+  RepairSettingSessionTests (2) pass, but the suite FAILS on 12 existing tests that were not part
+  of this request: `HydrationSidekickTests.testToolsLoadInJavaScriptCoreWithAHandlerForEveryTool`
+  (expects the 7 tools, now 8 with set_setting), and 6 `HydrationWidgetCrossCheckTests`, 1
+  `Build22PagesIconsTests` and 4 `SidekickWidgetLightDarkTests`, which take the first copied
+  block of `sidekicks/hydration/tools.js` as WaterLogic; W5 put the settings engine block first.
+  Not changed here; they need their own request.
+
+## 2026-11-13: seven tool and shield tests for the settings engine in every Sidekick (ACCEPTED)
+
+- Asked by: the agent/repair-settings worktree session (repair lanes W5, "Settings lane").
+- Decision: `docs/PRODUCT.md` "Plan additions, 2026-11-13: repair lanes", "**D1, "remove" means
+  hide (founder, 2026-11-13):** ... The settings engine and `set_setting` are core in every
+  Sidekick: the panel can be hidden, the engine cannot be removed." Brief
+  `docs/briefs/repair-lanes.md` W5: "`set_setting` is core in Reminders, Care, Water and To-Do".
+- Change made (backend/test/):
+  - `care-reminders-tools.test.ts` "has one handler per tool, covering every page action" and
+    `reminders-tools.test.ts` "has a handler for every tool and a tool for every handler":
+    `"set_setting"` added to the exact expected verb list.
+  - `hydration-tools.test.ts` "has exactly the seven tools the plan names plus set_setting (D1,
+    2026-11-13), one handler each": title renamed, `"set_setting"` added to the exact list.
+  - `hydration-tools.test.ts` "carries the page's WaterLogic character for character" and
+    `todo-tools.test.ts` "carries the page's TodoLogic character for character": expect exactly 2
+    copied blocks (was 1); exactly one contains `var WaterLogic = ` / `var TodoLogic = ` and it
+    equals the page's logic character for character as before; the other block must start with
+    `ENGINE_FIRST_LINE` from `backend/scripts/settings-engine-tools.mjs` (new assertion).
+  - `todo-tools.test.ts` "offers Make It Yours's own values for every setting...": expected field
+    enum = sorted union of the Make It Yours fields (as before) and every key in
+    `manifest.settings.entries`, read from the manifest. Preset enum assertion unchanged.
+  - `repair-shield-static.test.ts` "notes a Sidekick that never had it until W5, and fails it once
+    every Sidekick must have it": the engine-less example is now the pre-W5 copy
+    `copies/reminders/boomi/sidekick/` (base reminders has the engine since W5). Both halves kept:
+    everyEngine false gives no problem and the "no settings engine yet" note; everyEngine true
+    fails with "the settings engine is missing: tool reminders.set_setting".
+- Proof the tests can still fail (all app files backed up and restored byte for byte, checked
+  with shasum): removed the `<id>.set_setting` tool from the care-reminders, reminders and
+  hydration manifests; dropped `dates.format` from todo.set_setting's field enum; changed
+  `QUIET_MINUTES = 45` to 30 in hydration tools.js and `TRASH_DAYS = 30` to 7 in todo tools.js;
+  changed `if (everyEngine)` to `if (false && everyEngine)` in
+  `runner/core-checks/settings-engine.mjs`. All seven changed tests failed (verb lists one
+  short, WaterLogic/TodoLogic not equal, field enum 51 vs 52, shield test had no problem). Second
+  run: replaced the engine's first line in hydration tools.js (WaterLogic test failed: engine
+  block check false) and added `extra.key` to todo's field enum (field test failed, 53 vs 52).
+- Full suite after: test guard 42 OK; backend 1856/1856 passed; midas-intel 31 OK; shell FAILED
+  to compile, in the new untracked `shell/MidasTests/RepairSettingLaneTests.swift:47` (raw
+  string `#"..."#` containing `"#1E6FD9"` ends early), not in any changed test.
+
+## 2026-11-02: AIConsentTests.testWordsOnTheScreen and WorkdeskDeleteStaysTests (ACCEPTED, after NEEDS-EVIDENCE)
+
+- Second answer: ACCEPTED (asked again by the build22-feedback agent's coordinator, 2026-11-02).
+- Decision, now written and dated: midas-intel `docs/designs/jess-personal-assistant-shell.md`,
+  "### Build 22 feedback from TestFlight (founder, 2026-11-02)", commit `cb2a540` (midas-intel,
+  not pushed yet). Quoted: "The screen is title "Third-Party Services", line "Midas uses
+  third-party services.", Privacy Policy link, Allow, Not Now. No jess/Edit rows, no
+  OpenRouter/Anthropic, no list of what is sent; those stay on `/privacy`. The Settings switch
+  says "Third-Party Services"." And: "Deleting a request that is still processing also
+  cancels/deletes that request on the server so it does not finish later." Replaces the
+  small-fixes rule of the same day ("a request still on its way finishes, but shows no card"):
+  the deleted request leaves the phone's queue and is never sent again ..."
+- Change made:
+  - `shell/MidasTests/AIConsentTests.swift` `testWordsOnTheScreen`: title and settingsSwitch
+    expect "Third-Party Services"; the `jessSends`, `editSends`, `jessDestination`,
+    `editDestination` assertions and the "Providers named" comment removed (members no longer
+    exist; their absence is what the decision asks); comment citing the decision added. Allow,
+    Not Now, Privacy Policy and the no-period loop unchanged.
+  - `shell/MidasTests/WorkdeskDeleteStaysTests.swift`: header comment says the request is
+    stopped since build 22 feedback; `testACardDeletedWhileWaitingForConnectionStaysDeletedWhenItIsSentAgain`
+    expects `route.callCount` 1 (was 2); `testADeletedCardStaysDeletedAfterMidasIsOpenedAgain`
+    expects `reopened.pendingRequests.count` 0 (was 1) and `secondRoute.callCount` 0 (was 1);
+    `testACardDeletedWhileWorkingStaysDeletedWhenItsAnswerComes` message only ("the request left
+    the queue"). Every log/cards/pendingRequests-empty assertion kept.
+- Proof the tests can still fail: in `shell/Midas/AIConsent.swift` set `title` back to "Allow AI?"
+  and `settingsSwitch` to "AI"; in `shell/Midas/JessResults.swift` `stopUnfinishedWork` replaced
+  `state.requests.remove(at: index)` with `state.requests[index]` (the deleted request stays
+  queued, the old behaviour). Shell suite: 1233 tests, 11 failures, among them
+  `AIConsentTests.testWordsOnTheScreen` ("Allow AI?" != "Third-Party Services"; "AI" !=
+  "Third-Party Services"), `testACardDeletedWhileWaitingForConnection...` ("2" != "1", not sent
+  again), `testADeletedCardStaysDeletedAfterMidasIsOpenedAgain` ("1" != "0" queue on disk; "1" !=
+  "0" not sent after reopening), `testACardDeletedWhileWorking...` ("the request left the
+  queue"); the rest were the new `Build22FeedbackTests`. Both files restored from copies taken
+  before the break (`diff -q` clean).
+- After: `scripts/sim.sh run zsh -c 'scripts/test-all.sh'` in the worktree: test guard 42 OK;
+  backend 130 files / 1440 tests passed; shell 1233 tests, 0 failures; midas-intel 31 OK.
+- First answer (NEEDS-EVIDENCE), kept below.
+- Asked by: the build22-feedback agent, worktree `midas-worktrees/build22-feedback`
+  (branch `agent/build22-feedback`), 2026-11-02.
+- Change asked for:
+  1. `shell/MidasTests/AIConsentTests.swift` `testWordsOnTheScreen`: expect title "Third-Party
+     Services" and settingsSwitch "Third-Party Services"; drop the `jessSends`, `editSends`,
+     `jessDestination`, `editDestination` assertions and the "Providers named" comment.
+  2. `shell/MidasTests/WorkdeskDeleteStaysTests.swift`: a deleted unfinished request is not sent
+     again (`route.callCount` 1 instead of 2 in
+     `testACardDeletedWhileWaitingForConnectionStaysDeletedWhenItIsSentAgain`;
+     `reopened.pendingRequests.count` 0 instead of 1 and `secondRoute.callCount` 0 in
+     `testADeletedCardStaysDeletedAfterMidasIsOpenedAgain`); header comment changed from "a request
+     still on its way finishes" to "stopped".
+- Reason not accepted yet: both changes reverse behaviour the tests were written to hold (consent
+  copy naming what is sent and to whom; "a request still on its way finishes", small fixes, build 22).
+  The decisions given (build 22 feedback decisions 1 and 5, founder, 2026-11-02) are written only in
+  `docs/briefs/build22-feedback-2026-11-02.md` in the worktree. They are not in `docs/PRODUCT.md`
+  (worktree or main) or in midas-intel `docs/designs/jess-personal-assistant-shell.md`; both still
+  describe the consent screen only as "one tap before jess and Edit send anything to AI" and hold
+  no cancel-on-delete rule. A brief written by the requesting agent is not a dated decision record.
+- Evidence that would change the answer: decisions 1 and 5, dated 2026-11-02 and in the founder's
+  words, written in midas-intel `docs/designs/jess-personal-assistant-shell.md` (editable from
+  any session) or in midas `docs/PRODUCT.md` on main and merged into the worktree. Then ask again
+  quoting the commit(s).
+- Baseline before any change (`scripts/sim.sh run zsh -c 'scripts/test-all.sh'` in the worktree):
+  test guard OK; backend 130 files / 1440 tests passed; shell TEST FAILED, does not compile
+  (`AIConsentTests.swift:392:38: error: type 'AIConsentCopy' has no member 'editDestination'`, so
+  no shell test ran); midas-intel OK. No test file changed.
+
+## 2026-11-02: account-deletion DELETE statements allowed in src/account-deletion.ts (ACCEPTED, after NEEDS-EVIDENCE)
+
+- Second answer: ACCEPTED (asked again by the lead for worktree `midas-worktrees/account-deletion`,
+  2026-11-02, during the rebase onto origin/main `9c1a203`).
+- Decision, now written and dated in both places:
+  `docs/PRODUCT.md` "Settings and delete" (commit `9c1a203`): "**Carrying out a deletion (founder,
+  2026-11-02, "Go ahead and build"):** account deletion removes the person's rows for real,
+  including their op log (`ops`), and their R2 files and Edit job folders on the runner: the one
+  exception to "the op log is append only" (2026-10-04) and "the Worker never deletes" (no data
+  loss, 2026-10-10). It runs only when the founder carries out a request the person made, through
+  `backend/scripts/delete-account.mjs` and a founder-only token (`ACCOUNT_DELETION_TOKEN`); the
+  founder's own account is never deleted this way." midas-intel
+  `docs/designs/jess-personal-assistant-shell.md` "### Account deletion carried out for real
+  (founder, 2026-11-02)" (commit `70c1fad`) says the same. The 17th statement (the founder's
+  `make-inbox` ops about the person, by seq) is listed in the brief's "What it deletes", which both
+  documents point to; that only the person's inbox keys go is checked by
+  `backend/test/account-deletion.test.ts` ("other people (look-alike ids too), the founder's own
+  data ... stay exactly as they were", "inbox keys are matched on the whole user id").
+- Change made: `backend/test/helpers/sql-safety.ts`: new `ACCOUNT_DELETION_FILE`
+  (`src/account-deletion.ts`) and `ACCOUNT_DELETION_DELETES` (the 17 statements); a delete is
+  allowed there only when it equals one of them after whitespace normalizing (no `startsWith`)
+  and is a whole string literal ending the argument (same quote both sides, then `,` or `)`; so
+  no newline, `${}` or `+` can extend it). `workerCodeViolations(code, filePath = "")` takes the
+  path relative to `backend/`. The challenge allow (`ALLOWED_WORKER_DELETES`) is unchanged.
+  `backend/test/no-data-loss.test.ts`: `violationsByFile` passes the relative path; every existing
+  assertion kept unchanged; added: the 17 are in `src/account-deletion.ts` and are flagged there
+  when scanned as any other file (17 violations); each of the 17 passes in that file and is
+  flagged in `src/account.ts`, with no path, and by `scriptViolations`; 12 widened variants are
+  flagged in that file (`DELETE FROM ops`, `... user_id = ? OR 1=1`, `OR user_id IS NOT NULL`,
+  `DELETE FROM users`, `users WHERE id = ? OR id != ?`, `ops WHERE sidekick_id = ?`, the 17th
+  without its `seq IN`, lower case, `+ " OR 1=1"`, `${extra}`, a newline then `OR 1=1`,
+  `RETURNING *`).
+- Proof it can still fail (each restored from a byte copy, `cmp` identical): (1) in
+  `src/account-deletion.ts` changed `"DELETE FROM ops WHERE user_id = ?"` to
+  `"... = ? OR 1=1"`: "the Worker deletes only a used sign-in challenge..." failed, listing
+  `DELETE FROM ops WHERE user_id = ? OR 1=1`. (2) appended
+  `db.prepare("DELETE FROM ops WHERE user_id = ?")` to `src/account.ts`: the same test failed,
+  naming `src/account.ts`. (3) in the helper dropped the file check, used `startsWith` and dropped
+  the whole-literal check: 4 tests failed (the per-file real-files check, the existing "flags any
+  Worker delete except the challenge one", the new per-file test, the widened-variants test).
+  Restored: 9/9 pass.
+- Suites before the change (same run as `scripts/test-all.sh`): test guard OK (42); backend 6
+  failed / 1211 passed, 24 files failed: this test, plus the runner tests that load
+  `runner/bin/runner.mjs` and `runner/lib/backend.mjs`, which still hold rebase conflict markers
+  (`SyntaxError: Unexpected token '<<'`; not test files, not changed here); shell 1211, 0
+  failures; midas-intel OK (31).
+- Suites after (`scripts/test-all.sh`): test guard OK (42); backend 5 failed / 1215 passed (1220),
+  23 files failed, all from the runner conflict markers above (`runner/lib/backend.mjs:220`, "Failed
+  to parse source"); `no-data-loss.test.ts` 9/9 passes; shell 1211, 0 failures; midas-intel OK (31).
+
+- Asked by: the agent in worktree `midas-worktrees/account-deletion` (branch
+  `agent/account-deletion`), 2026-11-02.
+- Test: `backend/test/no-data-loss.test.ts` "the Worker deletes only a used sign-in challenge and
+  never rewrites rows by replace", via `backend/test/helpers/sql-safety.ts`
+  (`ALLOWED_WORKER_DELETES`, `workerCodeViolations`). Fails now on the 17 DELETE statements in the
+  new `backend/src/account-deletion.ts`.
+- Change asked for: allow exactly those 17 statements (exact match, no `startsWith`), only in
+  `src/account-deletion.ts`; keep every existing assertion; add scanner assertions that they pass
+  there, are flagged in any other file, and that widened variants (no WHERE, extra OR) are flagged.
+- First answer: NEEDS-EVIDENCE, nothing changed. The decision that reverses two written rails ("the op
+  log is append only", 2026-10-04; "the Worker never deletes", 2026-10-10) is written only in
+  `docs/briefs/account-deletion-2026-11-02.md`. The guardian accepts a behaviour change only when
+  the decision is written and dated in `docs/PRODUCT.md` or the midas-intel design doc. Neither
+  has it: `docs/PRODUCT.md` (Build 22, "Settings and delete") says only that the founder "carries
+  out the deletion"; the design doc mentions "account deletion in the app" (2026-10-23) and
+  nothing about the Worker deleting rows or `ops`. Same answer as the couldntFix request below,
+  which was then accepted once the lead wrote it in both.
+- Evidence that would change the answer: decision 4 of the brief (account deletion removes the
+  person's rows for real, including `ops`; the one exception to both rails; only through the
+  founder-only `ACCOUNT_DELETION_TOKEN` for a request the person made; founder's own account
+  refused), written dated in `docs/PRODUCT.md` (on main, by the lead) and in midas-intel
+  `docs/designs/jess-personal-assistant-shell.md`. The requested shape (exact match, per-file,
+  plus the three negative assertions) is acceptable then.
+- Suites at the first answer (no change made): backend 1 failed (this test) / 1359 passed; shell did not run
+  (xcodebuild found no matching iOS destination); midas-intel 31 OK.
+
+## 2026-11-02: jess-hand-fixed-rerun "the founder's hand fix ... phone shows it done", ops row check (ACCEPTED)
+
+- Asked by: the lead session for worktree `midas-worktrees/small-fixes` (branch
+  `agent/small-fixes`), 2026-11-02. The file is new and uncommitted; the guard blocked the lead's
+  second write to it.
+- Test: `backend/test/jess-hand-fixed-rerun.test.ts` line 240:
+  `expect(ops[0]).toMatchObject({ op_id: ..., sidekick_id: "reminders", sidekick_version: "h1" })`
+  -> `sidekick_version: "h1"` removed; `op_id` and `sidekick_id` kept. Nothing else changed.
+- Reason: the test is wrong. The `ops` table (`backend/migrations/0004_ops.sql`,
+  `insertOpsStatement` in `backend/src/sync.ts`) has no `sidekick_version` column, so the
+  assertion could not pass for any code (failure seen before the change: received row has no
+  `sidekick_version`). The version is still enforced: `handleRerunOps` in
+  `backend/src/jess-rerun.ts` fails the re-run when the listed version differs from the one the
+  ops were made for. Bug it covers: founder, `docs/PRODUCT.md` section 6 "Open, 2026-10-31:
+  build 22", Small fixes: "a jess request waiting on a failed edit stays Not Done after the
+  founder's hand fix"; fix B (re-run after the hand fix) picked by the founder 2026-11-02.
+- Proof it can still fail: changed the op id in `backend/src/jess-rerun.ts` checkedOps from
+  `jess-${pending.id}-${index}` to `rerun-${pending.id}-${index}`; the test failed at line 240
+  (`op_id` expected `jess-<pendingId>-0`, received `rerun-<pendingId>-0`). Restored from a byte
+  copy (cmp identical); the file then passed 6/6.
+- Suites after the change: test guard OK (42), backend 1366/1366 (123 files), shell 1168 with 0
+  failures, midas-intel OK (31). Before the change: backend 1 failed (this assertion), others same.
+
+## 2026-11-02: WorkdeskDeleteStaysTests DeletePendingAPI.markShown lock (ACCEPTED)
+
+- Asked by: the lead session for worktree `midas-worktrees/small-fixes` (branch
+  `agent/small-fixes`), 2026-11-02. The file is new and uncommitted; the guard blocked the lead's
+  second write to it.
+- Test: `shell/MidasTests/WorkdeskDeleteStaysTests.swift`, helper `DeletePendingAPI.markShown(id:)`
+  (async): `lock.lock(); shownIds.append(id); lock.unlock()` -> `lock.withLock { shownIds.append(id) }`.
+  No assertion changed; the sync `shown` getter compiles and is unchanged.
+- Reason: the test is wrong. It did not compile under Swift 6 ("instance method 'lock'/'unlock' is
+  unavailable from asynchronous contexts", lines 83 and 85), which stopped the whole shell suite
+  from building. Bug it covers: founder, `docs/PRODUCT.md` section 6 "Open, 2026-10-31: build 22",
+  Small fixes: "a Workdesk card deleted while working comes back as a new card".
+- Proof it can still fail: after the fix the file compiles and, against the current app code
+  (bug not yet fixed in this worktree), 4 of its 5 tests fail for the reason they exist (7
+  assertions: lines 142, 143, 158, 159, 176, 177, 196, e.g. "the deleted card does not come back
+  on the Workdesk"). Line 195 (`api.shown == ["p1", "p2"]`) passes, so `markShown` still records.
+- Suites: see the test-all.sh entry below (same run).
+
+## 2026-11-02: scripts/test-all.sh default simulator -> pool lease via scripts/sim.sh (ACCEPTED)
+
+- Asked by: the lead session for worktree `midas-worktrees/small-fixes` (branch
+  `agent/small-fixes`), 2026-11-02.
+- Test: `scripts/test-all.sh` line 7, `simulator_name="${MIDAS_SIMULATOR:-iPhone 17}"` -> when
+  `MIDAS_SIMULATOR` is unset the script runs
+  `exec "$repo_root/scripts/sim.sh" run "$repo_root/scripts/test-all.sh"` (sim.sh leases "Midas
+  Sim 1" or "Midas Sim 2", runs the command with `MIDAS_SIMULATOR` set, releases on exit, and
+  exits with the command's status); when set, `simulator_name="$MIDAS_SIMULATOR"` as before.
+- Reason: the test runner was wrong. It depends on a simulator named "iPhone 17" that no longer
+  exists on this Mac (`xcrun simctl list devices` shows none), so the shell step failed whenever
+  `MIDAS_SIMULATOR` was unset. Written in `docs/PRODUCT.md` section 6 "Open, 2026-10-31: build
+  22", Small fixes: "`scripts/test-all.sh` default simulator "iPhone 17" no longer exists and the
+  guard blocks `scripts/sim.sh run scripts/test-all.sh`"; also `docs/concerns/2026-10-31-edit-failed-store.md`.
+  No check is weakened: every suite still runs with the same commands and assertions.
+- Proof it can still fail: (1) unset path: `sim.sh: using Midas Sim 1`, the shell suite ran 1167
+  tests, the 7 failing assertions in the new `WorkdeskDeleteStaysTests` came through, and the
+  script printed `FAILED: backend shell` and exited 1 (failure status passes through exec and
+  sim.sh). (2) set path: `MIDAS_SIMULATOR="No Such Sim"` ran without sim.sh, xcodebuild "Unable to
+  find a device", `FAILED: backend shell`, exit 1. Before the change, the unset path failed the
+  shell step with "Unable to find a device" for "iPhone 17".
+- Suites (unset path, after both 2026-11-02 changes): test guard OK (42); backend FAILED
+  (`vitest: command not found`, no `node_modules` in this worktree, also before the change);
+  shell FAILED, 1167 tests, 7 failures, all in the new `WorkdeskDeleteStaysTests` (app fix not
+  yet made); midas-intel OK (31).
+
+## 2026-11-02: couldntFix wording "Check back in some time." -> "Taking a Deeper Look" (ACCEPTED, after NEEDS-EVIDENCE)
+
+- Asked by: the lead session for worktree `midas-worktrees/edit-deeper-look` (branch
+  `agent/edit-deeper-look`), 2026-11-02. First answered NEEDS-EVIDENCE: the decision was not yet
+  written in `docs/PRODUCT.md` or the midas-intel design doc. The lead then wrote it in both.
+- Tests (wording only, every assertion otherwise unchanged):
+  - `shell/MidasTests/RepairUXUpgradeTests.swift` line 180: `XCTAssertEqual(RepairTagCopy.couldntFix, ...)`
+    expected `"Check back in some time."` -> `"Taking a Deeper Look"`.
+  - same file line 225: message of `XCTAssertFalse(RepairTagDisplay.couldntFix.leavesOnItsOwn, ...)`
+    `"Check back in some time. stays until Close"` -> `"Taking a Deeper Look stays until the founder's fix lands"`.
+  - `shell/MidasTests/Build22EditVoiceTests.swift` line 8 (header comment): now reads
+    `"Taking a Deeper Look" (founder, 2026-11-01; was "Check back in some time.")`.
+  - same file line 40: `RepairTagCopy.couldntFix` expected -> `"Taking a Deeper Look"`.
+  - same file line 63: `RepairTagCopy.words(for: .couldntFix, secondsSinceSend: 1)` expected -> `"Taking a Deeper Look"`.
+- Reason: founder decision, written and dated in `docs/PRODUCT.md` (Build 22 section, origin/main
+  `30da4bc`): "**An edit that could not be made** (founder, 2026-11-01, replacing "Check back in
+  some time."): the Edit tag says **"Taking a Deeper Look"** with its orb still spinning and no
+  close (L1), and stays until the founder's fix lands, then turns into "Edit done. Tap to update"".
+  Also midas-intel `docs/designs/jess-personal-assistant-shell.md`, section "An edit that could not
+  be made: "Taking a Deeper Look" (founder, 2026-11-01)" (origin/main `e1732bd`). Code:
+  `RepairTagCopy.couldntFix` in `shell/Midas/RepairCenter.swift` (uncommitted in the worktree).
+- Proof it can still fail: not run by the guardian (the caller said not to run the shell suite;
+  the lead runs it). The three changed assertions are exact string equalities against
+  `RepairTagCopy.couldntFix`; with the shell code already at "Taking a Deeper Look", the
+  unchanged tests compared it to "Check back in some time." and so had to fail, which is the same
+  check reversed. Still owed by the lead: set `RepairTagCopy.couldntFix` back to
+  "Check back in some time.", run `scripts/test-all.sh`, see these three fail, then restore.
+- Suites: not run by the guardian (see above).
+## 2026-11-02: VoicePermissionConfigTests microphone string (ACCEPTED)
+
+- Asked by: the build 22 sweep agent (worktree `midas-worktrees/build22-sweep`, branch
+  `agent/build22-sweep`, rebased on origin/main 73d987a), 2026-11-02. Second request; resolves
+  the 2026-11-01 NEEDS-EVIDENCE entry below.
+- Test: `shell/MidasTests/VoicePermissionConfigTests.swift`,
+  `testInfoPlistAsksForTheMicrophoneInTheFoundersWords`: expected `NSMicrophoneUsageDescription`
+  "Midas uses the microphone for voice features." -> "Midas listens when you speak a request or
+  an edit." Class comment updated: speech recognition wording is from 2026-10-13, microphone
+  wording from build 22 (2026-11-01). The speech recognition test is unchanged.
+- Reason: the evidence asked for now exists. `docs/PRODUCT.md` Permissions bullet (committed on
+  origin/main in 73d987a): "Microphone text, build 22 (founder, 2026-11-01, "fix mic permission
+  text"; guideline 5.1.1(ii), `docs/WRITING.md` rule 10): "Midas listens when you speak a request
+  or an edit."" App strings in `shell/project.yml` and `shell/Midas/Info.plist` already match
+  (commit 8a78303).
+- State before (`scripts/sim.sh run scripts/test-all.sh`, Midas Sim 1): test guard 42 OK,
+  backend 1346 passed, shell 1152 run with 1 failure (this test), midas-intel 31 OK.
+- Proof it can fail: changed the microphone string in `shell/project.yml` and
+  `shell/Midas/Info.plist` to "Midas listens when you speak a request." and ran the shell suite:
+  1152 tests, 1 failure, `testInfoPlistAsksForTheMicrophoneInTheFoundersWords`:
+  `XCTAssertEqual failed: ("Optional("Midas listens when you speak a request.")") is not equal to
+  ("Optional("Midas listens when you speak a request or an edit.")")`. Both files restored from
+  copies; `git status` then showed only the test file changed.
+- State after (Midas Sim 1): test guard 42 OK, backend 1346 passed, shell 1152 run with 0
+  failures, midas-intel 31 OK.
+
+## 2026-11-01: VoicePermissionConfigTests microphone string (NEEDS-EVIDENCE, resolved 2026-11-02: ACCEPTED, see above)
+
+- Asked by: the build 22 sweep agent (worktree `midas-worktrees/build22-sweep`, branch
+  `agent/build22-sweep`), 2026-11-01, citing a lead brief of 2026-11-01 (task 2) and the
+  founder's words as the lead quoted them: "do this ... change if needed".
+- Test: `shell/MidasTests/VoicePermissionConfigTests.swift`,
+  `testInfoPlistAsksForTheMicrophoneInTheFoundersWords`. Asked: change the expected
+  `NSMicrophoneUsageDescription` from "Midas uses the microphone for voice features." (founder,
+  2026-10-13) to "Midas listens when you speak a request or an edit.", and the class comment.
+- Not changed: the decision is not written and dated in `docs/PRODUCT.md` or midas-intel
+  `docs/designs/jess-personal-assistant-shell.md`. `docs/briefs/build-22-2026-10-31.md` does not
+  mention the microphone string. `docs/briefs/app-store-submission.md` item 9 lists the current
+  string as an open item and names no replacement. `docs/WRITING.md` rule 10 is a general rule,
+  not this decision. The new string appears only in this branch's uncommitted `shell/project.yml`
+  and `shell/Midas/Info.plist`. A founder approval quoted by another agent is not a written
+  decision. The test is not wrong: it checks the founder's dated wording exactly.
+- State before (suite run with `MIDAS_SIMULATOR="Midas Sim 2"`): test guard 42 OK, backend 1260
+  passed, shell 1146 run with 1 failure (this test: "Midas listens when you speak a request or an
+  edit." is not equal to "Midas uses the microphone for voice features."), midas-intel 31 OK.
+- Would change the answer: the founder's decision with the exact new string and its date,
+  written in `docs/PRODUCT.md` (for example in the Permissions bullet) or in the midas-intel
+  design doc, or the line in a committed `docs/briefs/build-22-2026-10-31.md` that the build 22
+  brief names as the dated decision.
+## 2026-11-02: starter order test follows PRODUCT.md (ACCEPTED); earlier item 3 withdrawn
+
+- Asked by: the signup-sidekicks agent (worktree `midas-worktrees/signup-sidekicks`, branch
+  `agent/signup-sidekicks`, rebased on origin/main `73d987a`), 2026-11-02.
+- Withdrawn: item 3 of the 2026-11-01 entry below (`backend/test/starter-sidekicks.test.ts`, order
+  line, NEEDS-EVIDENCE). The requester no longer wants it; that test is unchanged and passes as is.
+- Test: `backend/test/starter-order.test.ts` (added on this branch in `066c51a`, not on main).
+  - Header comment: source now `docs/PRODUCT.md "New accounts", 2026-11-01`; order "Reminders,
+    Water, To-Do".
+  - "the starter list is Reminders, To-Do, Water" -> "... Reminders, Water, To-Do"; expected
+    `["reminders","todo","hydration"]` -> `["reminders","hydration","todo"]`.
+  - "a new account's home is jess, Make, Reminders, To-Do, Water" -> "... Reminders, Water, To-Do";
+    expected `["jess","make","reminders","todo","hydration"]` ->
+    `["jess","make","reminders","hydration","todo"]`.
+  - "an existing account gets the same order from the script": same expected-list change (its name
+    does not name the order). Stagger test and script text checks unchanged; exact `toEqual` kept.
+- Reason: midas `docs/PRODUCT.md` on origin/main `73d987a`, "New accounts" (under "Decided
+  2026-11-01"), line 662: "Home order after jess and Make: Reminders, Water, To-Do (the order
+  above)." The test encoded the undocumented lead order (Reminders, To-Do, Water). Code follows
+  the docs since `b2aab5e` (`STARTER_SIDEKICK_IDS = ["reminders","hydration","todo"]` in
+  `backend/src/starter-sidekicks.ts` and in `backend/scripts/assign-starter-sidekicks-to-everyone.mjs`).
+- Before: `scripts/test-all.sh` test guard OK; backend 3 failed / 1352 passed (the three order
+  checks above); shell did not run (no simulator destination); midas-intel OK.
+- Proof it can still fail (breaks in `backend/src/starter-sidekicks.ts`, restored from a byte
+  copy, `cmp` identical):
+  - List swapped to `["reminders","todo","hydration"]`: 3 failed (starter list, new account home,
+    existing account script order).
+  - Stagger removed (`new Date(signUpMs)` instead of `new Date(signUpMs + listIndex)`): 2 failed,
+    the stagger test (received `...00.998Z`) and the new account home (received
+    `["jess","make","hydration","reminders","todo"]`).
+- After: `MIDAS_SIMULATOR="Midas Sim 2" scripts/test-all.sh`: test guard OK; backend 1355/1355
+  passed (121 files); shell 1146 tests, 0 failures; midas-intel 31 OK.
+
+## 2026-11-01: sign-up tests for starter Sidekicks, resubmitted (1 and 2 ACCEPTED, 3 NEEDS-EVIDENCE)
+
+- Asked by: the signup-sidekicks agent (worktree `midas-worktrees/signup-sidekicks`, branch
+  `agent/signup-sidekicks`), 2026-11-01, resubmitting the NEEDS-EVIDENCE entry below with new evidence.
+- Evidence: midas `docs/PRODUCT.md`, "New accounts" (`444a3ae`): "Decided 2026-11-01 (founder:
+  \"every account gets a to do, reminders, hydration\"): every account, new and existing, gets three
+  Sidekicks besides jess and Make: `reminders`, `hydration` (Water) and `todo` (To-Do). ... Sign-up
+  assigns all five". midas-intel `docs/designs/jess-personal-assistant-shell.md`, "Starter
+  Sidekicks for every account (founder, 2026-11-01)" (`96c1f19`), same decision.
+- Before: `scripts/test-all.sh` backend 3 failed / 1352 passed (the three tests below); shell OK;
+  midas-intel OK; test guard OK.
+
+1. ACCEPTED. `backend/test/make-routes.test.ts`, "Make for everyone" / "assigns Make at sign-up,
+   in the same step as jess": rows (ORDER BY sidekick_id) `[jess, make]` -> `[hydration, jess,
+   make, reminders, todo]`; `listedIds` `["jess","make"]` -> `["jess","make","reminders"]`
+   (the file's fake bucket deploys only `reminders` among the starters). Exact `toEqual` kept.
+2. ACCEPTED. `backend/test/jess-for-everyone.test.ts`, "jess at sign-up" / "assigns jess to a new
+   user in the same step that creates them": `listedIds` `["jess","make"]` ->
+   `["jess","make","reminders"]` (fake bucket deploys only `reminders`). Exact `toEqual` kept.
+   - Neither change depends on the order of the starters.
+   - Proof they can still fail (each break in `backend/src/auth.ts` sign-up batch, restored from a
+     byte copy after, `cmp` identical): dropping `assignMake` failed both (`['jess','reminders']`
+     vs `['jess','make','reminders']`; 4 rows vs 5); dropping `assignJess` failed both (jess rows
+     length 0; 4 rows vs 5); dropping `...assignStarters` failed both (`['jess','make']` vs
+     `['jess','make','reminders']`; 2 rows vs 5).
+3. NEEDS-EVIDENCE. `backend/test/starter-sidekicks.test.ts`, "the starters are Reminders, Water
+   and To-Do": expected `["reminders","hydration","todo"]` -> `["reminders","todo","hydration"]`
+   and rename to "... Reminders, To-Do and Water". Reason given: a home-order answer the lead gave
+   for the founder on 2026-11-01 (after jess and Make: Reminders, To-Do, Water), implemented in
+   `d0f33bf`. Not changed: that order is not written in `docs/PRODUCT.md` or the midas-intel design
+   doc; both list the starters as Reminders, Water (`hydration`), To-Do (`todo`), the order this
+   test asserts. It reaches the guardian only in an agent message and a commit message. The test
+   still fails (code is `["reminders","todo","hydration"]`). Evidence that would change the answer:
+   the founder's home order (Reminders, To-Do, Water after jess and Make), dated, written into
+   `docs/PRODUCT.md` "New accounts" and the midas-intel design doc. Note the new
+   `starter-order.test.ts` asserts the undocumented order; the two tests contradict until then.
+- After: `scripts/test-all.sh` (MIDAS_SIMULATOR="Midas Sim 2"): test guard OK; backend 1 failed /
+  1354 passed (only item 3); midas-intel OK; shell 1 failure of 1146,
+  `JessWorklogLinkTests.testThePastedHelperReadsTheFocusAndMarksTheRecordUnderTheRealCSP`, which
+  passed in the baseline run and passed again rerun alone (9/9); no shell file touched here.
+
+## 2026-11-01: sign-up assignment tests for starter Sidekicks (NEEDS-EVIDENCE; no test changed)
+
+- Asked by: the signup-sidekicks agent (worktree `midas-worktrees/signup-sidekicks`, branch
+  `agent/signup-sidekicks`), 2026-11-01.
+- Tests:
+  - `backend/test/make-routes.test.ts`, "Make for everyone" / "assigns Make at sign-up, in the
+    same step as jess": assignment rows `[jess, make]` -> `[hydration, jess, make, reminders,
+    todo]`; `listedIds` `["jess","make"]` -> what the fake bucket deploys (likely adds `reminders`).
+  - `backend/test/jess-for-everyone.test.ts`, "jess at sign-up" / "assigns jess to a new user in
+    the same step that creates them": `listedIds` `["jess","make"]` -> `["jess","make","reminders"]`.
+- Reason given: founder, 2026-11-01, "every account gets a to do, reminders, hydration";
+  implemented in commit `f941e51` (`backend/src/auth.ts`, `backend/src/starter-sidekicks.ts`).
+- Why not accepted yet: the decision is not written and dated in `docs/PRODUCT.md` (worktree or
+  `main`) or in midas-intel `docs/designs/jess-personal-assistant-shell.md` (latest midas-intel
+  commit `4c9b5d1`, 2026-10-29). It reaches the guardian only in an agent's message and the
+  commit message of the change it would cover. Both tests currently fail exactly as described
+  (`scripts/test-all.sh`: backend 2 failed / 1267 passed; midas-intel OK; shell did not run,
+  xcodebuild found no matching simulator destination).
+- Evidence that would change the answer: the founder decision, with its date and the three ids
+  (or names: Reminders, Water, To-Do) and "new and existing accounts", written into
+  `docs/PRODUCT.md` on `main` (and the midas-intel design doc) by the lead session or founder.
+  The requested edits themselves look sound (exact `toEqual` on the full lists keeps jess and
+  Make required) and would be accepted on that evidence.
+
+## 2026-11-01: OnboardingFlowTests popup height 252 -> 344 (ACCEPTED)
+
+- Asked by: the onboarding build agent (worktree `midas-worktrees/onboarding-design`, branch
+  `agent/onboarding-design`), 2026-11-01.
+- Test: `shell/MidasTests/OnboardingFlowTests.swift`, `testGridAndPopupMatchTheIPhone16ProLayout`:
+  `XCTAssertEqual(card.height, 252)` -> `344`. Nothing else changed (minX 24, minY 297, width
+  354 and the grid asserts are unchanged).
+- Reason: founder decision, written and dated in midas-intel
+  `docs/designs/jess-personal-assistant-shell.md`, section "First-open intro and onboarding
+  (founder, 2026-10-31 and 2026-11-01)", bullet "2026-11-01, sign in on the popup" (origin/main
+  `80429af`): "We're merging 1 and 2 into one." ... "the Midas popup asks for a name right there,
+  with Get Started and a Sign In button for returning users. The popup grows to hold them (252 to
+  344 pt, top still 297)." Approved: "Yes, this is the onboarding. Perfect. ... Let's go and
+  update the whole flow for this." Code: `OnboardingIntroSpec.cardHeight` 344 in
+  `shell/Midas/OnboardingIntroSim.swift` (uncommitted in the worktree).
+- Before the change: the shell suite had 1 failure out of 1141, this test (`344.0` is not equal to `252.0`).
+- Proof it can still fail: set `cardHeight` back to 252 in `shell/Midas/OnboardingIntroSim.swift`
+  and ran `scripts/test-all.sh`. The shell suite failed with 2 failures:
+  `testGridAndPopupMatchTheIPhone16ProLayout` (`252.0` is not equal to `344.0`) and the new
+  `OnboardingSignInPopupTests.testThePopupIsTallerAndStillStartsAt297`. The file was then restored
+  from a byte copy (`cmp` identical).
+- Note: `scripts/test-all.sh` defaults to an "iPhone 17" simulator that no longer exists on this
+  Mac (only "Midas Sim 1/2"); runs used `MIDAS_SIMULATOR="Midas Sim 2"`.
+
+## 2026-11-01: OnboardingFlowTests grid y, popup button timing, intro line (ACCEPTED)
+
+- Asked by: the onboarding build agent (worktree `midas-worktrees/onboarding-design`, branch
+  `agent/onboarding-design`), 2026-11-01. First answered NEEDS-EVIDENCE: the decisions were not
+  written in `docs/PRODUCT.md` or the midas-intel design doc. Accepted once they were.
+- Test: `shell/MidasTests/OnboardingFlowTests.swift`.
+  - `testGridAndPopupMatchTheIPhone16ProLayout`: `gridSlot(0).y` 190 -> 108, `gridSlot(4).y`
+    293 -> 211. x values and card asserts (minY 297) unchanged.
+  - `testPopupBeatsMatchTheBrief`: `buttonStart` 2.69 -> 3.675; Get Started after the touch
+    6.1 -> 7.075 (accuracy 0.05 kept), comment "about 6.1 s" -> "about 7.1 s". wordmarkStart 0.49
+    and lineStart 1.54 unchanged.
+  - `testIntroWords`: line "The personal touch your apps needed" -> "The personal touch your apps need".
+- Reason: founder decisions, written and dated in midas-intel
+  `docs/designs/jess-personal-assistant-shell.md`, section "First-open intro and onboarding
+  (founder, 2026-10-31 and 2026-11-01)" (origin/main `c9f6f87`):
+  - grid: "there's a lot of distance between the top and the icons arranging themselves after the
+    blast." ... "first row centre 108 pt on iPhone 16 Pro, was 190); the popup stays where it was (y 297)."
+  - line: "typed out letter by letter, 'a small pause after 'the personal touch,' maybe 0.2
+    seconds', then the rest; Get Started comes after the typing."
+  - words: "Instead of 'needed,' we'll go with 'need.'" ... "The personal touch your apps need".
+  - "Okay, this is it, wire it in."
+  `docs/PRODUCT.md` line 1428 still says "needed"; the lead session is flagging it to the founder.
+- Numbers, from `OnboardingIntroSpec` in `shell/Midas/OnboardingIntroSim.swift`: grid 62 + 46 =
+  108, + 103 = 211; card 62 + 235 = 297; line 33 letters, typing 33 * 0.045 + 0.2 = 1.685,
+  buttonStart 1.54 + 1.685 + 0.45 = 3.675; landing 1.4 + 0.18 + 0.78 + 7 * 0.02 = 2.5, Get Started
+  2.5 + 0.9 + 3.675 = 7.075 (the requested 7.085 was off by 0.01; exact value used).
+- Proof it can still fail (by reasoning, as the caller asked; no app source mutated): the committed
+  code (HEAD `cd97405`) has `firstRowBelowSafeTop` 128 (rows at 190 and 293, off by 82 against
+  accuracy 0.01), `buttonStart = lineStart + wordFade + buttonWait` = 2.69 (off by 0.985 against
+  accuracy 0.001), Get Started 6.09 (off by 0.985 against accuracy 0.05) and the line "...needed"
+  (string mismatch). Each new literal fails against that code, so each test still fails if the
+  grid, the typing wait or the words go back.
+- Suite: not run by the guardian, at the caller's request (caller runs `scripts/test-all.sh`).
+
+## 2026-11-01: OnboardingFlowTests grid x literals 61.5 -> 62.25, 340.5 -> 339.75 (ACCEPTED)
+
+- Asked by: the onboarding build agent (worktree `midas-worktrees/onboarding-design`, branch
+  `agent/onboarding-design`), 2026-10-31. The test file is new and uncommitted; the agent wrote it.
+- Test: `shell/MidasTests/OnboardingFlowTests.swift`, `testGridAndPopupMatchTheIPhone16ProLayout`,
+  lines 175-176: `gridSlot(0).x` expected `61.5` -> `62.25`; `gridSlot(3).x` expected `340.5` ->
+  `339.75`. Accuracy (0.01) and every other assertion unchanged.
+- Reason: the test was wrong (bad arithmetic). It exists to pin the intro's grid to the real home
+  grid, `shell/Midas/SidekickHomeGrid.swift`: 4 `GridItem(.flexible(), spacing: 8)` columns, 20 pt
+  horizontal padding, no other horizontal padding in its container (`MidasApp.swift`, home
+  `ScrollView`). Brief `docs/briefs/onboarding-build.md` (founder-approved 2026-10-31): "4 columns,
+  20 pt sides, 8 pt". At 402 pt: column (402 - 40 - 3*8)/4 = 84.5, first centre 20 + 42.25 = 62.25,
+  fourth 62.25 + 3*92.5 = 339.75. The old literals do not match the home grid at any column width.
+  The test still asserts the same thing, with exact values.
+- Before: `scripts/test-all.sh` (MIDAS_SIMULATOR="Midas Sim 2"): test guard OK (42), backend 1254
+  passed, midas-intel OK (31); shell 1119 run, only this test failing (lines 175, 176:
+  62.25 vs 61.5, 339.75 vs 340.5).
+- Proof it can still fail: set `OnboardingIntroSpec.columnGap` in
+  `shell/Midas/OnboardingIntroSim.swift` from 8 to 9, ran only this test: failed at line 175
+  ("61.875" is not equal to "62.25") and 176 ("340.125" is not equal to "339.75"). File restored
+  from a backup copy, confirmed byte-identical with `cmp`.
+- After: `scripts/test-all.sh`: ALL SUITES PASSED (test guard 42 OK, backend 114 files / 1254
+  tests passed plus typecheck, shell 1119 tests 0 failures, midas-intel 31 OK).
+
+## 2026-10-31: Make sender name "Bhuvan" -> "Make" in make-routes and make-sync push titles (NEEDS-EVIDENCE; no test changed)
+
+- Asked by: the edit-failed-store session (worktree `midas-worktrees/edit-failed-store`, branch
+  `agent/edit-failed-store`), 2026-10-31, after changing `backend/src/make-sidekick.ts`
+  `MAKE_SENDER_NAME` from "Bhuvan" to "Make".
+- Changes asked for:
+  - `backend/test/make-routes.test.ts`, "question cards > writes the card to the person and the inbox
+    in one batch, and pushes the person": `expect(MAKE_SENDER_NAME).toBe("Bhuvan")` -> `"Make"`.
+  - `backend/test/make-sync.test.ts`, "the founder's inbox writes > Built assigns the Sidekick, copies
+    the request and pushes the person once": make_events `title: "Bhuvan"` and APNs `alert.title:
+    "Bhuvan"` -> `"Make"`.
+- Decision cited: `docs/briefs/build-22-2026-10-31.md`, "Founder decisions" / "Words": "Make's sender
+  name is **"Make"**." (header: "Build 22: public TestFlight build (founder, 2026-10-30/31)"); the
+  brief says existing tests change through test-guardian "with this file as the dated decision".
+- Reason not accepted: the decision is written only in that brief, which is untracked in this
+  worktree and absent from the main checkout. It is not in `docs/PRODUCT.md` (worktree or main
+  checkout) or in midas-intel `docs/designs/`. The guardian accepts a decision-driven change only
+  when the decision is written and dated in one of those two places (same ruling as the 2026-10-26
+  widget-entry entry). The requested edits themselves assert no less (one pinned literal replaced by
+  another), so they would be accepted once the decision is recorded.
+- State before any change: `npx vitest run make-` in `backend/`: 2 failed, 69 passed (3 files);
+  the two failures are exactly the two tests above ("expected 'Make' to be 'Bhuvan'"; make_events /
+  APNs title deep-equal).
+- Evidence that would change the answer: a dated entry in `docs/PRODUCT.md` (e.g. in the build 22
+  plan additions, written by the lead session) or in midas-intel
+  `docs/designs/jess-personal-assistant-shell.md` stating Make's sender name, the title of pushes to
+  a person, is "Make" (founder, 2026-10-30/31). Then resend this request.
+
+## 2026-10-31: Water remove tool in the shell tools list (ACCEPTED; founder decision 2026-10-31)
+
+- Asked by: the pages-icons agent (worktree `agent/pages-icons`), 2026-10-31.
+- Test: `shell/MidasTests/HydrationSidekickTests.swift`,
+  `testToolsLoadInJavaScriptCoreWithAHandlerForEveryTool`.
+- Authority: `docs/briefs/build-22-2026-10-31.md`, "Founder decisions" (2026-10-31), "Water and
+  Reminders": "Water remove (Amogh asked, so build and ship): in his copy, removing a drink is easy
+  to find and works for earlier days too." CLAUDE.md "Every Sidekick is agent-connected" (founder,
+  2026-10-21) makes every page action a tool, so ddc83b4 added `hydration.remove` to
+  `sidekicks/hydration/manifest.json` and handler `remove` in `tools.js`. Same change as the
+  backend twin accepted earlier today (`backend/test/hydration-tools.test.ts`).
+- Change: the expected sorted verb list gains `"remove"`:
+  `["log", "remove", "set_goal", "set_reminders", "set_unit", "today", "undo"]`. No other line
+  changed; the handler-names-equal-manifest-verbs assertion is untouched. There was no "six tools"
+  comment to update.
+- Proof it can still fail: shell suite not run by the guardian (the pages-icons agent holds the
+  simulator). A Node script reproduced the test's computation (manifest `agent.tools` names minus
+  the `hydration.` prefix, sorted) against the new expected list: the real manifest gives PASS; a
+  scratch copy of the manifest with `hydration.remove` deleted gives
+  `["log","set_goal","set_reminders","set_unit","today","undo"]` FAIL. The app manifest was not
+  touched. Before the change the shell run failed exactly here (reported by the asker: 1038
+  passed, 1 failed).
+- Suites: backend `npx vitest run` 110 files, 1213 passed. Shell suite to be rerun by the
+  pages-icons agent.
+
+## 2026-10-31: Water widget sea floor at 0 L (ACCEPTED; founder decision 2026-10-31)
+
+- Asked by: the pages-icons agent (worktree `agent/pages-icons`), 2026-10-31.
+- Test: `shell/MidasTests/HydrationWidgetCrossCheckTests.swift`,
+  `testTheTodayWidgetSeaIsTheDaysShareOfTheGoal`.
+- Authority: `docs/briefs/build-22-2026-10-31.md`, "Founder decisions" (2026-10-31), "Water and
+  Reminders": "Water widget at 0 L: **option A** (part 1 of the Water mockup): a `floor` in
+  `SidekickWidgetFiller.filledFill`, the page sends it." Option A in
+  `docs/mockups/water-zero-and-help-2026-10-27.html` is "Low tide", floor 0.10, shown fraction =
+  floor + (1 - floor) * fraction. Built in ddc83b4: the page and `tools.js` send `floor: 0.1`
+  (`WIDGET_SEA_FLOOR`), `SidekickWidgetFiller.flooredFraction` applies it. (`docs/PRODUCT.md` still
+  lists the 0 L pick as open, line ~1046; the lead should record option A there.)
+- Change: the test fills the page's own widget, so the expected sea follows the floor. Empty day:
+  `0` becomes `0.1`; half the goal: `0.5` becomes `0.55`; both now
+  `XCTAssertEqual(try XCTUnwrap(...fraction), <value>, accuracy: 1e-9)` (unwrap so the accuracy form
+  applies; a missing fill still fails). Over the goal stays exact `1`. No assertion removed.
+- Proof it can still fail: shell suite not run by the guardian (the pages-icons agent holds the
+  simulator). The `flooredFraction` formula was evaluated in a standalone Swift script for floors
+  0, 0.1, 0.12, 0.2: only floor 0.1 passes both edited assertions (floor 0 gives 0 / 0.5, i.e. the
+  page not sending the floor or the filler ignoring it fails; 0.2 gives 0.2 / 0.6; 0.12 gives
+  0.12 / 0.56). Over the goal is exactly 1.0 for every floor, so line 144 stays exact.
+- Suites: backend `npx vitest run` 110 files, 1213 passed. Shell suite to be run by the
+  pages-icons agent.
+
+## 2026-10-31: Build 22 Water remove, Reminders toolbar Alert, light and dark icons (ACCEPTED, four changes; founder decisions 2026-10-31)
+
+- Asked by: the pages-icons agent (worktree `agent/pages-icons`), 2026-10-31.
+- Authority: `docs/briefs/build-22-2026-10-31.md`, "Founder decisions" (2026-10-31). "Water and
+  Reminders": "Water remove (Amogh asked, so build and ship): in his copy, removing a drink is easy
+  to find and works for earlier days too." and "Reminders: the Alert choice (Normal / Time Sensitive
+  / Alarm) also in the toolbar while typing a new reminder." "Icons": "Every Sidekick tile has a
+  light and a dark variant". CLAUDE.md "Every Sidekick is agent-connected (founder, 2026-10-21)"
+  requires a tool for the new page action.
+- Baseline before the change (`cd backend && npx vitest run`): 6 failed / 1207 passed, exactly the
+  five tests below plus `user-copies.test.ts` "reminders copy boomi" (which runs
+  `reminders-bundle` and `reminders-reminder-type` against Boomi's copy).
+- 1. `backend/test/hydration-tools.test.ts`
+  - a. "is Water, drop.fill on Turquoise": expected icon gains `backgroundDark: "#1E8C84"` (Icons).
+    Proof: removed `backgroundDark` from `sidekicks/hydration/manifest.json`, failed ("expected {
+    symbol: 'drop.fill', …(1) } to deeply equal { …(2) }"); set it to `#30D5C8` (same as light),
+    failed again. Restored, `cmp` equal.
+  - b. "has exactly the six tools ..." renamed "has exactly the seven tools the plan names, one
+    handler each"; expected verbs gain `"remove"` (Water remove; `hydration.remove` is the page's ×
+    on a drink, today or an earlier day). Still exact equality on both the manifest list and the
+    handler names. Proof: deleted `remove: removeDrink,` from the handlers in
+    `sidekicks/hydration/tools.js`, failed ("expected [ 'log', 'set_goal', …(4) ] to deeply equal [
+    'log', 'remove', 'set_goal', …(4) ]"). Restored, `cmp` equal.
+- 2. `backend/test/reminders-bundle.test.ts` "names the Sidekick, its icon and its reads (D6)":
+  expected icon gains `backgroundDark: "#B36800"` (Icons). Boomi's copy manifest carries the same
+  value. Proof: removed `backgroundDark` from `sidekicks/reminders/manifest.json`, failed
+  ("expected { symbol: 'checklist', …(1) } to deeply equal { …(2) }"). Restored, `cmp` equal.
+- 3. `backend/test/reminders-reminder-type.test.ts` "names the three choices in the brief's words,
+  Time Sensitive shown when none is stored": `functionText("reminderTypeSelectHtml")` becomes
+  `functionText("reminderTypeOptionsHtml")`. The option list and its default moved into the shared
+  helper used by both the Details sheet (`reminderTypeSelectHtml` now wraps it) and the keyboard
+  toolbar (Reminders toolbar decision). The asserted default line is unchanged. Proof: changed the
+  helper's default to `'normal'` in `sidekicks/reminders/index.html`, failed ("expected '  function
+  reminderTypeOptionsHtml(re…' to contain 'const current = reminderType || 'tim…'"). Restored, `cmp`
+  equal.
+- 4. `backend/test/hydration-remove.test.ts` (new today, not yet committed; fixture slip): in
+  `toolRecords()` the "water:2026-10-25" record said `ml: 1000` while its entries total 750, so the
+  fixture had 250 ml "from widget" and contradicted the case it exists for ("an empty widget amount"
+  is refused); the handler was right to remove 250. Changed to `ml: 750`; "with nothing said, takes
+  today's latest drink" expects `ml` 500 (750 minus the 250 drink) instead of 750. The earlier-day
+  widget case (10-24, 500 from widget) is untouched. Proofs: in `sidekicks/hydration/tools.js`,
+  `if (widgetMl === 0)` changed to `if (widgetMl < 0)`, the refusal test failed ("expected
+  undefined to be 'nothing-to-remove'"); `entryIndexToRemove` returning `0` instead of the latest
+  entry, "with nothing said" failed ("expected 250 to be 500"). Restored, `cmp` equal each time.
+
+## 2026-10-31: Repair pill typing tests no longer assume a 402 pt phone (ACCEPTED; test bug)
+
+- Asked by: the edit-voice worktree agent (`agent/edit-voice`), 2026-10-31. Brief
+  `docs/briefs/build-22-2026-10-31.md`, Worktrees table: edit-voice owns "the Repair pill layout on
+  iPhone 15 width"; `docs/concerns/2026-10-25-boomi-reminders.md` "Repair pill on iPhone 15".
+- Reason (the test is wrong): both tests failed on iPhone 15 (393 pt) and passed on 402 pt phones.
+  The pill's text area is 247 pt on iPhone 15, 256 pt on iPhone 17 (SF 17 pt). The typed test's
+  "the last row is cut off on the right" is 250 pt, so it correctly wraps at 247 pt; the
+  two-line sentence "... the date under it is too close" is 503 pt, more than 2 × 247, so it
+  correctly takes three lines. The sentences, not the layout, depended on the phone's width.
+- Test file: `shell/MidasTests/RepairPillTypingTests.swift`. New helpers `lineWidth(of:)` (text
+  view width minus insets and line padding) and `textWidth(of:)` (words in the pill's font).
+- `testTypedWordsCarryOnAfterTheSpokenWordsInsideThePill`: spoken/typed `Self.spoken` /
+  `Self.typed` replaced by local "the last row" / "is cut off" (about 100 pt), plus a check that
+  the joined words are narrower than this phone's line. Every layout assertion kept (same text
+  area, typed text, inside the pill, same line, typed after spoken, above the keyboard).
+  `Self.spoken`/`Self.typed` unchanged for the other tests.
+- `testLongWordsGrowToThreeLinesAndKeepTheNewestInView`: the two-line sentence is now "the last
+  row is cut off on the right and the date" (about 350 pt), plus checks that it is wider than one
+  line and narrower than two lines minus 40 pt on this phone (holds down to 375 pt phones). Two
+  lines, the three-line cap, newest in view and inside the pill kept unchanged.
+- Proof it can still fail (temporary iPhone 15 via `scripts/sim.sh run --device "iPhone 15"`,
+  only `RepairPillTypingTests`): before the break, 6 tests, 0 failures. Broke
+  `RepairSession.swift` `RepairPillText.maxSpokenLines` 3 → 1 and `RepairPillTextView.swift`
+  l.69 the joiner " " → "\n": long test failed ("21.0 is not equal to 40.57 - two lines of words
+  take two lines", "21.0 is not equal to 60.86 - the words stop growing at three lines"); typed
+  test failed (text "the last row\nis cut off", "474.99 is not equal to 454.67 - short typed
+  words ...", "73.0 is not greater than 160.0 - the typed words follow the spoken words"). Both
+  files restored from a copy (`diff -q` equal; `RepairPillTextView.swift` equal to HEAD). After
+  restoring, the class passed on "Midas Sim 2" (iPhone 17 Pro, 402 pt) too, 6 tests, 0 failures.
+
+## 2026-10-31: "Repair" reads "Edit", jess listens 2.5 s / 30 s, keyboard stops repair voice, Make's sender is "Make" (ACCEPTED; founder decision 2026-10-31)
+
+- Asked by: the edit-voice worktree agent (`agent/edit-voice`), 2026-10-31, after its code change
+  for these decisions.
+- Reason: `docs/briefs/build-22-2026-10-31.md` (founder, 2026-10-30/31), "Founder decisions":
+  Words: "The word \"Repair\" is now **\"Edit\"** everywhere a person sees it (repair layer, Make,
+  cards, notifications, jess)"; "After Send in the Edit layer: the Volt tag says **\"On it\"**,
+  then **\"Editing\"** (A2)"; "When an edit could not be made: the person sees **\"Check back in
+  some time.\"** ... The founder fixes it by hand and publishes"; "Make's sender name is
+  **\"Make\"**". jess and repair voice: "Edit layer: when the keyboard comes up, voice stops;
+  words already heard stay, typing continues after them. Tapping the orb listens again (keyboard
+  goes down)"; "jess listening ends after **2.5 s** of silence after the first word (was 1.2 s),
+  maximum **30 s** (was 15 s)".
+- `shell/MidasTests/RepairUXUpgradeTests.swift`:
+  `testTheWordsAreTheFoundersAndNeverSayFailed` "Repair" → "Edit", "Repair done. Tap to update" →
+  "Edit done. Tap to update", "Couldn't Fix" → "Check back in some time.", "Repairing" →
+  "Editing", "Repairing 2" → "Editing 2" (Try Again constant line kept; the "fail" check kept).
+  `testASecondRepairWaitsAndTenMinutesIsTakingLonger` "Repairing 2" → "Editing 2".
+  `testAFixSaysTapToUpdateOnlyWhenItLandedOnThePage` and RepairCenterTests
+  `testAFixWhileOnThePageWaitsForTheTapAndLeavingPutsItAway`: "Edit done. Tap to update".
+  `testOnlyAlreadyThereAndAFixFromAwayLeaveOnTheirOwn`: message only ("stays until Close").
+  `testTheTagSwellsOnContactThenReadsRepairingAndWidens` renamed `...ReadsOnItAndWidens`: start
+  width 74 → `RepairSendMotion.tagWidth(for: "Edit", withOrb: false)`, settled width 103 →
+  `tagWidth(for: "On it", withOrb: true)`, each with an added absolute check (49 ± 3 pt, 73 ± 3
+  pt) so the measured width cannot follow a wrong word. Swell and cross-fade checks unchanged.
+- `shell/MidasTests/JessBackgroundTests.swift` l.654 and `JessRouterTests.swift` l.437: "Sent to
+  Repair" → "Sent to Edit".
+- `shell/MidasTests/MakeMotionTests.swift`: `testTheToastSaysRepairIsNotAvailable` renamed
+  `testTheToastSaysEditIsNotAvailable`, "Repair not available ..." → "Edit not available ...";
+  the swap-in line kept.
+- `shell/MidasTests/VoiceReminderTests.swift`: test renamed
+  `testListeningEndsAfterTwoPointFiveSecondsOfSilenceOrThirtySecondsWithListNamesAsHints`,
+  `.milliseconds(1200)` → `.milliseconds(2500)`, `.seconds(15)` → `.seconds(30)`; hints and the
+  repair-has-its-own-settings check kept.
+- `shell/MidasTests/RepairRimVoiceTests.swift` `testTheRimFollowsTheOrbsLevelAndGoesStillWhileTyping`:
+  after `isTyping = false` the rim no longer comes back by itself; now asserts not listening and
+  `rimLevel() == 0`, then `session.listenAgain()`, asserts the keyboard is down, polls up to 1 s
+  for `isListening` and asserts it, records the loud buffer and asserts `rimLevel() > 0.9`. Rest
+  unchanged.
+- `backend/test/make-routes.test.ts` l.299 `MAKE_SENDER_NAME` "Bhuvan" → "Make";
+  `backend/test/make-sync.test.ts` l.483/486 Built push title "Bhuvan" → "Make" (the founder's user
+  name "Bhuvan" in `NAMES`/`addUser` is a person's name and stays).
+- Proof it can still fail. Backend: `MAKE_SENDER_NAME` set back to "Bhuvan" in
+  `backend/src/make-sidekick.ts`; `make-routes` failed ("expected 'Bhuvan' to be 'Make'") and
+  `make-sync` "Built assigns the Sidekick ..." failed (2 failed, 51 passed); file restored (`cmp`
+  equal), 53 passed. Shell (pool sim "Midas Sim 2", `-only-testing` the changed classes, 55
+  tests): run A put the old words and limits back in app code (`RepairTagCopy` repairMode,
+  repairing, fixedOnPage, couldntFix, onIt = "Repairing"; `VoiceReminderListening` 1200 ms / 15 s;
+  `sentToRepair` "Sent to Repair"; `MakeCopy.repairWord` "Repair") and removed `stopListening()`
+  from the `isTyping` didSet: 17 failures, every changed assertion (tag width "65.0 is not equal
+  to 49.0", "103.0 is not equal to 73.0"; rim "the keyboard stopped voice; it does not come back
+  by itself", "1.0 is not equal to 0.0"; each word and limit). Run B restored those and made
+  `listenAgain()` not start listening: 2 failures ("tapping the orb listens again", "0.0 is not
+  greater than 0.9"). Every app file restored from a copy taken before the breaks (`diff -q`
+  equal); before the breaks the same 55 tests passed.
+
 ## 2026-10-30: Reminders sidebar tests check relative position (ACCEPTED; founder decision 2026-10-30)
 
 - Asked by: the lead session (`~/Desktop/Midas/midas`, `main`), 2026-10-30, after repair `5700cf94`

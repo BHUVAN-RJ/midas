@@ -308,6 +308,8 @@ only** and redeploys it. Reminders first; one repair agent per Sidekick category
   opens, not at the first repair, so the repair layer never stops for prompts. The repair layer's
   own permission screen is removed. If either is declined, repair still works by typing. Built
   2026-10-15 (`shell/Midas/VoicePermissions.swift`).
+  Microphone text, build 22 (founder, 2026-11-01, "fix mic permission text"; guideline
+  5.1.1(ii), `docs/WRITING.md` rule 10): "Midas listens when you speak a request or an edit."
 - **Shared voice components (founder, 2026-10-15):** repair's voice layer is reused, not rebuilt,
   by every voice feature, the Action button voice reminders first: `VoicePermissions` (asked at
   launch), the on-device transcriber (made configurable: hint words, end on silence, maximum
@@ -618,6 +620,83 @@ shell stays strict; a repair never touches it anyway (a job only gets `sidekick/
 - **The Sidekick guardian is a guard file** (`.claude/hooks/guard_tests.py`): no agent edits it.
   The founder gave a one-time permission, 2026-10-30, for this change to the guard files.
 
+### Plan additions, 2026-10-31: build 22, the public TestFlight build (founder, 2026-10-30/31)
+
+Build 22 is one build with every fix below; it is also the public TestFlight build and the first
+App Store submission. Full brief: `docs/briefs/build-22-2026-10-31.md`. Mockups:
+`docs/mockups/repair-words-make-welcome-2026-10-31.html` (Final section),
+`docs/mockups/settings-delete-2026-10-31.html`, `docs/mockups/water-zero-and-help-2026-10-27.html`.
+
+- **"Repair" is "Edit"** everywhere a person sees it. Code names stay `repair`. After Send the tag
+  says **"On it"**, then **"Editing"** (A2). The first 5 sends show the hint **"Close anytime. Edits
+  finish on their own."** in a frosted speech bubble (F3) under the pill, fading after 3 s.
+- **An edit that could not be made** (founder, 2026-11-01, replacing "Check back in some time."):
+  the Edit tag says **"Taking a Deeper Look"** with its orb still spinning (L1; since 2026-11-22 it has the cancelling X, see "An X on the repair tag"), and
+  stays until the founder's fix lands, then turns into "Edit done. Tap to update" ("Fixed" if the
+  person was away). Goal: a person's first edit always lands, never ends as a failure. A repair
+  jess sent says "Taking a Deeper Look" on its Workdesk card until the fix settles it as done. No
+  Try Again. The founder gets a push and the job in the Make inbox (what was asked, why it failed,
+  the job), fixes it by hand and publishes; the person then gets "The update you requested is
+  done." Contract: `docs/briefs/edit-failed-contract.md`. Mockup:
+  `docs/mockups/edit-deeper-look-2026-11-01.html`.
+- **Make's sender name is "Make"** (push titles, `MAKE_SENDER_NAME`). Make's first open shows the
+  C1 sheet once: "Built by Hand" / "I build your first version myself, so it arrives near perfect." /
+  "Continue", signed "RJ" in the hand.
+- **Voice:** in the Edit layer the keyboard stops listening (words heard stay; tapping the orb
+  listens again). jess listening ends 2.5 s after the last word, 30 s at most.
+- **Cards:** home shows only Not Done cards, until swiped away sideways; Workdesk cards swipe
+  sideways to delete.
+- **Work log entries are links** (founder, 2026-10-31, mockup
+  `docs/mockups/jess-worklog-links-2026-10-31.html`; merged `5bb4016`): a done Workdesk card opens
+  its Sidekick inside jess at the record it changed, marked with a Volt wash (the page asks the
+  shell once, store op `focus`). Swipe from the left goes back to jess, a second one goes home. A
+  record no longer there opens the page with "Already Deleted". Repair and grow cards stay as they
+  are (not links). Pages with it: Reminders, Water, Care Reminders.
+- **Settings and delete:** the person's initial top right of the home grid (E1) opens a pushed
+  Settings page (S2) with no back arrow (swipe from the left goes home). Press and hold a tile to
+  delete a Sidekick, iOS style, then the Midas sheet (C3); jess and Make cannot be deleted. A
+  deleted Sidekick comes back through Make. Delete Account: alert A1, then "Your account will be
+  deleted within 7 days." (X1); the server records the request and alerts the founder, who
+  carries out the deletion. Migration `0013_settings_delete.sql`.
+  **Carrying out a deletion (founder, 2026-11-02, "Go ahead and build"):** account deletion
+  removes the person's rows for real, including their op log (`ops`), and their R2 files and
+  Edit job folders on the runner: the one exception to "the op log is append only" (2026-10-04)
+  and "the Worker never deletes" (no data loss, 2026-10-10). It runs only when the founder carries
+  out a request the person made, through `backend/scripts/delete-account.mjs` and a founder-only
+  token (`ACCOUNT_DELETION_TOKEN`); the founder's own account is never deleted this way. A daily
+  cron re-sends an alert that reached no phone and reminds the founder on day 6. Cloudflare plan:
+  Workers Free (D1 Time Travel keeps 7 days). Migration `0014_account_deletion.sql`; brief
+  `docs/briefs/account-deletion-2026-11-02.md`.
+- **Water:** the widget at 0 L shows a low tide (option A, `floor` 0.1); a drink can be removed
+  from today or an earlier day (`hydration.remove`).
+- **Reminders:** the Alert choice is also in the keyboard toolbar; an hourly time ticked early
+  counts. Apple "Urgent" cannot import as Alarm: EventKit does not expose the flag.
+- **Icons:** every Sidekick tile has a light and a dark variant (`icon.backgroundDark`); repair
+  and Make's builder always write both (`docs/ICONS.md`, `docs/MAKE-BUILDER.md`).
+- **New accounts** get jess, Make, Reminders, Water and To-Do (merged `e81e6cd`, 2026-11-02).
+  Decided 2026-11-01 (founder: "every account gets a to do, reminders, hydration"): every account,
+  new and existing, gets three Sidekicks besides jess and Make: `reminders`, `hydration` (Water)
+  and `todo` (To-Do). Care Reminders is a form of Reminders and is not added. Sign-up assigns all
+  five; existing accounts get the three through a one-off script that never gives back a Sidekick
+  the person deleted (`removed_at`, migration 0013).
+  Home order after jess and Make: Reminders, Water, To-Do (the order above).
+- **App Store:** `/privacy` and `/support` on the live Worker, drafts in
+  `docs/briefs/app-store-submission.md`. Contact `bhuvanrj73@gmail.com`.
+  The founder's legal name is not on the privacy page (founder, 2026-11-02: "keep it out").
+- **Onboarding** (built, merged `ea73251` and `abbc6b2`; brief `docs/briefs/onboarding-build.md`):
+  "Touch and Hold", the first-open animation (black hole, icons into the grid), then the Midas
+  popup with "The personal touch your apps need" typed out. **Sign-in is on that popup** (founder,
+  2026-11-01, "We're merging 1 and 2 into one"): a name field, Get Started (passkey sheet, create)
+  and Sign In (passkey sheet, existing account); the icons behind blur. There is no separate
+  sign-in screen on a new install; `WelcomeView` shows only on a signed-out phone after that.
+  Right after sign-in, a swipe-over of four cards, each a looping demo in the Add Widget demo
+  style: "Edit Any Sidekick" (three-finger swipe down), "Go Back" (swipe from the left edge),
+  "Make a Sidekick", "Delete a Sidekick" (press and hold). No Skip; "Next" between cards,
+  "Continue" on the last. Animation, popup and cards show once per install (a `UserDefaults`
+  flag), never to someone already signed in. Mockups
+  `docs/mockups/onboarding-full-2026-11-01.html`, `docs/mockups/onboarding-teach-2026-10-31.html`
+  (K4, T2).
+
 ### Plan additions, 2026-10-25: Water, a hydration Sidekick for Amogh (founder)
 
 Plan: `docs/briefs/hydration-sidekick.md`. Look: "E. Tide" (`docs/mockups/hydration-2026-10-24.html`).
@@ -753,6 +832,149 @@ get back to it.
 - **Ship:** staging (account "test") → Midas Test on the founder's phone → TestFlight (new build) →
   live, `assign-sidekick.mjs "Amogh" hydration --env live`.
 
+### Plan additions, 2026-10-31: To-Do, a Sidekick from the to-do primitive (founder)
+
+Founder, 2026-10-31: "I have added everything, my selections. Let's implement that. It's
+primitives, so the user can change however he wants." Brief: `docs/briefs/todo-sidekick.md`.
+Spec: `docs/primitives/todo/`. Reference: `docs/mockups/todo-primitive-2026-10-31.html`.
+Built 2026-10-31, page only (no shell change); not deployed, not committed (the lead reviews).
+
+- **To-Do** (`sidekicks/todo/`): Today, Upcoming, Someday, Logbook, Trash and own lists; natural
+  language entry ("Call dad tomorrow at 5pm #personal every week"); repeats daily, weekdays,
+  weekly, monthly, on schedule or after done; subtasks, icon, colour, deadline, part of day;
+  swipes, long-press menu, drag between rows; Undo; Apple Reminders import. Icon
+  `checklist.checked` on Chartreuse.
+- **Make It Yours** (top-bar button): every option of the primitive, and the presets Mine, Paper,
+  Notebook, Soft, Wallpaper, Heat. The start ("Mine") is the founder's own selections: Notebook
+  look, check at the end, chimes, All Done, done ones stay, New Row, Tabs, Carry Over.
+- **Records:** a to-do is `reminder:<id>` (`todo.item`), so a timed to-do notifies through the
+  engine as built; it has `at` and `timeZone` only with a day and a time; an untimed one is valid
+  and never notifies. Its repeat is `recur` (the engine's `repeat` has no weekday rule). Delete
+  moves to the Trash (`deletedAt`) for 30 days. `list:<id>`, `settings:self`. Details:
+  `docs/primitives/todo/records.md`.
+- **10 jess tools:** `todo.add`, `complete`, `uncomplete`, `move`, `edit`, `delete`, `restore`,
+  `search`, `today`, `set_setting`.
+- **Repair:** `runner/agents/todo.md`.
+- **Not built yet:** a widget (the shell's `reminder:` Today source lists only to-dos with a time
+  today, so untimed and carried-over to-dos need a new source: shell work); voice tools for lists,
+  subtasks, icon, colour and deadline; every N, yearly, chosen weekdays and end dates.
+
+### Plan additions, 2026-11-02: every Sidekick ships a widget; worktrees cleared after merge (founder)
+
+- **Every new Sidekick ships a widget**, at least the small size, next to the agent block and the
+  repair agent. The blueprint is a spec table in the Sidekick's brief (one glance answers; sizes;
+  states; records read; light and dark); the agent writes and builds it without sign-off, and the
+  founder sees the renders after. jess and Make have none. Template and done checks:
+  `docs/WIDGETS.md`, "Every Sidekick ships a widget"; short rule in `CLAUDE.md`.
+- **Add Widget lives in a quiet "?" menu** (with "How <Sidekick> Works") for every Sidekick with a
+  widget, as in Water (2026-10-27, option C). Replaces the bottom-bar Widget button rule.
+- **Gaps** (To-Do's Today needs a new shell source; Reminders and care-reminders lack the "?"
+  menu; no blueprint in older briefs): `docs/CONCERNS.md` §25.
+- **Worktrees:** right after a merge and a passing suite the lead removes the worktree and branch
+  without asking, when safe (merged, clean, agent finished, no simulator lease); otherwise it says
+  why. Worktrees from before 2026-11-02 stay until the founder says. `docs/PARALLEL-AGENTS.md`.
+
+### Plan additions, 2026-11-02: build 22 additions, privacy page, Cloudflare logs (founder)
+
+Since "To-Do, a Sidekick from the to-do primitive" above: To-Do is merged and assigned to every
+account (`e81e6cd`), and its widget is in build 22 (below).
+
+**Settled 2026-11-01 (merged):**
+- Every account gets Reminders, Water and To-Do besides jess and Make, home order after jess and
+  Make: Reminders, Water, To-Do (`e81e6cd`; "New accounts" in build 22 above).
+- Microphone text: "Midas listens when you speak a request or an edit." Dead-end sweep (guideline
+  2.1) fixes merged (`8300bc7`): offline launch with a stored session shows "Can't Connect" +
+  "Try Again"; Water's "Can't Open Water" gets "Try Again"; a failed Apple Reminders import shows
+  "Import Failed". The sweep's leftover items 4-14 are the founder's call (list held by the
+  build22-sweep session; not in a file).
+
+**Build 22 additions (founder, 2026-11-02), each in its own worktree:**
+- **AI consent screen** (Apple 5.1.2(i)): one tap before jess and Edit send anything to AI, part of
+  onboarding. `agent/ai-consent`.
+- **Small fixes** (§6): a jess request waiting on a failed edit stays Not Done after the founder's
+  hand fix; a Workdesk card deleted while working comes back as a new card; `scripts/test-all.sh`
+  default simulator. `agent/small-fixes`.
+- **To-Do widget** is in build 22 (the gap in "To-Do" above and CONCERNS §25). `agent/todo-widget`.
+- **Lost-passkey recovery by email** (CONCERNS 5). `agent/account-recovery`.
+- **To-Do typed text**: a typed to-do is never lost. `agent/todo-add-fix`.
+- **Account deletion paths** (what "deleted within 7 days" covers). `agent/account-deletion`.
+- **"That name is taken"** for reviewers stays as is: the review notes tell them to type another
+  name.
+
+**Privacy page** (`/privacy`, `backend/src/public-pages.ts`; decided 2026-11-02, page text not
+changed yet):
+- Edit: "Edits are made by Anthropic's Claude coding assistant on a Midas server" (not "Midas's
+  own computer").
+- Voice audio never leaves the phone.
+- The voice request text log is kept while the account exists and deleted with it.
+- Cloudflare server logs are mentioned: they may include IP addresses and are kept 7 days.
+- Account deletion: the paths are being built (`agent/account-deletion`).
+
+**Cloudflare Workers Logs pricing** (noted 2026-11-02): from 2026-12-01 Workers Logs move to
+Observability pricing. Free: 0.5 GB/day, kept 7 days, no overage. Paid: 50 GB/month included, then
+$0.25/GB ingested and $0.10/GB-month stored. Midas's log volume is far below both.
+
+**Order to the App Store (founder, 2026-11-02):** build work, then the founder tests build 22
+(Midas Test), then deploys (staging, then live), right before App Store Connect. Steps:
+`docs/briefs/public-testflight-prep.md`, "Sequence to public TestFlight".
+
+### Plan additions, 2026-11-08: Money, and jess's camera keeps a receipt (founder)
+
+Founder, 2026-11-08: "build it and make the jess connections and then publish it to staging".
+Staging only; live and TestFlight not approved. Design: option **B "Calm"** in
+`docs/mockups/money-options-2026-11-07.html`. Plan (parts outdated by the jess camera, build 23):
+midas-intel `docs/plans/2026-10-25-money-manager-jess-camera-plan.md`.
+
+- **Money** (`sidekicks/money/`, id `money`): US dollars only, integer cents. The month's total
+  big, one bar split by category with percentages, the expenses below; an expense opens with its
+  receipt picture and items; a keypad sheet adds or edits (amount, category chips, merchant, date,
+  items, Add Receipt from the camera or the photo library via `<input type="file"
+  accept="image/*">` and `store.putFile`, shrunk to 2048 px JPEG on the page); Delete with Undo;
+  empty state "No Expenses" + Add Expense; quiet "?" menu with How Money Works. Light and dark.
+  Icon: "C · Wallet" (founder, 2026-11-09), see "Plan additions, 2026-11-09".
+- **Record** `expense:<id>` (`money.expense`) holds everything: `amountCents`, `currency` USD,
+  `merchant`, `date`, `category`, `items`, `taxCents`, `tipCents`, `receipt` (`file:<id>`),
+  `source` (page, jess, photo), `createdAt`, `updatedAt`. Totals are computed, never stored.
+- **Categories:** Groceries, Dining, Transport, Shopping, Bills, Home, Health, Fun, Travel, Other.
+  A user adds more through Edit (repair adds enum values, never removes or renames); shipped
+  tests check the ten are offered, never that the list is exactly ten.
+- **4 jess tools:** `money.add_expense`, `edit_expense`, `delete_expense`, `month_total`. The
+  receipt rules live in Money's agent block and tool descriptions, not in jess: the amount is the
+  final total paid (never the subtotal, a suggested tip, cash tendered or change), no invented
+  date (null, then today), line items, US dates month first. jess is not rewired: a receipt photo
+  lands on `money.add_expense` because the router offers every assigned Sidekick's tools.
+- **A tool may keep the photo** (one generic mechanism): a tool's `_meta["midas/photo"]` names an
+  input field that is not in `inputSchema` (the deploy gate checks it), so the model never sees or
+  fills it. When that tool is chosen for a jess request with a photo, the server stores the photo
+  as the user's file (R2 `FILES`, `<userId>/<fileId>`, as `POST /files` does) and puts
+  `file:<id>` in that field. The phone shows it with `store.fileUrl`, which fetches a file the
+  phone does not have from `GET /files/:id`. **No shell change, no new build.** Every other
+  request keeps "the photo is never stored". The privacy page's Camera section says so.
+- **Repair:** `runner/agents/money.md` and `money` in `TEMPLATE_BY_SIDEKICK`.
+- **Not built:** a Money widget (every new Sidekick ships one, 2026-11-02); a sum check on the
+  receipt (`check: "total"` in the old plan); the receipt eval set. A photo stored for a done
+  answer the phone then does not apply (deleted card, write refused) stays in R2 with no record
+  pointing to it (no `DELETE /files`).
+
+### Plan additions, 2026-11-09: Money's Wallet icon, build 24 (founder)
+
+Founder, 2026-11-09: "lets go with C and update the icon everywhere". Concept **C "Wallet"** in
+`docs/mockups/money-icon-options-2026-11-09.html`: an ink wallet with a green bill standing out
+of it, drawn by the shell like Water's Glass (`SidekickArtwork.moneyWallet`,
+`MoneyWalletArtwork` in `shell/Shared/SidekickIcon.swift`), light and dark (`docs/ICONS.md`).
+
+- **Tuned for 29 pt** (the mockup's C went muddy there): no ink outlines and no clasp dot, a
+  bigger bill standing higher, a tile-colour gap between bill and wallet, the bill in Money's
+  Groceries green pair (`#2E9E5B` by day, `#4CC97A` at night; at least 3:1 on the tile). Before
+  and after: `docs/mockups/money-icon-wallet-29pt-2026-11-09.png`.
+- **Where it shows:** every place that draws a Sidekick's tile through `SidekickIconView`: the
+  home grid, the Sidekicks folder and the folder widget, Make's built screen, Settings' list and
+  the delete sheet. The Add to Home Screen sheet draws tile colours, not icons; it takes
+  Money's manifest tile, now the bill green (`#2E9E5B` / `#1F7A45`, also the fallback on builds
+  before 24). jess's cards and the Workdesk show no Sidekick icons. Money has no widget yet.
+- **Build 24** (`CURRENT_PROJECT_VERSION` 24). Tests: `MoneyIconTests` (shell),
+  `money-icon.test.ts` (backend).
+
 ### Plan additions, 2026-10-15: complaint first (founder)
 
 Midas starts from the person's problem, not from an app request. The first thing Midas asks a
@@ -784,6 +1006,171 @@ What this touches, not yet decided:
 Research: midas-intel `docs/research/2026-10-15-complaint-first-and-why-not-a-moment.md` (why
 personal software is not yet a mass moment; evidence for and against complaint-first; candidate
 opening questions).
+
+### Plan additions, 2026-11-13: repair lanes (founder)
+
+From the review of all 46 repair jobs (2026-10-16 to 11-07; midas-intel
+`docs/research/2026-11-08-repair-jobs-review.md`). Plan: `docs/mockups/repair-lanes-2026-11-08.html`;
+asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief:
+`docs/briefs/repair-lanes.md`. Founder approved the plan and said to build it on 2026-11-13.
+
+- **Sort first, then the cheapest lane that can do it.** Lanes: ask back / answer (about 3 s),
+  jess command, setting (under 5 s, writes `settings:self`, no code, no publish), look (under 30 s,
+  a per-person style and words record), code (today's pipeline plus the shield). When the sort is
+  unsure, a request goes up a lane, never down.
+- **Sort model (founder, 2026-11-13):** Jev 1.14 (TypeSafe, through OpenRouter) on the words and
+  the drawing outline, no picture; when Jev's confidence is below 0.7, Claude Haiku 5.5 through
+  OpenRouter decides and writes the card guesses. Test on the 46 past requests: 45/46 right, typical
+  0.28 s, slowest tenth 3 s. Both are paid per call through OpenRouter (about $0.00003 and $0.0001);
+  the Claude Max subscription stays for the repair agent only.
+- **D4 = A, asking back with cards (founder, 2026-11-13):** when the words and the drawing don't
+  say what it should become, the phone shows one question card ("What should it be?") with 2–3
+  guesses as Make's T2 cards; the person taps one or says it. Repair mode stays on (drawing, rim,
+  pill); the answer joins the same request. Not a request ("How are you"): the pill says "Say or
+  draw what to change." and keeps listening, no job. Shell can't: answered at once ("Water can't
+  remind every hour yet. Sent to Midas.") and logged as a wish; the founder gets a push. A question
+  left unanswered for 2 minutes is dropped and logged.
+- **Send closes at once; vague words pick a setting (founder, 2026-11-22, amends D4):** "As soon
+  as I click the arrow button or send button, it should send ... the edit is happening, you can do
+  the processing later on." Every first Send closes repair mode at once and the "Editing…" tag takes
+  the request; the sort and the setting lane run on the server after the reply. The tag follows the
+  lane: setting → "Changed" with Undo; code → "Editing…"; jess command → jess does it; question →
+  repair mode opens again by itself with the same glow from the top and the card comes up (founder,
+  2026-11-22, after trying build 43; the "1 question" tag only when the person has left that
+  Sidekick or the app); the card is in Midas's design language (DESIGN.md); not a request → the line, briefly. Repair mode no longer
+  stays on waiting for the lane after a first Send, and Send on a question card's answer closes it
+  at once too ("as soon as I click the arrow button or send button, it should send"). "The user cannot name the setting": when the
+  words don't say which part, the setting lane changes the most visible one of that kind (a colour →
+  main colour; bigger → main text; darker → background); empty only when no setting of that kind
+  exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
+  per environment (off for live, on for staging).
+- **Repair fixes from the 2026-11-28 break tests (founder, 2026-11-28, Reminders first):** two report-only agents
+  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) and (b) not yet decided (contrast of every visible colour;
+  requests the settings cannot do exactly). (c) Multi-part requests: the agent makes a list of every asked change, builds all of them
+  and checks each one is done before publishing; none is dropped silently. (d) Undo targets the right change:
+  undo twice steps back, never re-applies; "undo the colour" undoes the colour; X after a change landed takes it
+  back. (e) Delete means hide: when a person asks to delete something ("delete my groceries list"), it is hidden
+  from them and the data is kept; hide is always the option, even where an old test blocks it. Founder: "in the
+  POV of a user, delete means him not seeing it". (f) Bold reaches every text, including the title. (g) Simple
+  vague words ("make it pop", "bigger", "lighter", "make it blue") pick a setting, steadily. (h) A repair is
+  one thread until it is completed and published: follow-ups keep its context. (i) Answers lost offline: edge case, not
+  fixed now. (j) A new
+  Send never clears a waiting question or "Tap to update". (k) A rollback after "Edit done" is shown; a change
+  made on the page never overwrites a repair's change; "Changed" only after the page redraws. Not fixed (founder):
+  "hide everything", dictation word loss, upload failures, slow-call timing.
+- **Tests that pin taste are removed (founder, 2026-11-28):** "when I've added the number of sounds, should it not
+  be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
+  (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
+  tests that pin user-changeable content.
+- **Five repair rules (founder, 2026-11-26, picked in a question after the fix agents reported):**
+  (1) an answer to a question card after it expires is still used: the request goes to code with that answer
+  (was 410, dropped); (2) speech cut off to a bare fragment such as "Can you" is not_a_request (no card);
+  (3) widget requests ("change the widget to blue") go to code, never the page colour; removing core parts
+  ("get rid of the settings", "remove lists completely") gets a short "can't do that" (shell_cant), not a
+  code run; (4) the Editing tag word cycles Reading… → Editing… → Checking… → Finishing… once and stays on
+  Finishing… (replaces the 2026-11-23 looping); (5) X on "Editing 2" cancels only the newest edit; tap again
+  for the next (amends 2026-11-22 "the tag goes at once" for several waiting edits).
+- **Repair fixes from build 46 testing (founder, 2026-11-26, Reminders first):** founder: "great job on the
+  repair... it works very fast"; "Let's get font as well"; "13 and 14 are really important"; "you can make all
+  these changes". So: (a) one result tag per Sidekick: "Changed"+Undo stays 2.5 s then goes, and Send clears
+  any old result at once; Undo only restores a value nothing has changed since. (b) The setting lane is told
+  the phone's light/dark mode and the page's real current colours; a background change keeps text readable;
+  one "all text colour" setting. (c) The phone sends what is under the circle; the tag names what changed
+  ("Changed: List title colour"). (d) Font family and bold are settings (seconds, with Undo), not code.
+  (e) The sort knows the last repair on this Sidekick (10 min): "undo that"/"go back" undo it; "even
+  bigger"/"the other one" act on it. (f) "I hate this"/"this is ugly" get the question card; alarm-style
+  reminders go to jess, not shell_cant. (g) A preference repair never adds a test. (h) Speed: find and remove
+  the unaccounted server seconds before a repair is placed (per-step timing), and the phone checks every 2-3 s
+  while an edit runs (was 15 s); each Send restarts the fast check. (i) Question card options are text only, no
+  pictures, same layout. (j) Smaller: final dictation text is sent, setting writes never overwrite a newer
+  one, X during a setting repair stops it, late card answers follow the server's expiry, offline Sends retry
+  when the network returns, placed rows get a final status, a data-loss complaint alerts the founder, one
+  word for each tag state everywhere.
+- **One app at a time: Reminders first (founder, 2026-11-23):** the current round (cycling tag, unclear
+  requests become a question, copy test fixes) finishes as it is. From the next round, repair work focuses
+  on Reminders only: find all its problems, fix them until it is completely built, and record every decision
+  and what went wrong or right as it happens. Then roll those fixes out to every other app, upgrade every
+  app (and the founder's copies), and add tests so each app supports the same. No other app gets repair
+  work until Reminders is done.
+- **The Editing tag cycles its word (founder, 2026-11-23):** while a code repair runs, the tag word
+  cycles Reading… → Editing… → Checking… → Finishing… (about 2.5 s each, looping); the orb and the X
+  stay. A question, Changed, Couldn't fix and Tap to update keep their own words.
+- **Unclear code requests become a question, never a refusal (founder, 2026-11-23):** job 08b4244b
+  ("That I can move around everywhere") went to the code lane at confidence 0.26 and the agent answered
+  unsupported because it could not tell what to move. When the repair agent cannot tell what to build, it
+  returns 2 or 3 concrete choices instead, and the phone shows them as the question card (same glow and
+  card as ask_back); the pick goes back to the code lane as a picked answer (never unclear). Unsupported
+  stays only for what the page truly cannot do.
+- **An add request with no drawing and no named place asks where (founder, 2026-11-23, job 844c1160):**
+  "Can you add more emojis on the screen" (Reminders, nothing drawn) went to code and the agent refused it
+  as unclear; founder: "then shouldn't it ask in the question". No-drawing add requests with no named place
+  ("add emojis on the screen", "add some colour") sort to ask_back, with options naming concrete places
+  ("Emoji on Each View Title", "An Emoji for Each Reminder"); if one still reaches the agent, it asks too.
+- **A copy's own broken tests do not block an unrelated repair (founder, 2026-11-23):** job 3903900c
+  (Reminders emojis) was fixed but failed the check on 7 copy tests that already failed before the change
+  (the settings engine upgrade left `MidasSettings.watch` unguarded and the tool list test without
+  `set_setting`). The copies are repaired, and the copy tests (Reminders, Care, To-Do, Water) are updated
+  by the Sidekick test guardian for the engine.
+- **Settings engine in Money, Reminder Test and Sounds (founder, 2026-11-22, extends D1):** the fast
+  settings lane only worked on Reminders, Care, To-Do and Water ("again its only on the reminders
+  app!?"). Money (50 settings), Reminder Test (45) and Sounds (36) now carry the engine, a catalogue and
+  `set_setting`; each catalogue starts with background, main colour and text size. Staging only.
+- **A picked card answer is never unclear (founder, 2026-11-22, job d82c7640):** To-Do "Make this
+  different" + picked "Other layout" came back unsupported as unclear ("When I choose the option and
+  it still fails, that looks like bullshit"). The repair agent's transcript carries, after the answer
+  line, a rule: the answer was picked from Midas's choices, so make the most likely concrete change
+  and say which; unsupported only when the page truly cannot do it. Card choices are concrete changes
+  ("Checkbox at the start"), never categories ("Other layout"): Haiku writes 2–3 options for the
+  circled part (one Haiku call even when Jev is sure of ask_back on a first sort); fixed fallbacks are
+  concrete only: Smaller, Bigger, Remove, Move to the Top. Vague change words that name no result go
+  to ask_back (tie-break rule in the sort).
+- **An X on the repair tag cancels the repair (founder, 2026-11-22; to build):** every repair tag
+  ("Editing…", "1 question", a "Couldn't fix" result) has an X. Tapping it cancels that repair: a
+  request still on the phone is not sent; one on the server is marked cancelled and the runner
+  drops it (a job already running is stopped, nothing is published); a result waiting to be shown
+  is cleared. The tag goes at once; no confirm. Seen in build 42 testing: old "couldn't fix" results
+  on To-Do and Reminders stayed on the phone with no way to clear them.
+- **D5 = 1, one repair agent for every Sidekick (founder, 2026-11-13):** no hand-written agent file
+  per Sidekick. The agent reads shared rules, the Sidekick's own manifest and the primitive it was
+  built from, and this person's notes: a short log, written by each repair, of what this person's
+  copy changed and why. "No repair agent for Sidekick X" no longer happens.
+- **D1, "remove" means hide (founder, 2026-11-13):** a setting turns the feature off; its code and
+  its jess tool stay (the tool answers "turned off"). Delete for good only when the person says so.
+  The settings engine and `set_setting` are core in every Sidekick: the panel can be hidden, the
+  engine cannot be removed. (Repair `42396937` deleted `todo.set_setting` with Make It Yours.)
+- **D2, look lane (founder, 2026-11-13):** look changes no setting covers are a per-person style and
+  words record on named page parts, without a code publish.
+- **D3, the shield (founder, 2026-11-13):** core checks owned by Midas, kept outside the person's
+  own check folder; no repair agent and no Sidekick guardian can change them. They check: the page
+  opens in WebKit with the person's own records and every view draws without errors; every jess
+  tool, run on a copy of the person's records before and after, gives the same answers unless the
+  request names that tool, and its page control still exists; the settings engine is present;
+  every stored record fits; the widget record is still written; the primitive's block checks pass.
+  New features go in their own block; edits to core blocks are listed and need the guardian. A
+  built feature is kept and reused by the next same request. Preferences (colour, wording,
+  position, show or hide) never become checks.
+- **Order (founder, 2026-11-13):** testing first (local: the full suite, the dev server, the
+  simulator), then staging, then live. Nothing reaches live before staging has passed.
+- **Repair facts live with each Sidekick (founder, 2026-11-13):** the facts a repair must not
+  break that today sit only in `runner/agents/<id>.md` (Water's widget tap and 45-minute silence,
+  Money's integer cents and kept categories, Care's `everyHours`, Reminders' packed history) move
+  into a `repair` block in each base `sidekicks/<id>/manifest.json`. The one agent reads it from the
+  platform checkout, never the person's copy, with the shared rules, as "What this Sidekick must
+  keep". The shared rules also name the primitive blocks the Sidekick is built from and say not to
+  change their core behaviour; a new feature goes in its own block. Instructions are the first line
+  of defence; the shield stays as the backstop.
+- **Publish first (founder, 2026-11-13):** the fixed copy reaches the person as fast as possible;
+  only the checks that protect the person run before it (gate, records fit, settings engine, every
+  jess tool before and after, primitive checks, the page opens). The upload runs alongside them and
+  the person's pointer flips when they pass. Everything else runs after: the tap-through of every
+  page control and the widget check (roll back to the previous version at once and push the founder
+  if they fail), the person's notes, the summary, notices, jess re-run, logs. Jobs reach the runner
+  without the 30 s poll. Brief: `docs/briefs/repair-lanes.md` W7.
+- **Questions only when unsure (founder, 2026-11-13):** the repair card shows only when the words
+  and the drawing do not say what to change; anything implied is acted on, never asked.
+- **Set by the lead, 2026-11-13 (founder may change):** a command said in repair mode ("create a
+  reminder for medicine") is handed to jess as if said to jess, and repair mode closes. Setting and
+  look requests go through the code lane until those lanes are built.
 
 ## 3. Scope for v0
 
@@ -1036,6 +1423,67 @@ Built 2026-10-11; not yet tried on a phone.
 
 ## 6. Current state and next steps
 
+### Open, 2026-11-08: Money on staging (agent/money)
+
+State: Money and the photo handover ("Plan additions, 2026-11-08") built on `agent/money`, on
+staging only (server, Sidekick, runner clone, assigned to "R J"). No shell change: build 23 is
+enough. Live is the founder's call (`docs/DEPLOY.md`, section 4: server, then
+`deploy-sidekick.mjs money --env live`, then `assign-sidekick.mjs "<user>" money --env live`).
+Open: Money's widget; the receipt accuracy measurement on real receipts.
+
+2026-11-09: Money's Wallet icon is a shell change, build 24 ("Plan additions, 2026-11-09"). The
+founder archives build 24 (Midas scheme) for TestFlight; the manifest's new tile colours are on
+staging, live with the founder's `deploy-sidekick.mjs money --env live`.
+
+### Open, 2026-10-31: build 22 (lead session; updated 2026-11-02)
+
+State: build 22 merged to main (`36caec1`, all suites green: guard 42, backend 1249, shell 1088,
+midas-intel 31), build number 22, decisions in "Plan additions, 2026-10-31" and "Plan additions,
+2026-11-02". Agents' leftovers:
+`docs/concerns/2026-10-31-{edit-voice,settings-delete,pages-icons,edit-failed-store}.md`.
+
+Done since (2026-11-01/02):
+- **Onboarding** built and merged (`ea73251`; sign-in on the popup `abbc6b2`).
+- **Starter Sidekicks:** every account gets Reminders, Water and To-Do (`e81e6cd`).
+- **Microphone text** "Midas listens when you speak a request or an edit." and the **dead-end
+  sweep** (`8300bc7`). Leftover sweep items 4-14: founder's call.
+- **Privacy manifest** (`shell/Midas/PrivacyInfo.xcprivacy`), the P1 look for `/privacy` and
+  `/support` (`96a32e3`), `scripts/sim.sh` committed (`28524fb`).
+
+Build (now), one worktree each (founder, 2026-11-02):
+- **AI consent screen (Apple 5.1.2(i)):** `agent/ai-consent`; one tap before jess and Edit send
+  anything to AI, in onboarding. Open founder pick: name the AI providers on it and on `/privacy`,
+  or not. Guideline text says "disclose where"; developer reports say review asks who receives
+  the data.
+- **Small fixes:** `agent/small-fixes`; a jess request waiting on a failed edit stays Not Done
+  after the founder's hand fix; a Workdesk card deleted while working comes back as a new card;
+  `scripts/test-all.sh` default simulator "iPhone 17" no longer exists (agents run it as
+  `scripts/sim.sh run zsh -c 'scripts/test-all.sh'`).
+- **To-Do widget:** `agent/todo-widget`. **To-Do typed text:** `agent/todo-add-fix`.
+- **Lost-passkey recovery by email:** `agent/account-recovery`.
+- **Account deletion paths:** `agent/account-deletion`.
+- **Privacy page words** (decided 2026-11-02, "Plan additions, 2026-11-02"): not in
+  `backend/src/public-pages.ts` yet.
+- "That name is taken" stays as is (the review notes cover it).
+- **Housekeeping:** the simulator pool guard test (fails) untracked in the main checkout; old
+  worktrees (`deploy-care`, `handoff-*`, `merge-build-22`, `privacy-manifest`, `repair-data`,
+  `worklog-links`) and stale Herdr workspaces; staging repaired copy `9-GAkqjLqjvn6Hyr9-AbTg` left
+  by deploy-sidekick, needs merge. Local main is behind `origin/main`, with unpushed `fad17e8`
+  (WIDGETS rule) and uncommitted edits.
+
+Order from here (founder, 2026-11-02): build work merged and `scripts/test-all.sh` green, then the
+founder tests build 22 (Midas Test on his phone: onboarding, hint cloud, Make sheet, swipes, long
+press in the grid), then the deploys, last, right before App Store Connect: staging (migrations
+0011-0013, server, page deploys for Water, Reminders, To-Do, care-reminders and Boomi's copy,
+`assign-make-to-everyone`, `assign-starter-sidekicks-to-everyone`), then live the same. care-reminders live
+(founder): `cd ~/Desktop/Midas/midas-worktrees/deploy-care/backend && node
+scripts/deploy-sidekick.mjs care-reminders --env live`. Founder: APNs key and `APNS_KEY_P8`,
+`APNS_KEY_ID`, `APNS_TEAM_ID` on staging and live; Cloudflare plan check and budget alert (Workers
+Logs pricing changes 2026-12-01).
+
+Upload: 0.1.0 (22). Submit: privacy URL, Test Information, review notes, external group
+(`docs/briefs/app-store-submission.md`; whole sequence `docs/briefs/public-testflight-prep.md`).
+
 ### Open, 2026-10-28
 
 State: main `8ab63a0`, pushed. Water is on live for Amogh only (`20261027T205827773Z-5892cf52`;
@@ -1043,9 +1491,7 @@ his first live repairs ran on it 2026-10-28), with the ? menu and the streak chi
 - **Build 21 to live (founder):** `cd ~/Desktop/Midas/midas/shell && xcodegen generate`, scheme
   **Midas**, Archive, upload 0.1.0 (21). Brings Water's widget, dark widgets, instant taps and the
   Add to Home Screen sheet to live.
-- **Water widget at 0 L (founder picks):** A, B, C or D in
-  `docs/mockups/water-zero-and-help-2026-10-27.html`, part 1. Then a fill `floor` in
-  `SidekickWidgetFiller.filledFill`, the page sends it, tests, build 22.
+- **Water widget at 0 L:** founder picked A (2026-10-30); built for build 22.
 - **Not now:** tilt for Sidekicks (CONCERNS #18); Water's remove is hard to find (CONCERNS #19).
 
 ### Open tasks, 2026-10-24
@@ -1190,7 +1636,8 @@ State on 2026-10-11 (lead session). Everything below is merged into `main` and p
   `tests/guard/test_release_config.py` checks both.
 
 **Sidekicks:** `sidekicks/reminders/` (the founder's Reminders, built from the design process in
-midas-intel `docs/process/sidekick-design-process.md`).
+midas-intel `docs/process/sidekick-design-process.md`), `sidekicks/hydration/` (Water) and
+`sidekicks/todo/` (To-Do, from the to-do primitive, 2026-10-31; not deployed yet).
 
 **Rules files every agent reads:** `docs/WRITING.md` (words on screen), `docs/NOTIFICATIONS.md`,
 `docs/CONCERNS.md` (open risks: 4 files larger than a record go to R2, 5 a lost passkey),
@@ -1240,7 +1687,7 @@ finished and closed as of 2026-10-11).
    sessions and challenges, scheduled D1 exports. Redo the backup plan at 100 users.
 3. Internal TestFlight (developer-mode entitlements removed 2026-10-11; see the readiness list).
 4. Cloudflare billing alerts (Workers Paid has no hard cap): how the founder wants to be told is
-   open.
+   open. Workers Logs pricing from 2026-12-01: "Plan additions, 2026-11-02".
 5. Collect friends' Apple ID emails for internal TestFlight (D10). Two friends (founder, 2026-10-11)
    have the same Apple Reminders problem; each gets their own Reminders Sidekick, hand-written.
 
@@ -1337,8 +1784,8 @@ Ready:
 - Export compliance is answered in Info.plist (`ITSAppUsesNonExemptEncryption` false).
 - Passkey domains in production mode (`Midas.entitlements`), AASA served by Apple's CDN.
 - Version 0.1.0, build 2 (build 1 uploaded 2026-10-11; build 2 adds the widgets, 2026-10-12); Info.plist reads both from `project.yml`.
-- The shell uses no required-reason APIs (UserDefaults, file timestamps, disk space, uptime), so
-  it needs no privacy manifest.
+- Privacy manifest: `shell/Midas/PrivacyInfo.xcprivacy` declares `UserDefaults` (reason CA92.1),
+  build 22 (2026-10-31; replaces the earlier "no required-reason APIs" line, which was wrong).
 - First build uploaded and processed (founder, 2026-10-11): App Store Connect shows it "Ready to
   Test" (Internal) in TestFlight. Friends internal group set up, founder added (2026-10-11).
   Next: invite friends, assignments.
@@ -1380,7 +1827,8 @@ shortlist if it changes: cherry #C41E3A, tomato light #FF6347, tangerine #FF8A00
 lemon #FFE600, turquoise #30D5C8, charcoal (no accent), chartreuse #C9F24D. The real mark is traced from the founder's handwriting (sheet
 not yet written). Research and mockups: midas-intel `docs/research/2026-10-11-*.md`.
 
-**Planned, not now (founder, 2026-10-11): the first-open touch screen.** Before the public
+**Planned, not now (founder, 2026-10-11): the first-open touch screen.** Superseded: built as the
+build 22 onboarding ("Plan additions, 2026-10-31: build 22", Onboarding; 2026-11-01). Before the public
 TestFlight, not build 2. On first open (and sign-in) the screen says Midas and asks the user to
 touch. Where the finger rests, the screen shakes and gathers energy, the app tiles are pulled in to
 the touch point, and after a few seconds the energy bursts and the same tiles come floating back

@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT, runnerEnvironment } from "./config.mjs";
+import { parallelArgsFor } from "./speed-trial.mjs";
 
 export const TESTS_FOLDER = "tests";
 export const TEST_LOG_FILE = "TEST_CHANGES.md";
@@ -24,7 +25,7 @@ const TEST_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 // environmentName is the job's environment (the runner serves live and staging, founder
 // 2026-10-21); without one, MIDAS_RUNNER_ENV as before.
 export function fetchArgs({ sidekickId, userId, outFolder, environmentName = runnerEnvironment() }) {
-  return ["scripts/fetch-sidekick-copy.mjs", sidekickId, "--env", environmentName, "--user", userId, "--out", outFolder];
+  return ["scripts/fetch-sidekick-copy.mjs", sidekickId, "--env", environmentName, "--user", userId, "--out", outFolder, ...parallelArgsFor(sidekickId)];
 }
 
 // Runs the fetch script in <checkout>/backend. Resolves with { ok, output }.
@@ -83,6 +84,32 @@ export async function fetchCopyTests({ checkoutRoot, sidekickId, userId, jobFold
   } finally {
     rmSync(outFolder, { recursive: true, force: true });
   }
+}
+
+function isTestFileName(name) {
+  return name !== TEST_LOG_FILE;
+}
+
+// The same tests as fetchCopyTests, through the Worker in one request (publish first, W7
+// 2026-11-13: backend/src/repair-publish.ts GET /repairs/:id/copy-tests) instead of one wrangler
+// process per file. Same rules: a bad name throws; no stored test file means the base Sidekick's
+// from the checkout. Resolves with { files, source, output }.
+export async function fetchCopyTestsThroughWorker({ backend, reportId, checkoutRoot, sidekickId }) {
+  const reply = await backend.copyTests(reportId);
+  const files = {};
+  for (const [name, body] of Object.entries(reply.files)) {
+    if (!TEST_FILE_NAME.test(name) || name === TESTS_INDEX_FILE || typeof body !== "string") {
+      throw new Error(`fetched tests have a bad file name: ${JSON.stringify(name)}`);
+    }
+    files[name] = body;
+  }
+  const output = `fetched ${sidekickId} ${reply.version} (${reply.scope}) through the Worker: ${Object.keys(files).length} test file(s)`;
+  const testFileNames = Object.keys(files).filter(isTestFileName);
+  if (testFileNames.length === 0) {
+    const base = baseTestsFromCheckout({ checkoutRoot, sidekickId });
+    return { ...base, output };
+  }
+  return { files, source: "user copy", output };
 }
 
 // Until intake serves a copy's tests, a copy's tests are the base Sidekick's (a new copy starts
