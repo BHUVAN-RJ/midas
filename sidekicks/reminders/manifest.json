@@ -83,6 +83,19 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "reminders.hidden",
+      "schema": {
+        "type": "object",
+        "required": ["hiddenAt", "key", "value"],
+        "properties": {
+          "$type": { "type": "string" },
+          "hiddenAt": { "type": "string", "format": "date-time" },
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "object" }
+        }
+      }
+    },
     "settings:": {
       "$type": "reminders.settings",
       "schema": {
@@ -99,6 +112,7 @@
           "page.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
           "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
           "title.show": { "type": "boolean" },
           "subtitle.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "subtitle.show": { "type": "boolean" },
@@ -680,7 +694,7 @@
       },
       {
         "name": "reminders.delete",
-        "description": "Delete a reminder.",
+        "description": "Delete a reminder (it is hidden from the person; the data is kept).",
         "_meta": { "midas/page-actions": ["swipe-delete"] },
         "inputSchema": {
           "type": "object",
@@ -826,6 +840,7 @@
                 "page.size",
                 "title.colour",
                 "title.size",
+                "title.weight",
                 "title.show",
                 "subtitle.colour",
                 "subtitle.show",
@@ -882,7 +897,8 @@
       "Every item, dated or not, is a `reminder:` record (an undated one has no `at`), and its text is `notes`.",
       "`import:` records and the shell's `request:` records are the Apple Reminders import handshake with the shell: do not change them.",
       "Copies differ: some are trimmed for one person (founder, 2026-10-25). Never bring back something the copy left out unless the person asks for it.",
-      "The widget (`widget:today`) is written by `RemindersWidget.widgetRecords()` when the page loads and the stored one differs; keep its plain stand-in."
+      "The widget (`widget:today`) is written by `RemindersWidget.widgetRecords()` when the page loads and the stored one differs; keep its plain stand-in.",
+      "Delete means hide (founder, 2026-11-28): a deleted reminder or list moves to a `hidden:<kind>-<id>` record (`Logic.hiddenRecord`: where it was and what it held) before it leaves its `reminder:`, `list:` or `history:` record; never remove a person's data outright."
     ]
   },
   "settings": {
@@ -922,7 +938,7 @@
         "role": "text"
       },
       { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": ".screen", "default": "system" },
-      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": ".screen", "default": "auto" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": ".screen, .screen *", "default": "auto" },
       {
         "key": "accent.colour",
         "label": "Main colour (buttons and links)",
@@ -946,6 +962,7 @@
         "darkDefault": "#0A84FF"
       },
       { "key": "title.size", "label": "List title size", "type": "size", "part": "title", "selector": ".large-title", "default": "m" },
+      { "key": "title.weight", "label": "List title weight (bold)", "type": "weight", "part": "title", "selector": ".large-title", "default": "auto" },
       { "key": "title.show", "label": "List title", "type": "show", "part": "title", "selector": ".large-title", "default": true },
       {
         "key": "subtitle.colour",

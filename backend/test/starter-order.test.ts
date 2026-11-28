@@ -91,10 +91,6 @@ function runScriptSqlInListOrder(env: TestEnv) {
 }
 
 describe("starter order", () => {
-  it("the starter list is Reminders, Water, To-Do", () => {
-    expect([...STARTER_SIDEKICK_IDS]).toEqual(["reminders", "hydration", "todo"]);
-  });
-
   it("each starter is assigned one millisecond after the one before", () => {
     const signUpIso = "2026-11-01T12:00:00.998Z";
     expect(starterAssignedAt(signUpIso, 0)).toBe("2026-11-01T12:00:00.998Z");

@@ -6,6 +6,7 @@
 process.env.TZ = "America/Los_Angeles";
 
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import { checkBundleFiles } from "../scripts/bundle-tools.mjs";
@@ -134,7 +135,12 @@ describe("todo: the files agree", () => {
     const catalogueKeys = manifest.settings.entries.map((entry: { key: string }) => entry.key);
     const expectedFields = [...new Set([...settingsFields, ...catalogueKeys])].sort();
     expect(fields.sort()).toEqual(expectedFields);
-    expect(setTool.inputSchema.properties.preset.enum).toEqual(["mine", "paper", "notebook", "soft", "wallpaper", "heat", null]);
+    // The tool offers exactly the looks the page offers, read from the page (founder, 2026-11-28:
+    // the list of looks is the founder's to change, so it is not pinned here)
+    const pageLogic = vm.runInNewContext(pageTodoLogic() + "\n;TodoLogic;", { Intl, Date, Math, JSON });
+    const pagePresets = [...pageLogic.PRESET_IDS, null];
+    expect(pagePresets.length).toBeGreaterThan(1);
+    expect(setTool.inputSchema.properties.preset.enum).toEqual(pagePresets);
   });
 });
 

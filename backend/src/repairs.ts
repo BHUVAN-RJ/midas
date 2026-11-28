@@ -144,6 +144,8 @@ type EventRow = {
   client_report_id: string | null;
   result_kind: string | null;
   result_summary: string | null;
+  // 1 when the report went live before (a user deployed_live event): its later failure is a roll back
+  was_live?: number | null;
 };
 
 const textEncoder = new TextEncoder();
@@ -1105,7 +1107,8 @@ async function handleSetStatus(c: RepairContext) {
 // ---- events (founder, via the runner) and notices (user, via the shell) --------------------
 
 const EVENT_SELECT = `SELECT e.id, e.report_id, e.kind, e.created_at, r.sidekick_id, r.user_id, r.status, r.transcript, r.fail_reason,
-  r.client_report_id, r.result_kind, r.result_summary
+  r.client_report_id, r.result_kind, r.result_summary,
+  EXISTS (SELECT 1 FROM repair_events live WHERE live.report_id = e.report_id AND live.audience = 'user' AND live.kind = 'deployed_live') AS was_live
   FROM repair_events e JOIN repair_reports r ON r.id = e.report_id
   WHERE e.audience = ? AND e.delivered_at IS NULL`;
 
@@ -1155,9 +1158,17 @@ async function handleEventDelivered(c: RepairContext) {
   return c.body(null, 204);
 }
 
+// The words of a failure after the edit was live (rolled back, founder 2026-11-28, decision k)
+export const ROLLED_BACK_TEXT = "Couldn't keep that edit.";
+
 // The result kind of a user notice: the report's own, or (rows from before migration 0010) the
-// event's: deployed_live is fixed, failed is couldnt_fix.
+// event's: deployed_live is fixed, failed is couldnt_fix. A deployed_live event is always fixed: a
+// roll back later overwrites the report's result_kind, and that must not change what the live
+// event said (founder, 2026-11-28, decision k).
 export function noticeKind(eventKind: string, storedKind: string | null): ResultKind {
+  if (eventKind === "deployed_live") {
+    return "fixed";
+  }
   if (storedKind !== null && (RESULT_KINDS as readonly string[]).includes(storedKind)) {
     return storedKind as ResultKind;
   }
@@ -1173,16 +1184,22 @@ async function handleListNotices(c: RepairContext) {
   const notices = [];
   for (const row of result.results) {
     const kind = noticeKind(row.kind, row.result_kind);
-    notices.push({
+    // A failure after the edit went live: the edit was rolled back, and the phone says so
+    const rolledBack = row.kind === "failed" && Number(row.was_live ?? 0) === 1;
+    const notice: Record<string, unknown> = {
       id: row.id,
       reportId: row.report_id,
       clientReportId: row.client_report_id,
       sidekickId: row.sidekick_id,
       kind,
       summary: kind === "couldnt_fix" ? null : row.result_summary,
-      text: USER_RESULT_TEXT[kind],
+      text: rolledBack ? ROLLED_BACK_TEXT : USER_RESULT_TEXT[kind],
       createdAt: row.created_at,
-    });
+    };
+    if (rolledBack) {
+      notice.rolledBack = true;
+    }
+    notices.push(notice);
   }
   return c.json({ notices });
 }

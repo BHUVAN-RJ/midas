@@ -7,11 +7,12 @@ import XCTest
 
 // Repair fixes from build 46 testing (founder, 2026-11-26, DECISION e9e4029, Reminders first): one
 // result tag per Sidekick ("Changed" + Undo stays 2.5 s then goes; Send clears any old result at
-// once), results in send order, the phone checks every 2-3 s while an edit runs and each upload
-// restarts the fast lane watch, the final dictation text is sent, late card answers follow the
-// server's expiry, offline Sends retry when the network returns, one word per tag state, the X
-// cancels only the newest edit and says "Already done" when the edit was already live, question
-// cards are text only, and the report carries what is under the circle.
+// once, except a waiting question or "Tap to update", founder 2026-11-28 (j)), results in send
+// order, the phone checks every 2-3 s while an edit runs and each upload restarts the fast lane
+// watch, the final dictation text is sent, late card answers follow the server's expiry, offline
+// Sends retry when the network returns, one word per tag state, the X cancels only the newest edit
+// and says "Already done" when the edit was already live, question cards are text only, and the
+// report carries what is under the circle.
 
 // MARK: - Stand-ins
 
@@ -407,7 +408,7 @@ final class RepairOneResultTagTests: XCTestCase {
         XCTAssertTrue(center.laneNotes.isEmpty)
     }
 
-    func testANewSendClearsAShownAlreadyThereAndAFixButKeepsADeeperLook() async {
+    func testANewSendClearsAShownAlreadyThereButKeepsTapToUpdateAndADeeperLook() async {
         let notices = FixNotices()
         let center = makeCenter(clock: FixClock(), notices: notices)
         center.sidekickOpened("reminders")
@@ -423,7 +424,7 @@ final class RepairOneResultTagTests: XCTestCase {
         XCTAssertEqual(center.display(for: "reminders", repairModeOn: false)?.words, "Edit done. Tap to update")
         center.didSend(fixReport("a3"))
         XCTAssertEqual(center.display(for: "reminders", repairModeOn: false), .repairing(count: 1, takingLonger: false))
-        XCTAssertTrue(center.state.outcomes.isEmpty)
+        XCTAssertEqual(center.state.outcomes.map(\.clientReportId), ["a2"], "Tap to update is kept through a new Send (founder, 2026-11-28 (j))")
 
         notices.add(fixNotice("n3", client: "a3", kind: .couldntFix))
         await center.check()

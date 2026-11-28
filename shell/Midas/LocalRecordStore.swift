@@ -62,6 +62,10 @@ final class LocalRecordStore {
     /// The account these records belong to (settings-delete, 2026-10-31). Nil on an install from
     /// before sign-out existed, until the signed-in account adopts the store.
     private(set) var ownerUserId: String?
+    /// For a field-merged record with a change still in the outbox: what the phone had from the
+    /// server before that change, by `pendingKey`. A pull then merges field by field instead of
+    /// keeping the whole local record (founder, 2026-11-28 (k)).
+    private var mergeBases: [String: JSONValue] = [:]
     private var changeObservers: [@MainActor (LocalRecordChange) -> Void] = []
     /// Runs on every local write before anything is stored or queued.
     var writeGate: RecordWriteGate?
@@ -77,6 +81,19 @@ final class LocalRecordStore {
         self.hasCompletedInitialPull = savedState.hasCompletedInitialPull
         self.refusals = savedState.refusals ?? [:]
         self.ownerUserId = savedState.ownerUserId
+        self.mergeBases = savedState.mergeBases ?? [:]
+    }
+
+    /// Records written whole by the page but changed in parts by others: the page's settings panel
+    /// and jess's set_setting write all of settings:self, while a repair's setting lane changes one
+    /// field on the server. Their pending changes merge field by field with what the server has
+    /// (founder, 2026-11-28 (k): "a change made on the page never overwrites a repair's change").
+    nonisolated static let fieldMergedKeys: Set<String> = ["settings:self"]
+
+    /// An outbox op for a field-merged record waits: the sync pulls before it pushes, so the push
+    /// carries the server's newer fields too.
+    var hasFieldMergedPendingOps: Bool {
+        outbox.contains { Self.fieldMergedKeys.contains($0.key) && !$0.deleted }
     }
 
     /// One file per server, so a staging build and a live build never mix records. Live keeps the
@@ -100,6 +117,7 @@ final class LocalRecordStore {
     func set(sidekickId: String, key: String, value: JSONValue) throws {
         let storedValue = try writeGate?(sidekickId, key, value) ?? value
         var sidekickRecords = recordsBySidekick[sidekickId] ?? [:]
+        rememberMergeBase(sidekickId: sidekickId, key: key, before: sidekickRecords[key])
         sidekickRecords[key] = storedValue
         recordsBySidekick[sidekickId] = sidekickRecords
         var pendingOp = Self.newPendingOp(sidekickId: sidekickId, key: key, value: storedValue)
@@ -123,6 +141,8 @@ final class LocalRecordStore {
         guard removedValue != nil else {
             return
         }
+        // A delete is pushed as it is: nothing to merge
+        mergeBases.removeValue(forKey: Self.pendingKey(sidekickId: sidekickId, key: key))
         var pendingOp = Self.newPendingOp(sidekickId: sidekickId, key: key, value: nil)
         pendingOp.sidekickVersion = sidekickVersionProvider?(sidekickId)
         outbox.append(pendingOp)
@@ -189,6 +209,7 @@ final class LocalRecordStore {
         for opId in opIds {
             refusals.removeValue(forKey: opId)
         }
+        dropSettledMergeBases()
         try save()
     }
 
@@ -222,6 +243,10 @@ final class LocalRecordStore {
         for remoteOp in ops {
             let recordId = LocalRecordChange(sidekickId: remoteOp.sidekickId, key: remoteOp.key)
             if keysWithPendingChanges.contains(Self.pendingKey(sidekickId: remoteOp.sidekickId, key: remoteOp.key)) {
+                // A field-merged record takes the server's fields the local change left alone
+                if mergeIntoPendingChange(remoteOp) && !changedRecords.contains(recordId) {
+                    changedRecords.append(recordId)
+                }
                 continue
             }
             if applyWithoutOutbox(remoteOp) && !changedRecords.contains(recordId) {
@@ -256,6 +281,7 @@ final class LocalRecordStore {
             }
         }
         outbox = keptOps
+        dropSettledMergeBases()
         try save()
         let removedKeys = removedRecords.keys.sorted()
         for key in removedKeys {
@@ -288,6 +314,7 @@ final class LocalRecordStore {
         recordsBySidekick = [:]
         outbox = []
         refusals = [:]
+        mergeBases = [:]
         lastPulledSeq = 0
         hasCompletedInitialPull = false
         ownerUserId = nil
@@ -319,6 +346,76 @@ final class LocalRecordStore {
         }
         recordsBySidekick[remoteOp.sidekickId] = sidekickRecords
         return true
+    }
+
+    // MARK: Field-merged records (founder, 2026-11-28 (k))
+
+    /// The first local change to a field-merged record since the last push keeps what was there
+    /// before it: the server's version as the phone last had it.
+    private func rememberMergeBase(sidekickId: String, key: String, before: JSONValue?) {
+        guard Self.fieldMergedKeys.contains(key) else {
+            return
+        }
+        let recordKey = Self.pendingKey(sidekickId: sidekickId, key: key)
+        let hasPendingChange = pendingKeys().contains(recordKey)
+        // A change already waiting keeps its base; one from before bases existed has none
+        guard !hasPendingChange else {
+            return
+        }
+        mergeBases[recordKey] = before ?? .object([:])
+    }
+
+    /// The server changed a field-merged record that has a local change waiting: the record
+    /// becomes the field-by-field merge, the waiting ops become one op with the merged value, and
+    /// the server's value is the new base. Returns whether the record on the phone changed.
+    private func mergeIntoPendingChange(_ remoteOp: RemoteOp) -> Bool {
+        let recordKey = Self.pendingKey(sidekickId: remoteOp.sidekickId, key: remoteOp.key)
+        guard Self.fieldMergedKeys.contains(remoteOp.key), !remoteOp.deleted, let base = mergeBases[recordKey] else {
+            return false
+        }
+        var sidekickRecords = recordsBySidekick[remoteOp.sidekickId] ?? [:]
+        guard let localValue = sidekickRecords[remoteOp.key] else {
+            return false
+        }
+        let serverValue = remoteOp.value ?? .null
+        let mergedValue = JSONThreeWayMerge.merge(base: base, local: localValue, server: serverValue) ?? localValue
+        mergeBases[recordKey] = serverValue
+        replacePendingOps(sidekickId: remoteOp.sidekickId, key: remoteOp.key, with: mergedValue)
+        guard mergedValue != localValue else {
+            return false
+        }
+        sidekickRecords[remoteOp.key] = mergedValue
+        recordsBySidekick[remoteOp.sidekickId] = sidekickRecords
+        return true
+    }
+
+    /// The record's waiting ops go; one new op carries the merged value (a new op id, so a server
+    /// that already stored an older op of it still takes this one).
+    private func replacePendingOps(sidekickId: String, key: String, with value: JSONValue) {
+        var keptOps: [PendingOp] = []
+        var sidekickVersion: String?
+        for pendingOp in outbox {
+            let isThisRecord = pendingOp.sidekickId == sidekickId && pendingOp.key == key
+            if isThisRecord {
+                refusals.removeValue(forKey: pendingOp.opId)
+                sidekickVersion = pendingOp.sidekickVersion ?? sidekickVersion
+            } else {
+                keptOps.append(pendingOp)
+            }
+        }
+        var mergedOp = Self.newPendingOp(sidekickId: sidekickId, key: key, value: value)
+        mergedOp.sidekickVersion = sidekickVersion
+        keptOps.append(mergedOp)
+        outbox = keptOps
+    }
+
+    /// A base is kept only while its record still has a change in the outbox.
+    private func dropSettledMergeBases() {
+        let stillPending = pendingKeys()
+        let settledKeys = mergeBases.keys.filter { !stillPending.contains($0) }
+        for recordKey in settledKeys {
+            mergeBases.removeValue(forKey: recordKey)
+        }
     }
 
     private func pendingKeys() -> Set<String> {
@@ -362,12 +459,14 @@ final class LocalRecordStore {
         var hasCompletedInitialPull: Bool
         var refusals: [String: String]? = nil
         var ownerUserId: String? = nil
+        /// Added 2026-11-28; a file without it has no merge bases (its changes push whole).
+        var mergeBases: [String: JSONValue]? = nil
     }
 
     private func save() throws {
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let state = SavedState(records: recordsBySidekick, outbox: outbox, lastPulledSeq: lastPulledSeq, hasCompletedInitialPull: hasCompletedInitialPull, refusals: refusals, ownerUserId: ownerUserId)
+        let state = SavedState(records: recordsBySidekick, outbox: outbox, lastPulledSeq: lastPulledSeq, hasCompletedInitialPull: hasCompletedInitialPull, refusals: refusals, ownerUserId: ownerUserId, mergeBases: mergeBases)
         let encodedState = try JSONEncoder().encode(state)
         try encodedState.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

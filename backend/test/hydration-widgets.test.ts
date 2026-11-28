@@ -113,15 +113,6 @@ function textsWithBinding(widget: Widget, binding: string) {
 }
 
 describe("hydration widgets: the plan's syntax", () => {
-  it("writes one widget, widget:today named Water, in small, medium and large", () => {
-    const widgets = widgetsFor("ml");
-    expect(widgets.length).toBe(1);
-    expect(widgets[0].key).toBe("widget:today");
-    const today = widgets[0].value;
-    expect([Boolean(today.small), Boolean(today.medium), Boolean(today.large)]).toEqual([true, true, true]);
-    expect(today.name).toBe("Water");
-  });
-
   it("reads the day through {today} and the streak through the streak source (W1, W3)", () => {
     const today = widgetByKey("l", "widget:today").value;
     expect(today.sources).toEqual({

@@ -22,19 +22,27 @@ extension JessRepairNotice {
         case kind
         case summary
         case clientReportId
+        case rolledBack
+        case sidekickId
     }
 
     // A kind this shell does not know reads as no kind, so one new kind never hides every notice
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let rawKind = try container.decodeIfPresent(String.self, forKey: .kind)
+        let rolledBack = (try? container.decodeIfPresent(Bool.self, forKey: .rolledBack)) ?? false
+        // The Sidekick is kept only for a rollback: it is shown even when the phone no longer
+        // follows that report
+        let sidekickId = rolledBack ? (try? container.decodeIfPresent(String.self, forKey: .sidekickId)) ?? nil : nil
         self.init(
             id: try container.decode(String.self, forKey: .id),
             reportId: try container.decode(String.self, forKey: .reportId),
             text: try container.decode(String.self, forKey: .text),
             kind: rawKind.flatMap(RepairResultKind.init(rawValue:)),
             summary: try container.decodeIfPresent(String.self, forKey: .summary),
-            clientReportId: try container.decodeIfPresent(String.self, forKey: .clientReportId)
+            clientReportId: try container.decodeIfPresent(String.self, forKey: .clientReportId),
+            rolledBack: rolledBack,
+            sidekickId: sidekickId
         )
     }
 }
@@ -191,10 +199,39 @@ struct RepairOutcome: Codable, Equatable, Sendable {
     let arrivedWhileOpen: Bool
 }
 
+/// An edit that went live ("Edit done"), watched for a while: a slow check after the publish can
+/// still roll it back, and the server then sends a couldn't-fix notice for the same report
+/// (founder, 2026-11-28 (k)).
+struct RepairLanded: Codable, Equatable, Sendable {
+    let clientReportId: String
+    let sidekickId: String
+    let landedAt: Date
+}
+
 /// What is kept across launches, without images (the sent reports sit in their own folder).
 struct RepairCenterState: Codable, Equatable, Sendable {
     var pending: [RepairPending] = []
     var outcomes: [RepairOutcome] = []
+    /// Edits that went live lately, so a rollback notice for one is still shown.
+    var landed: [RepairLanded] = []
+}
+
+extension RepairCenterState {
+    private enum CodingKeys: String, CodingKey {
+        case pending
+        case outcomes
+        case landed
+    }
+
+    // A file from before `landed` existed still loads, with its pending edits and results
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            pending: try container.decodeIfPresent([RepairPending].self, forKey: .pending) ?? [],
+            outcomes: try container.decodeIfPresent([RepairOutcome].self, forKey: .outcomes) ?? [],
+            landed: try container.decodeIfPresent([RepairLanded].self, forKey: .landed) ?? []
+        )
+    }
 }
 
 /// The tag's rules, pure so tests can check them.
@@ -304,6 +341,11 @@ extension RepairUploader: RepairCancelReporting {}
 enum RepairCenterSpec {
     /// A code edit is on its way: its notice is asked for this often.
     static let editPollSeconds: Double = 2.5
+    /// How long an edit that went live is still watched for a rollback (the slow check after the
+    /// publish; founder, 2026-11-28 (k)).
+    static let landedWatchSeconds: Double = 10 * 60
+    /// At most this many live edits are remembered.
+    static let landedKept = 20
     /// Something else waits (a report whose lane is not known yet).
     static let pollSeconds: Double = 15
 }
@@ -389,6 +431,16 @@ enum RepairShownItem: Equatable, Sendable {
     }
 }
 
+extension RepairLaneNote {
+    /// A "1 question" note: it waits for the person's answer.
+    var isQuestion: Bool {
+        if case .question = kind {
+            return true
+        }
+        return false
+    }
+}
+
 /// The repairs this phone sent, per Sidekick, and what came of them.
 @MainActor
 @Observable
@@ -449,6 +501,14 @@ final class RepairCenter {
     @ObservationIgnored private var isFollowingLanes = false
     /// The setting lane changed settings:self (or Undo put it back): pull it so the page redraws.
     @ObservationIgnored var onSettingChanged: ((String) -> Void)?
+    /// The live app's fresh pull of settings:self, returning once the page has had time to draw it.
+    /// When set, "Changed" and "Undone" show only after it returns (founder, 2026-11-28 (k): a pull
+    /// joined from before the write showed "Changed" on an unchanged page).
+    @ObservationIgnored var onSettingChangedRedraw: (@MainActor (String) async -> Void)?
+    /// Setting changes whose pull is under way: a second lane answer for one is not handled twice.
+    @ObservationIgnored private var redrawingReports: Set<String> = []
+    /// Edits the server said were already live when X was tapped: X then reaches the next one.
+    @ObservationIgnored private var liveEdits: Set<String> = []
     /// jess_command: the words go to jess as if said to jess.
     @ObservationIgnored var onJessCommand: ((_ transcript: String, _ listenMs: Int) -> Void)?
 
@@ -560,7 +620,40 @@ final class RepairCenter {
         if !repairModeOn, let note = shownNote(for: sidekickId), let noteDisplay = RepairLaneRules.display(for: note, now: now()) {
             return noteDisplay
         }
-        return RepairTagRules.display(state: state, sidekickId: sidekickId, repairModeOn: repairModeOn, now: now())
+        let ruled = RepairTagRules.display(state: state, sidekickId: sidekickId, repairModeOn: repairModeOn, now: now())
+        // "Edit done. Tap to update" stays through a newer Send (founder, 2026-11-28 (j)) but waits
+        // behind that edit while it runs, like a question does, and shows again after
+        if case .fixed(true, _)? = ruled, let waitingDisplay = newerEditDisplay(on: sidekickId) {
+            return waitingDisplay
+        }
+        return ruled
+    }
+
+    /// "Editing" for the edits sent on that Sidekick after its "Tap to update" fix; nil when none.
+    private func newerEditDisplay(on sidekickId: String) -> RepairTagDisplay? {
+        guard let fix = shownOutcome(for: sidekickId) else {
+            return nil
+        }
+        let newer = state.pending.filter { $0.sidekickId == sidekickId && isSent(pending: $0, after: fix) }
+        guard let oldest = newer.map(\.sentAt).min() else {
+            return nil
+        }
+        let takingLonger = now().timeIntervalSince(oldest) >= RepairTagSpec.takingLongerAfterSeconds
+        return .repairing(count: newer.count, takingLonger: takingLonger)
+    }
+
+    /// The pending edit was sent after the report of that result: by send order when both are
+    /// known, else by time (after a relaunch the send order holds only the pending ones).
+    private func isSent(pending: RepairPending, after outcome: RepairOutcome) -> Bool {
+        if let pendingOrder = sendOrder[pending.clientReportId], let outcomeOrder = sendOrder[outcome.clientReportId] {
+            return pendingOrder > outcomeOrder
+        }
+        return pending.sentAt >= outcome.arrivedAt
+    }
+
+    /// A fix that landed while the person was on the Sidekick: "Edit done. Tap to update".
+    private static func waitsForTap(_ outcome: RepairOutcome) -> Bool {
+        outcome.kind == .fixed && outcome.arrivedWhileOpen
     }
 
     /// The newest lane result on that Sidekick that still shows. A question for an older report
@@ -587,7 +680,7 @@ final class RepairCenter {
         if let note = shownNote(for: sidekickId) {
             return .note(note)
         }
-        guard let display = RepairTagRules.display(state: state, sidekickId: sidekickId, repairModeOn: false, now: now()) else {
+        guard let display = display(for: sidekickId, repairModeOn: false) else {
             return nil
         }
         if case .repairing = display {
@@ -674,15 +767,17 @@ final class RepairCenter {
         restartPolling()
     }
 
-    /// Every lane result and every shown fix or Already There on that Sidekick goes; a deeper look
-    /// stays (the founder is still making it). `keeping`: the report being sent again (a reopened
+    /// Every passing result on that Sidekick goes: Changed, Undone, a message, Already There, a
+    /// fix the page already opened with. What still waits on the person stays (founder,
+    /// 2026-11-28 (j)): a question ("1 question"), "Edit done. Tap to update", and a deeper look
+    /// (the founder is still making it). `keeping`: the report being sent again (a reopened
     /// question's answer) keeps its own note until its layer puts it away.
     private func clearResults(on sidekickId: String, keeping clientReportId: String) {
-        let notesHere = laneNotes.filter { $0.sidekickId == sidekickId && $0.clientReportId != clientReportId }
+        let notesHere = laneNotes.filter { $0.sidekickId == sidekickId && $0.clientReportId != clientReportId && !$0.isQuestion }
         for note in notesHere {
-            putAwayNote(clientReportId: note.clientReportId)
+            putAwayNote(noteId: note.noteId)
         }
-        let shownHere = state.outcomes.filter { $0.sidekickId == sidekickId && $0.kind != .couldntFix }
+        let shownHere = state.outcomes.filter { $0.sidekickId == sidekickId && $0.kind != .couldntFix && !Self.waitsForTap($0) }
         for outcome in shownHere {
             state.outcomes.removeAll { $0.clientReportId == outcome.clientReportId }
             sentReports.remove(clientReportId: outcome.clientReportId)
@@ -713,6 +808,14 @@ final class RepairCenter {
             return
         }
         guard let outcome = shownOutcome(for: sidekickId) else {
+            return
+        }
+        // "Tap to update" loads the whole page: every fix waiting for that tap there is done with
+        if Self.waitsForTap(outcome) {
+            let fixesWaitingHere = state.outcomes.filter { $0.sidekickId == sidekickId && Self.waitsForTap($0) }
+            for fix in fixesWaitingHere {
+                putAway(clientReportId: fix.clientReportId)
+            }
             return
         }
         putAway(clientReportId: outcome.clientReportId)
@@ -778,9 +881,46 @@ final class RepairCenter {
         state.outcomes.filter { $0.kind == .couldntFix }
     }
 
-    /// Something is still on its way: a sent edit, or a deeper look.
+    /// Something is still on its way: a sent edit, a deeper look, or an edit that went live lately
+    /// and could still be rolled back.
     private var isWaiting: Bool {
-        !state.pending.isEmpty || !deeperLooks.isEmpty
+        !state.pending.isEmpty || !deeperLooks.isEmpty || !recentlyLanded.isEmpty
+    }
+
+    /// Live edits still watched for a rollback (`RepairCenterSpec.landedWatchSeconds`).
+    private var recentlyLanded: [RepairLanded] {
+        let currentTime = now()
+        return state.landed.filter { currentTime.timeIntervalSince($0.landedAt) < RepairCenterSpec.landedWatchSeconds }
+    }
+
+    /// An edit went live: it is watched for a rollback for a while (the newest few are kept).
+    private func noteLanded(clientReportId: String, sidekickId: String) {
+        state.landed.removeAll { $0.clientReportId == clientReportId }
+        state.landed.append(RepairLanded(clientReportId: clientReportId, sidekickId: sidekickId, landedAt: now()))
+        if state.landed.count > RepairCenterSpec.landedKept {
+            state.landed.removeFirst(state.landed.count - RepairCenterSpec.landedKept)
+        }
+    }
+
+    /// A couldn't-fix notice for an edit that already went live: the slow check after the publish
+    /// failed and the server put the old version back (founder, 2026-11-28 (k)). The tag says so
+    /// (Taking a Deeper Look) in place of "Edit done", even after "Tap to update" was tapped, and
+    /// the listing is fetched again so the next open gets the version that is live now.
+    private func receiveRollback(_ notice: JessRepairNotice, for landed: RepairLanded) {
+        guard notice.resultKind == .couldntFix else {
+            return
+        }
+        state.landed.removeAll { $0.clientReportId == landed.clientReportId }
+        state.outcomes.removeAll { $0.clientReportId == landed.clientReportId }
+        let isOpen = openSidekickId == landed.sidekickId
+        let outcome = RepairOutcome(clientReportId: landed.clientReportId, sidekickId: landed.sidekickId, kind: .couldntFix, summary: nil, arrivedAt: now(), arrivedWhileOpen: isOpen)
+        state.outcomes.append(outcome)
+        persist()
+        // The server's words first ("Couldn't keep that edit."), then the deeper look stays
+        if notice.rolledBack {
+            addNote(clientReportId: landed.clientReportId, sidekickId: landed.sidekickId, kind: .message(notice.text))
+        }
+        onFixedAway?(landed.sidekickId)
     }
 
     // MARK: Lanes
@@ -912,17 +1052,9 @@ final class RepairCenter {
             // A code edit: its notice is now asked for every few seconds
             restartPolling()
         case .changed(let repairId):
-            finishPending(pending, keepReport: false)
-            if !isOlder {
-                addNote(pending, kind: .changed(repairId: repairId), changedLabel: reply.firstChangedLabel)
-            }
-            onSettingChanged?(pending.sidekickId)
+            showAfterRedraw(pending, kind: .changed(repairId: repairId), changedLabel: reply.firstChangedLabel)
         case .undone:
-            finishPending(pending, keepReport: false)
-            if !isOlder {
-                addNote(pending, kind: .undone)
-            }
-            onSettingChanged?(pending.sidekickId)
+            showAfterRedraw(pending, kind: .undone, changedLabel: nil)
         case .toJess:
             let listenMs = listenMsByReport[clientReportId] ?? 0
             finishPending(pending, keepReport: false)
@@ -942,6 +1074,45 @@ final class RepairCenter {
             }
         case .gone:
             finishPending(pending, keepReport: false)
+        }
+    }
+
+    /// The setting lane changed settings:self: the page pulls it, then the tag says "Changed" (or
+    /// "Undone"). With the live app's redraw hook the tag keeps saying "Editing" until a fresh pull
+    /// has the change and the page had time to draw it (founder, 2026-11-28 (k)).
+    private func showAfterRedraw(_ pending: RepairPending, kind: RepairLaneNote.Kind, changedLabel: String?) {
+        guard let redraw = onSettingChangedRedraw else {
+            showSettingResult(pending, kind: kind, changedLabel: changedLabel)
+            onSettingChanged?(pending.sidekickId)
+            return
+        }
+        // The lane is asked again while the pull runs: one pull per change
+        guard !redrawingReports.contains(pending.clientReportId) else {
+            return
+        }
+        redrawingReports.insert(pending.clientReportId)
+        onSettingChanged?(pending.sidekickId)
+        Task { @MainActor [weak self] in
+            await redraw(pending.sidekickId)
+            self?.redrawFinished(pending, kind: kind, changedLabel: changedLabel)
+        }
+    }
+
+    private func redrawFinished(_ pending: RepairPending, kind: RepairLaneNote.Kind, changedLabel: String?) {
+        redrawingReports.remove(pending.clientReportId)
+        // X during the pull took the edit away: nothing to show
+        guard state.pending.contains(where: { $0.clientReportId == pending.clientReportId }) else {
+            return
+        }
+        showSettingResult(pending, kind: kind, changedLabel: changedLabel)
+    }
+
+    /// The report is done; its result shows unless a newer report on that Sidekick has the tag.
+    private func showSettingResult(_ pending: RepairPending, kind: RepairLaneNote.Kind, changedLabel: String?) {
+        let isOlder = isOlderThanNewest(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId)
+        finishPending(pending, keepReport: false)
+        if !isOlder {
+            addNote(pending, kind: kind, changedLabel: changedLabel)
         }
     }
 
@@ -1032,15 +1203,21 @@ final class RepairCenter {
             }
         case .repairing:
             // Only the newest edit: "Editing 2" goes back to "Editing" (founder, 2026-11-26,
-            // finding 15)
-            if let newest = state.pending.last(where: { $0.sidekickId == sidekickId }) {
-                cancelledIds.append(newest.clientReportId)
-                cancelledEdits.append(newest)
-                settledLanes.remove(newest.clientReportId)
-                listenMsByReport[newest.clientReportId] = nil
-                sentReports.remove(clientReportId: newest.clientReportId)
-                state.pending.removeAll { $0.clientReportId == newest.clientReportId }
+            // finding 15). An edit the server already called live is passed over, so the X
+            // reaches the one behind it (founder, 2026-11-28)
+            let cancellableHere = state.pending.filter { $0.sidekickId == sidekickId && !liveEdits.contains($0.clientReportId) }
+            guard let newest = cancellableHere.last else {
+                if let live = state.pending.last(where: { $0.sidekickId == sidekickId }) {
+                    addNote(clientReportId: live.clientReportId, sidekickId: sidekickId, kind: .message(RepairTagCopy.alreadyDone))
+                }
+                return nil
             }
+            cancelledIds.append(newest.clientReportId)
+            cancelledEdits.append(newest)
+            settledLanes.remove(newest.clientReportId)
+            listenMsByReport[newest.clientReportId] = nil
+            sentReports.remove(clientReportId: newest.clientReportId)
+            state.pending.removeAll { $0.clientReportId == newest.clientReportId }
         case .couldntFix:
             // The edit already ended on the server: only the phone's result is cleared
             let deeperLooksHere = state.outcomes.filter { $0.sidekickId == sidekickId && $0.kind == .couldntFix }
@@ -1065,19 +1242,53 @@ final class RepairCenter {
                 if outcome == .alreadyDone, let edit = cancelledEdits.first(where: { $0.clientReportId == clientReportId }) {
                     self?.cancelCameTooLate(edit)
                 }
+                if outcome == .takenBack {
+                    await self?.settingTakenBack(on: sidekickId)
+                }
             }
         }
     }
 
     /// X on "Editing" after the edit already went live (finding 18): the tag says "Already done"
     /// for a moment and the report is followed again, so its notice still says what happened.
+    /// The edit goes back where it was in the send order, not to the end, and is marked live, so
+    /// the next X reaches the other edit (founder, 2026-11-28).
     func cancelCameTooLate(_ edit: RepairPending) {
         state.pending.removeAll { $0.clientReportId == edit.clientReportId }
-        state.pending.append(edit)
+        let place = pendingPlace(for: edit)
+        state.pending.insert(edit, at: place)
+        liveEdits.insert(edit.clientReportId)
         settledLanes.insert(edit.clientReportId)
         persist()
         addNote(clientReportId: edit.clientReportId, sidekickId: edit.sidekickId, kind: .message(RepairTagCopy.alreadyDone))
         restartPolling()
+    }
+
+    /// X on a setting repair the server had already placed: the server took the change back
+    /// (founder, 2026-11-28 (d)). The page pulls the old values; the tag stays gone, with no
+    /// "Already done" and no "Changed".
+    func settingTakenBack(on sidekickId: String) async {
+        onSettingChanged?(sidekickId)
+        if let redraw = onSettingChangedRedraw {
+            await redraw(sidekickId)
+        }
+    }
+
+    /// Where an edit goes back among the pending ones: before the first one sent after it.
+    private func pendingPlace(for edit: RepairPending) -> Int {
+        let editOrder = sendOrder[edit.clientReportId]
+        for (index, other) in state.pending.enumerated() {
+            let sentLater: Bool
+            if let editOrder, let otherOrder = sendOrder[other.clientReportId] {
+                sentLater = otherOrder > editOrder
+            } else {
+                sentLater = other.sentAt > edit.sentAt
+            }
+            if sentLater {
+                return index
+            }
+        }
+        return state.pending.count
     }
 
     /// A card the Worker dropped (its `expiresAt`, or 2 minutes) leaves with its report; a result
@@ -1093,6 +1304,13 @@ final class RepairCenter {
             return
         }
         guard await lanes.undo(repairId: repairId) else {
+            return
+        }
+        // With the live app's redraw hook, "Undone" shows once the page has the old values back
+        if let redraw = onSettingChangedRedraw {
+            onSettingChanged?(note.sidekickId)
+            await redraw(note.sidekickId)
+            addNote(clientReportId: clientReportId, sidekickId: note.sidekickId, kind: .undone)
             return
         }
         addNote(clientReportId: clientReportId, sidekickId: note.sidekickId, kind: .undone)
@@ -1127,6 +1345,15 @@ final class RepairCenter {
             } else if let deeperLook = deeperLooks.first(where: { $0.clientReportId == clientReportId }) {
                 receive(notice, after: deeperLook)
                 await self.notices.markSeen(id: notice.id)
+            } else if let landed = state.landed.first(where: { $0.clientReportId == clientReportId }) {
+                // No longer pending: it went live, and this notice may say it was rolled back
+                receiveRollback(notice, for: landed)
+                await self.notices.markSeen(id: notice.id)
+            } else if notice.rolledBack, let sidekickId = notice.sidekickId {
+                // Rolled back after its watch ended (or the phone was reinstalled): still shown
+                let landed = RepairLanded(clientReportId: clientReportId, sidekickId: sidekickId, landedAt: now())
+                receiveRollback(notice, for: landed)
+                await self.notices.markSeen(id: notice.id)
             }
         }
     }
@@ -1149,6 +1376,7 @@ final class RepairCenter {
         state.outcomes.removeAll { $0.clientReportId == deeperLook.clientReportId }
         state.outcomes.append(outcome)
         sentReports.remove(clientReportId: deeperLook.clientReportId)
+        // The founder's own fix has no slow check after it, so nothing is watched for a rollback
         persist()
         if outcome.kind == .fixed && !isOpen {
             onFixedAway?(deeperLook.sidekickId)
@@ -1161,10 +1389,14 @@ final class RepairCenter {
         // takes the tag from it (finding 4). A fix still refreshes the listing; a deeper look is
         // kept, as it waits for the founder's fix behind whatever is newer.
         let isOlder = isOlderThanNewest(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId)
+        liveEdits.remove(pending.clientReportId)
         if isOlder && notice.resultKind != .couldntFix {
             state.pending.removeAll { $0.clientReportId == pending.clientReportId }
             settledLanes.remove(pending.clientReportId)
             sentReports.remove(clientReportId: pending.clientReportId)
+            if notice.resultKind == .fixed {
+                noteLanded(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId)
+            }
             persist()
             if notice.resultKind == .fixed {
                 onFixedAway?(pending.sidekickId)
@@ -1186,7 +1418,14 @@ final class RepairCenter {
         if outcome.kind != .couldntFix {
             sentReports.remove(clientReportId: pending.clientReportId)
         }
+        if outcome.kind == .fixed {
+            noteLanded(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId)
+        }
         persist()
+        // Live, then rolled back before the phone saw the fix: the server's words first
+        if notice.rolledBack {
+            addNote(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId, kind: .message(notice.text))
+        }
         if outcome.kind == .fixed && !isOpen {
             onFixedAway?(pending.sidekickId)
         }
@@ -1220,7 +1459,12 @@ final class RepairCenter {
     /// still sorted, 60 s while only deeper looks wait; nil when nothing waits.
     var pollInterval: Double? {
         let editOnItsWay = state.pending.contains { settledLanes.contains($0.clientReportId) }
-        return RepairPollRules.seconds(editOnItsWay: editOnItsWay, anyPending: !state.pending.isEmpty, anyDeeperLook: !deeperLooks.isEmpty, editPollSeconds: editPollSeconds, pollSeconds: pollSeconds, deeperLookPollSeconds: deeperLookPollSeconds)
+        let ruled = RepairPollRules.seconds(editOnItsWay: editOnItsWay, anyPending: !state.pending.isEmpty, anyDeeperLook: !deeperLooks.isEmpty, editPollSeconds: editPollSeconds, pollSeconds: pollSeconds, deeperLookPollSeconds: deeperLookPollSeconds)
+        // Nothing else waits, but an edit went live lately: a rollback notice is still asked for
+        if ruled == nil && !recentlyLanded.isEmpty {
+            return pollSeconds
+        }
+        return ruled
     }
 
     /// Whether the notices poll is running.
