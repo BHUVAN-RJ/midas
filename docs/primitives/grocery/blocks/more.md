@@ -23,7 +23,14 @@ Research: `ANALYSIS.md` L1, L2, H1, H8; `sharing-and-recipe-import.md` section 4
 ### GR-SHARE-01 Shared list
 
 People protocol: one across Sidekicks, drafted by the split-bills agent (lead, 2026-11-28); GR-SHARE
-follows it, no protocol of its own. Path pending.
+follows it, no protocol of its own. Draft: split-bills worktree
+`docs/primitives/split-bills/shell/people-protocol.md` (options A text / B group link / C personal
+links). Grocery's answers sent 2026-11-28:
+- shared prefixes `item:`, `list:`, `taken:`, `aisle:`; personal `settings:self`, `known:`;
+- needs `by` (added), `doneBy` (ticked), `deletedBy` + `deletedAt` (soft delete, Bring! "neither of
+  us knew who'd deleted it"), last-sync time from the SDK (not a record);
+- open: whether a guest without Midas can tick and add (shopping needs both) or only view; two
+  members adding the same item at once (merge on next open, or `store.claim` per name).
 
 Midas sharing reaches named people by a universal link (build 2). Sync failing silently is the top
 reason people leave (H1), so a shared list always shows when it last heard from the server once it
