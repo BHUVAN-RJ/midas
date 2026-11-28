@@ -1140,8 +1140,9 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    it). A card near the middle of the screen, where people look (founder, 2026-11-28): "Change This
    Sidekick", "Swipe down with three fingers.", a small Sign In.
 2. **A real edit.** The three-finger swipe opens Edit; the ask is a font change ("Change the Font",
-   three font chips, or say it), raised toward the middle above the pill. The pill stands out from the
-   page (ink outline, Volt halo; founder, 2026-11-28: "not exactly visible"). Send makes the change for
+   three font chips, or say it), raised toward the middle above the pill. The pill is the same glass as
+   every other card (frosted, blurred, thin rule, soft shadow; founder, 2026-11-28: "Use the
+   Midas-style pill ... the glassy-look pill that everything else uses"). Send makes the change for
    real.
 3. **Two choices, in the middle.** After the change: "Make It Truly Yours", "Change how any Sidekick
    looks, what it says and what it does.", then two plain-text boxes side by side (no icons; founder,
@@ -1151,7 +1152,8 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
 4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
    Midas slab: "Midas", "Software with a personal touch".
 5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
-   card grows open and the ask rises in line by line, "What should we call you?" in the Midas hand (the font of the Midas wordmark), field "Your name",
+   card hugs "Midas" and its line while it types (no empty space under it), then grows open and the
+   ask rises in line by line, "What should we call you?" in the Midas hand (the font of the Midas wordmark), field "Your name",
    Continue, Sign In.
 6. **Passkey.** Continue raises Apple's passkey sheet, nothing more ("Save a passkey" is enough;
    founder, 2026-11-28). "No passwords. Just passkey." is dropped: the sheet's words are Apple's.
@@ -1162,7 +1164,8 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    thing. Love it."): requests type into a bubble ("Remind me to call Mom at 6", "I just drank two
    glasses", "Add milk to my list", "Make Reminders pink"), Jess thinks, the Sidekick that handles each
    lights up with its name and a Volt check lands in the bubble. The point: for any task, go to Jess; it is Siri for every
-   Sidekick, never called Siri (founder, 2026-11-28). Line open between J1 "Ask for anything. Jess
+   Sidekick, never called Siri (founder, 2026-11-28). The line's key words carry the Volt
+   underline (J1: "Ask for anything."). Line open between J1 "Ask for anything. Jess
    does it, in any Sidekick.", J2 "One place for everything you need done.", J3 "Say it once. Jess
    handles the rest." Then OK; no other tap until OK.
    Everywhere except the App Store listing, apps are called Sidekicks (founder, 2026-11-28).
