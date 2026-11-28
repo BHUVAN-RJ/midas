@@ -9,6 +9,5 @@ cd ~/Desktop/Midas/midas-worktrees/grocery/docs/primitives/grocery/tools && swif
 ```
 
 Prints `result: buttons=48 wrong=0` and writes the PNG after the script runs. The 5th argument is
-any JS; its value is printed. CSS transitions do not advance off-window: add
-`document.querySelectorAll('*').forEach(...)`-free fix by setting `transition: none` on the element
-before the snapshot when a toast or sheet must show.
+any JS; its value is printed. CSS transitions do not advance off-window, so for a toast or sheet
+to show in the PNG, set `el.style.transition = 'none'` on it in the JS before showing it.
