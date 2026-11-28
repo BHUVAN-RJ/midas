@@ -37,7 +37,8 @@ One multi-line field, placeholder "Note". 2,000 characters.
 
 ### PG-REV-04 Week view
 
-**What it is.** Seven small rings Mon-Sun (Apple Fitness weekly summary) with the day letter;
+**What it is.** Seven small rings Mon-Sun (Apple Fitness weekly summary) with the day letter, no
+emoji under them (founder, 2026-11-28);
 rest days as a dash ring; today outlined. Under it: "5 of 7 Days", time on timer this week
 ("9h 40m"), "Best: 21 days" (if streak shown). Tap a day: that day's list read only, with its
 emoji and note. Week starts Monday [U; locale later].

@@ -16,7 +16,7 @@
 -->
 <style>
 :root {
-  --accent: #2F9E6B;
+  --accent: #F26522;
   --bg: #FFFFFF;
   --surface: #F4F6F5;
   --ink: #151816;
@@ -242,7 +242,7 @@ input, textarea { font: inherit; color: inherit; }
 
   <div class="panel" id="panel">
     <h2>Daily Progress: Picks</h2>
-    <p class="lede">Tap a row to change it. Green dot = proposed default. Every row is a field of settings:self.</p>
+    <p class="lede">Founder picks 2026-11-28: streak hidden, YC orange, no emojis in Week. Tap a row to change it. Green dot = default. Every row is a field of settings:self.</p>
     <div id="picks"></div>
     <h4>Widget (small, medium)</h4>
     <div class="widgets" id="widgets"></div>
@@ -291,9 +291,9 @@ function compareByKey(a, b) {
    Settings (settings:self) and the "Try" state (not records).
    ====================================================================== */
 var DEFAULTS = {
-  cap: 3, counts: 'one', unfinished: 'ask', visual: 'ring', streak: 'show', restDays: [],
+  cap: 3, counts: 'one', unfinished: 'ask', visual: 'ring', streak: 'hide', restDays: [],
   logYesterday: true, review: true, reviewTime: '21:00', celebrate: 'quiet', timerLink: true,
-  theme: 'auto', accent: '#2F9E6B'
+  theme: 'auto', accent: '#F26522'
 };
 var trial = { time: 'morning', timer: 'allowed', running: false, data: 'sample' };
 var view = { tab: 'today', monthOffset: 0, addText: '', readOff: false, capOverride: false, liveMinutes: 0, carryPicks: {} };
@@ -1303,7 +1303,7 @@ function renderWeek() {
     var pct = rest ? 0 : (dayString === today() ? summarize(dayString).pct : (day.pct || 0));
     var ring = rest ? '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="16" fill="none" stroke="' + trackColor + '" stroke-width="6" stroke-dasharray="4 4"/></svg>' : ringSvg(40, 6, future ? 0 : pct / 100, s.accent, trackColor);
     html += '<button class="wd' + (dayString === today() ? ' today' : '') + '" data-day="' + dayString + '">' + ring +
-      '<span class="lbl">' + WEEKDAY[parseDay(dayString).getDay()].charAt(0) + '</span><span class="mood">' + esc(day.mood || '') + '</span></button>';
+      '<span class="lbl">' + WEEKDAY[parseDay(dayString).getDay()].charAt(0) + '</span></button>';
   }
   html += '</div><div class="stats"><div class="stat"><b>' + daysMet + ' of ' + daysSoFar + '</b><span>Days</span></div>';
   if (timerReadable()) {
@@ -1405,7 +1405,7 @@ var PICKS = [
   { field: 'visual', label: 'Progress', block: 'PG-DAY-01', options: [['ring', 'Ring'], ['bar', 'Bar'], ['dots', 'Dots']] },
   { field: 'celebrate', label: 'All Done', block: 'PG-DAY-03', options: [['quiet', 'Quiet'], ['glow', 'Glow'], ['off', 'Off']] },
   { field: 'theme', label: 'Theme', block: 'PG-SET-04', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
-  { field: 'accent', label: 'Colour', block: 'PG-SET-04', swatches: ['#2F9E6B', '#2F6FEB', '#E0703A', '#151816'] },
+  { field: 'accent', label: 'Colour', block: 'PG-SET-04', swatches: ['#F26522', '#2F9E6B', '#2F6FEB', '#151816'] },
   { group: 'Streak' },
   { field: 'streak', label: 'Streak', block: 'PG-STK-01', options: [['show', 'Show'], ['hide', 'Hide']] },
   { field: 'restDays', label: 'Rest Days', block: 'PG-STK-02', weekdays: true },

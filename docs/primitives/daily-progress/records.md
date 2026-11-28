@@ -60,7 +60,7 @@ goals (rebuilt from `goal:` records on open).
 | `counts` | `one`, `half`, `all` | PG-DAY-02 |
 | `unfinished` | `ask`, `carry`, `drop` | PG-DAY-04 |
 | `visual` | `ring`, `bar`, `dots` | PG-DAY-01 |
-| `streak` | `show`, `hide` | PG-STK-01 |
+| `streak` | `hide`, `show` (founder 2026-11-28: hidden) | PG-STK-01 |
 | `restDays` | list of weekdays 0-6, default `[]` | PG-STK-02 |
 | `logYesterday` | `true`, `false` | PG-DAY-05 |
 | `review` | `true`, `false` | PG-REV-01 |
@@ -68,7 +68,7 @@ goals (rebuilt from `goal:` records on open).
 | `celebrate` | `quiet`, `glow`, `off` | PG-DAY-03 |
 | `timerLink` | `true`, `false` | PG-SRC-01 |
 | `theme` | `auto`, `light`, `dark` | PG-SET-04 |
-| `accent` | hex, default `#2F9E6B` | PG-SET-04 |
+| `accent` | hex, default `#F26522` YC orange (founder 2026-11-28; changeable) | PG-SET-04 |
 
 ## 4. `reminder:review` (engine record, `progress.reminder`)
 

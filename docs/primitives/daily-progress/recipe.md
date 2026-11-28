@@ -16,8 +16,10 @@ block and the prototype disagree, the founder decides.
 
 ## 2. Default preset
 
-`settings:self`: cap 3, counts one, unfinished ask, visual ring, streak show, restDays none, log
-yesterday on, review on at 21:00, celebrate quiet, timer link on, theme auto, accent `#2F9E6B`.
+Founder picks 2026-11-28: "Unfinished is ask, log yesterday"; streaks hidden; YC orange ("color is subjective"); no emojis in the Week section; fewest taps possible; "daily progress looks good, you can start implementing it".
+
+`settings:self`: cap 3, counts one, unfinished ask, visual ring, streak hide, restDays none, log
+yesterday on, review on at 21:00, celebrate quiet, timer link on, theme auto, accent `#F26522`.
 Name "Daily Progress" [U], tile Sage `#9CAF88`.
 
 ## 3. Build order
