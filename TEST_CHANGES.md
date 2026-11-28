@@ -7,6 +7,59 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: Reminders manifest declares reminders.hidden (ACCEPTED)
+
+- Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28, after its
+  full-suite run.
+- Test: `backend/test/record-types-manifests.test.ts`, "the manifests declare their types" > "names the types of
+  plan section 4", line 31.
+- Change: expected Reminders type names gain `"reminders.hidden"` after `"reminders.history"` (manifest order).
+  Still an exact list; the care list unchanged.
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)": "(e) Delete means hide: ... it is hidden from them and the data is kept; hide
+  is always the option, even where an old test blocks it." The `hidden:` type (`reminders.hidden`) is where a
+  deleted reminder is kept.
+- Proof it can still fail: removed `types["hidden:"]` from `sidekicks/reminders/manifest.json`; ran
+  `npx vitest run record-types-manifests`: this test failed (1 failed, 11 passed; diff `- "reminders.hidden"`).
+  Manifest restored from a copy (`cmp` identical); file then 12/12.
+- Full suite: not run (caller: the lead runs `scripts/test-all.sh` at the end).
+
+## 2026-11-28: Reminders text.weight selector reaches every text, including the title (ACCEPTED)
+
+- Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28.
+- Test: `backend/test/repair-setting-fixes-2026-11-26.test.ts`, "fix 8: font family and bold are settings" >
+  "the engine draws a font and a weight on the whole page, and nothing once removed (Undo)", line 349.
+- Change: expected `cssFor(CATALOGUE, { "text.weight": "bold" })` changed from
+  `.screen { font-weight: 700 !important; }` to `.screen, .screen * { font-weight: 700 !important; }`. Still an
+  exact string; the rest of the test unchanged.
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)": "(f) Bold reaches every text, including the title." A rule on `.screen` alone
+  never reaches `.large-title`, which sets its own `font-weight: 700`; the old expected string pinned that bug.
+- Proof it can still fail: set the `text.weight` selector in `sidekicks/reminders/manifest.json` back to
+  `".screen"`; ran `npx vitest run reminders-tools repair-setting-fixes-2026-11-26`: this test failed
+  (`Expected: ".screen, .screen * { font-weight: 700 !important; }"`, `Received: ".screen { font-weight: 700
+  !important; }"`). Manifest restored from a copy (`cmp` identical).
+
+## 2026-11-28: reminders.delete hides the reminder instead of deleting it (ACCEPTED)
+
+- Asked by: the lead session (worktree `fix2-reminders`, branch `agent/fix2-reminders`), 2026-11-28.
+- Test: `backend/test/reminders-tools.test.ts`, "reminders.delete" > "deletes a reminder record", renamed
+  "hides a reminder: its record goes to hidden: first, then reminder: is removed" (line 290).
+- Change: `outcome.ops` must equal exactly `[{ op: "set", key: "hidden:reminder-callmom00001", value: { $type:
+  "reminders.hidden", hiddenAt: NOW, key: "reminder:callmom00001", value: <the base record's value> } }, { op:
+  "delete", key: "reminder:callmom00001" }]` (set first, whole record kept), was `[{ op: "delete", key:
+  "reminder:callmom00001" }]`. `expectSchemaValid` and the result text "Deleted Call Mom" kept. The other two
+  tests in the describe and the tool verb list (line ~114) unchanged.
+- Reason: midas docs/PRODUCT.md on origin/main, "Repair fixes from the 2026-11-28 break tests (founder,
+  2026-11-28, Reminders first)": "(e) Delete means hide: when a person asks to delete something ("delete my
+  groceries list"), it is hidden from them and the data is kept; hide is always the option, even where an old
+  test blocks it. Founder: "in the POV of a user, delete means him not seeing it"." Not yet checked in the
+  midas-intel design doc.
+- Proof it can still fail: in `sidekicks/reminders/tools.js` `deleteReminder`, the non-history return made to
+  `done([deleteOp(entry.key)], ...)` again (real deletion, no hidden: record); the same run failed this test
+  (ops diff, the hidden: set missing). tools.js restored from a copy (`cmp` identical); both files then 80/80.
+- Full suite: not run (caller: Mac memory-starved; the lead runs `scripts/test-all.sh` once at the end).
+
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-26: RepairCancelCenterTests X on "Editing 2" cancels the newest edit only (ACCEPTED; was NEEDS-EVIDENCE)

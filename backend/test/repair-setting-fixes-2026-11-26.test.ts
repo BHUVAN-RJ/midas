@@ -346,7 +346,7 @@ describe("fix 8: font family and bold are settings", () => {
   it("the engine draws a font and a weight on the whole page, and nothing once removed (Undo)", () => {
     expect(MidasSettings.cssFor(CATALOGUE, { "font.family": "handwriting" })).toBe('.screen { font-family: "Noteworthy", "Bradley Hand", cursive !important; }');
     expect(MidasSettings.cssFor(CATALOGUE, { "font.family": "chalkboard" })).toContain('"Chalkboard SE"');
-    expect(MidasSettings.cssFor(CATALOGUE, { "text.weight": "bold" })).toBe(".screen { font-weight: 700 !important; }");
+    expect(MidasSettings.cssFor(CATALOGUE, { "text.weight": "bold" })).toBe(".screen, .screen * { font-weight: 700 !important; }");
     expect(MidasSettings.cssFor(CATALOGUE, { "text.weight": "auto" })).toBe("");
     expect(MidasSettings.cssFor(CATALOGUE, {})).toBe("");
     expect(MidasSettings.checkValue(MidasSettings.entryFor(CATALOGUE, "font.family"), "Comic Sans").problem).toBeDefined();
