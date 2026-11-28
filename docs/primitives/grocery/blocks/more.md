@@ -22,6 +22,9 @@ Research: `ANALYSIS.md` L1, L2, H1, H8; `sharing-and-recipe-import.md` section 4
 
 ### GR-SHARE-01 Shared list
 
+People protocol: one across Sidekicks, drafted by the split-bills agent (lead, 2026-11-28); GR-SHARE
+follows it, no protocol of its own. Path pending.
+
 Midas sharing reaches named people by a universal link (build 2). Sync failing silently is the top
 reason people leave (H1), so a shared list always shows when it last heard from the server once it
 is more than 1 minute behind: "Updated 5 min ago" (GR-SHARE-04) [U]. Mixed iPhone/Android
