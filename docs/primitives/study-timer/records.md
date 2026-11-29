@@ -8,7 +8,7 @@ Written 2026-11-28. Shape agreed with the `daily-progress` agent the same day (i
 
 Why `track:` and not `activity:`: the daily-planner Live Activity draft brief
 (`docs/primitives/daily-planner/shell/live-activity.md`) proposes `activity:` as a shell-owned
-prefix. Why not `task:`: `task:` keys are a retired format (CLAUDE.md).
+prefix. Not a to-do key: the old to-do key shape is a retired format (CLAUDE.md).
 
 ## 1. `track:<id>` (`timer.track`): a thing time is spent on
 

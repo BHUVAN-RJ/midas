@@ -15,9 +15,13 @@ in the tools. The design behind each option is in the block file named in the ti
 - The five picks on the prototype were still open at build time. The build uses the proposed
   defaults: no Lock Screen card yet (shell gap), a session past midnight split per day, the end
   alert as a time-sensitive banner, Pomodoro as a preset (not the default), nothing at stake.
-- **Open, not decided:** how To-Do tasks reach the timer. `session:` has an optional `ref`
-  field reserved for a pointer to another Sidekick's item; nothing writes it. Do not build a
-  task link until the founder decides it.
+- **To-Do link (founder, 2026-11-28; PRODUCT.md section 3 changed):** "I click the study timer,
+  and it checks the task in to-do as well." The timer reads To-Do's `todo.item` records and may
+  tick one only as the direct result of a person's tap in the timer. Nothing writes to To-Do in
+  the background or on agent initiative; no voice tool ticks a to-do. The shell piece (cross-read
+  plus write-on-tap) is built by one owner for every Sidekick
+  (`docs/primitives/daily-progress/shell/cross-sidekick-read.md`); the timer degrades cleanly
+  without it.
 
 ## The base as built
 
@@ -39,12 +43,21 @@ in the tools. The design behind each option is in the block file named in the ti
 | Still Going? (Keep, Stop at its zero or the last time Timer was open, Edit) | `stillGoingHtml`, `forgotten`, `forgottenStopMs`, `keepGoing`, `markSeen` | `lastSeenAt`, `forgotKept` | `timer.stop` (at) |
 | Settings: five presets and every option | `settingsHtml`, `setOption`, `applyPreset`, `settingsFrom`, `presetSettings` | `settings:self` | `timer.set_setting`, `timer.apply_preset` |
 | Widget "Timer": the running countdown or stopwatch, else today's total and top tracks | `widgetRecord`, `publishWidget`, `runningMirror`, `totalRecord` | `widget:main`, `running:self`, `total:<day>` | |
+| To-Do rows in the track picker (open to-dos, Today's first); a to-do's timer has Done = tick in To-Do + stop; Undo unticks | `todoPickerHtml`, `readTodos`, `writeTodo`, `findTodo`, `finishTodo`, `openTodos`, `tickPatch` | `session.ref` `{ type, sidekick, key }` | none (a tick is a person's tap only) |
 | "?" menu: Settings, Add Widget (only on a shell that has the sheet), Deleted Sessions, How Timer Works | `helpMenuHtml`, `requestHomeScreen`, `howHtml` | `request:` | |
 | On open: old trash removed, ended countdowns saved, outside records brought in step | `tidyOnOpen` | | |
 
 The pure code (time, records, totals, the alert, the widget) sits in `TimerLogic` between the
 `copied from index.html` markers. `tools.js` carries the same block. Any edit to that block must
 be copied into `tools.js` exactly as written.
+
+The todoBridge part of the page (`askShell`, `readTodos`, `writeTodo`) is the one place that talks to To-Do. Ops
+(the proposal recorded in the round brief, 2026-11-28): read `{op:'read', type:'todo.item'}` →
+`{ ok, records: [{ key, value, sidekick }] }`; tick `{op:'update-shared', sidekick, key, patch}`
+with `{ done: true, completedAt }`, the same fields a notification's Done writes (To-Do makes a
+repeat's next copy when it next opens). Any `ok: false` means no To-Do rows. `manifest.json`
+`reads` stays `[]` until the deploy gate takes record types (`todo.item`): today it takes only
+dot-less ids.
 
 Page memory only (`state` in `runTimerPage`), never saved: the chosen track and length on the
 home face (`state.trackId`, `state.length`), the Pomodoro round and break (`state.pomo`).
@@ -172,5 +185,5 @@ WKWebView allows it. Otherwise case 5 (shared brief with Recipes).
 ### Not offered (blocks/extras.md, never list)
 
 App blocking (ST-X-02), trees or pets that die (ST-X-03), leaderboards and study groups
-(ST-X-04), Apple Health (ST-X-09), idle detection (ST-X-14), a link to To-Do tasks (founder
-decision open). These are case 5, or wait for the founder.
+(ST-X-04), Apple Health (ST-X-09), idle detection (ST-X-14), ticking a to-do without a tap
+(on Stop, on a timer, by voice). These are case 5, or wait for the founder.

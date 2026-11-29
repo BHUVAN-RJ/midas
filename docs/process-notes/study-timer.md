@@ -53,3 +53,27 @@ Feeds the `create-sidekick` skill. What worked, what did not, what took long, wh
   script.
 - The test-guard hook blocks shell commands mentioning test paths (even `/tmp/st-test`); write
   check files with the Write tool, once.
+
+## Build (founder go 2026-11-28)
+- Sidekick id is `timer`, not `study-timer`: the deploy gate wants every `$type` to start with the
+  id, and `timer.session` was already agreed with daily-progress. The skill should fix the id
+  from the agreed `$type` names before the primitive is written.
+- Recipes' build was the template (page shape, `XLogic` copied block, tools, repair agent, repair
+  map, 4 test files). Copy the newest built Sidekick on origin/main, not a sibling branch: main had
+  moved (shared repair agent: `manifest.primitive`, `repair.keep`; dark tile `backgroundDark`;
+  icon rule in every agent prompt), and three existing tests failed until those were added.
+- Branch was cut from a stale local main (181 behind). The skill's first step: `git fetch` and
+  start the worktree from origin/main.
+- Write-once test files: draft them in `backend/drafts-<id>/` (same depth, so relative imports
+  work, and no guarded path in the command), get them green, Write each into the test folder once,
+  `diff -q` the pairs, delete the drafts.
+- The widget's `if` and `unless` on one piece: the shell reads only `if`. Put the second
+  condition on a wrapping `vstack`. Found by reading `SidekickWidgetFiller.isShown`, not by a check.
+- Tools must "settle" first: a pomodoro or "At Zero: Stop" countdown that ended while the page was
+  closed is saved at its zero before any tool acts, or `timer.stop` saves the overtime.
+- Cross-Sidekick tick (founder decision mid-build): all To-Do talk sits behind one adapter
+  (`askShell`/`readTodos`/`writeTodo`) with distinct op names, so an older shell answers "unknown
+  op" instead of writing into the timer's own store. The deploy gate refuses `reads` with record
+  types (`todo.item`): `reads` stays `[]` until the shell-piece owner widens it.
+- Full-suite runs under load time out a few runner checks at 5 s; they pass alone. Rerun the
+  failing files alone before calling a failure real.

@@ -40,6 +40,12 @@ primitives mark as needing the shell (a Live Activity on the Lock Screen, a Star
 widget, Control Center, Siri, blocking other apps, an alarm sound of the user's choice, sharing
 with friends) is case 5.
 
+**To-Do is read only; a tick needs a person's tap** (founder, 2026-11-28). The page lists open
+to-dos in the track picker (`readTodos` through `todoBridge`) and ticks one only from the Done
+tap on that to-do's timer (`finishTodo`); Undo unticks it. Never tick on open, on Stop, on a timer,
+from a tool or to tidy up, and never write any other To-Do field. A shell that cannot read To-Do
+answers `ok: false`: the page shows no To-Do rows and the timer works.
+
 **Time is never counted by ticks.** A session's time is always `now − startedAt − pausedSec`
 (minus `now − pausedAt` while paused). Keep it that way in every change: the page is closed most
 of the time a timer runs.
@@ -66,7 +72,7 @@ change, feature or unknown); the words decide, not the hint. Decide which of the
 5. **Something the shell or backend does not do.** Not supported now. Examples: a Live Activity
    or Dynamic Island timer; a Start or Pause button on the widget, in Control Center or by Siri;
    blocking other apps or Focus modes; a notification with buttons or a custom sound; reading or
-   writing another Sidekick's records (To-Do tasks included); sharing or study groups with other
+   writing another Sidekick's records (beyond what the page already does with To-Do, below); sharing or study groups with other
    people; network calls; fonts or scripts from the web. If unsure, read
    `intel read notifications --section "7. Limits"`.
 6. **Not understandable** from the words and the drawing: treat as unsupported and say what was
@@ -124,9 +130,8 @@ What they mean:
   the track; a rename rewrites them) when it has a track; `plannedSec` and `endsAt` for a
   countdown; `pausedAt` while paused; `endedAt` and `durationSec` once stopped (**a running
   session has neither**); `note`; `deletedAt` (in Deleted Sessions; removed after 30 days on
-  open); `lastSeenAt` and `forgotKept` for "Still Going?"; `ref` (reserved for a pointer to
-  another Sidekick's item, e.g. a To-Do task; nothing writes it yet, and how tasks reach the
-  timer is the founder's decision). A session past the day's start is saved as one record per
+  open); `lastSeenAt` and `forgotKept` for "Still Going?"; `ref` (`{ type: "todo.item", sidekick,
+  key }`: the to-do this session was timed for). A session past the day's start is saved as one record per
   day (`session:<id>`, `session:<id>-1`, ...). **Daily Progress reads `session:` and `track:`**:
   it counts `durationSec` of sessions without `deletedAt`, by `dayKey` and `trackId`. Never
   change those fields' meaning.
@@ -331,3 +336,10 @@ Transcript:
 ## WIDGETS.md (the widget: records this page writes, as built)
 
 {{WIDGETS}}
+
+## ICONS.md (the tile, light and dark)
+
+When you change the Sidekick's icon colour in `sidekick/manifest.json`, change `icon.background` and
+`icon.backgroundDark` together; never leave a tile without its dark variant.
+
+{{ICONS}}

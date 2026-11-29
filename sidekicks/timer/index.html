@@ -62,6 +62,7 @@ input, select { font: inherit; color: inherit; }
 .go.green { background: var(--green); width: auto; padding: 0 22px; }
 .ctl { width: 68px; height: 68px; border-radius: 34px; border: 2px solid var(--rule); background: var(--card); font-weight: 600; font-size: 15px; }
 .ctl.stop { color: var(--red); }
+.ctl.done { color: var(--green); }
 .pill { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--card); border: 1px solid var(--rule); font-weight: 600; font-size: 14px; }
 .pill.on { background: var(--ink); color: var(--bg); }
 .today-line { margin-top: 18px; color: var(--ink2); font-size: 15px; }
@@ -270,6 +271,10 @@ var TimerLogic = (function createTimerLogic() {
   const COLORS = ['#E8590C', '#2F6FEB', '#2F9E6A', '#8B5CF6', '#D9483B', '#0EA5A4', '#CA8A04', '#DB2777', '#64748B', '#7C3AED'];
   const EMOJIS = ['📐', '📚', '✍️', '💻', '🎸', '🧪', '🏃', '🎨', '🧠', '🗣️'];
   const NO_TASK_COLOR = '#64748B';
+  // To-Do's records, read through the shell (founder, 2026-11-28: the timer reads to-dos and ticks
+  // one only on a person's tap in the timer; manifest "reads")
+  const TODO_TYPE = 'todo.item';
+  const TODO_LIMIT = 30;
 
   // The basic preset (docs/primitives/study-timer/recipe.md section 2)
   const BASIC = {
@@ -564,12 +569,17 @@ var TimerLogic = (function createTimerLogic() {
     return settings.defaultMin;
   }
 
-  // A new running session (ST-RUN-01). track is { key, value } or null for No Task.
-  function newSession(track, mode, minutes, nowMs, settings, timeZone) {
+  // A new running session (ST-RUN-01). track is { key, value } or null for No Task; todo is a
+  // to-do from openTodos ({ sidekick, key, title }) or null.
+  function newSession(track, mode, minutes, nowMs, settings, timeZone, todo) {
     const value = { mode: mode, startedAt: new Date(nowMs).toISOString(), dayKey: dayKeyFor(nowMs, settings), timeZone: timeZone, source: 'timer', pausedSec: 0 };
     if (track) {
       value.trackId = idOf(track.key, TRACK_PREFIX);
       value.title = track.value.title;
+    }
+    if (!track && todo) {
+      value.title = String(todo.title).slice(0, 80);
+      value.ref = todoRef(todo);
     }
     if (mode !== 'stopwatch') {
       value.plannedSec = minutes * 60;
@@ -696,6 +706,48 @@ var TimerLogic = (function createTimerLogic() {
       return 'future';
     }
     return null;
+  }
+
+  /* ---------- To-Do: read only; a tick only from a tap (founder, 2026-11-28) ---------- */
+
+  // The open to-dos a person can time: Today's first (planned for today or before, or added to
+  // Today), then the rest, in To-Do's own order. records are what the shell's read returns.
+  function openTodos(records, todayKey) {
+    const today = [];
+    const later = [];
+    for (const record of records || []) {
+      const item = record && record.value;
+      if (!item || typeof item.title !== 'string' || !item.title.trim() || item.done || item.deletedAt || item.someday) {
+        continue;
+      }
+      const entry = { sidekick: String(record.sidekick || ''), key: String(record.key), title: item.title.trim(), order: Number(item.order) || 0 };
+      const planned = (item.when && item.when <= todayKey) || item.inToday === todayKey;
+      if (planned) {
+        today.push(entry);
+      } else {
+        later.push(entry);
+      }
+    }
+    today.sort(compareTodoOrder);
+    later.sort(compareTodoOrder);
+    return today.concat(later).slice(0, TODO_LIMIT);
+  }
+
+  function compareTodoOrder(first, second) {
+    return first.order - second.order;
+  }
+
+  function todoRef(todo) {
+    return { type: TODO_TYPE, sidekick: todo.sidekick, key: todo.key };
+  }
+
+  // The same fields To-Do's own tick and a notification's Done write
+  function tickPatch(nowMs) {
+    return { done: true, completedAt: new Date(nowMs).toISOString() };
+  }
+
+  function untickPatch() {
+    return { done: false, completedAt: null };
   }
 
   /* ---------- Outside: the end alert (ST-OUT-01) and the widget mirrors (ST-OUT-03) ---------- */
@@ -952,7 +1004,7 @@ var TimerLogic = (function createTimerLogic() {
   return {
     TRACK_PREFIX: TRACK_PREFIX, SESSION_PREFIX: SESSION_PREFIX, ALERT_PREFIX: ALERT_PREFIX, SETTINGS_KEY: SETTINGS_KEY,
     RUNNING_KEY: RUNNING_KEY, TOTAL_PREFIX: TOTAL_PREFIX, WIDGET_KEY: WIDGET_KEY, MINUTE_MS: MINUTE_MS, DAY_MS: DAY_MS,
-    DOUBLE_TAP_MS: DOUBLE_TAP_MS, LENGTHS: LENGTHS, MAX_MINUTES: MAX_MINUTES, COLORS: COLORS, EMOJIS: EMOJIS,
+    DOUBLE_TAP_MS: DOUBLE_TAP_MS, TODO_TYPE: TODO_TYPE, openTodos: openTodos, todoRef: todoRef, tickPatch: tickPatch, untickPatch: untickPatch, LENGTHS: LENGTHS, MAX_MINUTES: MAX_MINUTES, COLORS: COLORS, EMOJIS: EMOJIS,
     NO_TASK_COLOR: NO_TASK_COLOR, BASIC: BASIC, PRESETS: PRESETS, OPTIONS: OPTIONS,
     newId: newId, settingsFrom: settingsFrom, presetSettings: presetSettings,
     elapsedSec: elapsedSec, leftSec: leftSec, dayKeyFor: dayKeyFor, weekDays: weekDays,
@@ -1005,7 +1057,7 @@ var TimerApp = (function runTimerPage() {
   const state = {
     records: [], settings: Logic.settingsFrom(null), tab: 'timer', week: false, weekOffset: 0,
     trackId: null, length: null, sheet: null, draft: null, menu: null, toast: null, alert: null,
-    pomo: null, rang: {}, lastStartMs: 0, homeScreen: false, busy: false
+    pomo: null, rang: {}, lastStartMs: 0, homeScreen: false, busy: false, todos: [], todo: null
   };
   let toastTimer = null;
 
@@ -1096,6 +1148,48 @@ var TimerApp = (function runTimerPage() {
     }
   }
 
+  /* ---------- todoBridge: the one place that talks to To-Do through the shell ----------
+     Read: {op:'read', type:'todo.item'} → { ok, records: [{ key, value, sidekick }] }.
+     Tick: {op:'update-shared', sidekick, key, patch}, sent only from a person's tap here.
+     A shell without these answers ok:false ("unknown op"): no To-Do rows, the timer works. */
+
+  async function askShell(request) {
+    const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) };
+    const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+    return response.json();
+  }
+
+  async function readTodos() {
+    try {
+      const reply = await askShell({ op: 'read', type: Logic.TODO_TYPE });
+      const records = reply && reply.ok && Array.isArray(reply.records) ? reply.records : [];
+      state.todos = Logic.openTodos(records, Logic.dayKeyFor(nowMs(), Logic.BASIC));
+    } catch (error) {
+      state.todos = [];
+    }
+    if (state.todo && !findTodo(state.todo.sidekick, state.todo.key)) {
+      state.todo = null;
+    }
+  }
+
+  async function writeTodo(ref, patch) {
+    try {
+      const reply = await askShell({ op: 'update-shared', sidekick: ref.sidekick, key: ref.key, patch: patch });
+      return Boolean(reply && reply.ok);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function findTodo(sidekick, key) {
+    for (const todo of state.todos) {
+      if (todo.sidekick === sidekick && todo.key === key) {
+        return todo;
+      }
+    }
+    return null;
+  }
+
   async function publishWidget() {
     const wanted = Logic.widgetRecord();
     const existing = await store.get(Logic.WIDGET_KEY);
@@ -1146,7 +1240,7 @@ var TimerApp = (function runTimerPage() {
 
   /* ---------- Actions (each one is also a tool in tools.js) ---------- */
 
-  async function startTimer(trackId, mode, minutes) {
+  async function startTimer(trackId, mode, minutes, todo) {
     const now = nowMs();
     if (Math.abs(now - state.lastStartMs) < Logic.DOUBLE_TAP_MS) {
       return;
@@ -1156,10 +1250,10 @@ var TimerApp = (function runTimerPage() {
       await stopSessionAt(running.key, now, true);
     }
     const track = trackRecord(trackId);
-    const value = Logic.newSession(track, mode, minutes, now, state.settings, timeZone());
+    const value = Logic.newSession(track, mode, minutes, now, state.settings, timeZone(), track ? null : todo);
     if (mode === 'pomodoro') {
       const round = state.pomo && state.pomo.round ? state.pomo.round : 1;
-      state.pomo = { round: round, trackId: trackId };
+      state.pomo = { round: round, trackId: trackId, todo: track ? null : todo };
     } else {
       state.pomo = null;
     }
@@ -1217,6 +1311,30 @@ var TimerApp = (function runTimerPage() {
         savedKeys.push(part.key);
       }
       showToast(result.tooShort ? 'Too Short' : 'Saved ' + Logic.duration(result.durationSec), { kind: 'stop', key: key, before: record.value, savedKeys: savedKeys });
+    }
+  }
+
+  // Done on a to-do's timer: the person's tap ticks it in To-Do and stops the timer
+  async function finishTodo(key) {
+    const record = sessionRecord(key);
+    if (!record || !record.value.ref) {
+      return;
+    }
+    const ref = record.value.ref;
+    const ticked = await writeTodo(ref, Logic.tickPatch(nowMs()));
+    if (record.value.mode === 'pomodoro') {
+      state.pomo = null;
+    }
+    await stopSessionAt(key, nowMs(), false);
+    if (!ticked) {
+      showAlert('Can’t Mark Done in To-Do');
+      return;
+    }
+    state.todo = null;
+    await readTodos();
+    if (state.toast && state.toast.undo) {
+      state.toast.text += ' · Done';
+      state.toast.undo.todoRef = ref;
     }
   }
 
@@ -1369,6 +1487,10 @@ var TimerApp = (function runTimerPage() {
     if (!undo) {
       return;
     }
+    if (undo.todoRef) {
+      await writeTodo(undo.todoRef, Logic.untickPatch());
+      await readTodos();
+    }
     if (undo.kind === 'stop') {
       for (const key of undo.savedKeys) {
         await remove(key);
@@ -1402,9 +1524,10 @@ var TimerApp = (function runTimerPage() {
   async function nextFocus() {
     const round = state.pomo ? state.pomo.round + 1 : 1;
     const trackId = state.pomo ? state.pomo.trackId : state.trackId;
-    state.pomo = { round: round, trackId: trackId };
+    const todo = state.pomo ? state.pomo.todo || null : state.todo;
+    state.pomo = { round: round, trackId: trackId, todo: todo };
     state.lastStartMs = 0;
-    await startTimer(trackId, 'pomodoro', state.settings.focusMin);
+    await startTimer(trackId, 'pomodoro', state.settings.focusMin, todo);
   }
 
   /* ---------- The clock ---------- */
@@ -1430,7 +1553,8 @@ var TimerApp = (function runTimerPage() {
         playEnd();
         if (session.mode === 'pomodoro') {
           const round = state.pomo && state.pomo.round ? state.pomo.round : 1;
-          state.pomo = { round: round, trackId: session.trackId || null, awaitingBreak: true, isLong: round % state.settings.rounds === 0 };
+          const todo = state.pomo ? state.pomo.todo || null : null;
+          state.pomo = { round: round, trackId: session.trackId || null, todo: todo, awaitingBreak: true, isLong: round % state.settings.rounds === 0 };
         }
       }
     }
@@ -1608,9 +1732,12 @@ var TimerApp = (function runTimerPage() {
     return '<div class="face ' + (extraClass || '') + '">' + ring + '<div class="digits">' + digits + '<small>' + escapeHtml(label) + '</small></div></div>';
   }
 
-  function trackChipHtml(trackId, tappable) {
+  function trackChipHtml(trackId, tappable, todoTitle) {
     const track = trackRecord(trackId);
-    const label = track ? escapeHtml(track.value.emoji || '') + ' ' + escapeHtml(track.value.title) : 'No Task';
+    let label = track ? escapeHtml(track.value.emoji || '') + ' ' + escapeHtml(track.value.title) : 'No Task';
+    if (!track && todoTitle) {
+      label = '☐ ' + escapeHtml(todoTitle);
+    }
     if (!tappable) {
       return '<div class="chip-track" style="border-color:' + (track ? track.value.color : 'var(--rule)') + '">' + label + '</div>';
     }
@@ -1674,7 +1801,7 @@ var TimerApp = (function runTimerPage() {
     const color = track ? track.value.color : 'var(--accent)';
     const labels = { countdown: 'Countdown', stopwatch: 'Stopwatch', pomodoro: 'Focus · ' + state.settings.rounds + ' Rounds' };
     const digits = mode === 'stopwatch' ? Logic.clock(0, true) : Logic.clock(minutes * 60, state.settings.showSeconds);
-    let html = trackChipHtml(state.trackId, true);
+    let html = trackChipHtml(state.trackId, true, state.todo ? state.todo.title : null);
     html += faceHtml(mode === 'stopwatch' ? 0 : 1, color, digits, labels[mode]);
     html += '<div class="chips">';
     for (const length of Logic.LENGTHS) {
@@ -1710,7 +1837,7 @@ var TimerApp = (function runTimerPage() {
     const digits = (over ? '+' : '') + Logic.clock(shown, state.settings.showSeconds || over || !countdown);
     const classes = (over ? 'over ' : '') + (session.pausedAt ? 'paused' : '');
     const key = escapeHtml(record.key);
-    let html = trackChipHtml(session.trackId, false);
+    let html = trackChipHtml(session.trackId, false, session.ref ? session.title : null);
     html += faceHtml(fraction, color, digits, label, classes);
     if (session.mode === 'pomodoro') {
       html += roundsHtml();
@@ -1722,6 +1849,9 @@ var TimerApp = (function runTimerPage() {
       html += '<button class="ctl" data-action="pause" data-key="' + key + '">Pause</button>';
     }
     html += '<button class="ctl stop" data-action="stop" data-key="' + key + '">Stop</button>';
+    if (session.ref) {
+      html += '<button class="ctl done" data-action="finish-todo" data-key="' + key + '">Done</button>';
+    }
     if (countdown) {
       html += '<button class="pill" data-action="extend" data-key="' + key + '">+5</button>';
     }
@@ -1896,12 +2026,26 @@ var TimerApp = (function runTimerPage() {
 
   function pickTrackHtml() {
     let html = '<div class="sbar"><h3>Track</h3><button class="link" data-action="close-sheet">Done</button></div><div class="card-list">';
-    html += '<button class="trow" data-action="choose-track" data-key=""><span class="em">⏱</span><span class="tt grow">No Task</span>' + (state.trackId ? '' : '✓') + '</button>';
+    html += '<button class="trow" data-action="choose-track" data-key=""><span class="em">⏱</span><span class="tt grow">No Task</span>' + (state.trackId || state.todo ? '' : '✓') + '</button>';
     for (const track of Logic.liveTracks(state.records)) {
       const trackId = Logic.idOf(track.key, Logic.TRACK_PREFIX);
       html += '<button class="trow" data-action="choose-track" data-key="' + escapeHtml(track.key) + '"><span class="em">' + escapeHtml(track.value.emoji || '') + '</span><span class="tt grow">' + escapeHtml(track.value.title) + '</span>' + (state.trackId === trackId ? '✓' : '') + '</button>';
     }
-    return html + '<button class="trow add" data-action="new-track"><span class="em">+</span><span class="tt">New Track</span></button></div>';
+    html += '<button class="trow add" data-action="new-track"><span class="em">+</span><span class="tt">New Track</span></button></div>';
+    return html + todoPickerHtml();
+  }
+
+  // To-dos from To-Do, only when the shell can read them
+  function todoPickerHtml() {
+    if (!state.todos.length) {
+      return '';
+    }
+    let html = '<div class="sub-h">To-Do</div><div class="card-list">';
+    for (const todo of state.todos) {
+      const chosen = state.todo && state.todo.sidekick === todo.sidekick && state.todo.key === todo.key;
+      html += '<button class="trow" data-action="choose-todo" data-sidekick="' + escapeHtml(todo.sidekick) + '" data-key="' + escapeHtml(todo.key) + '"><span class="em">☐</span><span class="tt grow">' + escapeHtml(todo.title) + '</span>' + (chosen ? '✓' : '') + '</button>';
+    }
+    return html + '</div>';
   }
 
   function trackSheetHtml() {
@@ -2085,9 +2229,12 @@ var TimerApp = (function runTimerPage() {
       state.sheet = null;
       state.draft = null;
     } else if (action === 'start') {
-      await startTimer(state.trackId, attribute(element, 'data-mode') || 'countdown', minutes || 0);
+      await startTimer(state.trackId, attribute(element, 'data-mode') || 'countdown', minutes || 0, state.todo);
+    } else if (action === 'finish-todo') {
+      await finishTodo(key);
     } else if (action === 'play-track') {
       state.trackId = Logic.idOf(key, Logic.TRACK_PREFIX);
+      state.todo = null;
       const mode = state.settings.startMode;
       const track = trackRecord(state.trackId);
       await startTimer(state.trackId, mode, Logic.startMinutes(track ? track.value : null, mode, state.settings));
@@ -2115,8 +2262,15 @@ var TimerApp = (function runTimerPage() {
       state.pomo = null;
     } else if (action === 'open-track-picker') {
       state.sheet = 'pick-track';
+      await readTodos();
+    } else if (action === 'choose-todo') {
+      state.todo = findTodo(attribute(element, 'data-sidekick') || '', key || '');
+      state.trackId = null;
+      state.length = null;
+      state.sheet = null;
     } else if (action === 'choose-track') {
       state.trackId = key ? Logic.idOf(key, Logic.TRACK_PREFIX) : null;
+      state.todo = null;
       state.length = null;
       state.sheet = null;
     } else if (action === 'new-track') {
@@ -2205,6 +2359,7 @@ var TimerApp = (function runTimerPage() {
       return;
     }
     await syncOutside();
+    await readTodos();
     render();
   }
 
@@ -2228,6 +2383,7 @@ var TimerApp = (function runTimerPage() {
     setInterval(markSeen, SEEN_MS);
     await readAll();
     await tidyOnOpen();
+    await readTodos();
     render();
     await publishWidget();
     state.homeScreen = await shellShowsHomeScreenSteps();

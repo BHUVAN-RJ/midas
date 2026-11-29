@@ -38,6 +38,10 @@ var TimerLogic = (function createTimerLogic() {
   const COLORS = ['#E8590C', '#2F6FEB', '#2F9E6A', '#8B5CF6', '#D9483B', '#0EA5A4', '#CA8A04', '#DB2777', '#64748B', '#7C3AED'];
   const EMOJIS = ['📐', '📚', '✍️', '💻', '🎸', '🧪', '🏃', '🎨', '🧠', '🗣️'];
   const NO_TASK_COLOR = '#64748B';
+  // To-Do's records, read through the shell (founder, 2026-11-28: the timer reads to-dos and ticks
+  // one only on a person's tap in the timer; manifest "reads")
+  const TODO_TYPE = 'todo.item';
+  const TODO_LIMIT = 30;
 
   // The basic preset (docs/primitives/study-timer/recipe.md section 2)
   const BASIC = {
@@ -332,12 +336,17 @@ var TimerLogic = (function createTimerLogic() {
     return settings.defaultMin;
   }
 
-  // A new running session (ST-RUN-01). track is { key, value } or null for No Task.
-  function newSession(track, mode, minutes, nowMs, settings, timeZone) {
+  // A new running session (ST-RUN-01). track is { key, value } or null for No Task; todo is a
+  // to-do from openTodos ({ sidekick, key, title }) or null.
+  function newSession(track, mode, minutes, nowMs, settings, timeZone, todo) {
     const value = { mode: mode, startedAt: new Date(nowMs).toISOString(), dayKey: dayKeyFor(nowMs, settings), timeZone: timeZone, source: 'timer', pausedSec: 0 };
     if (track) {
       value.trackId = idOf(track.key, TRACK_PREFIX);
       value.title = track.value.title;
+    }
+    if (!track && todo) {
+      value.title = String(todo.title).slice(0, 80);
+      value.ref = todoRef(todo);
     }
     if (mode !== 'stopwatch') {
       value.plannedSec = minutes * 60;
@@ -464,6 +473,48 @@ var TimerLogic = (function createTimerLogic() {
       return 'future';
     }
     return null;
+  }
+
+  /* ---------- To-Do: read only; a tick only from a tap (founder, 2026-11-28) ---------- */
+
+  // The open to-dos a person can time: Today's first (planned for today or before, or added to
+  // Today), then the rest, in To-Do's own order. records are what the shell's read returns.
+  function openTodos(records, todayKey) {
+    const today = [];
+    const later = [];
+    for (const record of records || []) {
+      const item = record && record.value;
+      if (!item || typeof item.title !== 'string' || !item.title.trim() || item.done || item.deletedAt || item.someday) {
+        continue;
+      }
+      const entry = { sidekick: String(record.sidekick || ''), key: String(record.key), title: item.title.trim(), order: Number(item.order) || 0 };
+      const planned = (item.when && item.when <= todayKey) || item.inToday === todayKey;
+      if (planned) {
+        today.push(entry);
+      } else {
+        later.push(entry);
+      }
+    }
+    today.sort(compareTodoOrder);
+    later.sort(compareTodoOrder);
+    return today.concat(later).slice(0, TODO_LIMIT);
+  }
+
+  function compareTodoOrder(first, second) {
+    return first.order - second.order;
+  }
+
+  function todoRef(todo) {
+    return { type: TODO_TYPE, sidekick: todo.sidekick, key: todo.key };
+  }
+
+  // The same fields To-Do's own tick and a notification's Done write
+  function tickPatch(nowMs) {
+    return { done: true, completedAt: new Date(nowMs).toISOString() };
+  }
+
+  function untickPatch() {
+    return { done: false, completedAt: null };
   }
 
   /* ---------- Outside: the end alert (ST-OUT-01) and the widget mirrors (ST-OUT-03) ---------- */
@@ -720,7 +771,7 @@ var TimerLogic = (function createTimerLogic() {
   return {
     TRACK_PREFIX: TRACK_PREFIX, SESSION_PREFIX: SESSION_PREFIX, ALERT_PREFIX: ALERT_PREFIX, SETTINGS_KEY: SETTINGS_KEY,
     RUNNING_KEY: RUNNING_KEY, TOTAL_PREFIX: TOTAL_PREFIX, WIDGET_KEY: WIDGET_KEY, MINUTE_MS: MINUTE_MS, DAY_MS: DAY_MS,
-    DOUBLE_TAP_MS: DOUBLE_TAP_MS, LENGTHS: LENGTHS, MAX_MINUTES: MAX_MINUTES, COLORS: COLORS, EMOJIS: EMOJIS,
+    DOUBLE_TAP_MS: DOUBLE_TAP_MS, TODO_TYPE: TODO_TYPE, openTodos: openTodos, todoRef: todoRef, tickPatch: tickPatch, untickPatch: untickPatch, LENGTHS: LENGTHS, MAX_MINUTES: MAX_MINUTES, COLORS: COLORS, EMOJIS: EMOJIS,
     NO_TASK_COLOR: NO_TASK_COLOR, BASIC: BASIC, PRESETS: PRESETS, OPTIONS: OPTIONS,
     newId: newId, settingsFrom: settingsFrom, presetSettings: presetSettings,
     elapsedSec: elapsedSec, leftSec: leftSec, dayKeyFor: dayKeyFor, weekDays: weekDays,
@@ -1014,6 +1065,19 @@ var TimerLogic = (function createTimerLogic() {
     const stopped = stopOps(running, atMs, settings);
     const text = stopped.result.tooShort ? 'Too Short' : 'Saved ' + Logic.duration(stopped.result.durationSec);
     return done(withOutside(givenRecords, prepend(settledNow.ops, stopped.ops), nowMs, settings), text);
+  }
+
+  // "Still Going?" Keep: the timer left running really is still going
+  function keepGoing(input, givenRecords, now) {
+    const nowMs = Date.parse(now);
+    const settings = settingsOf(givenRecords);
+    const forgotten = Logic.forgotten(givenRecords, nowMs, settings);
+    if (!forgotten) {
+      return refuse('not-asked', 'Nothing to Keep');
+    }
+    const value = Logic.copyOf(forgotten.value);
+    value.forgotKept = true;
+    return done(withOutside(givenRecords, [setOp(forgotten.key, value)], nowMs, settings), 'Kept ' + (value.title || 'Timer'));
   }
 
   /* ---------- timer.status / timer.report ---------- */
@@ -1365,6 +1429,7 @@ var TimerLogic = (function createTimerLogic() {
       resume: resumeTimer,
       extend: extendTimer,
       stop: stopTimer,
+      keep_going: keepGoing,
       status: statusOf,
       report: reportOf,
       add_time: addTime,

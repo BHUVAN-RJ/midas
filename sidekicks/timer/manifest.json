@@ -3,9 +3,11 @@
   "name": "Timer",
   "icon": {
     "symbol": "timer",
-    "background": "#E8590C"
+    "background": "#E8590C",
+    "backgroundDark": "#A8400A"
   },
   "reads": [],
+  "primitive": "study-timer",
   "types": {
     "track:": {
       "$type": "timer.track",
@@ -160,9 +162,26 @@
             "type": "boolean"
           },
           "ref": {
-            "type": "string",
-            "maxLength": 200,
-            "description": "Optional pointer to an item in another Sidekick (e.g. a To-Do task); not written yet"
+            "type": "object",
+            "required": [
+              "type",
+              "key"
+            ],
+            "description": "The to-do this session was timed for (founder, 2026-11-28: the timer reads To-Do)",
+            "properties": {
+              "type": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "sidekick": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
           }
         }
       }
@@ -459,7 +478,8 @@
       "One timer runs at a time; starting another stops and saves the first.",
       "A stop under 10 seconds is not saved.",
       "Deleted sessions stay for 30 days and can be restored.",
-      "Time past midnight is saved on each day it fell on."
+      "Time past midnight is saved on each day it fell on.",
+      "A to-do is ticked only by the person's Done tap on the timer page or in To-Do; no tool ticks it."
     ],
     "notFor": [
       "Reminders or alarms at a time of day, not tied to a timer.",
@@ -480,7 +500,8 @@
       "Delete that last session",
       "Make a track for Spanish with 1 hour a day",
       "Use pomodoro",
-      "Turn the end alert off"
+      "Turn the end alert off",
+      "I'm still studying, keep the timer"
     ],
     "tools": [
       {
@@ -610,6 +631,21 @@
               "description": "When it really stopped, an ISO time between its start and now, for 'I stopped at 3'; null for now."
             }
           }
+        }
+      },
+      {
+        "name": "timer.keep_going",
+        "description": "Answer Still Going? with Keep: the timer left running for hours really is still going.",
+        "_meta": {
+          "midas/page-actions": [
+            "keep-going"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
         }
       },
       {
@@ -1015,6 +1051,15 @@
           }
         }
       }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "A session's time is always `now − startedAt − pausedSec` (minus `now − pausedAt` while paused), worked out from the clock, never counted by ticks: the page is closed most of the time a timer runs.",
+      "A running session has no `endedAt` and no `durationSec`; a stopped one has both. Daily Progress reads `session:` and `track:` and counts `durationSec` of sessions without `deletedAt`, by `dayKey` and `trackId`: never change what those fields mean.",
+      "A session past the day's start (midnight, or \"Day Starts\") is saved as one record per day (`session:<id>`, `session:<id>-1`, ...). A stop under 10 seconds is not saved.",
+      "`reminder:timer-<sessionId>` is the running countdown's end alert, with `snoozeMinutes: 0`. `outsideOps` keeps it, `running:self` and `total:<day>` in step with the sessions after every change; the tools use the same function.",
+      "To-Do is read only. A to-do is ticked only by the person's Done tap on a to-do's timer (`finishTodo`, through `todoBridge`), never on open, on a timer, by a tool or to tidy up (founder, 2026-11-28). A shell that cannot read To-Do shows no To-Do rows and the timer works."
     ]
   }
 }
