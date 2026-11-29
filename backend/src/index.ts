@@ -13,6 +13,7 @@ import { repairBlockedRoutes } from "./repair-blocked";
 import { repairPublishRoutes } from "./repair-publish";
 import { repairRoutes } from "./repairs";
 import { sidekickRoutes } from "./sidekicks";
+import { guestRoutes, inviteRoutes, spaceRoutes } from "./spaces";
 import { syncRoutes } from "./sync";
 import { voiceRoutes } from "./voice-route";
 
@@ -115,6 +116,10 @@ app.route("/account", accountRoutes);
 app.route("/account-deletions", accountDeletionRoutes);
 app.route("/push", pushRoutes);
 app.route("/make", makeRoutes);
+// Sharing (founder, 2026-11-28; docs/SHARING.md): spaces for members, invites, web guests.
+app.route("/spaces", spaceRoutes);
+app.route("/invites", inviteRoutes);
+app.route("/", guestRoutes);
 
 // The daily cron (a "triggers.crons" entry in wrangler.jsonc): an account deletion alert that
 // reached no phone is sent again, and the founder is reminded on day 6 of the 7.

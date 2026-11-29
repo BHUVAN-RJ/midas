@@ -19,6 +19,8 @@
 // Every record carries "$type" (<sidekickId>.<name>). Fields starting with "$" are reserved.
 var MidasRecordSchema = (function createMidasRecordSchema() {
   var TYPE_FIELD = '$type';
+  // A shared record "~<spaceId>/expense:1" has the type of "expense:1" (docs/SHARING.md).
+  var SPACE_KEY_PATTERN = /^~sp_[A-Za-z0-9]{12,32}\/(.+)$/;
   // 2026-10-15T09:30:00.000Z or 2026-10-15T09:30:00+02:00 (ISO 8601 with an offset, rule 5).
   var DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
   var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -490,11 +492,65 @@ var MidasRecordSchema = (function createMidasRecordSchema() {
 
   /* ---------- Types by key prefix ---------- */
 
+  // Records every shared space has, whatever its Sidekick (docs/SHARING.md section 2). They apply
+  // only inside a space ("~<spaceId>/person:aman"), so a Sidekick's own "person:" keys (Make's)
+  // keep their own type. joinedAt, via, leftAt and removedAt are written by the server only.
+  var SPACE_RESERVED_TYPES = {
+    'space:': {
+      $type: 'midas.space',
+      schema: {
+        type: 'object',
+        properties: {
+          $type: { type: 'string' },
+          name: { type: 'string', maxLength: 80 },
+          owner: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,40}$' },
+        },
+      },
+    },
+    'person:': {
+      $type: 'midas.person',
+      schema: {
+        type: 'object',
+        required: ['name'],
+        properties: {
+          $type: { type: 'string' },
+          name: { type: 'string', minLength: 1, maxLength: 60 },
+          by: { type: 'string', maxLength: 40 },
+          joinedAt: { type: 'string', format: 'date-time' },
+          via: { type: 'string', enum: ['midas', 'web'] },
+          leftAt: { type: 'string', format: 'date-time' },
+          removedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+    },
+  };
+
+  function reservedSpaceType(innerKey) {
+    var prefixes = Object.keys(SPACE_RESERVED_TYPES);
+    for (var index = 0; index < prefixes.length; index += 1) {
+      var prefix = prefixes[index];
+      if (innerKey.indexOf(prefix) === 0) {
+        var entry = SPACE_RESERVED_TYPES[prefix];
+        return { prefix: prefix, $type: entry.$type, schema: entry.schema };
+      }
+    }
+    return null;
+  }
+
   // The type whose prefix starts the key; the longest prefix wins when one is a prefix of
   // another. Returns { prefix, $type, schema } or null.
   function typeForKey(types, key) {
     if (!isObject(types) || typeof key !== 'string') {
       return null;
+    }
+    var spaceMatch = SPACE_KEY_PATTERN.exec(key);
+    if (spaceMatch !== null) {
+      key = spaceMatch[1];
+      // The space's own records (its name, its people) have the same type in every Sidekick.
+      var reserved = reservedSpaceType(key);
+      if (reserved !== null) {
+        return reserved;
+      }
     }
     var bestPrefix = null;
     var prefixes = Object.keys(types);

@@ -371,7 +371,8 @@ export function handleAppleAppSiteAssociation(c: Context) {
   if (environment?.SERVE_TEST_APP === "true") {
     apps.push(TEST_APPLE_APP_ID);
   }
-  return c.json({ webcredentials: { apps } });
+  // applinks: an invite (/i/<token>, docs/SHARING.md) opens the app when it is installed.
+  return c.json({ webcredentials: { apps }, applinks: { details: [{ appIDs: apps, components: [{ "/": "/i/*" }] }] } });
 }
 
 export const authRoutes = new Hono<AuthEnv>();

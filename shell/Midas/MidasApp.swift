@@ -44,7 +44,25 @@ struct MidasApp: App {
     /// A midas:// link, from a widget tile. Signed out or before the directory has loaded, the
     /// router finds nothing to open and the link is dropped.
     private func handleIncomingURL(_ url: URL) {
+        // An invite (universal link https://<server>/i/<token>, docs/SHARING.md): join, then open.
+        if let inviteToken = SpaceInviteLink.token(in: url, platformOrigin: PlatformConfig.platformOrigin) {
+            openInvite(token: inviteToken)
+            return
+        }
         MidasLinkHandler.handle(url: url, router: ShellServices.shared.router)
+    }
+
+    private func openInvite(token: String) {
+        let services = ShellServices.shared
+        let opener = SpaceInviteOpener(api: services.spaceAPI, syncNow: {
+            _ = await services.recordSync.syncNow()
+            await services.directory.refresh()
+        }, openSidekick: { sidekickId in
+            services.router.open(sidekickId: sidekickId)
+        })
+        Task { @MainActor in
+            await opener.open(token: token)
+        }
     }
 
     // Opening Midas is a chance to top up the booked reminders; leaving it is the moment to
