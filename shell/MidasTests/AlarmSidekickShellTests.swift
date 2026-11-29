@@ -590,7 +590,9 @@ final class AlarmShellRequestsTests: XCTestCase {
             for kind in reply.body["requests"]?.arrayValue ?? [] {
                 kinds.append(kind.stringValue ?? "")
             }
-            XCTAssertEqual(kinds, ["import.apple-reminders", "home-screen.widget", "alarm.preview-sound", "alarms.permission"])
+            // The other features' kinds come from ShellRequests.supportedKinds (pinned exactly in
+            // HomeScreenWidgetSheetTests); this test pins only the alarm kinds, after them, once wired.
+            XCTAssertEqual(kinds, ShellRequests.supportedKinds + ["alarm.preview-sound", "alarms.permission"])
         }
     }
 
@@ -598,7 +600,14 @@ final class AlarmShellRequestsTests: XCTestCase {
         let shell = makeShell(wired: false)
         let reply = shell.channel.handle(sidekickId: "alarm", requestBody: Data(#"{ "op": "shell" }"#.utf8))
         XCTAssertNil(reply.body["alarms"])
-        XCTAssertEqual(reply.body["requests"]?.arrayValue?.count, 2)
+        var kinds: [String] = []
+        for kind in reply.body["requests"]?.arrayValue ?? [] {
+            kinds.append(kind.stringValue ?? "")
+        }
+        // Only the other features' kinds; neither alarm kind is listed when the alarm part is not wired.
+        XCTAssertEqual(kinds, ShellRequests.supportedKinds)
+        XCTAssertFalse(kinds.contains("alarm.preview-sound"), "\(kinds)")
+        XCTAssertFalse(kinds.contains("alarms.permission"), "\(kinds)")
         await writeRequest(shell, key: "request:p6", fields: #""kind": "alarm.preview-sound", "sound": "chimes""#)
         XCTAssertTrue(player.playedURLs.isEmpty)
         XCTAssertEqual(stored("request:p6")?["error"]?.stringValue, "unknown request")

@@ -7,6 +7,37 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: AlarmShellRequestsTests shell request kinds follow ShellRequests.supportedKinds (ACCEPTED)
+
+- Asked by: the lead session (worktree `test-build-47-classic`, branch `agent/test-build-47-classic`),
+  2026-11-29, after merging `agent/voice-notes` (2505283) into the build-47 branch, which already held
+  `agent/alarm` (built before Voice Notes).
+- Test: `shell/MidasTests/AlarmSidekickShellTests.swift`, `AlarmShellRequestsTests`:
+  `testTheShellOpAnswersTheAlarmPermissionAndListsTheNewKinds` (line 595) and
+  `testWithoutTheAlarmRequestsWiredTheyAreNeitherListedNorCarriedOut` (lines 603-610).
+- Decision: midas `docs/PRODUCT.md` lines 1228-1236, "Voice Notes: build approved (founder, 2026-11-28, in
+  its tab: "you can start implementing")": "... so `ShellRequests.supportedKinds` gains `"audio.record"`".
+  The same decision as the 2026-11-28 HomeScreenWidgetSheetTests audio.record entry below.
+- Failure before the change: the wired test expected `["import.apple-reminders", "home-screen.widget",
+  "alarm.preview-sound", "alarms.permission"]` but got the same list with `"audio.record"` after
+  `"home-screen.widget"` (4 failures, one per permission state); the unwired test expected count 2 and got 3.
+- Change made: the alarm tests no longer pin other features' kinds. Wired: `kinds` must equal
+  `ShellRequests.supportedKinds + ["alarm.preview-sound", "alarms.permission"]` (alarm kinds as literals,
+  in order, after the rest). Unwired: `kinds` must equal `ShellRequests.supportedKinds` exactly (replaces
+  `count == 2`), plus `XCTAssertFalse` that neither alarm kind is listed. The added check stops the test
+  passing silently if the alarm kinds were moved into `supportedKinds`. The exact base list stays pinned in
+  `HomeScreenWidgetSheetTests.testThePageCanAskWhetherThisBuildHasTheSheet` (line 166). Nothing else changed.
+- Proof it can still fail: in `shell/Midas/SidekickStoreChannel.swift` `shellCapabilities`, changed
+  `if alarmRequests != nil {` to `if alarmRequests == nil {`. Ran `-only-testing:MidasTests/AlarmShellRequestsTests`:
+  9 tests, 7 failures, TEST FAILED. Wired test, line 595: `("["import.apple-reminders", "home-screen.widget",
+  "audio.record"]") is not equal to (... "audio.record", "alarm.preview-sound", "alarms.permission"])`, 4 times.
+  Unwired test, line 608: equality failed (alarm kinds listed); lines 609 and 610: `XCTAssertFalse failed`.
+  File restored from a copy (`cmp` identical, `git status` clean for it).
+- Baseline before the change (lead's report): shell failed in these two tests only.
+- Suite after: shell (sim.sh, Midas scheme) 1586 tests, 0 failures, TEST SUCCEEDED; test guard 42 OK;
+  backend 205 files / 2356 tests passed, typecheck OK; midas-intel 31 OK. All suites passed. The suites were
+  run one by one, not through one `scripts/test-all.sh` call.
+
 ## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/voice-notes (6d675e4) into agent/test-build-47-classic (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/tests-prune (f4749dc) into agent/fix2-all (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
