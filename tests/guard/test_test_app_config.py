@@ -61,7 +61,13 @@ class TestAppConfigTests(unittest.TestCase):
         self.assertEqual(app["com.apple.security.application-groups"], ["group.com.bhuvanrj.midas.test"])
         self.assertEqual(widgets["com.apple.security.application-groups"], ["group.com.bhuvanrj.midas.test"])
         domains = app["com.apple.developer.associated-domains"]
-        self.assertEqual(sorted(domains), sorted([f"webcredentials:{LIVE_DOMAIN}", f"webcredentials:{STAGING_DOMAIN}"]))
+        # applinks: invite links open Midas (founder, 2026-11-29), docs/PRODUCT.md.
+        self.assertEqual(sorted(domains), sorted([
+            f"webcredentials:{LIVE_DOMAIN}",
+            f"webcredentials:{STAGING_DOMAIN}",
+            f"applinks:{LIVE_DOMAIN}",
+            f"applinks:{STAGING_DOMAIN}",
+        ]))
         for domain in domains:
             self.assertNotIn("mode=", domain)
 

@@ -7,6 +7,36 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: entitlements tests: associated domains gain applinks: for live and staging (ACCEPTED)
+
+- Asked by: the lead session (worktree `test-build-47-classic`, branch `agent/test-build-47-classic`), 2026-11-29,
+  after merging `agent/sharing` and `fb40cf8` (HEAD 0d6d07b).
+- Tests: `tests/guard/test_release_config.py`,
+  `ReleaseConfigTests.test_passkey_domains_are_production_mode_for_both_servers` (line 112), and
+  `tests/guard/test_test_app_config.py`,
+  `TestAppConfigTests.test_test_entitlements_use_the_test_group_and_production_passkeys` (line 64). These
+  test the release and Test app config, not the guard hook, so they are tests this agent may change.
+- Decision: midas `docs/PRODUCT.md` line 1266 (merged from `docs/classic-round-2026-11-28`, fb40cf8): "**Invite
+  links open Midas (founder, 2026-11-29: "Yes, put the two invite lines in").** The app's Associated Domains gain
+  `applinks:` for the live and staging servers (both entitlements files), so a tapped invite opens the Midas app
+  on the join screen instead of Safari."
+- Failure before the change: both tests failed with `Lists differ`. The entitlements (`shell/Midas/Midas.entitlements`,
+  `shell/Midas/Midas-Test.entitlements`) list `applinks:midas-api.midas-backend.workers.dev` and
+  `applinks:midas-api-staging.midas-backend.workers.dev` after the two webcredentials entries.
+- Change made: in each test, the expected associated domains became exactly `webcredentials:{LIVE_DOMAIN}`,
+  `webcredentials:{STAGING_DOMAIN}`, `applinks:{LIVE_DOMAIN}` and `applinks:{STAGING_DOMAIN}`. It is still an exact
+  sorted equality, so nothing else is allowed. The `mode=` check, the app-group checks and everything else
+  are unchanged. Each change carries a one-line comment citing the decision.
+- Proof it can still fail. Each break was made in both entitlements files, and the guard suite was run after each:
+  - A: removed the `applinks:` staging line. Both tests FAILED, `Second list contains 1 additional elements`.
+  - B: added `applinks:example.com`. Both FAILED, `First list contains 1 additional elements`.
+  - C: changed the live applinks entry to `...?mode=developer`. Both FAILED.
+  Both files were restored from copies (`cmp` identical, `git status` clean for `shell/`).
+- Baseline before the change (the same HEAD, 0d6d07b): test guard 42 tests, these 2 failed; backend 209 files /
+  2423 tests passed, typecheck OK; shell 1594 tests, 0 failures; midas-intel 31 OK.
+- Suite after: test guard 42 tests OK. The other suites were not re-run, because only these two Python test files
+  changed since the baseline run.
+
 ## 2026-11-29: AlarmShellRequestsTests shell request kinds follow ShellRequests.supportedKinds (ACCEPTED)
 
 - Asked by: the lead session (worktree `test-build-47-classic`, branch `agent/test-build-47-classic`),
