@@ -161,6 +161,8 @@ struct RootView: View {
             .voiceReminders(ShellServices.shared.voiceReminders)
             // "Allow AI?" at jess or Edit after Not Now (D1, founder 2026-11-02)
             .aiConsentAsk(ShellServices.shared.aiConsent)
+            // "Connect Timer to To-Do": one Sidekick using another's records (founder, 2026-11-28)
+            .crossSidekickConsentAsk(CrossSidekickServices.shared)
         }
     }
 }
@@ -177,6 +179,7 @@ extension RootView {
         // Signed out: the next person to sign in on this phone is asked about AI again
         if newState == .signedOut {
             ShellServices.shared.aiConsent.forget()
+            CrossSidekickServices.shared.forget()
         }
     }
 
@@ -648,6 +651,8 @@ struct SidekickWebView: UIViewRepresentable {
         let swipeDown = ThreeFingerSwipeRecognizer(target: coordinator, action: #selector(SidekickWebViewCoordinator.startRepair(_:)))
         swipeDown.onProgress = coordinator.swipeProgressed
         webView.addGestureRecognizer(swipeDown)
+        // A finger tap on the page: the human input a write into another Sidekick needs (2026-11-28)
+        webView.addGestureRecognizer(SidekickTapRecorder(onTap: coordinator.noteTap))
         webView.load(URLRequest(url: SidekickWebViewFactory.sidekickURL(sidekickId: sidekickId)))
         return webView
     }

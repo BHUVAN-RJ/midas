@@ -160,6 +160,8 @@ struct SettingsView: View {
                 sidekickList(tokens)
                 Spacer()
                     .frame(height: 34)
+                // Sidekicks connected to each other (founder, 2026-11-28); absent until one asks
+                CrossSidekickSettingsSection(services: CrossSidekickServices.shared)
                 aiSwitchRow(tokens)
                 Spacer()
                     .frame(height: 34)

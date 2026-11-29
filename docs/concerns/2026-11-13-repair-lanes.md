@@ -33,3 +33,25 @@ Out-of-brief findings from the repair-lanes build (`docs/briefs/repair-lanes.md`
    shell code passed 1306/1306 at `6a7475c`. Looks like timing under load (whether the record is on
    screen when measured). Needs a look by whoever owns jess worklog links; changing the test goes
    through test-guardian.
+10. **Staging long poll answers 500/503 now and then (2026-11-22):** after the staging deploys of
+    the cancel X and card options, the runner logged `staging: wait failed: 500` (during a deploy)
+    and then `wait failed: 503` about once every 30 min (~1 in 70 polls of 25 s). The runner retries
+    on the next poll, so a job waits at most one more poll. Look at `GET /repairs/jobs/wait` with
+    `wrangler tail --env staging` for the cause (likely the Worker's wall-time limit on a held request).
+11. **Founder testing build 46, Reminders, 2026-11-26 (not fixed yet; founder said note it):**
+    - "Changed" + Undo stays on the tag indefinitely. Founder: it should stay 2–3 s, then go away.
+    - When a new repair starts, whatever the old repair left visible (Changed/Undo, a result) must go;
+      the new repair's state replaces it. Seen: job 4f938037 ("To something funny", font) ran as code
+      while the tag still showed Changed/Undo from the setting repairs before it.
+    - "Titles are not exactly matching" (founder's words; which titles not yet pinned down).
+    - "A bit slow": job 4f938037 sort 4.98 s, sent→live 68 s. Setting repairs b1fc674b / 38b01825 /
+      b9d16979 sorted in 2.9–5.0 s and finished 14–59 s after send (updated_at).
+    - Setting-lane rows stay status `received` after the setting is applied (5 rows on 2026-11-26).
+    - Dictation kept only "To something funny"; the start ("change the font") was lost.
+    - Question card options: keep the layout, text only, no symbols/pictures (founder decision).
+12. **Offline: where can a Sidekick's code not be saved for offline use? (founder, 2026-11-26, "I'll deal
+    with it later"):** today a Sidekick page loads from the server; find which parts (page HTML/JS, tools.js,
+    settings engine, a repaired copy's new version, records) could be kept on the phone so the Sidekick opens
+    and works offline, and which cannot (and why). Founder decides later; nothing built.
+13. **TODO after the current round (founder, 2026-11-28): add auto-evolve**, "our auto bug fix thing", to the
+    repair work. Not started; discuss before building.

@@ -631,7 +631,7 @@ App Store submission. Full brief: `docs/briefs/build-22-2026-10-31.md`. Mockups:
   says **"On it"**, then **"Editing"** (A2). The first 5 sends show the hint **"Close anytime. Edits
   finish on their own."** in a frosted speech bubble (F3) under the pill, fading after 3 s.
 - **An edit that could not be made** (founder, 2026-11-01, replacing "Check back in some time."):
-  the Edit tag says **"Taking a Deeper Look"** with its orb still spinning and no close (L1), and
+  the Edit tag says **"Taking a Deeper Look"** with its orb still spinning (L1; since 2026-11-22 it has the cancelling X, see "An X on the repair tag"), and
   stays until the founder's fix lands, then turns into "Edit done. Tap to update" ("Fixed" if the
   person was away). Goal: a person's first edit always lands, never ends as a failure. A repair
   jess sent says "Taking a Deeper Look" on its Workdesk card until the fix settles it as done. No
@@ -1044,6 +1044,77 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **Repair fixes from the 2026-11-28 break tests (founder, 2026-11-28, Reminders first):** two report-only agents
+  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) and (b) not yet decided (contrast of every visible colour;
+  requests the settings cannot do exactly). (c) Multi-part requests: the agent makes a list of every asked change, builds all of them
+  and checks each one is done before publishing; none is dropped silently. (d) Undo targets the right change:
+  undo twice steps back, never re-applies; "undo the colour" undoes the colour; X after a change landed takes it
+  back. (e) Delete means hide: when a person asks to delete something ("delete my groceries list"), it is hidden
+  from them and the data is kept; hide is always the option, even where an old test blocks it. Founder: "in the
+  POV of a user, delete means him not seeing it". (f) Bold reaches every text, including the title. (g) Simple
+  vague words ("make it pop", "bigger", "lighter", "make it blue") pick a setting, steadily. (h) A repair is
+  one thread until it is completed and published: follow-ups keep its context. (i) Answers lost offline: edge case, not
+  fixed now. (j) A new
+  Send never clears a waiting question or "Tap to update". (k) A rollback after "Edit done" is shown; a change
+  made on the page never overwrites a repair's change; "Changed" only after the page redraws. Not fixed (founder):
+  "hide everything", dictation word loss, upload failures, slow-call timing.
+- **Tests that pin taste are removed (founder, 2026-11-28):** "when I've added the number of sounds, should it not
+  be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
+  (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
+  tests that pin user-changeable content.
+- **Five repair rules (founder, 2026-11-26, picked in a question after the fix agents reported):**
+  (1) an answer to a question card after it expires is still used: the request goes to code with that answer
+  (was 410, dropped); (2) speech cut off to a bare fragment such as "Can you" is not_a_request (no card);
+  (3) widget requests ("change the widget to blue") go to code, never the page colour; removing core parts
+  ("get rid of the settings", "remove lists completely") gets a short "can't do that" (shell_cant), not a
+  code run; (4) the Editing tag word cycles Reading… → Editing… → Checking… → Finishing… once and stays on
+  Finishing… (replaces the 2026-11-23 looping); (5) X on "Editing 2" cancels only the newest edit; tap again
+  for the next (amends 2026-11-22 "the tag goes at once" for several waiting edits).
+- **Repair fixes from build 46 testing (founder, 2026-11-26, Reminders first):** founder: "great job on the
+  repair... it works very fast"; "Let's get font as well"; "13 and 14 are really important"; "you can make all
+  these changes". So: (a) one result tag per Sidekick: "Changed"+Undo stays 2.5 s then goes, and Send clears
+  any old result at once; Undo only restores a value nothing has changed since. (b) The setting lane is told
+  the phone's light/dark mode and the page's real current colours; a background change keeps text readable;
+  one "all text colour" setting. (c) The phone sends what is under the circle; the tag names what changed
+  ("Changed: List title colour"). (d) Font family and bold are settings (seconds, with Undo), not code.
+  (e) The sort knows the last repair on this Sidekick (10 min): "undo that"/"go back" undo it; "even
+  bigger"/"the other one" act on it. (f) "I hate this"/"this is ugly" get the question card; alarm-style
+  reminders go to jess, not shell_cant. (g) A preference repair never adds a test. (h) Speed: find and remove
+  the unaccounted server seconds before a repair is placed (per-step timing), and the phone checks every 2-3 s
+  while an edit runs (was 15 s); each Send restarts the fast check. (i) Question card options are text only, no
+  pictures, same layout. (j) Smaller: final dictation text is sent, setting writes never overwrite a newer
+  one, X during a setting repair stops it, late card answers follow the server's expiry, offline Sends retry
+  when the network returns, placed rows get a final status, a data-loss complaint alerts the founder, one
+  word for each tag state everywhere.
+- **One app at a time: Reminders first (founder, 2026-11-23):** the current round (cycling tag, unclear
+  requests become a question, copy test fixes) finishes as it is. From the next round, repair work focuses
+  on Reminders only: find all its problems, fix them until it is completely built, and record every decision
+  and what went wrong or right as it happens. Then roll those fixes out to every other app, upgrade every
+  app (and the founder's copies), and add tests so each app supports the same. No other app gets repair
+  work until Reminders is done.
+- **The Editing tag cycles its word (founder, 2026-11-23):** while a code repair runs, the tag word
+  cycles Reading… → Editing… → Checking… → Finishing… (about 2.5 s each, looping); the orb and the X
+  stay. A question, Changed, Couldn't fix and Tap to update keep their own words.
+- **Unclear code requests become a question, never a refusal (founder, 2026-11-23):** job 08b4244b
+  ("That I can move around everywhere") went to the code lane at confidence 0.26 and the agent answered
+  unsupported because it could not tell what to move. When the repair agent cannot tell what to build, it
+  returns 2 or 3 concrete choices instead, and the phone shows them as the question card (same glow and
+  card as ask_back); the pick goes back to the code lane as a picked answer (never unclear). Unsupported
+  stays only for what the page truly cannot do.
+- **An add request with no drawing and no named place asks where (founder, 2026-11-23, job 844c1160):**
+  "Can you add more emojis on the screen" (Reminders, nothing drawn) went to code and the agent refused it
+  as unclear; founder: "then shouldn't it ask in the question". No-drawing add requests with no named place
+  ("add emojis on the screen", "add some colour") sort to ask_back, with options naming concrete places
+  ("Emoji on Each View Title", "An Emoji for Each Reminder"); if one still reaches the agent, it asks too.
+- **A copy's own broken tests do not block an unrelated repair (founder, 2026-11-23):** job 3903900c
+  (Reminders emojis) was fixed but failed the check on 7 copy tests that already failed before the change
+  (the settings engine upgrade left `MidasSettings.watch` unguarded and the tool list test without
+  `set_setting`). The copies are repaired, and the copy tests (Reminders, Care, To-Do, Water) are updated
+  by the Sidekick test guardian for the engine.
+- **Settings engine in Money, Reminder Test and Sounds (founder, 2026-11-22, extends D1):** the fast
+  settings lane only worked on Reminders, Care, To-Do and Water ("again its only on the reminders
+  app!?"). Money (50 settings), Reminder Test (45) and Sounds (36) now carry the engine, a catalogue and
+  `set_setting`; each catalogue starts with background, main colour and text size. Staging only.
 - **A picked card answer is never unclear (founder, 2026-11-22, job d82c7640):** To-Do "Make this
   different" + picked "Other layout" came back unsupported as unclear ("When I choose the option and
   it still fails, that looks like bullshit"). The repair agent's transcript carries, after the answer
