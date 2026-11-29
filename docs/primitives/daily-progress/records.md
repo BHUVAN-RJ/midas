@@ -54,21 +54,26 @@ goals (rebuilt from `goal:` records on open).
 
 ## 3. `settings:self` (`progress.settings`), Make It Yours
 
+Built 2026-11-28: every field is an entry of the manifest's settings catalogue (`shell/sdk/midas-settings.js`),
+so the page's Make It Yours, jess's `progress.set_setting` and repair change them the same way.
+
 | Field | Values (default first) | Block |
 |---|---|---|
-| `cap` | `3`, `5`, `0` (no cap) | PG-GOAL-01 |
+| `cap` | `"3"`, `"1"`, `"5"`, `"none"` (text, catalogue choice) | PG-GOAL-01 |
 | `counts` | `one`, `half`, `all` | PG-DAY-02 |
 | `unfinished` | `ask`, `carry`, `drop` | PG-DAY-04 |
-| `visual` | `ring`, `bar`, `dots` | PG-DAY-01 |
-| `streak` | `hide`, `show` (founder 2026-11-28: hidden) | PG-STK-01 |
-| `restDays` | list of weekdays 0-6, default `[]` | PG-STK-02 |
+| `visual` | `ring`, `bar`, `count` (dots) | PG-DAY-01 |
+| `streak` | `hide`, `quiet`, `show` (founder 2026-11-28: hidden) | PG-STK-01 |
+| `restDays` | list of weekdays 0-6, default `[]` (page only, not in the catalogue) | PG-STK-02 |
 | `logYesterday` | `true`, `false` | PG-DAY-05 |
 | `review` | `true`, `false` | PG-REV-01 |
-| `reviewTime` | `HH:MM`, default `21:00` | PG-OUT-01 |
-| `celebrate` | `quiet`, `glow`, `off` | PG-DAY-03 |
+| `reviewTime` | `21:00`, `19:00`, `20:00`, `22:00` | PG-OUT-01 |
+| `celebrate` | `quiet` (a glow), `off` | PG-DAY-03 |
+| `todoLink` | `true`, `false`: today's to-dos from To-Do (founder 2026-11-28) | PG-SRC-03 |
 | `timerLink` | `true`, `false` | PG-SRC-01 |
 | `theme` | `auto`, `light`, `dark` | PG-SET-04 |
-| `accent` | hex, default `#F26522` YC orange (founder 2026-11-28; changeable) | PG-SET-04 |
+| `accent.colour` | hex, default `#F26522` YC orange (founder 2026-11-28; changeable) | PG-SET-04 |
+| `page.colour`, `text.colour`, `page.size`, `rows.size`, `ring.size`, `help.show`, `tabs.show`, `dates.format` | looks, drawn by the settings engine | PG-SET-04 |
 
 ## 4. `reminder:review` (engine record, `progress.reminder`)
 
@@ -86,34 +91,43 @@ store.set('reminder:review', {
 
 Turning `review` off deletes the record. Level `normal`: a review is not time sensitive.
 
-## 5. Read from the study timer (never written)
+## 5. Read from To-Do and the Timer (never written)
 
-Agreed with the study-timer agent, 2026-11-28 (lead's round brief, "Agreed between agents"):
+Founder, 2026-11-28: "Daily Progress is just like a recording ... it should be read-only." The
+page reads with `{ op: 'read', type }` on the store channel, the same shape Timer uses for To-Do
+(`shell/cross-sidekick-read.md`); a shell without it answers "unknown op" and the page shows only
+its own goals. tools.js never reads outside records (jess sees own goals only).
 
 | Key | `$type` | Fields read |
 |---|---|---|
-| `session:<id>` | `timer.session` | `trackId`, `title`, `startedAt`, `endedAt`, `durationSec`, `pausedSec`, `dayKey`, `deletedAt` |
-| `track:<id>` | `timer.track` | `title`, `goalMin`, `goalPer` (`day`/`week`), `color`, `emoji`, `archivedAt` |
+| `session:<id>` | `timer.session` | `trackId`, `dayKey`, `durationSec`, `deletedAt` |
+| `track:<id>` | `timer.track` | `title`, `goalMin`, `goalPer` (`day`/`week`), `archivedAt` |
+| `reminder:<id>` | `todo.item` | `title`, `when`, `done`, `completedAt`, `lastDoneAt`, `someday`, `deletedAt`, `order` |
 
-Rules: count a session only when it has `durationSec` and no `deletedAt`; minutes for a goal =
-sum of `durationSec` of sessions with the goal's `trackId` and `dayKey` = the goal's `day`, / 60. A
-running session (no `endedAt`) is shown live as now − `startedAt` − `pausedSec`, not saved.
-Tracks with `goalPer: day` are offered as one-tap goals in the add sheet (PG-SRC-01). Archived
-tracks are not offered.
+Timer (agreed with study-timer 2026-11-28): count a session only when it has `durationSec` and no
+`deletedAt`; minutes for a goal = sum of `durationSec` of sessions with the goal's `trackId` and
+`dayKey` = the goal's `day`, / 60; a linked time goal is done once those minutes reach its
+target. Running sessions are not counted. Tracks with `goalPer: day` are one-tap chips under Add
+Goal; archived ones are not offered.
 
-**Needs:** cross-Sidekick read, built nowhere yet: `shell/cross-sidekick-read.md`. Manifest
-`"reads": ["timer.session", "timer.track"]`. Until then: time goals are logged by hand (`value`).
+To-Do: a to-do counts on a day when it was done that day (`completedAt`, or `lastDoneAt` for a
+repeat) or, on today only, when it is open with `when` on or before today. Someday and deleted
+ones never count. Each counts as planned and, when done, as done, in the day's ring. Shown under
+"To-Do", read only (ticked in To-Do).
+
+Manifest `reads` stays `[]` until the shell's grant model settles its shape (the deploy gate
+accepts only `[a-z0-9-]` names there today).
 
 ## 6. Widget sources (PG-OUT-03)
 
 - `{ record: 'day:{today}' }`: `done`, `of`, `pct`, `minutes`.
 - `{ records: 'day:', streak: { field: 'met', goal: 1 } }`: `days` in a row (an unmet today does
   not break it until the day is over; a day with no record breaks it).
-- Medium list of today's goals with ticks: **gap.** A `records` source cannot filter on
-  `day = {today}` (`where` takes literals; `{today}` works only in `record` keys and tap keys,
-  WIDGETS "Day keys"). Built now: the page also writes the first 4 open goals into
-  `day:<today>.top` (`[{ key, title, done }]`), and the widget's tick writes `done: true` to the
-  goal key [U: check `tick` accepts an item with `key` from a `record` source, not only `records`]. Proper fix (a `{today}` in `where`) goes to `docs/CONCERNS.md`.
+- Medium list of today's goals: **gap.** A `records` source cannot filter on `day = {today}`
+  (`where` takes literals; `{today}` works only in `record` keys and tap keys, WIDGETS "Day
+  keys"). Built: the page writes the first 4 goals into `day:<today>.top` (`[{ key, title, done }]`)
+  and the medium widget lists them read only (a tap opens the page, so the ring's numbers stay the
+  page's). Proper fix (a `{today}` in `where`) is in the round brief's CONCERNS list.
 
 ## 7. Not mapped
 

@@ -23,6 +23,24 @@ the open questions in one list, propose a plan, wait for "approved", then build 
 - Consent screens: one generic line plus Allow; who/what only on /privacy (founder memory
   "No feature mapping in consent") [C]. Words: `docs/WRITING.md`.
 
+**Founder, 2026-11-28 (daily-progress tab; recorded by the lead in PRODUCT.md §3 on
+`docs/classic-round-2026-11-28`):**
+
+- Daily Progress reads To-Do and the Timer, read only: "Daily Progress is just like a recording ...
+  It is basically read-only, so it should be read-only."
+- A Sidekick may change another Sidekick's record **only on a person's tap** ("shared writer"):
+  ticking a to-do in the Timer ticks it in To-Do. "Let's build so that other agents can also
+  access and turn around data only when a human input is involved." Timer proposes the op
+  `{op:'update-shared', sidekick, key, patch}`; this brief covers the read side.
+- Which agent builds the shell piece: founder's call (asked by the lead, 2026-11-28).
+
+**Callers already built against this brief (2026-11-28):** Timer (`{op:'read', type:'todo.item'}`)
+and Daily Progress (`{op:'read', type}` for `todo.item`, `timer.session`, `timer.track`). Both send
+the op straight to the store channel and treat `ok:false` ("unknown op", "not granted") as no
+records, so they work on today's shell. Note: `backend/scripts/bundle-tools.mjs` accepts only
+`[a-z0-9-]` names in `reads`, so `"reads": ["timer.session"]` (proposal 1) is refused by the deploy
+gate today; both callers keep `reads: []` until the shell piece settles the shape.
+
 ## What exists today [C]
 
 - Every manifest has `"reads": []` (`sidekicks/*/manifest.json`); `backend/src/sidekicks.ts:47`

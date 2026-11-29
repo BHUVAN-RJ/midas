@@ -38,3 +38,24 @@ Each step ends with its checks passing and the whole suite re-run (`scripts/test
 9. Timer link once `shell/cross-sidekick-read.md` is built (PG-SRC-01); before that, time goals
    by hand and the "Use Study Timer" chip hidden.
 10. Completeness pass against `checklist.md`.
+
+## 4. Built (2026-11-28)
+
+Founder go 2026-11-28. Sidekick id `progress` (the deploy gate needs the `$type` prefix to be the
+id), name "Daily Progress", tile Sage `#9CAF88` / `#5E6E52` dark (founder: "choose the basic
+color"), symbol `chart.pie.fill`, `"primitive": "daily-progress"` so repair loads this folder.
+
+| File | What |
+|---|---|
+| `sidekicks/progress/index.html` | one inline script: store helper, settings engine + catalogue, `ProgressLogic` (records in, ops out), `ProgressApp` (Today, Week, sheets) |
+| `sidekicks/progress/tools.js` | `ProgressLogic` and the engine copied from the page; 15 tools: add_goal, log, complete, uncomplete, edit, delete, restore, move, carry_over, add_win, review, rest_day, today, week, set_setting |
+| `sidekicks/progress/manifest.json` | types `goal:`, `day:`, `settings:`, `reminder:`; agent block; repair keep list; settings catalogue |
+| `backend/test/progress-logic.test.ts`, `progress-tools.test.ts` | checklist items 1-16 as checks |
+| `docs/primitives/daily-progress/page-check.cjs` | headless Chromium run of the real page against a stand-in shell (with and without the read); item 17 and every Make It Yours option clicked |
+
+Changes from the prototype: every option is a catalogue entry (one path for page, jess, repair);
+`accent` is `accent.colour`; `todoLink` added (founder 2026-11-28: read To-Do); the review chip
+shows after 17:00, the Yesterday button before 12:00; the widget lists the day's goals read only
+(no tick, so the ring never disagrees with the page). Not built yet: the shell's `read` op
+(`shell/cross-sidekick-read.md`): until it ships, no To-Do rows and no Timer chips, time goals by
+hand.

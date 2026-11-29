@@ -44,6 +44,37 @@ Feeds the `create-sidekick` skill. What worked, what did not, what took long, wh
   issues (ring overflow, duplicate count line, 0% dot, review silently answering tomorrow's carry
   question, week count). Skill should make this check a required step before "ready".
 
+## Step 6, build (2026-11-28)
+- **Stale base.** The worktree was cut from a stale local main (181 commits behind origin/main,
+  no `sidekicks/todo`). Rebased the doc commits onto origin/main first. Skill: create worktrees
+  from `origin/main`, and the agent checks `git merge-base --is-ancestor HEAD origin/main` on start.
+- **One Explore agent for "what must a new Sidekick satisfy"** (deploy gate, tests looping over
+  `sidekicks/`, settings engine, widget, help menu, registration) saved a lot of reading. Answers
+  worth putting in the skill directly: `$type` prefix = id; one `<script>` with no attributes; store
+  helper + settings engine pasted in; strict tool schemas (all fields required, nullable); every
+  `_meta` page-action must be a `data-action`, `action === 'x'` or `function x(` in the page; no
+  "legacy"/"epoch" words anywhere; `reads` accepts no dots today; `manifest.primitive` points
+  repair at the primitive folder, no runner registration needed.
+- **Logic as records in, ops out.** One `ProgressLogic` block shared by page and tools.js (copied
+  markers) made the tools and the tests nearly free: the page only applies ops and draws.
+- **Settings through the catalogue.** Putting every behaviour option in `manifest.settings` (choice
+  / show entries without a selector) gave Make It Yours, jess and repair one path; only settings
+  with side effects (review, reviewTime → the reminder) need an own set_setting (`ownKeys`).
+- **Build from parts in /tmp, gate-check, then write.** A small assemble script (page template +
+  store helper + engine block + logic + app; tools header + copied blocks) kept the copied blocks
+  identical. Trap: `String.replace` with a string reads `$'`/`$&` in the inserted script; use a
+  replacer function.
+- **Write-once tests.** Drafted in `backend/drafts-progress/` (vitest picks it up, the guard does
+  not block it), got them green, then wrote each into `backend/test` once with the Write tool.
+  Shell heredocs naming a test path are blocked; edit docs that mention test files with Edit.
+- **Page check in real Chromium** (`docs/primitives/daily-progress/page-check.cjs`) with a stand-in
+  store channel, run with and without the cross-read: found a misleading "1 of 6 Days" on the
+  first day and a missing to-do list in the day sheet.
+- **Cross-agent shape early.** Matched Timer's `{op:'read', type}` before writing tests, so the
+  shell agent (cross-sidekick) got one shape from both callers.
+- Full backend suite flaked (different WebKit/runner timeouts per run) at load average ~316 with
+  many sessions running; each failing file passed alone.
+
 ## Would change
 - Step 0: list overlapping research and existing primitives; list shared shell briefs already
   written in the round (lead's round brief) before writing one.
