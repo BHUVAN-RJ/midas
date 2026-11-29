@@ -37,7 +37,16 @@
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES (iOS fonts only); with a selector the engine sets font-family
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
 //
 // Every value lives in one record, settings:self, next to anything else the page keeps there.
 // The page:
@@ -59,12 +68,29 @@ var MidasSettings = (function createMidasSettings() {
   'use strict';
 
   var RECORD_KEY = 'settings:self';
-  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice'];
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
   var SIZES = ['s', 'm', 'l', 'xl'];
   // How much each size scales a part; m is the page as drawn
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Let's get font as well").
+  // iOS fonts only, no downloads: the page never loads anything.
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"Noteworthy", "Bradley Hand", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
   var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
   var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
   var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
@@ -121,6 +147,29 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'choice') {
       return Array.isArray(entry.values) ? entry.values : [];
     }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
     return null;
   }
 
@@ -165,9 +214,9 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.values !== undefined) {
       var listFits = Array.isArray(entry.values) && entry.values.length > 0;
       if (!listFits || entry.type === 'colour' || entry.type === 'show') {
-        problems.push(where + '.values must be a list, for size, dateFormat and choice only');
-      } else if (entry.type === 'size' || entry.type === 'dateFormat') {
-        var known = entry.type === 'size' ? SIZES : DATE_FORMATS;
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
         for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
           if (known.indexOf(entry.values[valueIndex]) === -1) {
             problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
@@ -182,11 +231,29 @@ var MidasSettings = (function createMidasSettings() {
     if (!defaultFits) {
       problems.push(where + '.default must be one of its values');
     }
+    problems = problems.concat(contrastFieldProblems(entry, where));
     if (entry.tools !== undefined) {
       var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
       if (!toolsFit) {
         problems.push(where + '.tools is a list, for show only');
       }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
     }
     return problems;
   }
@@ -348,6 +415,14 @@ var MidasSettings = (function createMidasSettings() {
     }
     if (entry.type === 'show') {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
+    }
+    if (entry.type === 'font') {
+      var stack = FONT_STACKS[value];
+      return stack ? entry.selector + ' { font-family: ' + stack + ' !important; }' : '';
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
     }
     return '';
   }
@@ -598,6 +673,10 @@ var MidasSettings = (function createMidasSettings() {
     RECORD_KEY: RECORD_KEY,
     TYPES: TYPES,
     SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
     catalogueProblems: catalogueProblems,
