@@ -1280,8 +1280,15 @@ Out (down the line, not v1 and not v2):
 - **Personalizing an app must be as easy as installing one.** Growth is word of mouth: a
   Sidekick personal enough to one person gets shared with their friends.
 - **The happy place:** the app the user asked for after the request plus one edit.
-- **Fewer clicks (2026-11-28).** Every Sidekick reaches its action in as few taps as possible;
-  cut a step before adding a screen.
+- **Fewest taps (founder, 2026-11-28: "reduce the number of fucking clicks").** For every Sidekick:
+  every main action takes 3 taps or fewer; defaults pre-filled; no confirm screens, Undo instead of
+  "are you sure".
+- **Never a link on screen (2026-11-28).** No URL or link is ever shown; sharing is picking a person,
+  and it goes through Messages.
+- **Voice too (2026-11-28).** Every action is reachable by voice and by an agent tool, not by text only.
+- **People, never "group" (2026-11-28).** Sharing always says "people", even for two; Add People is
+  always there; fluid (the same two can start a new one with a third).
+- **Midas flavour (2026-11-28).** Before designing a new Sidekick, study the built Sidekicks first.
 - **Few words on screen (2026-10-10).** Say the action and stop: "Import Apple Reminders", not a
   title plus two lines explaining it. Rules for every screen in the shell and every Sidekick,
   generated ones included: `docs/WRITING.md`.
