@@ -404,6 +404,18 @@ final class FirstRunFlow {
         go(to: .midas)
     }
 
+    /// The server's 5-repair limit for a guest (403 guest-repair-limit, founder 2026-11-28): Edit
+    /// closes and the flow goes on to the name and passkey, like Continue to Sign In. True when the
+    /// flow moved; false when it is already at the Midas card or past it.
+    @discardableResult
+    func saveAccountRequired() -> Bool {
+        guard step < .midas else {
+            return false
+        }
+        leavePlaying()
+        return true
+    }
+
     /// The ask card shows over Edit the first time only.
     var showsAskCard: Bool {
         step == .edit && FirstRunRules.showsAskCard(changeMade: changeMade)

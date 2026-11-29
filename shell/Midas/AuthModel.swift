@@ -19,6 +19,9 @@ final class AuthModel {
     private(set) var state: AuthState = .checking
     private(set) var isWorking = false
     private(set) var errorMessage: String?
+    /// The server refused a new guest (429 guest-signup-limit, founder 2026-11-28): its line, shown
+    /// on the first-run screen with Sign In. Nil otherwise.
+    private(set) var guestSignupRefusal: String?
 
     private let api: AuthAPI
     private let store: SessionStore
@@ -101,11 +104,15 @@ final class AuthModel {
         }
         isWorking = true
         errorMessage = nil
+        guestSignupRefusal = nil
         defer { isWorking = false }
         do {
             let session = try await api.createGuest()
             store.saveToken(session.token)
             state = .signedIn(session.user)
+        } catch AuthAPIError.server(let status, let message) where Self.signupRefusal(status: status, message: message) != nil {
+            // Too many new accounts today: still signed out, Sign In stays open
+            guestSignupRefusal = Self.signupRefusal(status: status, message: message)
         } catch {
             errorMessage = AuthCopy.cannotConnect
             state = .cannotConnect
@@ -140,6 +147,15 @@ final class AuthModel {
         }
     }
 
+    /// The line of a 429 guest-signup-limit reply to POST /auth/guest; nil for any other failure.
+    static func signupRefusal(status: Int, message: String) -> String? {
+        let body = Data(message.utf8)
+        guard let refusal = GuestRefusal.decode(statusCode: status, body: body), refusal.reason == .signupLimit else {
+            return nil
+        }
+        return refusal.text
+    }
+
     /// The signed-in person, or nil.
     var user: MidasUser? {
         if case .signedIn(let signedInUser) = state {
@@ -166,6 +182,7 @@ final class AuthModel {
         do {
             let session = try await flow()
             store.saveToken(session.token)
+            guestSignupRefusal = nil
             state = .signedIn(session.user)
         } catch PasskeyError.canceled {
             // The user closed the passkey sheet; nothing to report.

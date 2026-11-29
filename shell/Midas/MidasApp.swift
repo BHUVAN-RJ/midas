@@ -116,10 +116,16 @@ struct RootView: View {
                     Button(RestoreCopy.retryButton, action: retrySignIn)
                 }
             case .startingGuest:
-                ProgressView()
-                    .task {
-                        await auth.startGuest()
-                    }
+                if let refusal = auth.guestSignupRefusal {
+                    // 429 guest-signup-limit (founder, 2026-11-28): the server's line, Sign In open
+                    FirstRunSignupRefusedView(auth: auth, line: refusal)
+                        .transition(.opacity)
+                } else {
+                    ProgressView()
+                        .task {
+                            await auth.startGuest()
+                        }
+                }
             case .firstRun:
                 if case .signedIn(let user) = auth.state {
                     FirstRunView(auth: auth, user: user, progress: onboarding)

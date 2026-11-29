@@ -511,6 +511,9 @@ final class RepairCenter {
     @ObservationIgnored private var liveEdits: Set<String> = []
     /// jess_command: the words go to jess as if said to jess.
     @ObservationIgnored var onJessCommand: ((_ transcript: String, _ listenMs: Int) -> Void)?
+    /// A guest reached its 5 repairs (403 guest-repair-limit, founder 2026-11-28): the first run
+    /// takes the person to the name and passkey step. Nil: the tag's line only.
+    @ObservationIgnored var onGuestRepairLimit: ((_ line: String) -> Void)?
 
     // MARK: X on the tag, and questions that open by themselves (founder, 2026-11-22)
 
@@ -1071,6 +1074,10 @@ final class RepairCenter {
             finishPending(pending, keepReport: false)
             if !isOlder {
                 addNote(pending, kind: .message(text))
+            }
+            // The 5-repair limit: save the account to keep editing
+            if let refusal = reply.guestRefusal, refusal.asksToSaveAccount {
+                onGuestRepairLimit?(refusal.text)
             }
         case .gone:
             finishPending(pending, keepReport: false)

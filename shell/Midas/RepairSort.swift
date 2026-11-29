@@ -88,6 +88,14 @@ struct RepairSortReply: Equatable, Sendable {
     var changed: [RepairSettingChange]? = nil
     /// When a question's card is dropped (ISO 8601), when the server says it beside the question.
     var expiresAt: String? = nil
+    /// The server refused a guest's repair (founder, 2026-11-28): the tag shows its line. Nil on
+    /// every other reply.
+    var guestRefusal: GuestRefusal? = nil
+
+    /// The reply standing in for a guest refusal: the lane is known, nothing was filed.
+    static func guestRefused(_ refusal: GuestRefusal) -> RepairSortReply {
+        RepairSortReply(id: nil, lane: .shellCant, question: nil, message: refusal.text, laneKnown: true, guestRefusal: refusal)
+    }
 }
 
 extension RepairSortReply: Decodable {

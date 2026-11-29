@@ -161,6 +161,8 @@ struct FirstRunStageView: View {
     /// Playing around: the three fingers once each time they come back to the page
     @State private var playingHintShown = false
     @State private var askedForMicrophone = false
+    /// The server's "Save your account to keep editing." after a guest's 5 repairs, on the name card
+    @State private var saveAccountLine: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
 
@@ -196,6 +198,8 @@ struct FirstRunStageView: View {
         .task {
             await loadReminders()
         }
+        .onAppear(perform: listenForRepairLimit)
+        .onDisappear(perform: stopListeningForRepairLimit)
         .overlay {
             if cannotLoad {
                 cannotLoadView
@@ -305,7 +309,7 @@ struct FirstRunStageView: View {
             }
         case .midas, .name, .passkey:
             if reveal.cardShown {
-                FirstRunMidasCard(reveal: reveal, showsName: flow.step >= .name, name: $name, errorMessage: auth.errorMessage, isWorking: auth.isWorking, reduceMotion: reduceMotion, onContinue: saveName, onSignIn: signIn)
+                FirstRunMidasCard(reveal: reveal, showsName: flow.step >= .name, name: $name, errorMessage: auth.errorMessage ?? saveAccountLine, isWorking: auth.isWorking, reduceMotion: reduceMotion, onContinue: saveName, onSignIn: signIn)
                     .padding(.horizontal, FirstRunSpec.midasSideInset)
                     .padding(.top, FirstRunSpec.top(FirstRunSpec.midasTop, screenHeight: size.height))
                     .transition(.opacity.combined(with: .scale(scale: 0.985)))
@@ -401,6 +405,30 @@ struct FirstRunStageView: View {
     private func leavePlaying() {
         playingHintShown = false
         flow.leavePlaying()
+        startReveal()
+    }
+
+    // MARK: The guest's repair limit (founder, 2026-11-28)
+
+    private func listenForRepairLimit() {
+        ShellServices.shared.repairCenter.onGuestRepairLimit = saveAccountAfterLimit
+    }
+
+    private func stopListeningForRepairLimit() {
+        ShellServices.shared.repairCenter.onGuestRepairLimit = nil
+    }
+
+    /// 5 repairs made: Edit closes and Reminders goes, on to the name and passkey, where the
+    /// server's line shows. There is no way past without saving the account.
+    private func saveAccountAfterLimit(line: String) {
+        saveAccountLine = line
+        withAnimation(.easeOut(duration: 0.2)) {
+            choiceShown = false
+            playingHintShown = false
+        }
+        guard flow.saveAccountRequired() else {
+            return
+        }
         startReveal()
     }
 
@@ -963,6 +991,55 @@ struct FirstRunRise: ViewModifier {
         let delay = Self.delays[min(order, Self.delays.count - 1)]
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.5).delay(delay)) {
             isUp = true
+        }
+    }
+}
+
+// MARK: - No guest today
+
+/// POST /auth/guest said 429 guest-signup-limit (founder, 2026-11-28): the server's line on the
+/// first run's white paper, in the first run's glass card, with Sign In for a passkey already saved.
+struct FirstRunSignupRefusedView: View {
+    let auth: AuthModel
+    let line: String
+
+    var body: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 4) {
+                Text(line)
+                    .font(.system(size: 22, weight: .bold))
+                    .kerning(-0.3)
+                    .foregroundStyle(Color(white: 0.067))
+                    .accessibilityAddTraits(.isHeader)
+                Button(FirstRunCopy.signIn, action: signIn)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color(white: 0.067))
+                    .padding(.horizontal, 12)
+                    .padding(.top, 10)
+                    .disabled(auth.isWorking)
+                if let errorMessage = auth.errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 18)
+            .firstRunGlass(cornerRadius: 28)
+            .padding(.horizontal, FirstRunSpec.cardSideInset)
+            .padding(.top, FirstRunSpec.top(FirstRunSpec.coachTop, screenHeight: proxy.size.height))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .ignoresSafeArea()
+        .background(Color.white)
+    }
+
+    private func signIn() {
+        Task { @MainActor in
+            await auth.signInWithPasskey()
         }
     }
 }
