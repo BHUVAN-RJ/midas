@@ -1,0 +1,1277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Split · people prototype · 2026-11-28</title>
+<!--
+  Split Bills, second prototype (founder, 2026-11-28: "build a better UI", "reduce the number of
+  clicks", "don't show the link", "never call it a group", "receiver confirms the settle", voice).
+  Kit: midas-intel docs/research/sharing-protocol/sidekick-building-blocks.md section A.
+  Records mirror docs/SHARING.md: ~<space>/expense:, ~<space>/payment:, ~<space>/confirm:<payment>.
+  Self-contained, no CDN. Sized for iPhone 16 Pro (402 x 874).
+-->
+<style>
+:root {
+  --paper: #FFFFFF; --paper-2: #F3F2EF;
+  --ink: #111111; --ink-2: #6B6B6B; --ink-3: #BDBDBD;
+  --rule: rgba(17,17,17,.12); --scrim: rgba(0,0,0,.30);
+  --tile: #30D5C8; --tile-wash: #DDF7F4;
+  --owed: #1F8A5B; --owe: #D9622B;
+  --font: -apple-system, system-ui, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --ease: cubic-bezier(.2,.9,.25,1);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+body { margin: 0; font-family: var(--font); -webkit-font-smoothing: antialiased; background: #E9E7E2; color: var(--ink); }
+.stage { display: flex; gap: 36px; justify-content: center; align-items: flex-start; padding: 28px 20px 60px; flex-wrap: wrap; }
+
+/* Phone */
+.phone { width: 402px; height: 874px; border-radius: 56px; background: #000; padding: 12px; box-shadow: 0 30px 80px rgba(0,0,0,.25); flex: none; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 46px; overflow: hidden; background: var(--paper); }
+.status { height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0 34px; font-size: 16px; font-weight: 600; }
+.island { width: 120px; height: 34px; background: #000; border-radius: 20px; }
+.webbar { display: none; height: 40px; margin: 0 14px; border-radius: 12px; background: var(--paper-2); align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.webbar b { color: var(--ink); font-weight: 600; }
+.screen.web .webbar { display: flex; }
+.view { position: absolute; top: 54px; left: 0; right: 0; bottom: 0; overflow-y: auto; padding-bottom: 130px; }
+.screen.web .view { top: 98px; }
+
+/* Top bar */
+.top { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.chip { height: 32px; min-width: 32px; padding: 0 12px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; padding: 2px 20px 0; margin: 0; }
+
+/* Hero */
+.hero { margin: 14px 20px 6px; padding: 18px 20px; border-radius: 18px; background: var(--tile-wash); }
+.hero .lab { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
+.hero .num { font-size: 56px; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; margin-top: 4px; }
+.hero .num.owed { color: var(--owed); }
+.hero .num.owe { color: var(--owe); }
+
+/* Confirm card: the receiver's one tap */
+.confirm { margin: 12px 20px 0; padding: 14px 16px; border-radius: 18px; background: var(--ink); color: var(--paper); display: flex; align-items: center; gap: 12px; animation: rise .32s var(--ease); }
+.confirm .what { flex: 1; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.confirm .what span { display: block; font-size: 13px; font-weight: 400; opacity: .7; }
+.confirm .yes { background: var(--paper); color: var(--ink); border-radius: 999px; padding: 10px 16px; font-size: 15px; font-weight: 600; }
+.confirm .no { color: var(--paper); opacity: .7; font-size: 15px; font-weight: 600; padding: 10px 4px; }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Rows */
+.lab2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); padding: 22px 20px 8px; }
+.card { margin: 0 20px; border-radius: 18px; background: var(--paper-2); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 62px; width: 100%; text-align: left; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--rule); }
+.row .mid { flex: 1; min-width: 0; }
+.row .name { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .meta { font-size: 13px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .amt { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.row .amt small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.amt.owed { color: var(--owed); }
+.amt.owe { color: var(--owe); }
+.amt.even { color: var(--ink-3); }
+
+/* Faces */
+.faces { display: flex; flex: none; }
+.face { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: var(--ink); border: 2px solid var(--paper-2); }
+.faces .face + .face { margin-left: -12px; }
+.face.waiting { background: var(--paper) !important; border: 1.5px dashed var(--ink-3); color: var(--ink-2); }
+.face.big { width: 52px; height: 52px; font-size: 19px; border-color: var(--paper); }
+
+/* Add bar (bottom) */
+.addbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px 30px; background: linear-gradient(to top, var(--paper) 70%, rgba(255,255,255,0)); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 6px 8px; min-height: 8px; }
+.pc { font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--tile-wash); }
+.pc.new { background: var(--paper); border: 1px dashed var(--ink-3); }
+.bar { display: flex; align-items: center; gap: 8px; }
+.field { flex: 1; height: 50px; border-radius: 999px; background: var(--paper-2); display: flex; align-items: center; padding: 0 6px 0 18px; }
+.field input { flex: 1; border: 0; background: none; outline: none; font-size: 17px; min-width: 0; }
+.field input::placeholder { color: var(--ink-3); }
+.go { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 20px; font-weight: 600; display: none; align-items: center; justify-content: center; }
+.go.on { display: flex; }
+.mic { width: 50px; height: 50px; border-radius: 50%; background: var(--ink); display: flex; align-items: center; justify-content: center; flex: none; }
+.mic svg { width: 22px; height: 22px; }
+
+/* Space screen */
+.people { display: flex; gap: 14px; padding: 8px 20px 4px; overflow-x: auto; }
+.person { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); width: 58px; flex: none; }
+.person .face { border-color: var(--paper); }
+.addp .face { background: var(--paper-2); color: var(--ink); font-size: 24px; font-weight: 400; border: 0; }
+.bal { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; position: relative; }
+.bal + .bal::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--rule); }
+.bal .mid { flex: 1; font-size: 16px; }
+.bal .mid b { font-variant-numeric: tabular-nums; }
+.bal .mid span { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.pill { border-radius: 999px; padding: 10px 16px; font-size: 15px; font-weight: 600; background: var(--ink); color: var(--paper); flex: none; }
+.pill.soft { background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+.waitchip { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--ink-3); flex: none; }
+.done { color: var(--owed); font-weight: 600; font-size: 15px; flex: none; }
+.act .meta b { color: var(--ink); font-weight: 600; }
+.del { color: var(--ink-3); font-size: 22px; width: 30px; }
+
+/* Sheet */
+.layer { position: absolute; inset: 0; display: none; z-index: 20; }
+.layer.on { display: block; }
+.layer .scrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 22px 22px 0 0; padding: 10px 20px 36px; animation: up .32s var(--ease); }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+.grab { width: 38px; height: 5px; border-radius: 3px; background: var(--ink-3); margin: 0 auto 14px; }
+.sheet h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; text-align: center; }
+.sheet .sub { text-align: center; font-size: 15px; color: var(--ink-2); margin-bottom: 18px; }
+.ways { display: grid; gap: 10px; }
+.way { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--paper-2); font-size: 17px; font-weight: 600; width: 100%; }
+.way i { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-style: normal; color: #fff; font-size: 15px; font-weight: 800; }
+
+/* Messages compose (iOS draws it; shown so the flow can be tried) */
+.msgs { position: absolute; inset: 0; background: #fff; z-index: 30; display: none; flex-direction: column; animation: up .32s var(--ease); }
+.msgs.on { display: flex; }
+.msgs .mtop { height: 54px; }
+.msgs .mhead { display: flex; justify-content: space-between; align-items: center; padding: 6px 16px 10px; font-size: 17px; }
+.msgs .mhead b { font-weight: 600; }
+.msgs .cancel { color: #007AFF; }
+.msgs .to { border-top: 1px solid #E5E5EA; border-bottom: 1px solid #E5E5EA; padding: 10px 16px; font-size: 16px; color: #8E8E93; display: flex; gap: 8px; align-items: center; min-height: 46px; }
+.msgs .to .rcpt { color: #007AFF; background: #E5F0FF; border-radius: 6px; padding: 3px 8px; }
+.msgs .sugg { padding: 6px 0; }
+.msgs .sugg button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; text-align: left; font-size: 16px; }
+.msgs .sugg .face { width: 40px; height: 40px; border-color: #fff; }
+.msgs .sugg small { display: block; color: #8E8E93; font-size: 13px; }
+.msgs .body { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; padding: 16px; gap: 6px; }
+.bubble { background: #007AFF; color: #fff; border-radius: 18px; padding: 9px 14px; font-size: 16px; max-width: 75%; }
+.preview { width: 240px; border-radius: 18px; overflow: hidden; background: #E9E9EB; }
+.preview .art { height: 110px; background: var(--tile); display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 300; color: var(--ink); }
+.preview .cap { padding: 8px 12px 10px; font-size: 14px; color: #111; }
+.preview .cap small { display: block; color: #6B6B6B; font-size: 12px; margin-top: 1px; }
+.msgs .send { margin: 0 16px 34px; display: flex; gap: 8px; align-items: center; }
+.msgs .send .ph { flex: 1; height: 36px; border: 1px solid #D1D1D6; border-radius: 18px; }
+.msgs .send button { width: 32px; height: 32px; border-radius: 50%; background: #007AFF; color: #fff; font-size: 18px; font-weight: 700; opacity: .35; }
+.msgs .send button.ready { opacity: 1; }
+
+/* Voice */
+.voice { position: absolute; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 120px; background: rgba(255,255,255,.94); }
+.voice.on { display: flex; }
+.orb { width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #111 0 34%, #2a2a2a 35% 100%); box-shadow: 0 0 0 10px rgba(17,17,17,.06); animation: breathe 1.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.07); box-shadow: 0 0 0 18px rgba(17,17,17,.04); } }
+.heard { font-size: 22px; font-weight: 600; text-align: center; padding: 0 30px 26px; min-height: 64px; letter-spacing: -0.01em; }
+
+/* Toast */
+.toast { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 600; display: none; z-index: 40; white-space: nowrap; gap: 12px; align-items: center; }
+.toast.on { display: flex; animation: rise .25s var(--ease); }
+.toast button { text-decoration: underline; color: var(--paper); font-weight: 600; }
+
+/* Empty */
+.empty { padding: 40px 30px; text-align: center; color: var(--ink-2); font-size: 16px; }
+
+/* Panel (right) */
+.panel { width: 360px; display: grid; gap: 14px; }
+.panel .box { background: #fff; border-radius: 18px; padding: 16px; }
+.panel h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
+.who { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.who button { border-radius: 14px; padding: 10px 6px; background: var(--paper-2); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.who button.on { background: var(--ink); color: var(--paper); }
+.who .face { border-color: transparent; }
+.taps { display: grid; gap: 8px; }
+.tap { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.tap .n { width: 34px; height: 34px; border-radius: 10px; background: var(--tile-wash); display: flex; align-items: center; justify-content: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tap .n.zero { background: var(--ink); color: var(--paper); }
+.ticks { display: grid; gap: 6px; font-size: 14px; }
+.ticks .ok { color: var(--owed); font-weight: 700; }
+.ticks .bad { color: #C41E3A; font-weight: 700; }
+.try { display: flex; flex-wrap: wrap; gap: 6px; }
+.try button { font-size: 13px; padding: 7px 10px; border-radius: 999px; background: var(--paper-2); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="status"><span>9:41</span><span class="island"></span><span>􀛨</span></div>
+      <div class="webbar">Split · <b>Midas</b></div>
+      <div class="view" id="view"></div>
+      <div class="addbar" id="addbar">
+        <div class="chips" id="chips"></div>
+        <div class="bar">
+          <label class="field">
+            <input id="entry" placeholder="Dinner 60 with Aman" autocomplete="off" enterkeyhint="done">
+            <button class="go" id="go" aria-label="Add">↑</button>
+          </label>
+          <button class="mic" id="mic" aria-label="Speak">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="layer" id="layer"><div class="scrim" id="scrim"></div><div class="sheet" id="sheet"></div></div>
+      <div class="voice" id="voice"><div class="heard" id="heard"></div><div class="orb"></div></div>
+      <div class="msgs" id="msgs"></div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="box">
+      <h3>Whose Phone</h3>
+      <div class="who" id="who"></div>
+    </div>
+    <div class="box">
+      <h3>Taps</h3>
+      <div class="taps">
+        <div class="tap"><span class="n zero">0</span>Add by voice</div>
+        <div class="tap"><span class="n">1</span>Add by typing (one line, Return)</div>
+        <div class="tap"><span class="n">3</span>Settle (open, Settle, Venmo)</div>
+        <div class="tap"><span class="n">1</span>Confirm received (Got It)</div>
+        <div class="tap"><span class="n">3</span>Invite (Invite, pick, Send)</div>
+        <div class="tap"><span class="n">0</span>Make a new one with a third person</div>
+      </div>
+    </div>
+    <div class="box">
+      <h3>Try</h3>
+      <div class="try" id="try"></div>
+    </div>
+    <div class="box">
+      <h3>Checks</h3>
+      <div class="ticks" id="ticks"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ---------------------------------------------------------------------------------------------
+// Data: the same shapes as the shared records (docs/SHARING.md). Amounts in cents.
+
+var PEOPLE = {
+  me: { name: 'Bhuvan', colour: '#C9F24D', midas: true },
+  aman: { name: 'Aman', colour: '#FFBF00', midas: true },
+  priya: { name: 'Priya', colour: '#9CAF88', midas: true },
+  riya: { name: 'Riya', colour: '#FF6347', midas: false },
+};
+
+var state = {};
+var viewer = 'me';
+var openSpaceId = null;
+var undoAction = null;
+var toastTimer = null;
+var idCounter = 0;
+
+function newId(prefix) {
+  idCounter += 1;
+  return prefix + idCounter;
+}
+
+function freshState() {
+  return {
+    spaces: [
+      { id: 'sp_tahoe', people: ['me', 'aman', 'priya'], name: 'Tahoe', joined: { me: true, aman: true, priya: true } },
+      { id: 'sp_aman', people: ['me', 'aman'], name: null, joined: { me: true, aman: true } },
+      { id: 'sp_riya', people: ['me', 'riya'], name: null, joined: { me: true, riya: true } },
+    ],
+    expenses: [
+      { id: 'e1', space: 'sp_tahoe', title: 'Cabin', amount: 36000, paidBy: 'me', split: ['me', 'aman', 'priya'], by: 'me', at: 3 },
+      { id: 'e2', space: 'sp_tahoe', title: 'Groceries', amount: 4200, paidBy: 'priya', split: ['me', 'aman', 'priya'], by: 'priya', at: 2 },
+      { id: 'e3', space: 'sp_aman', title: 'Concert', amount: 6000, paidBy: 'aman', split: ['me', 'aman'], by: 'aman', at: 1 },
+      { id: 'e4', space: 'sp_riya', title: 'Dinner', amount: 4800, paidBy: 'me', split: ['me', 'riya'], by: 'me', at: 4 },
+    ],
+    payments: [],
+    confirms: {},
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Money
+
+function formatMoney(cents) {
+  var absolute = Math.abs(cents);
+  var dollars = Math.floor(absolute / 100);
+  var rest = String(absolute % 100).padStart(2, '0');
+  return '$' + dollars.toLocaleString('en-US') + '.' + rest;
+}
+
+// Equal shares in cents; the leftover pennies go to the first people (penny rule).
+function shares(amount, people) {
+  var base = Math.floor(amount / people.length);
+  var leftover = amount - base * people.length;
+  var result = {};
+  for (var index = 0; index < people.length; index += 1) {
+    result[people[index]] = base + (index < leftover ? 1 : 0);
+  }
+  return result;
+}
+
+// What `from` owes `to` inside one space, after confirmed payments. Positive: from owes to.
+function owes(spaceId, from, to) {
+  var total = 0;
+  for (var index = 0; index < state.expenses.length; index += 1) {
+    var expense = state.expenses[index];
+    if (expense.space !== spaceId || expense.deleted) {
+      continue;
+    }
+    var split = shares(expense.amount, expense.split);
+    if (expense.paidBy === to && split[from] !== undefined) {
+      total += split[from];
+    }
+    if (expense.paidBy === from && split[to] !== undefined) {
+      total -= split[to];
+    }
+  }
+  for (var payIndex = 0; payIndex < state.payments.length; payIndex += 1) {
+    var payment = state.payments[payIndex];
+    if (payment.space !== spaceId || !isConfirmed(payment)) {
+      continue;
+    }
+    if (payment.from === from && payment.to === to) {
+      total -= payment.amount;
+    }
+    if (payment.from === to && payment.to === from) {
+      total += payment.amount;
+    }
+  }
+  return total;
+}
+
+function isConfirmed(payment) {
+  return state.confirms[payment.id] !== undefined;
+}
+
+function pendingPayment(spaceId, from, to) {
+  for (var index = 0; index < state.payments.length; index += 1) {
+    var payment = state.payments[index];
+    if (payment.space === spaceId && payment.from === from && payment.to === to && !isConfirmed(payment) && !payment.declined) {
+      return payment;
+    }
+  }
+  return null;
+}
+
+// The viewer's net in one space: positive = owed to the viewer.
+function netInSpace(spaceId, person) {
+  var space = spaceById(spaceId);
+  var net = 0;
+  for (var index = 0; index < space.people.length; index += 1) {
+    var other = space.people[index];
+    if (other !== person) {
+      net += owes(spaceId, other, person);
+    }
+  }
+  return net;
+}
+
+function spacesOf(person) {
+  var mine = [];
+  for (var index = 0; index < state.spaces.length; index += 1) {
+    var space = state.spaces[index];
+    if (space.people.indexOf(person) !== -1) {
+      mine.push(space);
+    }
+  }
+  return mine;
+}
+
+function spaceById(spaceId) {
+  for (var index = 0; index < state.spaces.length; index += 1) {
+    if (state.spaces[index].id === spaceId) {
+      return state.spaces[index];
+    }
+  }
+  return null;
+}
+
+// Fluid people: the space for exactly this set of people, made when it does not exist yet.
+function samePeople(first, second) {
+  if (first.length !== second.length) {
+    return false;
+  }
+  for (var index = 0; index < first.length; index += 1) {
+    if (second.indexOf(first[index]) === -1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function spaceForPeople(people, makeIfMissing) {
+  for (var index = 0; index < state.spaces.length; index += 1) {
+    if (samePeople(state.spaces[index].people, people)) {
+      return state.spaces[index];
+    }
+  }
+  if (!makeIfMissing) {
+    return null;
+  }
+  var joined = {};
+  joined[viewer] = true;
+  var space = { id: newId('sp_'), people: people.slice(), name: null, joined: joined };
+  state.spaces.push(space);
+  return space;
+}
+
+function spaceTitle(space, person) {
+  if (space.name) {
+    return space.name;
+  }
+  var names = [];
+  for (var index = 0; index < space.people.length; index += 1) {
+    if (space.people[index] !== person) {
+      names.push(PEOPLE[space.people[index]].name);
+    }
+  }
+  return names.join(', ');
+}
+
+// ---------------------------------------------------------------------------------------------
+// The one line: "Dinner 60 with Aman and Priya", "Aman paid 24 gas", "Taxi 18.50 Riya"
+
+function findPersonId(word) {
+  var lower = word.toLowerCase();
+  var ids = Object.keys(PEOPLE);
+  for (var index = 0; index < ids.length; index += 1) {
+    var id = ids[index];
+    if (PEOPLE[id].name.toLowerCase() === lower) {
+      return id;
+    }
+  }
+  return null;
+}
+
+function parseLine(text) {
+  var words = text.trim().split(/\s+/);
+  var parsed = { title: [], amount: null, with: [], paidBy: viewer, newNames: [] };
+  var fillers = ['with', 'and', 'for', 'split', 'paid', '&', 'me'];
+  for (var index = 0; index < words.length; index += 1) {
+    var word = words[index];
+    var cleaned = word.replace(/[,.!?]$/, '');
+    var money = /^\$?(\d+(?:\.\d{1,2})?)$/.exec(cleaned);
+    if (money && parsed.amount === null) {
+      parsed.amount = Math.round(parseFloat(money[1]) * 100);
+      continue;
+    }
+    var personId = findPersonId(cleaned);
+    var nextWord = (words[index + 1] || '').toLowerCase();
+    if (personId !== null) {
+      if (nextWord === 'paid') {
+        parsed.paidBy = personId;
+      }
+      if (personId !== viewer && parsed.with.indexOf(personId) === -1) {
+        parsed.with.push(personId);
+      }
+      continue;
+    }
+    if (fillers.indexOf(cleaned.toLowerCase()) !== -1) {
+      continue;
+    }
+    // A capitalised word after "with" that is nobody yet: a new person.
+    var previousWord = (words[index - 1] || '').toLowerCase();
+    var isAfterWith = previousWord === 'with' || previousWord === 'and' || previousWord === '&';
+    if (isAfterWith && /^[A-Z][a-z]+$/.test(cleaned)) {
+      parsed.newNames.push(cleaned);
+      continue;
+    }
+    parsed.title.push(cleaned);
+  }
+  var title = parsed.title.join(' ');
+  parsed.title = title.length > 0 ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+  return parsed;
+}
+
+// Inside a space's page the people are already known: the line needs only a title and amount.
+function peopleForLine(parsed) {
+  if (openSpaceId !== null && parsed.with.length === 0 && parsed.newNames.length === 0) {
+    return spaceById(openSpaceId).people.slice();
+  }
+  var people = [viewer];
+  for (var index = 0; index < parsed.with.length; index += 1) {
+    people.push(parsed.with[index]);
+  }
+  return people;
+}
+
+function addNewPeople(names) {
+  var ids = [];
+  for (var index = 0; index < names.length; index += 1) {
+    var id = names[index].toLowerCase();
+    if (PEOPLE[id] === undefined) {
+      PEOPLE[id] = { name: names[index], colour: '#E8E6E1', midas: false };
+    }
+    ids.push(id);
+  }
+  return ids;
+}
+
+function addFromLine(text) {
+  var parsed = parseLine(text);
+  if (parsed.amount === null) {
+    showToast('Add an amount', null, null);
+    return null;
+  }
+  var newIds = addNewPeople(parsed.newNames);
+  for (var index = 0; index < newIds.length; index += 1) {
+    parsed.with.push(newIds[index]);
+  }
+  var people = peopleForLine(parsed);
+  if (people.length < 2) {
+    showToast('Add a person', null, null);
+    return null;
+  }
+  var space = spaceForPeople(people, true);
+  var expense = { id: newId('e'), space: space.id, title: parsed.title || 'Expense', amount: parsed.amount, paidBy: parsed.paidBy, split: people.slice(), by: viewer, at: Date.now() };
+  state.expenses.push(expense);
+  function undoAdd() {
+    expense.deleted = true;
+  }
+  var firstNew = newIds.length > 0 ? newIds[0] : null;
+  if (firstNew !== null) {
+    showToast('Added ' + expense.title + ' · ' + formatMoney(expense.amount), 'Invite ' + PEOPLE[firstNew].name, makeInviteOpener(space.id, firstNew));
+  } else {
+    showToast('Added ' + expense.title + ' · ' + formatMoney(expense.amount), 'Undo', undoAdd);
+  }
+  render();
+  return expense;
+}
+
+function makeInviteOpener(spaceId, personId) {
+  function openInvite() {
+    showMessages(spaceId, personId);
+  }
+  return openInvite;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Settle: the payer marks paid (payment:), the person paid confirms (confirm:<payment>).
+
+function startSettle(spaceId, to) {
+  var amount = owes(spaceId, viewer, to);
+  var sheet = document.getElementById('sheet');
+  sheet.innerHTML =
+    '<div class="grab"></div>' +
+    '<h2>Pay ' + PEOPLE[to].name + ' ' + formatMoney(amount) + '</h2>' +
+    '<div class="sub"></div>' +
+    '<div class="ways">' +
+    wayButton('venmo', '#3D95CE', 'V', 'Venmo') +
+    wayButton('cash', '#00D64F', '$', 'Cash App') +
+    wayButton('other', '#111111', '✓', 'Paid Another Way') +
+    '</div>';
+  var buttons = sheet.querySelectorAll('[data-way]');
+  for (var index = 0; index < buttons.length; index += 1) {
+    buttons[index].addEventListener('click', makeWayHandler(spaceId, to, amount, buttons[index].dataset.way));
+  }
+  document.getElementById('layer').classList.add('on');
+}
+
+function wayButton(way, colour, mark, label) {
+  return '<button class="way" data-way="' + way + '"><i style="background:' + colour + '">' + mark + '</i>' + label + '</button>';
+}
+
+function makeWayHandler(spaceId, to, amount, way) {
+  function chooseWay() {
+    recordPayment(spaceId, viewer, to, amount, way);
+    closeSheet();
+  }
+  return chooseWay;
+}
+
+function recordPayment(spaceId, from, to, amount, way) {
+  var payment = { id: newId('p'), space: spaceId, from: from, to: to, amount: amount, how: way, by: from };
+  state.payments.push(payment);
+  function undoPayment() {
+    payment.declined = true;
+  }
+  showToast('Sent ' + formatMoney(amount) + ' to ' + PEOPLE[to].name, 'Undo', undoPayment);
+  render();
+  return payment;
+}
+
+// Only the person paid can confirm (server rule, docs/SHARING.md section 6).
+function confirmPayment(paymentId, person) {
+  var payment = paymentById(paymentId);
+  if (payment === null || payment.to !== person) {
+    return false;
+  }
+  state.confirms[paymentId] = { by: person, at: Date.now() };
+  function undoConfirm() {
+    delete state.confirms[paymentId];
+  }
+  showToast('Got ' + formatMoney(payment.amount) + ' from ' + PEOPLE[payment.from].name, 'Undo', undoConfirm);
+  render();
+  return true;
+}
+
+function declinePayment(paymentId, person) {
+  var payment = paymentById(paymentId);
+  if (payment === null || payment.to !== person) {
+    return false;
+  }
+  payment.declined = true;
+  showToast('Told ' + PEOPLE[payment.from].name + ' it has not landed', null, null);
+  render();
+  return true;
+}
+
+function paymentById(paymentId) {
+  for (var index = 0; index < state.payments.length; index += 1) {
+    if (state.payments[index].id === paymentId) {
+      return state.payments[index];
+    }
+  }
+  return null;
+}
+
+function paymentsWaitingFor(person) {
+  var waiting = [];
+  for (var index = 0; index < state.payments.length; index += 1) {
+    var payment = state.payments[index];
+    if (payment.to === person && !isConfirmed(payment) && !payment.declined) {
+      waiting.push(payment);
+    }
+  }
+  return waiting;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Invite: the shell opens Messages (request kind space.invite). No link on any Midas screen.
+
+function showMessages(spaceId, personId) {
+  var space = spaceById(spaceId);
+  var person = PEOPLE[personId];
+  var msgs = document.getElementById('msgs');
+  msgs.innerHTML =
+    '<div class="mtop"></div>' +
+    '<div class="mhead"><button class="cancel" id="mcancel">Cancel</button><b>New Message</b><span style="width:52px"></span></div>' +
+    '<div class="to" id="mto">To:</div>' +
+    '<div class="sugg" id="msugg"><button id="mpick">' + faceHtml(personId, '') + '<span>' + person.name + '<small>iMessage</small></span></button></div>' +
+    '<div class="body">' +
+    '<div class="bubble">' + inviteLine(space) + '</div>' +
+    '<div class="preview"><div class="art">$</div><div class="cap">' + (space.name || PEOPLE[viewer].name) + '<small>Split · Midas</small></div></div>' +
+    '</div>' +
+    '<div class="send"><span class="ph"></span><button id="msend" aria-label="Send">↑</button></div>';
+  msgs.classList.add('on');
+  var picked = false;
+  function pickPerson() {
+    picked = true;
+    document.getElementById('mto').innerHTML = 'To: <span class="rcpt">' + person.name + '</span>';
+    document.getElementById('msugg').innerHTML = '';
+    document.getElementById('msend').classList.add('ready');
+  }
+  function sendMessage() {
+    if (!picked) {
+      return;
+    }
+    msgs.classList.remove('on');
+    space.invited = space.invited || {};
+    space.invited[personId] = true;
+    showToast('Invited ' + person.name, null, null);
+    render();
+  }
+  function cancelMessage() {
+    msgs.classList.remove('on');
+  }
+  document.getElementById('mpick').addEventListener('click', pickPerson);
+  document.getElementById('msend').addEventListener('click', sendMessage);
+  document.getElementById('mcancel').addEventListener('click', cancelMessage);
+}
+
+// The words iOS sends; the server's link rides under them as a card (never on a Midas screen).
+function inviteLine(space) {
+  if (space.name) {
+    return 'Join me in ' + space.name + ' on Midas';
+  }
+  return 'Split with me on Midas';
+}
+
+function addPersonToSpace(spaceId) {
+  var sheet = document.getElementById('sheet');
+  var space = spaceById(spaceId);
+  var candidates = [];
+  var ids = Object.keys(PEOPLE);
+  for (var index = 0; index < ids.length; index += 1) {
+    if (space.people.indexOf(ids[index]) === -1) {
+      candidates.push(ids[index]);
+    }
+  }
+  var rows = '';
+  for (var candidateIndex = 0; candidateIndex < candidates.length; candidateIndex += 1) {
+    var id = candidates[candidateIndex];
+    rows += '<button class="way" data-person="' + id + '">' + faceHtml(id, '') + PEOPLE[id].name + '</button>';
+  }
+  sheet.innerHTML = '<div class="grab"></div><h2>Add People</h2><div class="sub">' + spaceTitle(space, viewer) + '</div><div class="ways">' + rows + '</div>';
+  var buttons = sheet.querySelectorAll('[data-person]');
+  for (var buttonIndex = 0; buttonIndex < buttons.length; buttonIndex += 1) {
+    buttons[buttonIndex].addEventListener('click', makeAddPersonHandler(spaceId, buttons[buttonIndex].dataset.person));
+  }
+  document.getElementById('layer').classList.add('on');
+}
+
+function makeAddPersonHandler(spaceId, personId) {
+  function addThem() {
+    var space = spaceById(spaceId);
+    space.people.push(personId);
+    closeSheet();
+    showToast('Added ' + PEOPLE[personId].name, 'Invite', makeInviteOpener(spaceId, personId));
+    render();
+  }
+  return addThem;
+}
+
+function closeSheet() {
+  document.getElementById('layer').classList.remove('on');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Voice: the same line, spoken (jess routes "split dinner 60 with Aman" to split.add_expense).
+
+function startVoice(sentence) {
+  var voice = document.getElementById('voice');
+  var heard = document.getElementById('heard');
+  var spoken = sentence || 'Dinner 84 with Aman and Priya';
+  var words = spoken.split(' ');
+  var shown = 0;
+  heard.textContent = '';
+  voice.classList.add('on');
+  function showNextWord() {
+    shown += 1;
+    heard.textContent = words.slice(0, shown).join(' ');
+    if (shown < words.length) {
+      setTimeout(showNextWord, 180);
+      return;
+    }
+    setTimeout(finishVoice, 500);
+  }
+  function finishVoice() {
+    voice.classList.remove('on');
+    addFromLine(spoken);
+  }
+  setTimeout(showNextWord, 350);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Drawing
+
+function faceHtml(personId, extraClass) {
+  var person = PEOPLE[personId];
+  var space = openSpaceId !== null ? spaceById(openSpaceId) : null;
+  var isWaiting = space !== null && !isJoined(space, personId);
+  var classes = 'face ' + extraClass + (isWaiting && extraClass === 'big' ? ' waiting' : '');
+  return '<span class="' + classes + '" style="background:' + person.colour + '">' + person.name.charAt(0) + '</span>';
+}
+
+function isJoined(space, personId) {
+  return space.joined[personId] === true;
+}
+
+function facesHtml(space) {
+  var html = '<span class="faces">';
+  var shown = 0;
+  for (var index = 0; index < space.people.length && shown < 3; index += 1) {
+    if (space.people[index] !== viewer) {
+      html += faceHtml(space.people[index], '');
+      shown += 1;
+    }
+  }
+  return html + '</span>';
+}
+
+function amountHtml(net) {
+  if (net > 0) {
+    return '<div class="amt owed">' + formatMoney(net) + '<small>owed to you</small></div>';
+  }
+  if (net < 0) {
+    return '<div class="amt owe">' + formatMoney(net) + '<small>you owe</small></div>';
+  }
+  return '<div class="amt even">Settled</div>';
+}
+
+function lastActivity(spaceId) {
+  var latest = null;
+  for (var index = 0; index < state.expenses.length; index += 1) {
+    var expense = state.expenses[index];
+    if (expense.space === spaceId && !expense.deleted && (latest === null || expense.at > latest.at)) {
+      latest = expense;
+    }
+  }
+  if (latest === null) {
+    return 'Nothing yet';
+  }
+  return latest.title + ' · ' + formatMoney(latest.amount);
+}
+
+function renderHome() {
+  var total = 0;
+  var mine = spacesOf(viewer);
+  for (var index = 0; index < mine.length; index += 1) {
+    total += netInSpace(mine[index].id, viewer);
+  }
+  var label = total > 0 ? 'Owed to You' : total < 0 ? 'You Owe' : 'All Settled';
+  var numberClass = total > 0 ? 'owed' : total < 0 ? 'owe' : '';
+  var html =
+    '<div class="top"><span></span><button class="chip" id="help">?</button></div>' +
+    '<h1 class="h1">Split</h1>' +
+    '<div class="hero"><div class="lab">' + label + '</div><div class="num ' + numberClass + '">' + formatMoney(total) + '</div></div>';
+  html += confirmCardsHtml();
+  if (mine.length === 0) {
+    html += '<div class="empty">Type what you paid and who with.</div>';
+  } else {
+    html += '<div class="lab2">People</div><div class="card">';
+    for (var spaceIndex = 0; spaceIndex < mine.length; spaceIndex += 1) {
+      var space = mine[spaceIndex];
+      html += '<button class="row" data-space="' + space.id + '">' + facesHtml(space) +
+        '<div class="mid"><div class="name">' + spaceTitle(space, viewer) + '</div><div class="meta">' + homeMeta(space) + '</div></div>' +
+        amountHtml(netInSpace(space.id, viewer)) + '</button>';
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+function homeMeta(space) {
+  for (var index = 0; index < space.people.length; index += 1) {
+    var other = space.people[index];
+    if (other !== viewer && pendingPayment(space.id, viewer, other) !== null) {
+      return 'Waiting for ' + PEOPLE[other].name + ' to confirm';
+    }
+  }
+  return lastActivity(space.id);
+}
+
+function confirmCardsHtml() {
+  var html = '';
+  var waiting = paymentsWaitingFor(viewer);
+  for (var index = 0; index < waiting.length; index += 1) {
+    var payment = waiting[index];
+    var how = payment.how === 'venmo' ? 'Venmo' : payment.how === 'cash' ? 'Cash App' : 'Another way';
+    html += '<div class="confirm" data-payment="' + payment.id + '">' +
+      '<div class="what">' + PEOPLE[payment.from].name + ' paid you ' + formatMoney(payment.amount) + '<span>' + how + '</span></div>' +
+      '<button class="no" data-decline="' + payment.id + '">Not Yet</button>' +
+      '<button class="yes" data-confirm="' + payment.id + '">Got It</button></div>';
+  }
+  return html;
+}
+
+function renderSpace(spaceId) {
+  var space = spaceById(spaceId);
+  var html =
+    '<div class="top"><button class="chip" id="back">‹ Split</button><button class="chip" id="help">?</button></div>' +
+    '<h1 class="h1">' + spaceTitle(space, viewer) + '</h1>' +
+    '<div class="people">';
+  for (var index = 0; index < space.people.length; index += 1) {
+    var personId = space.people[index];
+    var label = personId === viewer ? 'You' : PEOPLE[personId].name;
+    var canInvite = personId !== viewer && !isJoined(space, personId) && !(space.invited && space.invited[personId]);
+    var invited = personId !== viewer && !isJoined(space, personId) && space.invited && space.invited[personId];
+    if (canInvite) {
+      html += '<button class="person" data-invite="' + personId + '">' + faceHtml(personId, 'big') + 'Invite</button>';
+    } else {
+      html += '<div class="person">' + faceHtml(personId, 'big') + (invited ? 'Invited' : label) + '</div>';
+    }
+  }
+  html += '<button class="person addp" id="addp"><span class="face big">+</span>Add</button></div>';
+  html += confirmCardsHtml();
+  html += '<div class="lab2">Balances</div><div class="card">';
+  for (var otherIndex = 0; otherIndex < space.people.length; otherIndex += 1) {
+    var other = space.people[otherIndex];
+    if (other === viewer) {
+      continue;
+    }
+    html += balanceRowHtml(space.id, other);
+  }
+  html += '</div>';
+  html += '<div class="lab2">Activity</div><div class="card">' + activityHtml(space.id) + '</div>';
+  return html;
+}
+
+function balanceRowHtml(spaceId, other) {
+  var iOwe = owes(spaceId, viewer, other);
+  var name = PEOPLE[other].name;
+  var mine = pendingPayment(spaceId, viewer, other);
+  var theirs = pendingPayment(spaceId, other, viewer);
+  var right = '';
+  var line = '';
+  if (mine !== null) {
+    line = 'You sent <b>' + formatMoney(mine.amount) + '</b>';
+    right = '<span class="waitchip">Waiting for ' + name + '</span>';
+  } else if (theirs !== null) {
+    line = name + ' sent <b>' + formatMoney(theirs.amount) + '</b>';
+    right = '<button class="pill" data-confirm="' + theirs.id + '">Got It</button>';
+  } else if (iOwe > 0) {
+    line = 'You owe ' + name + ' <b>' + formatMoney(iOwe) + '</b>';
+    right = '<button class="pill" data-settle="' + other + '">Settle</button>';
+  } else if (iOwe < 0) {
+    line = name + ' owes you <b>' + formatMoney(-iOwe) + '</b>';
+    right = '<button class="pill soft" data-received="' + other + '">Got Paid</button>';
+  } else {
+    line = name;
+    right = '<span class="done">Settled ✓</span>';
+  }
+  return '<div class="bal">' + faceHtml(other, '') + '<div class="mid">' + line + '</div>' + right + '</div>';
+}
+
+function activityHtml(spaceId) {
+  var items = [];
+  for (var index = 0; index < state.expenses.length; index += 1) {
+    var expense = state.expenses[index];
+    if (expense.space === spaceId && !expense.deleted) {
+      items.push(expense);
+    }
+  }
+  items.sort(compareNewestFirst);
+  if (items.length === 0) {
+    return '<div class="empty">Nothing yet</div>';
+  }
+  var html = '';
+  for (var itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
+    var item = items[itemIndex];
+    var payer = item.paidBy === viewer ? 'You' : PEOPLE[item.paidBy].name;
+    var myShare = shares(item.amount, item.split)[viewer] || 0;
+    html += '<div class="row act"><div class="mid"><div class="name">' + item.title + '</div>' +
+      '<div class="meta"><b>' + payer + '</b> paid ' + formatMoney(item.amount) + ' · your part ' + formatMoney(myShare) + '</div></div>' +
+      '<button class="del" data-delete="' + item.id + '" aria-label="Delete">×</button></div>';
+  }
+  return html;
+}
+
+function compareNewestFirst(first, second) {
+  return second.at - first.at;
+}
+
+function renderChips() {
+  var text = document.getElementById('entry').value;
+  var chips = document.getElementById('chips');
+  var go = document.getElementById('go');
+  if (text.trim().length === 0) {
+    chips.innerHTML = '';
+    go.classList.remove('on');
+    return;
+  }
+  var parsed = parseLine(text);
+  var html = '';
+  if (parsed.title) {
+    html += '<span class="pc">' + parsed.title + '</span>';
+  }
+  if (parsed.amount !== null) {
+    html += '<span class="pc">' + formatMoney(parsed.amount) + '</span>';
+  }
+  var people = peopleForLine(parsed);
+  for (var index = 0; index < people.length; index += 1) {
+    if (people[index] !== viewer) {
+      html += '<span class="pc">' + PEOPLE[people[index]].name + '</span>';
+    }
+  }
+  for (var newIndex = 0; newIndex < parsed.newNames.length; newIndex += 1) {
+    html += '<span class="pc new">' + parsed.newNames[newIndex] + ' · New</span>';
+  }
+  var payerName = parsed.paidBy === viewer ? 'You' : PEOPLE[parsed.paidBy].name;
+  html += '<span class="pc">' + payerName + ' Paid · Equal</span>';
+  chips.innerHTML = html;
+  go.classList.toggle('on', parsed.amount !== null);
+}
+
+function render() {
+  var view = document.getElementById('view');
+  if (openSpaceId !== null && spaceById(openSpaceId).people.indexOf(viewer) === -1) {
+    openSpaceId = null;
+  }
+  view.innerHTML = openSpaceId === null ? renderHome() : renderSpace(openSpaceId);
+  document.getElementById('screen').classList.toggle('web', PEOPLE[viewer].midas === false);
+  document.getElementById('entry').placeholder = openSpaceId === null ? 'Dinner 60 with Aman' : 'Taxi 18';
+  wireView();
+  renderChips();
+  renderWho();
+}
+
+function wireView() {
+  var view = document.getElementById('view');
+  bindAll(view, '[data-space]', openSpaceFromRow);
+  bindAll(view, '[data-confirm]', confirmFromButton);
+  bindAll(view, '[data-decline]', declineFromButton);
+  bindAll(view, '[data-settle]', settleFromButton);
+  bindAll(view, '[data-received]', receivedFromButton);
+  bindAll(view, '[data-invite]', inviteFromButton);
+  bindAll(view, '[data-delete]', deleteFromButton);
+  var back = document.getElementById('back');
+  if (back) {
+    back.addEventListener('click', goHome);
+  }
+  var addPeople = document.getElementById('addp');
+  if (addPeople) {
+    addPeople.addEventListener('click', addPeopleFromButton);
+  }
+}
+
+function bindAll(root, selector, handler) {
+  var elements = root.querySelectorAll(selector);
+  for (var index = 0; index < elements.length; index += 1) {
+    elements[index].addEventListener('click', handler);
+  }
+}
+
+function openSpaceFromRow(event) {
+  openSpaceId = event.currentTarget.dataset.space;
+  render();
+}
+
+function goHome() {
+  openSpaceId = null;
+  render();
+}
+
+function confirmFromButton(event) {
+  confirmPayment(event.currentTarget.dataset.confirm, viewer);
+}
+
+function declineFromButton(event) {
+  declinePayment(event.currentTarget.dataset.decline, viewer);
+}
+
+function settleFromButton(event) {
+  startSettle(openSpaceId, event.currentTarget.dataset.settle);
+}
+
+// The person paid records it themself: no confirm needed (they are the confirmer).
+function receivedFromButton(event) {
+  var from = event.currentTarget.dataset.received;
+  var amount = owes(openSpaceId, from, viewer);
+  var payment = { id: newId('p'), space: openSpaceId, from: from, to: viewer, amount: amount, how: 'other', by: viewer };
+  state.payments.push(payment);
+  state.confirms[payment.id] = { by: viewer, at: Date.now() };
+  function undoReceived() {
+    delete state.confirms[payment.id];
+    payment.declined = true;
+  }
+  showToast('Got ' + formatMoney(amount) + ' from ' + PEOPLE[from].name, 'Undo', undoReceived);
+  render();
+}
+
+function inviteFromButton(event) {
+  showMessages(openSpaceId, event.currentTarget.dataset.invite);
+}
+
+function deleteFromButton(event) {
+  var expenseId = event.currentTarget.dataset.delete;
+  var expense = null;
+  for (var index = 0; index < state.expenses.length; index += 1) {
+    if (state.expenses[index].id === expenseId) {
+      expense = state.expenses[index];
+    }
+  }
+  expense.deleted = true;
+  function undoDelete() {
+    expense.deleted = false;
+  }
+  showToast('Deleted ' + expense.title, 'Undo', undoDelete);
+  render();
+}
+
+function addPeopleFromButton() {
+  addPersonToSpace(openSpaceId);
+}
+
+function showToast(text, actionLabel, action) {
+  var toast = document.getElementById('toast');
+  toast.innerHTML = '<span>' + text + '</span>' + (actionLabel ? '<button id="toastAction">' + actionLabel + '</button>' : '');
+  toast.classList.add('on');
+  undoAction = action;
+  if (actionLabel) {
+    document.getElementById('toastAction').addEventListener('click', runToastAction);
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 4500);
+}
+
+function runToastAction() {
+  var action = undoAction;
+  hideToast();
+  if (action) {
+    action();
+  }
+  render();
+}
+
+function hideToast() {
+  document.getElementById('toast').classList.remove('on');
+  undoAction = null;
+}
+
+function renderWho() {
+  var who = document.getElementById('who');
+  var ids = ['me', 'aman', 'riya'];
+  var labels = { me: 'Bhuvan', aman: 'Aman', riya: 'Riya · Web' };
+  var html = '';
+  for (var index = 0; index < ids.length; index += 1) {
+    var id = ids[index];
+    html += '<button data-who="' + id + '" class="' + (viewer === id ? 'on' : '') + '"><span class="face" style="background:' + PEOPLE[id].colour + '">' + PEOPLE[id].name.charAt(0) + '</span>' + labels[id] + '</button>';
+  }
+  who.innerHTML = html;
+  bindAll(who, '[data-who]', switchViewer);
+}
+
+function switchViewer(event) {
+  viewer = event.currentTarget.dataset.who;
+  openSpaceId = null;
+  // A toast belongs to the phone that made it.
+  hideToast();
+  render();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Inputs
+
+function submitEntry() {
+  var entry = document.getElementById('entry');
+  var added = addFromLine(entry.value);
+  if (added !== null) {
+    entry.value = '';
+    renderChips();
+  }
+}
+
+function handleEntryKey(event) {
+  if (event.key === 'Enter') {
+    submitEntry();
+  }
+}
+
+function handleMic() {
+  startVoice(openSpaceId === null ? null : 'Taxi 18');
+}
+
+function setupTryButtons() {
+  var tries = [
+    ['Bhuvan: Settle with Aman', trySettle],
+    ['Aman: Got It', tryConfirm],
+    ['New with Riya', tryThird],
+    ['Voice', tryVoice],
+    ['Reset', resetAll],
+  ];
+  var holder = document.getElementById('try');
+  for (var index = 0; index < tries.length; index += 1) {
+    var button = document.createElement('button');
+    button.textContent = tries[index][0];
+    button.addEventListener('click', tries[index][1]);
+    holder.appendChild(button);
+  }
+}
+
+function trySettle() {
+  viewer = 'me';
+  openSpaceId = 'sp_aman';
+  render();
+  startSettle('sp_aman', 'aman');
+}
+
+function tryConfirm() {
+  viewer = 'aman';
+  openSpaceId = null;
+  render();
+}
+
+function tryThird() {
+  viewer = 'me';
+  openSpaceId = null;
+  render();
+  document.getElementById('entry').value = 'Brunch 45 with Aman and Riya';
+  renderChips();
+}
+
+function tryVoice() {
+  viewer = 'me';
+  openSpaceId = null;
+  render();
+  startVoice(null);
+}
+
+function resetAll() {
+  state = freshState();
+  PEOPLE.riya.midas = false;
+  viewer = 'me';
+  openSpaceId = null;
+  hideToast();
+  closeSheet();
+  render();
+}
+
+document.getElementById('entry').addEventListener('input', renderChips);
+document.getElementById('entry').addEventListener('keydown', handleEntryKey);
+document.getElementById('go').addEventListener('click', submitEntry);
+document.getElementById('mic').addEventListener('click', handleMic);
+document.getElementById('scrim').addEventListener('click', closeSheet);
+
+// ---------------------------------------------------------------------------------------------
+// Checks: run on load against a fresh copy, then the page is reset. Each can fail.
+
+function runChecks() {
+  var results = [];
+  function check(name, passed) {
+    results.push({ name: name, passed: passed === true });
+  }
+
+  state = freshState();
+  viewer = 'me';
+  openSpaceId = null;
+  // Cabin 360 split 3 paid by me: Aman owes 120, minus nothing; Groceries 42 by Priya: I owe 14.
+  check('Aman owes Bhuvan $120.00 in Tahoe', owes('sp_tahoe', 'aman', 'me') === 12000);
+  check('Penny rule: $10.00 over 3 is 334 + 333 + 333', shares(1000, ['a', 'b', 'c']).a === 334);
+
+  var parsed = parseLine('Dinner 60 with Aman and Priya');
+  check('Line reads title, amount, people', parsed.title === 'Dinner' && parsed.amount === 6000 && parsed.with.length === 2);
+  var paidByOther = parseLine('Aman paid 24 gas');
+  check('"Aman paid 24 gas" is paid by Aman', paidByOther.paidBy === 'aman' && paidByOther.title === 'Gas');
+
+  var before = state.spaces.length;
+  addFromLine('Lunch 30 with Aman');
+  check('Same two people: no new space', state.spaces.length === before);
+  addFromLine('Brunch 45 with Aman and Riya');
+  check('Same two with a third: a new space', state.spaces.length === before + 1);
+  addFromLine('Taxi 20 with Sam');
+  check('New name: placeholder person, space made', PEOPLE.sam !== undefined && spaceForPeople(['me', 'sam'], false) !== null);
+
+  // Settle: Bhuvan owes Aman in sp_aman (Concert 60 by Aman, half 30; Lunch 30 by me, Aman owes 15).
+  var iOwe = owes('sp_aman', 'me', 'aman');
+  check('Bhuvan owes Aman $15.00 after lunch', iOwe === 1500);
+  var payment = recordPayment('sp_aman', 'me', 'aman', iOwe, 'venmo');
+  check('Paid but not confirmed: balance unchanged', owes('sp_aman', 'me', 'aman') === 1500);
+  check('Aman sees one Got It', paymentsWaitingFor('aman').length === 1);
+  check('Payer cannot confirm own payment', confirmPayment(payment.id, 'me') === false);
+  check('Someone else cannot confirm', confirmPayment(payment.id, 'priya') === false);
+  check('Aman confirms', confirmPayment(payment.id, 'aman') === true);
+  check('Confirmed: settled', owes('sp_aman', 'me', 'aman') === 0);
+
+  var debtBefore = owes('sp_tahoe', 'aman', 'me');
+  var declined = recordPayment('sp_tahoe', 'aman', 'me', debtBefore, 'cash');
+  check('Only the person paid can say Not Yet', declinePayment(declined.id, 'aman') === false);
+  declinePayment(declined.id, 'me');
+  check('Not Yet keeps the debt', owes('sp_tahoe', 'aman', 'me') === debtBefore && paymentsWaitingFor('me').length === 0);
+
+  var screenText = '';
+  viewer = 'me';
+  render();
+  screenText += document.getElementById('view').textContent;
+  openSpaceId = 'sp_aman';
+  render();
+  screenText += document.getElementById('view').textContent;
+  check('Never says "group" on screen', screenText.toLowerCase().indexOf('group') === -1);
+  check('Never shows a link on screen', screenText.indexOf('http') === -1 && screenText.indexOf('/i/') === -1);
+
+  var ticks = document.getElementById('ticks');
+  var html = '';
+  var failures = 0;
+  for (var index = 0; index < results.length; index += 1) {
+    var result = results[index];
+    if (!result.passed) {
+      failures += 1;
+    }
+    html += '<div><span class="' + (result.passed ? 'ok' : 'bad') + '">' + (result.passed ? '✓' : '✕') + '</span> ' + result.name + '</div>';
+    console.log((result.passed ? 'PASS ' : 'FAIL ') + result.name);
+  }
+  ticks.innerHTML = html;
+  delete PEOPLE.sam;
+  delete PEOPLE.riya.extra;
+  return failures;
+}
+
+window.runChecks = runChecks;
+setupTryButtons();
+var failedChecks = runChecks();
+window.failedChecks = failedChecks;
+resetAll();
+</script>
+</body>
+</html>

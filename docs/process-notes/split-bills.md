@@ -52,6 +52,21 @@ What worked, what did not, what took long, what to change. Feeds the `create-sid
 - Suites: the guard hook blocks a worktree agent from running the guard and midas-intel suites.
   This branch is docs only; the skill should say who runs suites in a docs-only round.
 
+## Round 2 (founder, 2026-11-28: "this is shit", fewer clicks, no links, people, voice)
+
+- First prototype failed on look and taps: it showed protocol options and settings panels, not the
+  Sidekick. Second prototype `docs/mockups/split-bills-people-2026-11-28.html` uses the kit from
+  midas-intel `docs/research/sharing-protocol/sidekick-building-blocks.md` section A (paper, ink,
+  one tile colour, hero number, ink pill, quiet "?").
+- Taps cut by design, not by trimming: one typed line ("Dinner 60 with Aman and Priya", parsed into
+  chips) or the same sentence spoken; the people in the line pick the space (same people = same
+  one, add a third = a new one), so there is no create step and no "group" word.
+- Settle is two records: payer writes `payment:`, receiver taps Got It (`confirm:<payment>`), or
+  Not Yet. Server rule built on agent/sharing.
+- Lesson for the skill: study the built Sidekicks' UI before the first prototype, and show tap
+  counts next to the phone.
+- Sharing protocol built on agent/sharing (server, shell, tests); see `docs/SHARING.md` there.
+
 ## What I would change in the process
 
 1. Grep midas-intel for prior research before step 2.
