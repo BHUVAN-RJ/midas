@@ -14,6 +14,10 @@ typealias ReservedRecordValidator = @MainActor (JSONValue) -> String?
 ///             answers "unknown op shell" (docs/WIDGETS.md, "Add to Home Screen")
 ///           | {"op":"widget-placed"}: `{ placed: true|false }`, whether this Sidekick's widget is on
 ///             the Home Screen (async: `handleAsync`; HomeScreenWidgetPlacement.swift)
+///           | {"op":"read","type":t}: `{ records: [{key, value, sidekick}] }`, other Sidekicks'
+///             records of a `$type` in this one's manifest `reads`, after "Connect" (async)
+///           | {"op":"update-shared","sidekick":s,"key":k,"patch":p}: `{ value }`, another
+///             Sidekick's record changed right after a finger tap (async; CrossSidekickAccess.swift)
 ///           | {"op":"focus"}: `{ focus: {key, op, before?} | null }`, the record a jess work log
 ///             card opened this Sidekick at, given once (JessChangeLink.swift)
 /// Replies:  {"ok":true} plus "value" (get, update) or "records":[{"key","value"}] (query);
@@ -44,6 +48,9 @@ final class SidekickStoreChannel {
     var widgetPlacement: HomeScreenWidgetPlacement?
 
     static let widgetPlacedOperation = "widget-placed"
+
+    /// Answers `read` and `update-shared` (CrossSidekickServices sets it); nil answers "unknown op".
+    var crossSidekick: CrossSidekickAccess?
 
     /// The change a Workdesk card opens each Sidekick at, until its page asks once.
     private var pendingFocus: [String: JessChange] = [:]
@@ -98,7 +105,10 @@ final class SidekickStoreChannel {
         guard let request = try? JSONDecoder().decode(JSONValue.self, from: requestBody) else {
             return false
         }
-        return request["op"]?.stringValue == widgetPlacedOperation
+        guard let operation = request["op"]?.stringValue else {
+            return false
+        }
+        return operation == widgetPlacedOperation || crossSidekickOperations.contains(operation)
     }
 
     /// `handle`, plus the ops that wait: `widget-placed`.
@@ -106,11 +116,54 @@ final class SidekickStoreChannel {
         guard Self.needsAsyncReply(requestBody: requestBody) else {
             return handle(sidekickId: sidekickId, requestBody: requestBody)
         }
+        if let crossSidekickReply = await handleCrossSidekick(sidekickId: sidekickId, requestBody: requestBody) {
+            return crossSidekickReply
+        }
         guard let widgetPlacement else {
             return Self.success(["placed": .bool(false)])
         }
         let isPlaced = await widgetPlacement.isPlaced(sidekickId: sidekickId)
         return Self.success(["placed": .bool(isPlaced)])
+    }
+
+    // MARK: Cross-Sidekick (founder, 2026-11-28; CrossSidekickAccess.swift)
+
+    static let crossSidekickOperations: Set<String> = ["read", "update-shared"]
+
+    /// `read` and `update-shared`, which may wait on the "Connect" sheet; nil for any other op.
+    private func handleCrossSidekick(sidekickId: String, requestBody: Data) async -> Reply? {
+        guard let request = try? JSONDecoder().decode(JSONValue.self, from: requestBody),
+              let operation = request["op"]?.stringValue, Self.crossSidekickOperations.contains(operation) else {
+            return nil
+        }
+        guard let crossSidekick else {
+            return Self.failure("unknown op \(operation)")
+        }
+        let crossReply: CrossSidekickReply
+        if operation == "read" {
+            crossReply = await crossSidekick.read(readerId: sidekickId, request: request)
+        } else {
+            crossReply = await crossSidekick.updateShared(readerId: sidekickId, request: request)
+        }
+        switch crossReply {
+        case .records(let records):
+            return Self.success(["records": .array(records)])
+        case .value(let value):
+            return Self.success(["value": value])
+        case .refused(let reason):
+            return Self.failure(reason)
+        }
+    }
+
+    /// The checks a page's own write gets, for a value written into another Sidekick.
+    func crossSidekickValueProblem(key: String, value: JSONValue) -> String? {
+        if let validationError = reservedValidationError(key: key, value: value) {
+            return validationError
+        }
+        if RecordSync.valueByteCount(value) > Self.maxValueBytes {
+            return "value is over \(Self.maxValueBytes) bytes"
+        }
+        return nil
     }
 
     private func handleSet(sidekickId: String, request: JSONValue) -> Reply {

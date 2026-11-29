@@ -17,6 +17,8 @@ struct SidekickListing: Equatable, Sendable {
     let entry: SidekickEntry
     let types: JSONValue?
     var agent: JSONValue? = nil
+    /// Other Sidekicks' record `$type`s its manifest `reads` (cross-Sidekick, founder 2026-11-28).
+    var reads: [String] = []
 }
 
 protocol SidekickDirectoryFetching: Sendable {
@@ -89,6 +91,8 @@ struct RemoteSidekickDirectoryFetcher: SidekickDirectoryFetching {
             let types: JSONValue?
             /// The manifest's agent block; absent on a version without tools.
             let agent: JSONValue?
+            /// The manifest's `reads`; read loosely, so one odd entry never drops the whole list.
+            let reads: JSONValue?
         }
         let sidekicks: [Listing]
     }
@@ -100,6 +104,17 @@ struct RemoteSidekickDirectoryFetcher: SidekickDirectoryFetching {
             entries.append(listing.entry)
         }
         return entries
+    }
+
+    // The string entries of a manifest's `reads`; anything else is left out
+    private static func readTypes(in reads: JSONValue?) -> [String] {
+        var readTypes: [String] = []
+        for element in reads?.arrayValue ?? [] {
+            if let readType = element.stringValue {
+                readTypes.append(readType)
+            }
+        }
+        return readTypes
     }
 
     static func listings(from responseBody: Data) throws -> [SidekickListing] {
@@ -114,7 +129,7 @@ struct RemoteSidekickDirectoryFetcher: SidekickDirectoryFetching {
             // A manifest without types decodes as nil or JSON null; both mean "no schemas".
             let types = listing.types == .null ? nil : listing.types
             let agent = listing.agent == .null ? nil : listing.agent
-            listings.append(SidekickListing(entry: entry, types: types, agent: agent))
+            listings.append(SidekickListing(entry: entry, types: types, agent: agent, reads: readTypes(in: listing.reads)))
         }
         return listings
     }
@@ -132,10 +147,13 @@ final class SidekickDirectory {
     private(set) var typesBySidekickId: [String: JSONValue]
     /// Each Sidekick's agent block (its tools for the jess router), kept like the types.
     private(set) var agentBySidekickId: [String: JSONValue]
+    /// Each Sidekick's manifest `reads`, kept like the types (cross-Sidekick, 2026-11-28).
+    private(set) var readsBySidekickId: [String: [String]]
 
     private let cacheFileURL: URL
     private let typesCacheFileURL: URL
     private let agentsCacheFileURL: URL
+    private let readsCacheFileURL: URL
     private let fetcher: SidekickDirectoryFetching
     private let sharedListWriter: SharedSidekickListWriter
 
@@ -145,11 +163,13 @@ final class SidekickDirectory {
         self.cacheFileURL = cacheFileURL
         self.typesCacheFileURL = Self.typesCacheFileURL(besides: cacheFileURL)
         self.agentsCacheFileURL = Self.agentsCacheFileURL(besides: cacheFileURL)
+        self.readsCacheFileURL = Self.readsCacheFileURL(besides: cacheFileURL)
         self.fetcher = fetcher
         self.sharedListWriter = sharedListWriter
         self.entries = Self.loadCachedEntries(from: cacheFileURL)
         self.typesBySidekickId = Self.loadCachedTypes(from: typesCacheFileURL)
         self.agentBySidekickId = Self.loadCachedTypes(from: agentsCacheFileURL)
+        self.readsBySidekickId = Self.loadCachedReads(from: readsCacheFileURL)
         sharedListWriter.write(entries: entries)
     }
 
@@ -173,6 +193,12 @@ final class SidekickDirectory {
         return cacheFileURL.deletingLastPathComponent().appending(path: "\(baseName)-agents.json")
     }
 
+    /// The `reads` lists, in a fourth file ("...-reads.json").
+    static func readsCacheFileURL(besides cacheFileURL: URL) -> URL {
+        let baseName = cacheFileURL.deletingPathExtension().lastPathComponent
+        return cacheFileURL.deletingLastPathComponent().appending(path: "\(baseName)-reads.json")
+    }
+
     /// A failed fetch keeps the list already shown.
     func refresh() async {
         guard let fetchedListings = try? await fetcher.fetchListings() else {
@@ -181,7 +207,11 @@ final class SidekickDirectory {
         var fetchedEntries: [SidekickEntry] = []
         var fetchedTypes: [String: JSONValue] = [:]
         var fetchedAgents: [String: JSONValue] = [:]
+        var fetchedReads: [String: [String]] = [:]
         for listing in fetchedListings {
+            if !listing.reads.isEmpty {
+                fetchedReads[listing.entry.id] = listing.reads
+            }
             fetchedEntries.append(listing.entry)
             if let types = listing.types {
                 fetchedTypes[listing.entry.id] = types
@@ -193,6 +223,7 @@ final class SidekickDirectory {
         entries = fetchedEntries
         typesBySidekickId = fetchedTypes
         agentBySidekickId = fetchedAgents
+        readsBySidekickId = fetchedReads
         hasLoadedFromServer = true
         saveCache()
         sharedListWriter.write(entries: entries)
@@ -207,6 +238,7 @@ final class SidekickDirectory {
         entries = keptEntries
         typesBySidekickId.removeValue(forKey: sidekickId)
         agentBySidekickId.removeValue(forKey: sidekickId)
+        readsBySidekickId.removeValue(forKey: sidekickId)
         saveCache()
         sharedListWriter.write(entries: entries)
     }
@@ -216,6 +248,7 @@ final class SidekickDirectory {
         entries = []
         typesBySidekickId = [:]
         agentBySidekickId = [:]
+        readsBySidekickId = [:]
         hasLoadedFromServer = false
         saveCache()
         sharedListWriter.write(entries: entries)
@@ -238,6 +271,11 @@ final class SidekickDirectory {
         agentBySidekickId[sidekickId]
     }
 
+    /// The record `$type`s this Sidekick's manifest `reads`; empty when it reads none.
+    func reads(forSidekickId sidekickId: String) -> [String] {
+        readsBySidekickId[sidekickId] ?? []
+    }
+
     /// The bundle version the user runs for this Sidekick, or nil when it is not listed.
     func version(forSidekickId sidekickId: String) -> String? {
         entry(withId: sidekickId)?.version
@@ -255,6 +293,9 @@ final class SidekickDirectory {
         if let encodedAgents = try? JSONEncoder().encode(agentBySidekickId) {
             try? encodedAgents.write(to: agentsCacheFileURL, options: [.atomic])
         }
+        if let encodedReads = try? JSONEncoder().encode(readsBySidekickId) {
+            try? encodedReads.write(to: readsCacheFileURL, options: [.atomic])
+        }
     }
 
     private static func loadCachedEntries(from fileURL: URL) -> [SidekickEntry] {
@@ -263,6 +304,14 @@ final class SidekickDirectory {
         }
         let decodedEntries = try? JSONDecoder().decode([SidekickEntry].self, from: fileData)
         return decodedEntries ?? []
+    }
+
+    private static func loadCachedReads(from fileURL: URL) -> [String: [String]] {
+        guard let fileData = try? Data(contentsOf: fileURL) else {
+            return [:]
+        }
+        let decodedReads = try? JSONDecoder().decode([String: [String]].self, from: fileData)
+        return decodedReads ?? [:]
     }
 
     private static func loadCachedTypes(from fileURL: URL) -> [String: JSONValue] {
