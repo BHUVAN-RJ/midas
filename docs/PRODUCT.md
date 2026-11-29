@@ -1172,6 +1172,64 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   reminder for medicine") is handed to jess as if said to jess, and repair mode closes. Setting and
   look requests go through the code lane until those lanes are built.
 
+### Plan additions, 2026-11-28: classic Sidekicks round; sharing; fewer clicks (founder)
+
+Round brief: `docs/briefs/classic-sidekicks-2026-11-28.md` (7 agents: study timer, daily progress,
+split bills, alarm, voice notes, recipes, grocery; each researched, primitive, clickable prototype,
+then founder picks before build). The process becomes a `create-sidekick` skill after the round.
+
+Founder decisions, 2026-11-28 (in the split-bills tab):
+
+- **Fewer clicks.** "Reduce the number of clicks." A product and design rule for every Sidekick
+  (section 4).
+- **Multiplayer and shareable by default.** One general sharing protocol for the platform; each
+  Sidekick may have its own way of sharing on top. First users: Split and Grocery. Later: chat
+  between the founder and a friend, and people's agents chatting with each other.
+- **Never show a link on screen.** The link is abstracted away.
+- **Sharing works by voice too**, not only by typing.
+- **Always a group underneath**, even for 2 people, but the word "group" never appears on screen.
+  "Add people" is always there. Fluid: the same 2 people can start another one with a third.
+- **Split: settling needs the receiver.** The payer marks paid, the receiver confirms "received";
+  only then is it settled.
+
+Protocol options and research: split-bills primitive `shell/people-protocol.md` (agreed with grocery).
+Build touches backend (sync/ops), SDK and shell: its own worktree `agent/sharing`.
+
+**Recipes, basic build (founder voice note, 2026-11-28).** Built on `agent/recipes` (dce179b), not
+merged. Steps as cards one after another; a timer button on any card that mentions a time (alarm
+reminder). No photos, no tags, no Cook Soon, no design picks: every left-off option is reachable
+through repair (`docs/primitives/recipes/repair.md`, `runner/agents/recipes.md`). In: servings
+scaling, Paste Text / Type It, Trash, Add to Groceries (writes `grocery-add:`, hand-off option A),
+widget (running timer, else 3 most recently cooked), "?" menu (Add Widget, How Recipes Works).
+Not in: Paste a Link (needs backend import, `shell/recipe-import.md`).
+
+**Study timer: build approved (founder, 2026-11-28).** "I saw the primitives, and they look good."
+Built from `docs/primitives/study-timer/` on `agent/study-timer`. Open: how tasks flow into the
+timer (today tracks live only in the timer, no link to To-Do).
+
+**Alarm: build approved (founder, 2026-11-28, after trying the prototype).** Decisions D1-D10 in
+`docs/briefs/alarm-sidekick.md` (`agent/alarm`): Next Alarm card; one-time alarms delete after
+ringing; no quick buttons; add/edit sheet laid out like Apple Clock; skip next; Plain look default;
+snooze length and snooze off per alarm (`snoozeMinutes`, 0 = no Snooze button; **shell change
+approved**); a sound per alarm: 8 built-in wake sounds composed in code (no licence) plus importing
+your own sound (**shell change**, `shell/Midas/Sounds/*.caf`, ~5 MB); wake puzzle not now, but
+repair must be able to build it on request (page-only). Shell: AlarmBooking, AlarmReminderShared,
+AlarmCountdownActivity, ReminderRecord, SidekickStoreChannel (`alarms` permission state for the
+page; request kinds `alarm.preview-sound`, `alarms.permission`). A shell change means a new app build.
+
+**Daily Progress (founder, 2026-11-28, in its tab).** Daily Progress *reads* To-Do (`todo.item`)
+and the timer, read-only: "Daily Progress is just like a recording... it should be read-only."
+Tile colour Sage `#9CAF88` ("choose the basic color, and let us just send it out").
+
+**Cross-Sidekick write on a human tap (founder, 2026-11-28; changes section 3).** "Let us build so
+that other agents can also access and turn around data only when a human input is involved. As in,
+I click the study timer, and it checks the task in to-do as well." A Sidekick may write another
+Sidekick's record only as the direct result of a person's tap in it (a "shared writer"), never on
+its own. First use: the study timer reads to-dos and can tick them; a tick in the timer is a tick
+in To-Do. Background or agent-initiated cross-writes stay out. One shell piece (cross-read +
+write-on-tap) serves daily-progress, timer, recipes and grocery: brief
+`docs/primitives/daily-progress/shell/cross-sidekick-read.md` (`agent/daily-progress`).
+
 ## 3. Scope for v0
 
 In:
@@ -1190,6 +1248,9 @@ Out (down the line, not v1 and not v2):
   Changed 2026-10-13 (founder): jess drives Sidekicks by voice, Reminders first (section 2,
   "Plan additions, 2026-10-13").
 - Cross-app writes or actions. The owning Sidekick is the only writer of its record types.
+  Changed 2026-11-28 (founder): reads with consent are in, and a write into another Sidekick's
+  records is in when it is the direct result of a person's tap (section 2, "Plan additions,
+  2026-11-28: classic Sidekicks round").
 - Siri exposure and MCP exposure of Sidekicks, and reaching the generator from an outside
   assistant. All need the manifest action layer first.
 - Outside service connectors (for example Gmail), device data connectors, widgets.
@@ -1215,6 +1276,8 @@ Out (down the line, not v1 and not v2):
 - **Personalizing an app must be as easy as installing one.** Growth is word of mouth: a
   Sidekick personal enough to one person gets shared with their friends.
 - **The happy place:** the app the user asked for after the request plus one edit.
+- **Fewer clicks (2026-11-28).** Every Sidekick reaches its action in as few taps as possible;
+  cut a step before adding a screen.
 - **Few words on screen (2026-10-10).** Say the action and stop: "Import Apple Reminders", not a
   title plus two lines explaining it. Rules for every screen in the shell and every Sidekick,
   generated ones included: `docs/WRITING.md`.
