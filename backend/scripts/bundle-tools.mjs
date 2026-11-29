@@ -199,8 +199,14 @@ export function sidekickNamespaces(sidekickId) {
   return [sidekickId, firstWord];
 }
 
+// A `reads` entry: a record `$type` another Sidekick declares ("todo.item", "recipes.groceryAdd"),
+// which is what the shell's cross-Sidekick read matches (founder, 2026-11-28), or the older bare
+// form ("reminder") from before types, still accepted so old manifests deploy.
 function isRecordType(value) {
-  return typeof value === "string" && RECORD_TYPE_PATTERN.test(value);
+  if (typeof value !== "string") {
+    return false;
+  }
+  return RECORD_TYPE_PATTERN.test(value) || TYPE_NAME_PATTERN.test(value);
 }
 
 // Identifies what was deployed, independent of when: the same page and manifest give the same
