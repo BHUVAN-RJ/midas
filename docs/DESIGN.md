@@ -21,6 +21,20 @@ choice in it needs one. The screen's main actions keep the attention. Applies to
 Sidekicks Midas builds and repaired Sidekicks. First use: Water's "?" menu (`docs/PRODUCT.md`,
 "Water's help menu").
 
+## 1b. Sidekick rules: fewest taps, no links, voice, people (founder, 2026-11-28)
+
+For every Sidekick, generated ones included (also `docs/PRODUCT.md` section 4):
+
+- **Fewest taps (founder, 2026-11-28: "reduce the number of fucking clicks").** For every Sidekick:
+  every main action takes 3 taps or fewer; defaults pre-filled; no confirm screens, Undo instead of
+  "are you sure".
+- **Never a link on screen (2026-11-28).** No URL or link is ever shown; sharing is picking a person,
+  and it goes through Messages.
+- **Voice too (2026-11-28).** Every action is reachable by voice and by an agent tool, not by text only.
+- **People, never "group" (2026-11-28).** Sharing always says "people", even for two; Add People is
+  always there; fluid (the same two can start a new one with a third).
+- **Midas flavour (2026-11-28).** Before designing a new Sidekick, study the built Sidekicks first.
+
 ## 2. Colour
 
 ### 2.1 Shell palette (light)
