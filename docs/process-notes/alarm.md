@@ -57,3 +57,27 @@ What worked, what did not, what took long, what to change. Feeds the `create-sid
   Chromium (`executablePath`), a click-through script in `/tmp`, screenshots read back. Found two
   bugs (stopped one-time alarm showed the stop time; "Rings in 19 min" for a 20 min nap).
   **Skill change:** make this check a step, with the script kept as a template.
+
+## After step 5: founder picks and build (2026-11-28)
+
+- The founder said "build" right after trying the prototype, with picks in his own words plus
+  three new asks (snooze controls, real wake sounds, a wake puzzle later). Three questions in one
+  popup settled what was ambiguous ("Edit Alarm is clumsy" = the whole sheet layout; sounds made
+  by us; puzzle: not now, but repair must be able to add it). **Skill change:** after the
+  prototype, expect "build" in the same message; have the question list ready.
+- His saved picks lived in the prototype's localStorage in his browser; they could not be read
+  from disk. **Skill change:** the prototype gets a "Copy My Picks" button (settings JSON to the
+  clipboard), or keeps picks in the page's URL hash.
+- He believed custom alarm sounds need the app awake; with AlarmKit they don't (bundled or
+  `Library/Sounds` files, under 30 s). Apple ringtones and Apple Music cannot be used by any app.
+  Put platform facts like this in the question itself.
+- Sounds composed in code (`scripts/make-alarm-sounds.py`, numpy + afconvert, IMA4 CAF): no
+  licence, 8 × 28 s = 5 MB. Quick to make; whether they are good is the founder's ear.
+- Two Opus subagents in one worktree (shell vs Sidekick) worked: disjoint folders. The Claude
+  session restarted twice mid-build; WIP commits after each restart kept everything. **Skill
+  change:** commit WIP before resuming any stopped agent.
+- Other branches edit the same shell files (voice-notes, cross-sidekick). Agreeing exact line
+  placements by message before merge was cheap. **Skill change:** a shell brief lists the shared
+  files it touches so the lead sees overlaps early.
+- The test guard makes new check files write-once: the Sidekick agent drafted them in a scratch
+  folder until green, then wrote each once into place.
