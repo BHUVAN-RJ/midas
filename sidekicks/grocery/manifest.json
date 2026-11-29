@@ -1,0 +1,754 @@
+{
+  "id": "grocery",
+  "name": "Groceries",
+  "icon": {
+    "symbol": "cart",
+    "background": "#C9F24D"
+  },
+  "reads": [
+    "grocery-add"
+  ],
+  "agent": {
+    "description": "A grocery list: things to buy grouped by recipe or aisle, a cart for what is got, things bought before to add again, and repeat items that come back on their own. Recipes can send their ingredients here.",
+    "rules": [
+      "Several things in one request are one add.",
+      "An item is named by its name; copy it from the items listed. Two items that fit the words: do not act.",
+      "Amounts are added to what is already on the list; use edit only when the person says to change the amount.",
+      "Recipes are named as listed; removing one takes only that recipe's share.",
+      "Several lists, stores and sharing are not offered."
+    ],
+    "notFor": [
+      "Cooking steps and recipes themselves: the recipes Sidekick, when the user has one.",
+      "To-dos that are not shopping: To-Do or Reminders, when the user has one."
+    ],
+    "examples": [
+      "Add milk",
+      "Add 2 cans of chopped tomatoes and basil",
+      "Put a dozen eggs on the list",
+      "I got the eggs",
+      "Put the eggs back",
+      "Make the flour 1 kg",
+      "Move wood glue to household",
+      "Make milk repeat every week",
+      "Take the lasagna stuff off",
+      "Delete the spinach",
+      "What do I still need?",
+      "Clear the cart",
+      "Bigger text",
+      "Group by aisle"
+    ],
+    "tools": [
+      {
+        "name": "grocery.add",
+        "description": "Add things to buy, each with an amount and unit when said. Something already on the list gets the amount added.",
+        "_meta": {
+          "midas/page-actions": [
+            "addFromBar",
+            "add-suggestion"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "items"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "description": "One entry per thing to buy, in the order said.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "qty",
+                  "unit",
+                  "note"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The thing, in the person's words, without the amount. First letter capital."
+                  },
+                  "qty": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "The amount said, as a number (\"a dozen\" is 12), else null."
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "g",
+                      "kg",
+                      "ml",
+                      "l",
+                      "tsp",
+                      "tbsp",
+                      "cup",
+                      "oz",
+                      "lb",
+                      "pack",
+                      "can",
+                      "bunch",
+                      "bottle",
+                      "bag",
+                      "clove",
+                      null
+                    ],
+                    "description": "The unit said, else null (a count)."
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Extra detail the person asked to note (\"ripe\", \"the big one\"), else null."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "grocery.check",
+        "description": "Put an item in the cart (got it).",
+        "_meta": {
+          "midas/page-actions": [
+            "tick"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The item, copied from the items listed."
+            }
+          }
+        }
+      },
+      {
+        "name": "grocery.uncheck",
+        "description": "Take an item out of the cart, back on the list.",
+        "_meta": {
+          "midas/page-actions": [
+            "tick"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The item, copied from the cart listed."
+            }
+          }
+        }
+      },
+      {
+        "name": "grocery.edit",
+        "description": "Change an item: its name, amount, unit, note, aisle or repeat.",
+        "_meta": {
+          "midas/page-actions": [
+            "open-item",
+            "move-aisle",
+            "set-repeat"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "newName",
+            "qty",
+            "unit",
+            "note",
+            "aisle",
+            "repeat"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The item, copied from the items listed."
+            },
+            "newName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The new name when the person renames it, else null."
+            },
+            "qty": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The new amount when said (it replaces the amount; 0 removes it), else null."
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "",
+                "g",
+                "kg",
+                "ml",
+                "l",
+                "tsp",
+                "tbsp",
+                "cup",
+                "oz",
+                "lb",
+                "pack",
+                "can",
+                "bunch",
+                "bottle",
+                "bag",
+                "clove",
+                null
+              ],
+              "description": "The new unit when said (\"\" for a count), else null."
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The new note when said (\"\" removes it), else null."
+            },
+            "aisle": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "produce",
+                "bakery",
+                "meat",
+                "dairy",
+                "frozen",
+                "pantry",
+                "snacks",
+                "drinks",
+                "household",
+                "personal",
+                "other",
+                null
+              ],
+              "description": "The aisle to move it to, else null."
+            },
+            "repeat": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "",
+                "week",
+                "2weeks",
+                "month",
+                null
+              ],
+              "description": "Repeat every week, 2 weeks or month; \"\" stops repeating; else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "grocery.remove",
+        "description": "Delete an item from the list (the page can undo it).",
+        "_meta": {
+          "midas/page-actions": [
+            "delete-item"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The item, copied from the items listed."
+            }
+          }
+        }
+      },
+      {
+        "name": "grocery.remove_recipe",
+        "description": "Take one recipe's ingredients off the list; items also wanted for something else keep that amount.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove-recipe"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "recipe"
+          ],
+          "properties": {
+            "recipe": {
+              "type": "string",
+              "description": "The recipe, copied from the recipes listed."
+            }
+          }
+        }
+      },
+      {
+        "name": "grocery.clear_cart",
+        "description": "Empty the cart: bought items leave the list; repeat items wait for their day.",
+        "_meta": {
+          "midas/page-actions": [
+            "clear-cart"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "grocery.list",
+        "description": "What is still to buy, what is in the cart and what comes back on its own.",
+        "_meta": {
+          "midas/page-actions": [
+            "toggle-menu"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "grocery.set_setting",
+        "description": "Change how the list looks or behaves (Make It Yours).",
+        "_meta": {
+          "midas/page-actions": [
+            "set-setting"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "value"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "enum": [
+                "preset",
+                "look",
+                "theme",
+                "accent",
+                "textSize",
+                "group",
+                "qtyStyle",
+                "showSources",
+                "doneGoes",
+                "clearCart",
+                "tickSound",
+                "add",
+                "suggest",
+                "swipeRight",
+                "swipeLeft"
+              ],
+              "description": "The option."
+            },
+            "value": {
+              "type": [
+                "string",
+                "boolean"
+              ],
+              "description": "preset basic/paper/store/cook; look clean/paper/cards; theme auto/light/dark; accent #30A46C/#2F6FEB/#E5484D/#F76B15/#8E4EC6; textSize s/m/l/xl; group recipe/aisle/added/az; qtyStyle before/after; showSources true/false; doneGoes cart/strike/hide; clearCart manual/trip/day; tickSound off/pop/ding; add bar/fab; suggest true/false; swipeRight cart/none; swipeLeft delete/none."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "types": {
+    "item:": {
+      "$type": "grocery.item",
+      "schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "qty": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "also": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "qty"
+              ],
+              "properties": {
+                "qty": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                }
+              }
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "aisle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "list": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "waiting": {
+            "type": "boolean"
+          },
+          "doneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "order": {
+            "type": "number"
+          },
+          "rank": {
+            "type": "number"
+          },
+          "from": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "id",
+                "title"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "qty": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                }
+              }
+            }
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "doneBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "photo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "week",
+              "2weeks",
+              "month"
+            ]
+          },
+          "backOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "known:": {
+      "$type": "grocery.known",
+      "schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "aisle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "taken:": {
+      "$type": "grocery.taken",
+      "schema": {
+        "type": "object",
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "merged": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "list": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "grocery.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "paper",
+              "store",
+              "cook",
+              "custom"
+            ]
+          },
+          "look": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "paper",
+              "cards"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ]
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "textSize": {
+            "type": "string",
+            "enum": [
+              "m",
+              "s",
+              "l",
+              "xl"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "aisle",
+              "added",
+              "az",
+              "recipe"
+            ]
+          },
+          "aisleOrder": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "qtyStyle": {
+            "type": "string",
+            "enum": [
+              "before",
+              "after"
+            ]
+          },
+          "showSources": {
+            "type": "boolean"
+          },
+          "doneGoes": {
+            "type": "string",
+            "enum": [
+              "cart",
+              "strike",
+              "hide"
+            ]
+          },
+          "clearCart": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "trip",
+              "day"
+            ]
+          },
+          "tickSound": {
+            "type": "string",
+            "enum": [
+              "off",
+              "pop",
+              "ding"
+            ]
+          },
+          "add": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "fab"
+            ]
+          },
+          "suggest": {
+            "type": "boolean"
+          },
+          "swipeRight": {
+            "type": "string",
+            "enum": [
+              "cart",
+              "none"
+            ]
+          },
+          "swipeLeft": {
+            "type": "string",
+            "enum": [
+              "delete",
+              "none"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
