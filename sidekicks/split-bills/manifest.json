@@ -1,0 +1,1058 @@
+{
+  "id": "split-bills",
+  "name": "Split",
+  "icon": {
+    "symbol": "divide",
+    "background": "#30D5C8",
+    "backgroundDark": "#1E8C84"
+  },
+  "reads": [],
+  "agent": {
+    "description": "Splitting costs with other people: add what someone paid and who it was for, change or delete it, see who owes whom and why, settle up (the person paid confirms), add or invite people, name or leave a shared tab, and undo.",
+    "rules": [
+      "Amounts are dollars as said: \"42\" is 42, \"18.50\" is 18.5.",
+      "Paid by me unless a person is named as the payer (\"Aman paid 24 for gas\").",
+      "The people named plus me pick the shared tab: the same people go on the tab they share, a different set (one more or one fewer) starts a new tab. Never say \"group\".",
+      "Copy names from the people listed; a name nobody has yet is a new person, added to the tab.",
+      "\"Split N ways\" with no names is me plus the people of the tab used last; when that is not N people, ask who.",
+      "Equal split unless parts are said (\"I had 20 of it\", \"Priya pays double\").",
+      "Money I paid waits until the person paid taps Got It. Money someone paid me counts at once.",
+      "Only the person paid can say Got It or Not Yet.",
+      "Tools never move money. Invites, leaving and removing finish when Split is next on screen.",
+      "Undo takes back my last change in Split."
+    ],
+    "notFor": [
+      "Sending or requesting money itself (bank, Venmo, Zelle transfers).",
+      "My own spending with nobody else: the Money Sidekick, when the user has one.",
+      "Tabs I am not in."
+    ],
+    "examples": [
+      "I paid 42 for dinner with Sam and Priya",
+      "Split the Uber three ways, 36",
+      "Aman paid 24 for gas",
+      "Put 60 for groceries on the Tahoe trip",
+      "I had 20 of the 50 dinner with Maya",
+      "Make the dinner 48 not 42",
+      "Priya wasn't in the Uber",
+      "Delete the gas",
+      "How much does Sam owe me",
+      "What do I owe overall",
+      "Why do I owe Aman 30",
+      "Sam paid me back 20",
+      "I paid Aman back on Venmo",
+      "Settle up with Priya",
+      "Got Aman's money",
+      "Aman's payment hasn't come yet",
+      "Add Maya to the Tahoe trip",
+      "Invite Maya",
+      "Call this one Tahoe Trip",
+      "Leave the Tahoe trip",
+      "Undo that",
+      "My name is Bhuvan"
+    ],
+    "tools": [
+      {
+        "name": "split-bills.add_expense",
+        "description": "Add something one person paid, split between people. The people named plus me pick the tab: the same people go on the tab they share, a different set starts a new one.",
+        "_meta": {
+          "midas/page-actions": [
+            "add-line",
+            "voice"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "amount",
+            "paidBy",
+            "with",
+            "tab",
+            "ways",
+            "parts",
+            "partsAre",
+            "date"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "What it was: \"Dinner\", \"Uber\". \"Expense\" when not said."
+            },
+            "amount": {
+              "type": "number",
+              "description": "Total in dollars, more than 0."
+            },
+            "paidBy": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Name of who paid, copied from the people listed; null for me."
+            },
+            "with": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Names of the other people in it, not me; copy known names from the people listed. Empty to use the tab said or, with no tab, the tab used last."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            },
+            "ways": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "\"Split N ways\" with no names: N (2 or more); else null."
+            },
+            "parts": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "Unequal split only: each person's part (\"I had 20\" is me: 20). Null for equal.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "amount"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "A name, or \"me\"."
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Dollars, or a weight when partsAre is shares."
+                  }
+                }
+              }
+            },
+            "partsAre": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "dollars",
+                "shares",
+                null
+              ],
+              "description": "dollars: parts are amounts; shares: parts are weights (\"Priya pays double\" is Priya 2, others 1). Null without parts."
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "YYYY-MM-DD when a day is said, else null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.edit_expense",
+        "description": "Change an expense: amount, title, who paid, who was in it.",
+        "_meta": {
+          "midas/page-actions": [
+            "edit-expense"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expense",
+            "tab",
+            "amount",
+            "title",
+            "paidBy",
+            "add",
+            "remove"
+          ],
+          "properties": {
+            "expense": {
+              "type": "string",
+              "description": "The expense as said (\"the dinner\", \"the Uber\"); the latest with that title is changed."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "New total in dollars, else null."
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "New title, else null."
+            },
+            "paidBy": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "New payer's name, or \"me\"; else null."
+            },
+            "add": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Names now in it; empty when none."
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Names not in it (\"Priya wasn't in the Uber\"); empty when none."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.delete_expense",
+        "description": "Delete an expense (Undo brings it back).",
+        "_meta": {
+          "midas/page-actions": [
+            "delete-expense"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expense",
+            "tab"
+          ],
+          "properties": {
+            "expense": {
+              "type": "string",
+              "description": "The expense as said; the latest with that title."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.balances",
+        "description": "Who owes whom: overall, with one person, or in one tab; with why, the expenses behind it.",
+        "_meta": {
+          "midas/page-actions": [
+            "open-tab"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person",
+            "tab",
+            "why"
+          ],
+          "properties": {
+            "person": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A name, or null for everyone."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            },
+            "why": {
+              "type": "boolean",
+              "description": "True for \"why\" or \"what for\": list the expenses behind the number."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.pay",
+        "description": "I paid someone back: recorded as waiting until they tap Got It. Money is never moved here.",
+        "_meta": {
+          "midas/page-actions": [
+            "settle",
+            "pay-venmo",
+            "pay-cashapp",
+            "pay-other"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to",
+            "amount",
+            "how",
+            "tab"
+          ],
+          "properties": {
+            "to": {
+              "type": "string",
+              "description": "Name of the person paid."
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Dollars; null for all I owe them."
+            },
+            "how": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "venmo",
+                "cashapp",
+                "paypal",
+                "other",
+                null
+              ],
+              "description": "How it was paid when said, else null."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.got_paid",
+        "description": "Someone paid me: recorded as received at once (I am the one who confirms).",
+        "_meta": {
+          "midas/page-actions": [
+            "got-paid"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "amount",
+            "tab"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Name of who paid me."
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Dollars; null for all they owe me."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.confirm_payment",
+        "description": "Got It: a payment someone marked as sent to me has landed.",
+        "_meta": {
+          "midas/page-actions": [
+            "got-it"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Name of who sent it; their latest waiting payment."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.decline_payment",
+        "description": "Not Yet: a payment marked as sent to me has not landed; it stops counting.",
+        "_meta": {
+          "midas/page-actions": [
+            "not-yet"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Name of who sent it."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.add_people",
+        "description": "Add people to a shared tab. New names wait to be invited.",
+        "_meta": {
+          "midas/page-actions": [
+            "add-people"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "names",
+            "tab"
+          ],
+          "properties": {
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The names to add, at least one."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said. Null: the tab used last."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.invite",
+        "description": "Invite someone to their tab: Messages opens in Split for the person to send.",
+        "_meta": {
+          "midas/page-actions": [
+            "invite"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person",
+            "tab"
+          ],
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "Name of who to invite."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.remove_person",
+        "description": "Take someone out of a tab I made; only when we are settled.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove-person"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person",
+            "tab"
+          ],
+          "properties": {
+            "person": {
+              "type": "string"
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A shared tab as said: its name (\"the Tahoe trip\") or its people (\"Aman and Priya\"); null when not said."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.name_tab",
+        "description": "Name a shared tab (\"Tahoe Trip\"); a tab with no name shows its people.",
+        "_meta": {
+          "midas/page-actions": [
+            "rename"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "tab"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The new name, up to 80 characters."
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The tab as said now (its name or its people); null for the tab used last."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.leave",
+        "description": "Leave a shared tab; with report, also report it. Done when Split next opens.",
+        "_meta": {
+          "midas/page-actions": [
+            "leave",
+            "report"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tab",
+            "report"
+          ],
+          "properties": {
+            "tab": {
+              "type": "string",
+              "description": "The tab as said."
+            },
+            "report": {
+              "type": "boolean",
+              "description": "True only when the person says report."
+            }
+          }
+        }
+      },
+      {
+        "name": "split-bills.undo",
+        "description": "Take back my last change in Split.",
+        "_meta": {
+          "midas/page-actions": [
+            "undo"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "split-bills.set_setting",
+        "description": "Change a Make It Yours setting, or my name.",
+        "_meta": {
+          "midas/page-actions": [
+            "make-it-yours",
+            "set-setting"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "value"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "enum": [
+                "theme",
+                "textSize",
+                "payApp",
+                "cents",
+                "name"
+              ],
+              "description": "theme auto/light/dark; textSize s/m/l/xl; payApp venmo/cashapp/paypal; cents true (always) / false (only when needed); name: my name."
+            },
+            "value": {
+              "type": [
+                "string",
+                "boolean"
+              ],
+              "description": "One of the values listed for the field; for name, the name."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "types": {
+    "expense:": {
+      "$type": "split-bills.expense",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "amount",
+          "date",
+          "paidBy",
+          "split",
+          "owed"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 100000000
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "paidBy": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "split": {
+            "type": "object",
+            "required": [
+              "mode",
+              "in"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "equal",
+                  "exact",
+                  "shares"
+                ]
+              },
+              "in": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              },
+              "parts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "owed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "by": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "editedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "payment:": {
+      "$type": "split-bills.payment",
+      "schema": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "amount",
+          "date"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 100000000
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "how": {
+            "type": "string",
+            "enum": [
+              "venmo",
+              "cashapp",
+              "paypal",
+              "zelle",
+              "applecash",
+              "cash",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "notify": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "by": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "confirm:": {
+      "$type": "split-bills.confirm",
+      "schema": {
+        "type": "object",
+        "required": [
+          "by",
+          "at",
+          "landed"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "landed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "split-bills.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ]
+          },
+          "textSize": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "payApp": {
+            "type": "string",
+            "enum": [
+              "venmo",
+              "cashapp",
+              "paypal"
+            ]
+          },
+          "cents": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      }
+    },
+    "split:": {
+      "$type": "split-bills.summary",
+      "schema": {
+        "type": "object",
+        "required": [
+          "net",
+          "label",
+          "amount"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "net": {
+            "type": "integer"
+          },
+          "owedToMe": {
+            "type": "integer"
+          },
+          "iOwe": {
+            "type": "integer"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "owed": {
+            "type": "boolean"
+          },
+          "owe": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tabs": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "net"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "net": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "owed": {
+                  "type": "boolean"
+                },
+                "owe": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "undo:": {
+      "$type": "split-bills.undo",
+      "schema": {
+        "type": "object",
+        "required": [
+          "ops"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "ops": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "required": [
+                "op",
+                "key"
+              ],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "set",
+                    "delete"
+                  ]
+                },
+                "key": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "value": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "pending:": {
+      "$type": "split-bills.pending",
+      "schema": {
+        "type": "object",
+        "required": [
+          "kind",
+          "spaceId"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invite",
+              "leave",
+              "report",
+              "remove"
+            ]
+          },
+          "spaceId": {
+            "type": "string",
+            "pattern": "^sp_[A-Za-z0-9]{12,32}$"
+          },
+          "personId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "repair": {
+    "keep": [
+      "Shared records are keys inside a space, \"~<spaceId>/expense:<id>\", \"~<spaceId>/payment:<id>\", \"~<spaceId>/confirm:<paymentId>\"; never move them to personal keys or the people stop seeing them.",
+      "Money is whole cents everywhere; an expense's owed parts always sum to its amount (computeOwed).",
+      "A payment counts in balances only after the person paid writes confirm:<paymentId> with landed true; only payment.to may write it (server rule).",
+      "Every shared write's by is my own person id in that space (Logic.meIn); the server refuses anything else.",
+      "On screen a shared tab is its name or its people, never \"group\"; no link is ever shown on screen.",
+      "split:summary is rewritten after every change (Logic.finishChange); the widget and jess read it."
+    ]
+  }
+}

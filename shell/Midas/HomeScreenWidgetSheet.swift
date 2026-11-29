@@ -48,8 +48,10 @@ struct ShellRequestDispatch {
     /// The Alarm Sidekick's requests (preview a sound, ask for alarms); nil leaves them to the
     /// import, which marks them failed.
     var alarmRequests: AlarmShellRequests? = nil
-    /// space.invite, space.leave, space.report (docs/SHARING.md). Nil without sharing.
+    /// space.invite, space.leave, space.report, space.remove (docs/SHARING.md). Nil without sharing.
     var spaces: SpaceRequestCenter? = nil
+    /// open.link: a payment app opened from a page (Split's Settle). Nil when not wired.
+    var openLinks: OpenLinkRequestCenter? = nil
 
     func handleRequestWritten(sidekickId: String, key: String, value: JSONValue) {
         if let alarmRequests, AlarmShellRequests.claims(kind: value["kind"]?.stringValue) {
@@ -58,6 +60,10 @@ struct ShellRequestDispatch {
         }
         if let spaces, SpaceRequestCenter.handles(kind: value["kind"]?.stringValue) {
             spaces.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if let openLinks, value["kind"]?.stringValue == OpenLinkRequestCenter.kind {
+            openLinks.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
             return
         }
         if value["kind"]?.stringValue == ShellRequests.homeScreenWidgetKind {

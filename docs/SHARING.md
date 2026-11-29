@@ -75,7 +75,8 @@ Tables: `spaces`, `space_people`, `space_invites` (SHA-256 of the token only), `
   pushed), from `/spaces/pull`'s `spaces`.
 - Requests from the page: `request:<id>` `{ kind: "space.invite", spaceId, personId }`: the shell
   asks the server for the invite and opens the share sheet with Messages first; `{ kind:
-  "space.leave" }`, `{ kind: "space.report", reason }`.
+  "space.leave" }`, `{ kind: "space.report", reason }`, `{ kind: "space.remove", spaceId,
+  personId }` (owner only; POST `/spaces/:id/people/:pid/remove`).
 - Universal link `/i/<token>`: claim, then open the Sidekick on that space.
 - A shared `reminder:` rings only on the phone of the person named in its `for` field.
 
@@ -115,4 +116,6 @@ Spec 2026-11-28. Build order: server; shell; Split Bills page; Grocery wiring (g
 | Live pull every 3 s while a shared page is open | not yet |
 | Shared `reminder:` rings only for `for` | not yet |
 | Invite opened while signed out | dropped; tap the link again after sign-in |
-| Split Bills page, Grocery page | next |
+| Shell: `space.remove`; `open.link` (Venmo, Cash App, PayPal only) | built 2026-11-29 (split-bills), `SplitShellRequestsTests` |
+| Split Bills page | built 2026-11-29 on `agent/split-bills` (`docs/primitives/split-bills/README.md`, Status) |
+| Grocery page | next |

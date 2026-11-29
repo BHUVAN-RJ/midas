@@ -34,6 +34,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   money: "money",
   // Founder, 2026-11-28: Alarm (docs/briefs/alarm-sidekick.md; the wake puzzle, D9, is built by it).
   alarm: "alarm",
+  // Founder, 2026-11-29: Split ("build the split bills now"; classic Sidekicks round, shared tabs).
+  "split-bills": "split-bills",
 };
 
 export function templateNameForSidekick(sidekickId) {

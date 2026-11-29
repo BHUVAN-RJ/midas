@@ -1,0 +1,2992 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Split</title>
+<style>
+/* Split Sidekick (docs/primitives/split-bills/, locked prototype
+   docs/mockups/split-bills-people-2026-11-28.html, picks P1-P10). Paper, ink, one tile colour
+   (Turquoise), ink pills, a quiet "?". Shared records live in spaces (docs/SHARING.md); on
+   screen a space is its people or its name, never a "group". */
+:root { color-scheme: light dark; --fs: 17px; }
+body {
+  --paper: #FFFFFF; --paper-2: #F3F2EF; --ink: #111111; --ink-2: #6B6B6B; --ink-3: #BDBDBD;
+  --rule: rgba(17, 17, 17, .12); --scrim: rgba(0, 0, 0, .30);
+  --tile: #30D5C8; --tile-wash: #DDF7F4; --owed: #1F8A5B; --owe: #C4521F;
+  --toast: #111111; --toast-ink: #FFFFFF; --pill: #111111; --pill-ink: #FFFFFF;
+  --ease: cubic-bezier(.2, .9, .25, 1);
+}
+body.dark {
+  --paper: #121212; --paper-2: #1F1F1D; --ink: #F5F5F2; --ink-2: #A8A8A3; --ink-3: #5A5A57;
+  --rule: rgba(245, 245, 242, .12); --scrim: rgba(0, 0, 0, .55);
+  --tile-wash: #10302D; --owed: #4CC38A; --owe: #FF8A4C;
+  --toast: #F5F5F2; --toast-ink: #111111; --pill: #F5F5F2; --pill-ink: #111111;
+}
+body.size-s { --fs: 15px; } body.size-m { --fs: 17px; } body.size-l { --fs: 20px; } body.size-xl { --fs: 24px; }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--paper); color: var(--ink); font-size: var(--fs);
+  font-family: -apple-system, system-ui, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+#view { padding: calc(env(safe-area-inset-top) + 4px) 0 calc(env(safe-area-inset-bottom) + 140px); }
+
+/* Top bar */
+.top { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; position: relative; }
+.chip { height: 32px; min-width: 32px; padding: 0 12px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2);
+  font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; padding: 2px 20px 0; margin: 0; display: block; text-align: left; width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu { position: absolute; right: 20px; top: 46px; z-index: 12; min-width: 220px; background: var(--paper); border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .18); border: 1px solid var(--rule); overflow: hidden; }
+.menu button { display: block; width: 100%; text-align: left; padding: 13px 16px; font-size: 16px; }
+.menu button + button { border-top: 1px solid var(--rule); }
+
+/* Hero: my net */
+.hero { margin: 14px 20px 6px; padding: 18px 20px; border-radius: 18px; background: var(--tile-wash); }
+.hero .lab { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
+.hero .num { font-size: 56px; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; margin-top: 4px; }
+.num.owed { color: var(--owed); } .num.owe { color: var(--owe); }
+
+/* Got It card: the receiver's one tap */
+.confirm { margin: 12px 20px 0; padding: 14px 16px; border-radius: 18px; background: var(--pill); color: var(--pill-ink);
+  display: flex; align-items: center; gap: 12px; animation: rise .32s var(--ease); }
+.confirm .what { flex: 1; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.confirm .what span { display: block; font-size: 13px; font-weight: 400; opacity: .7; }
+.confirm .yes { background: var(--pill-ink); color: var(--pill); border-radius: 999px; padding: 10px 16px; font-size: 15px; font-weight: 600; }
+.confirm .no { color: var(--pill-ink); opacity: .7; font-size: 15px; font-weight: 600; padding: 10px 4px; }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Rows */
+.lab2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); padding: 22px 20px 8px; }
+.card { margin: 0 20px; border-radius: 18px; background: var(--paper-2); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 62px; width: 100%; text-align: left; }
+.row + .row::before, .bal + .bal::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--rule); }
+.row .mid { flex: 1; min-width: 0; }
+.row .name { font-size: var(--fs); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .meta { font-size: 13px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .meta b { color: var(--ink); font-weight: 600; }
+.amt { font-size: var(--fs); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+.amt small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.amt.owed { color: var(--owed); } .amt.owe { color: var(--owe); } .amt.even { color: var(--ink-3); }
+
+/* Faces */
+.faces { display: flex; flex: none; }
+.face { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
+  font-weight: 700; color: #111111; border: 2px solid var(--paper-2); flex: none; }
+.faces .face + .face { margin-left: -12px; }
+.face.waiting { background: var(--paper) !important; border: 1.5px dashed var(--ink-3); color: var(--ink-2); }
+.face.big { width: 52px; height: 52px; font-size: 19px; border-color: var(--paper); }
+
+/* Tab screen */
+.people { display: flex; gap: 14px; padding: 8px 20px 4px; overflow-x: auto; }
+.person { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); width: 58px; flex: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person .face { border-color: var(--paper); }
+.addp .face { background: var(--paper-2); color: var(--ink); font-size: 24px; font-weight: 400; border: 0; }
+.bal { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; position: relative; }
+.bal .mid { flex: 1; font-size: 16px; min-width: 0; }
+.bal .mid b { font-variant-numeric: tabular-nums; }
+.bal .mid span { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.pill { border-radius: 999px; padding: 10px 16px; font-size: 15px; font-weight: 600; background: var(--pill); color: var(--pill-ink); flex: none; }
+.pill.soft { background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+.waitchip { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 8px 12px; border-radius: 999px; border: 1px dashed var(--ink-3); flex: none; }
+.done { color: var(--owed); font-weight: 600; font-size: 15px; flex: none; }
+.del { color: var(--ink-3); font-size: 22px; width: 30px; flex: none; }
+
+/* The one line (bottom) */
+.addbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; padding: 10px 14px calc(env(safe-area-inset-bottom) + 12px);
+  background: linear-gradient(to top, var(--paper) 72%, rgba(0, 0, 0, 0)); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 6px 8px; }
+.pc { font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--tile-wash); }
+.pc.new { background: var(--paper); border: 1px dashed var(--ink-3); }
+.bar { display: flex; align-items: center; gap: 8px; }
+.field { flex: 1; height: 50px; border-radius: 999px; background: var(--paper-2); display: flex; align-items: center; padding: 0 6px 0 18px; }
+.field input { flex: 1; border: 0; background: none; outline: none; font-size: 17px; min-width: 0; }
+.field input::placeholder { color: var(--ink-3); }
+.go { width: 38px; height: 38px; border-radius: 50%; background: var(--pill); color: var(--pill-ink); font-size: 20px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; }
+.mic { width: 50px; height: 50px; border-radius: 50%; background: var(--pill); display: flex; align-items: center; justify-content: center; flex: none; }
+.mic svg { width: 22px; height: 22px; stroke: var(--pill-ink); }
+
+/* Sheet */
+.layer { position: fixed; inset: 0; z-index: 20; }
+.layer .scrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; background: var(--paper);
+  border-radius: 22px 22px 0 0; padding: 10px 20px calc(env(safe-area-inset-bottom) + 24px); animation: up .32s var(--ease); }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+.grab { width: 38px; height: 5px; border-radius: 3px; background: var(--ink-3); margin: 0 auto 14px; }
+.sheet h2 { margin: 0 0 16px; font-size: 22px; font-weight: 700; text-align: center; }
+.ways { display: grid; gap: 10px; }
+.way { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--paper-2);
+  font-size: 17px; font-weight: 600; width: 100%; text-align: left; }
+.way i { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-style: normal;
+  color: #FFFFFF; font-size: 15px; font-weight: 800; flex: none; }
+.way.danger { color: var(--owe); }
+.sheet label.in { display: block; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); margin: 14px 0 6px; }
+.sheet input.text { width: 100%; height: 48px; border-radius: 12px; border: 0; background: var(--paper-2); padding: 0 14px; font-size: 17px; outline: none; }
+.toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.toggle { padding: 9px 14px; border-radius: 999px; background: var(--paper-2); font-size: 15px; font-weight: 600; }
+.toggle.on { background: var(--pill); color: var(--pill-ink); }
+.sheet .actions { display: flex; gap: 10px; margin-top: 20px; }
+.sheet .actions .pill { flex: 1; padding: 14px; font-size: 17px; text-align: center; }
+.how p { margin: 0 0 12px; font-size: 16px; line-height: 1.4; }
+
+/* Listening */
+.voice { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding-bottom: 140px; background: color-mix(in srgb, var(--paper) 94%, transparent); }
+.orb { width: 92px; height: 92px; border-radius: 50%; background: var(--pill); box-shadow: 0 0 0 10px var(--rule); animation: breathe 1.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.07); } }
+.heard { font-size: 22px; font-weight: 600; text-align: center; padding: 0 30px 26px; min-height: 64px; }
+
+/* Toast */
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px); transform: translateX(-50%); background: var(--toast); color: var(--toast-ink);
+  border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 600; display: flex; z-index: 40; white-space: nowrap; gap: 12px;
+  align-items: center; animation: rise .25s var(--ease); max-width: calc(100vw - 32px); }
+.toast span { overflow: hidden; text-overflow: ellipsis; }
+.toast button { text-decoration: underline; color: var(--toast-ink); font-weight: 600; flex: none; }
+.empty { padding: 26px 30px; text-align: center; color: var(--ink-2); font-size: 16px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<form class="addbar" id="add-bar" autocomplete="off">
+  <div class="chips" id="chips"></div>
+  <div class="bar">
+    <label class="field">
+      <input id="add-input" placeholder="Dinner 60 with Aman" enterkeyhint="done" aria-label="Add">
+      <button type="submit" class="go" id="go" data-action="add-line" aria-label="Add" hidden>↑</button>
+    </label>
+    <button type="button" class="mic" data-action="voice" aria-label="Speak">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+  </div>
+</form>
+<div class="layer" id="layer" hidden><div class="scrim" data-action="close-sheet"></div><div class="sheet" id="sheet"></div></div>
+<div class="voice" id="voice" hidden><div class="heard" id="heard"></div><button class="orb" data-action="stop-voice" aria-label="Stop"></button></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+// Midas local store for Sidekicks. Paste this into the Sidekick bundle's inline script (its
+// hash goes into the deploy like any other script). It talks to the Midas shell on the phone
+// through plain fetch to the Sidekick's own origin: no bridge, works without a connection.
+//
+//   await store.set('reminder:42', { at: new Date(2026, 9, 9, 9, 0).toISOString(),
+//                                    title: 'Call mom', repeat: { every: 'week' },
+//                                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+//   const reminder = await store.get('reminder:42');     // null if absent
+//   const all = await store.query('reminder:');          // [{ key, value }], sorted by key
+//   await store.update('reminder:42', { done: true, snoozedUntil: null });  // merge, RFC 7396
+//   await store.delete('reminder:42');
+//   var ref = await store.putFile(blob);                 // "file:<id>", put it in a record
+//   img.src = await store.fileUrl(ref);                  // a blob: URL for the file's bytes
+//
+// Every record has a type: the Sidekick's manifest.json declares one JSON Schema per key prefix
+// under "types", and the shell stamps "$type" and checks the value on every set and update. A
+// record that does not fit is rejected at write time: the promise rejects with the reason and
+// nothing is written. `update` merges a patch into the stored record: a field set to null is
+// removed, an object field is merged, every other field is replaced.
+//
+// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
+// shell keeps the file, sends it to the server before the record that points to it, and gives it
+// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+//
+// Opened from a jess work log card (founder, 2026-10-31), the page is told which record jess
+// changed: give every record's element `data-key="<its key>"` and the change is found, centred
+// and marked in Volt by itself. A page that shows records in lists, months or days also opens the
+// one holding the key, and a page with its own scroller scrolls to it itself (the SDK only scrolls
+// a container that really scrolls); an edit's old value and a deleted record's row (with Undo)
+// are the page's:
+//
+//   var focus = await store.focus();   // { key, op: 'new'|'edit'|'delete', before } or null
+//   store.markChange(element);         // centre and mark an element again (after a re-render)
+var store = (function createMidasStore() {
+  var storeURL = window.location.origin + '/_midas/store';
+  var filesURL = window.location.origin + '/_midas/files';
+
+  async function sendToShell(request) {
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    };
+    var response = await fetch(storeURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
+  async function setRecord(key, value) {
+    await sendToShell({ op: 'set', key: key, value: value });
+  }
+
+  async function getRecord(key) {
+    var reply = await sendToShell({ op: 'get', key: key });
+    return reply.value;
+  }
+
+  async function updateRecord(key, patch) {
+    var reply = await sendToShell({ op: 'update', key: key, patch: patch });
+    return reply.value;
+  }
+
+  async function deleteRecord(key) {
+    await sendToShell({ op: 'delete', key: key });
+  }
+
+  async function queryRecords(prefix) {
+    var reply = await sendToShell({ op: 'query', prefix: prefix || '' });
+    return reply.records;
+  }
+
+  async function putFile(blob) {
+    // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
+    var bytes = await new Response(blob).arrayBuffer();
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+      body: bytes,
+    };
+    var response = await fetch(filesURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply.ref;
+  }
+
+  async function fileUrl(reference) {
+    var fileId = String(reference).replace(/^file:/, '');
+    var response = await fetch(filesURL + '/' + encodeURIComponent(fileId));
+    if (!response.ok) {
+      throw new Error('no such file');
+    }
+    var blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  // The change a jess card opened this page at; asked once, kept for the page's later calls
+  var focusRequest = null;
+
+  async function askFocus() {
+    try {
+      var reply = await sendToShell({ op: 'focus' });
+      return reply.focus || null;
+    } catch (error) {
+      // An older shell does not know the op: the page opens as usual
+      return null;
+    }
+  }
+
+  function readFocus() {
+    if (!focusRequest) {
+      focusRequest = askFocus();
+    }
+    return focusRequest;
+  }
+
+  // The mark (docs/mockups/jess-worklog-links-2026-10-31.html): Volt in 180 ms, held 1.2 s,
+  // faded over 1.2 s, with a 3 pt ink edge on the left (Volt alone is 1.2:1 on white)
+  var markInMs = 180;
+  var markHoldMs = 1200;
+  var markFadeMs = 1200;
+
+  // The nearest container that really scrolls; null when the page scrolls itself (a custom
+  // scroller), so the SDK never moves a container the page keeps still
+  function scrollingAncestor(element) {
+    var current = element.parentElement;
+    while (current && current !== document.body && current !== document.documentElement) {
+      var overflowY = window.getComputedStyle(current).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && current.scrollHeight > current.clientHeight) {
+        return current;
+      }
+      current = current.parentElement;
+    }
+    var page = document.scrollingElement || document.documentElement;
+    var pageOverflow = window.getComputedStyle(document.body).overflowY;
+    if (pageOverflow !== 'hidden' && page.scrollHeight > window.innerHeight) {
+      return page;
+    }
+    return null;
+  }
+
+  function centre(element) {
+    var container = scrollingAncestor(element);
+    if (!container) {
+      return;
+    }
+    var box = element.getBoundingClientRect();
+    var isPage = container === document.scrollingElement || container === document.documentElement;
+    var containerTop = isPage ? 0 : container.getBoundingClientRect().top;
+    var visibleHeight = isPage ? window.innerHeight : container.clientHeight;
+    var target = container.scrollTop + (box.top - containerTop) - (visibleHeight - box.height) / 2;
+    container.scrollTop = Math.max(0, target);
+  }
+
+  function markChange(element) {
+    if (!element) {
+      return;
+    }
+    centre(element);
+    var ownBackground = window.getComputedStyle(element).backgroundColor;
+    var total = markInMs + markHoldMs + markFadeMs;
+    var lit = { backgroundColor: '#CEFF00', boxShadow: 'inset 3px 0 0 #111111' };
+    var keyframes = [
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 0 },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: markInMs / total },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: (markInMs + markHoldMs) / total },
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 1 },
+    ];
+    element.animate(keyframes, { duration: total, easing: 'ease-out' });
+  }
+
+  function elementForKey(key) {
+    var all = document.querySelectorAll('[data-key]');
+    for (var index = 0; index < all.length; index += 1) {
+      if (all[index].getAttribute('data-key') === key) {
+        return all[index];
+      }
+    }
+    return null;
+  }
+
+  // Waits up to 3 s for the page to draw the record, then marks it once
+  var markWaitMs = 3000;
+
+  async function markFocusWhenDrawn() {
+    var focus = await readFocus();
+    if (!focus) {
+      return;
+    }
+    var found = elementForKey(focus.key);
+    if (found) {
+      markChange(found);
+      return;
+    }
+    var observer = new MutationObserver(checkForElement);
+    function checkForElement() {
+      var drawn = elementForKey(focus.key);
+      if (!drawn) {
+        return;
+      }
+      observer.disconnect();
+      markChange(drawn);
+    }
+    function stopWaiting() {
+      observer.disconnect();
+    }
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-key'] });
+    window.setTimeout(stopWaiting, markWaitMs);
+  }
+
+  markFocusWhenDrawn();
+
+  return { set: setRecord, get: getRecord, update: updateRecord, delete: deleteRecord, query: queryRecords, putFile: putFile, fileUrl: fileUrl, focus: readFocus, markChange: markChange };
+})();
+</script>
+<script>
+var SplitLogic = (function createSplitLogic() {
+  'use strict';
+
+  /* ---------- Keys (docs/primitives/split-bills/records.md) ---------- */
+
+  // Shared records live inside a space: "~<spaceId>/<key>" (docs/SHARING.md section 2)
+  var SPACE_KEY_PATTERN = /^~(sp_[A-Za-z0-9]{12,32})\/(.+)$/;
+  var SPACE_INFO = 'space:info';
+  var PERSON_PREFIX = 'person:';
+  var EXPENSE_PREFIX = 'expense:';
+  var PAYMENT_PREFIX = 'payment:';
+  var CONFIRM_PREFIX = 'confirm:';
+  // The shell's own record of who I am in a space: "space:<spaceId>" { me, role, name, guest? }
+  var MEMBERSHIP_PREFIX = 'space:';
+  var SETTINGS_KEY = 'settings:self';
+  var SUMMARY_KEY = 'split:summary';
+  var UNDO_KEY = 'undo:last';
+  // Things jess asked for that need the page on screen (Messages, leaving): done on next open
+  var PENDING_PREFIX = 'pending:';
+  var WIDGET_KEY = 'widget:balance';
+  var WIDGET_VERSION = 1;
+  var TITLE_MAX = 80;
+  var NAME_MAX = 60;
+  var MAX_CENTS = 100000000;
+  var ID_CHARACTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+  // Make It Yours (settings:self), basic first
+  var CHOICES = {
+    theme: ['auto', 'light', 'dark'],
+    textSize: ['m', 's', 'l', 'xl'],
+    payApp: ['venmo', 'cashapp', 'paypal'],
+    cents: [true, false]
+  };
+
+  var HOW_LABELS = { venmo: 'Venmo', cashapp: 'Cash App', paypal: 'PayPal', other: 'Another way' };
+
+  // Face colours, picked by name so a person has the same face in every tab
+  var FACE_COLOURS = ['#FFBF00', '#9CAF88', '#FF8A65', '#C9F24D', '#7FB7E8', '#F2A7C3', '#B9A3E3', '#F5D06F'];
+
+  var NUMBER_WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  // Words of the one line that are never a title or a name
+  var FILLER_WORDS = ['with', 'and', 'for', 'split', 'paid', 'pay', '&', 'me', 'i', 'on', 'the', 'a', 'an', 'ways', 'way', 'between', 'us', 'of', 'to', 'in'];
+
+  /* ---------- Small helpers ---------- */
+
+  function isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function setOp(key, value) {
+    return { op: 'set', key: key, value: value };
+  }
+
+  function deleteOp(key) {
+    return { op: 'delete', key: key };
+  }
+
+  function recordValue(records, key) {
+    for (var index = 0; index < records.length; index += 1) {
+      if (records[index].key === key) {
+        return records[index].value;
+      }
+    }
+    return null;
+  }
+
+  function recordsWithPrefix(records, prefix) {
+    var found = [];
+    for (var index = 0; index < records.length; index += 1) {
+      if (records[index].key.indexOf(prefix) === 0) {
+        found.push(records[index]);
+      }
+    }
+    return found;
+  }
+
+  function sharedKey(spaceId, innerKey) {
+    return '~' + spaceId + '/' + innerKey;
+  }
+
+  // { spaceId, innerKey } for a shared key, else null
+  function spaceKeyParts(key) {
+    var match = SPACE_KEY_PATTERN.exec(key);
+    if (match === null) {
+      return null;
+    }
+    return { spaceId: match[1], innerKey: match[2] };
+  }
+
+  function randomText(length, random) {
+    var text = '';
+    for (var index = 0; index < length; index += 1) {
+      text += ID_CHARACTERS.charAt(Math.floor(random() * ID_CHARACTERS.length));
+    }
+    return text;
+  }
+
+  // Ids for new records. random is Math.random on the page; tests pass a seeded one.
+  function idMaker(random) {
+    function makeId(kind) {
+      if (kind === 'space') {
+        return 'sp_' + randomText(16, random);
+      }
+      if (kind === 'person') {
+        return 'p' + randomText(9, random);
+      }
+      return randomText(12, random);
+    }
+    return makeId;
+  }
+
+  function capitalise(text) {
+    var trimmed = String(text || '').trim();
+    if (!trimmed) {
+      return '';
+    }
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  }
+
+  // Words said about a tab or an expense that never name it ("the Tahoe trip", "the dinner")
+  var TAB_FILLER = /\b(the|trip|tab|one)\b/g;
+  var EXPENSE_FILLER = /\b(the|a|an|my|that|last)\b/g;
+
+  // Lower case, the filler words gone, single spaces
+  function withoutWords(text, fillerPattern) {
+    var lower = String(text || '').toLowerCase();
+    var withoutFiller = lower.replace(fillerPattern, ' ');
+    return cleanText(withoutFiller, 200);
+  }
+
+  function cleanText(text, limit) {
+    var collapsed = String(text || '').replace(/\s+/g, ' ');
+    var trimmed = collapsed.trim();
+    return trimmed.slice(0, limit);
+  }
+
+  function comparable(text) {
+    var trimmed = String(text).trim();
+    return trimmed.toLowerCase();
+  }
+
+  function sameName(first, second) {
+    return comparable(first) === comparable(second);
+  }
+
+  function localDate(nowIso) {
+    var date = new Date(nowIso);
+    var month = String(date.getMonth() + 1);
+    var day = String(date.getDate());
+    return date.getFullYear() + '-' + (month.length < 2 ? '0' + month : month) + '-' + (day.length < 2 ? '0' + day : day);
+  }
+
+  // Dollars as said ("18.50") to whole cents; null when not a usable amount
+  function centsFrom(dollars) {
+    if (typeof dollars !== 'number' || !isFinite(dollars) || dollars <= 0) {
+      return null;
+    }
+    var cents = Math.round(dollars * 100);
+    if (cents <= 0 || cents > MAX_CENTS) {
+      return null;
+    }
+    return cents;
+  }
+
+  function formatMoney(cents, settings) {
+    var absolute = Math.abs(Math.round(cents));
+    var dollars = Math.floor(absolute / 100);
+    var rest = absolute % 100;
+    var whole = '$' + dollars.toLocaleString('en-US');
+    var showCents = !settings || settings.cents !== false || rest !== 0;
+    if (!showCents) {
+      return whole;
+    }
+    return whole + '.' + (rest < 10 ? '0' + rest : String(rest));
+  }
+
+  function faceColour(name) {
+    var text = String(name || '').toLowerCase();
+    var hash = 7;
+    for (var index = 0; index < text.length; index += 1) {
+      hash = (hash * 31 + text.charCodeAt(index)) % 1000003;
+    }
+    return FACE_COLOURS[hash % FACE_COLOURS.length];
+  }
+
+  /* ---------- Settings ---------- */
+
+  function settingsFrom(value) {
+    var saved = isPlainObject(value) ? value : {};
+    var settings = {
+      theme: 'auto',
+      textSize: 'm',
+      payApp: 'venmo',
+      cents: true,
+      name: ''
+    };
+    var fields = Object.keys(CHOICES);
+    for (var index = 0; index < fields.length; index += 1) {
+      var field = fields[index];
+      if (CHOICES[field].indexOf(saved[field]) !== -1) {
+        settings[field] = saved[field];
+      }
+    }
+    if (typeof saved.name === 'string') {
+      settings.name = cleanText(saved.name, NAME_MAX);
+    }
+    return settings;
+  }
+
+  function settingsRecord(settings) {
+    var record = { theme: settings.theme, textSize: settings.textSize, payApp: settings.payApp, cents: settings.cents };
+    if (settings.name) {
+      record.name = settings.name;
+    }
+    return record;
+  }
+
+  function isChoice(field, value) {
+    if (field === 'name') {
+      return typeof value === 'string' && cleanText(value, NAME_MAX).length > 0;
+    }
+    return Object.prototype.hasOwnProperty.call(CHOICES, field) && CHOICES[field].indexOf(value) !== -1;
+  }
+
+  function settingsAfterChange(settings, field, value) {
+    var next = copyJson(settings);
+    next[field] = field === 'name' ? capitalise(cleanText(value, NAME_MAX)) : value;
+    return next;
+  }
+
+  /* ---------- Spaces (tabs) and people ---------- */
+
+  function spaceIdsOf(records) {
+    var ids = [];
+    for (var index = 0; index < records.length; index += 1) {
+      var parts = spaceKeyParts(records[index].key);
+      if (parts !== null && parts.innerKey === SPACE_INFO && ids.indexOf(parts.spaceId) === -1) {
+        ids.push(parts.spaceId);
+      }
+    }
+    return ids;
+  }
+
+  function membershipOf(records, spaceId) {
+    var value = recordValue(records, MEMBERSHIP_PREFIX + spaceId);
+    return isPlainObject(value) ? value : null;
+  }
+
+  // My person id in a space: the shell's record; before the first sync of a tab I made, its owner
+  function meIn(records, spaceId) {
+    var membership = membershipOf(records, spaceId);
+    if (membership !== null && typeof membership.me === 'string') {
+      return membership.me;
+    }
+    var info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    if (membership === null && isPlainObject(info) && typeof info.owner === 'string') {
+      return info.owner;
+    }
+    return null;
+  }
+
+  function isOwnerIn(records, spaceId) {
+    var info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    var me = meIn(records, spaceId);
+    return me !== null && isPlainObject(info) && info.owner === me;
+  }
+
+  function personIsGone(value) {
+    return !isPlainObject(value) || typeof value.leftAt === 'string' || typeof value.removedAt === 'string';
+  }
+
+  // Everyone still in a space: me first, then in the order they were added
+  function peopleIn(records, spaceId) {
+    var me = meIn(records, spaceId);
+    var prefix = sharedKey(spaceId, PERSON_PREFIX);
+    var people = [];
+    var found = recordsWithPrefix(records, prefix);
+    for (var index = 0; index < found.length; index += 1) {
+      var value = found[index].value;
+      if (personIsGone(value)) {
+        continue;
+      }
+      var id = found[index].key.slice(prefix.length);
+      var person = { id: id, name: String(value.name), me: id === me, joined: typeof value.joinedAt === 'string', via: value.via || null };
+      if (person.me) {
+        people.unshift(person);
+      } else {
+        people.push(person);
+      }
+    }
+    return people;
+  }
+
+  function personById(records, spaceId, personId) {
+    var people = peopleIn(records, spaceId);
+    for (var index = 0; index < people.length; index += 1) {
+      if (people[index].id === personId) {
+        return people[index];
+      }
+    }
+    return null;
+  }
+
+  function personNamed(records, spaceId, name) {
+    var people = peopleIn(records, spaceId);
+    for (var index = 0; index < people.length; index += 1) {
+      if (!people[index].me && sameName(people[index].name, name)) {
+        return people[index];
+      }
+    }
+    return null;
+  }
+
+  function nameOf(records, spaceId, personId) {
+    var value = recordValue(records, sharedKey(spaceId, PERSON_PREFIX + personId));
+    return isPlainObject(value) && typeof value.name === 'string' ? value.name : 'Someone';
+  }
+
+  // The tabs I am in (my person still there)
+  function myTabs(records) {
+    var tabs = [];
+    var ids = spaceIdsOf(records);
+    for (var index = 0; index < ids.length; index += 1) {
+      var me = meIn(records, ids[index]);
+      if (me === null) {
+        continue;
+      }
+      var mine = recordValue(records, sharedKey(ids[index], PERSON_PREFIX + me));
+      if (mine !== null && personIsGone(mine)) {
+        continue;
+      }
+      tabs.push(ids[index]);
+    }
+    return tabs;
+  }
+
+  function othersIn(records, spaceId) {
+    var others = [];
+    var people = peopleIn(records, spaceId);
+    for (var index = 0; index < people.length; index += 1) {
+      if (!people[index].me) {
+        others.push(people[index]);
+      }
+    }
+    return others;
+  }
+
+  // On screen a tab is its name, else its people ("Aman, Priya"); never "group"
+  function tabTitle(records, spaceId) {
+    var info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    if (isPlainObject(info) && typeof info.name === 'string' && info.name.trim()) {
+      return info.name;
+    }
+    var names = [];
+    var others = othersIn(records, spaceId);
+    for (var index = 0; index < others.length; index += 1) {
+      names.push(others[index].name);
+    }
+    return names.length ? names.join(', ') : 'Just You';
+  }
+
+  // Every name I share a tab with, once each (for the line's chips and jess)
+  function knownNames(records) {
+    var names = [];
+    var tabs = myTabs(records);
+    for (var tabIndex = 0; tabIndex < tabs.length; tabIndex += 1) {
+      var others = othersIn(records, tabs[tabIndex]);
+      for (var index = 0; index < others.length; index += 1) {
+        var already = false;
+        for (var nameIndex = 0; nameIndex < names.length; nameIndex += 1) {
+          if (sameName(names[nameIndex], others[index].name)) {
+            already = true;
+          }
+        }
+        if (!already) {
+          names.push(others[index].name);
+        }
+      }
+    }
+    return names;
+  }
+
+  // My own name: Make It Yours, else what I am called in any tab
+  function myName(records, settings) {
+    if (settings && settings.name) {
+      return settings.name;
+    }
+    var tabs = myTabs(records);
+    for (var index = 0; index < tabs.length; index += 1) {
+      var me = personById(records, tabs[index], meIn(records, tabs[index]));
+      if (me !== null && me.name) {
+        return me.name;
+      }
+    }
+    return '';
+  }
+
+  // Fluid tabs: the tab whose other people are exactly these names (same people = same tab)
+  function tabForNames(records, names) {
+    var tabs = myTabs(records);
+    for (var index = 0; index < tabs.length; index += 1) {
+      var others = othersIn(records, tabs[index]);
+      if (others.length !== names.length) {
+        continue;
+      }
+      var allFound = true;
+      for (var nameIndex = 0; nameIndex < names.length; nameIndex += 1) {
+        if (personNamed(records, tabs[index], names[nameIndex]) === null) {
+          allFound = false;
+        }
+      }
+      if (allFound) {
+        return tabs[index];
+      }
+    }
+    return null;
+  }
+
+  // A tab as said: its name ("the Tahoe trip"), or its people ("Aman and Priya")
+  function tabByWords(records, words) {
+    var said = withoutWords(words, TAB_FILLER);
+    if (!said) {
+      return null;
+    }
+    var tabs = myTabs(records);
+    var fits = [];
+    for (var index = 0; index < tabs.length; index += 1) {
+      var info = recordValue(records, sharedKey(tabs[index], SPACE_INFO));
+      var name = isPlainObject(info) && typeof info.name === 'string' ? info.name : '';
+      var cleanedName = withoutWords(name, TAB_FILLER);
+      if (cleanedName && (cleanedName === said || cleanedName.indexOf(said) !== -1 || said.indexOf(cleanedName) !== -1)) {
+        fits.push(tabs[index]);
+      }
+    }
+    if (fits.length === 1) {
+      return fits[0];
+    }
+    var saidNames = said.split(/\s*(?:,|\band\b|&)\s*/);
+    var cleanNames = [];
+    for (var nameIndex = 0; nameIndex < saidNames.length; nameIndex += 1) {
+      if (saidNames[nameIndex].trim()) {
+        cleanNames.push(saidNames[nameIndex].trim());
+      }
+    }
+    return tabForNames(records, cleanNames);
+  }
+
+  function liveRecordsIn(records, spaceId, prefix) {
+    var found = recordsWithPrefix(records, sharedKey(spaceId, prefix));
+    var live = [];
+    for (var index = 0; index < found.length; index += 1) {
+      var value = found[index].value;
+      if (isPlainObject(value) && typeof value.deletedAt !== 'string') {
+        live.push({ key: found[index].key, id: found[index].key.slice(sharedKey(spaceId, prefix).length), value: value });
+      }
+    }
+    return live;
+  }
+
+  function expensesIn(records, spaceId) {
+    return liveRecordsIn(records, spaceId, EXPENSE_PREFIX);
+  }
+
+  function paymentsIn(records, spaceId) {
+    return liveRecordsIn(records, spaceId, PAYMENT_PREFIX);
+  }
+
+  // The tab with the latest expense, for "split N ways" with no names
+  function lastTab(records) {
+    var best = null;
+    var bestAt = '';
+    var tabs = myTabs(records);
+    for (var index = 0; index < tabs.length; index += 1) {
+      var expenses = expensesIn(records, tabs[index]);
+      for (var expenseIndex = 0; expenseIndex < expenses.length; expenseIndex += 1) {
+        var at = String(expenses[expenseIndex].value.createdAt || '');
+        if (best === null || at > bestAt) {
+          best = tabs[index];
+          bestAt = at;
+        }
+      }
+    }
+    return best;
+  }
+
+  /* ---------- Money ---------- */
+
+  // Each person's part in cents, summing to the amount exactly. Equal: everyone pays the same
+  // whole cents and the payer takes the leftover pennies (penny rule "payer"); when the payer is
+  // not in it, the first people take one each. Exact: the parts given, the rest split equally.
+  // Shares: by weight, leftover pennies as equal. Returns { owed } or { problem }.
+  function computeOwed(amount, inIds, paidBy, mode, parts) {
+    if (!Array.isArray(inIds) || inIds.length === 0) {
+      return { problem: 'nobody' };
+    }
+    var owed = {};
+    if (mode === 'shares') {
+      var totalWeight = 0;
+      for (var weightIndex = 0; weightIndex < inIds.length; weightIndex += 1) {
+        var weight = parts && typeof parts[inIds[weightIndex]] === 'number' ? parts[inIds[weightIndex]] : 1;
+        if (weight < 0) {
+          return { problem: 'bad-parts' };
+        }
+        totalWeight += weight;
+      }
+      if (totalWeight <= 0) {
+        return { problem: 'bad-parts' };
+      }
+      var given = 0;
+      for (var shareIndex = 0; shareIndex < inIds.length; shareIndex += 1) {
+        var share = parts && typeof parts[inIds[shareIndex]] === 'number' ? parts[inIds[shareIndex]] : 1;
+        owed[inIds[shareIndex]] = Math.floor(amount * share / totalWeight);
+        given += owed[inIds[shareIndex]];
+      }
+      spreadLeftover(owed, amount - given, inIds, paidBy);
+      return { owed: owed };
+    }
+    var fixed = 0;
+    var open = [];
+    for (var index = 0; index < inIds.length; index += 1) {
+      var id = inIds[index];
+      if (mode === 'exact' && parts && typeof parts[id] === 'number') {
+        if (!Number.isInteger(parts[id]) || parts[id] < 0) {
+          return { problem: 'bad-parts' };
+        }
+        owed[id] = parts[id];
+        fixed += parts[id];
+      } else {
+        open.push(id);
+      }
+    }
+    if (fixed > amount || (open.length === 0 && fixed !== amount)) {
+      return { problem: 'parts-sum' };
+    }
+    if (open.length > 0) {
+      var rest = amount - fixed;
+      var each = Math.floor(rest / open.length);
+      for (var openIndex = 0; openIndex < open.length; openIndex += 1) {
+        owed[open[openIndex]] = each;
+      }
+      spreadLeftover(owed, rest - each * open.length, open, paidBy);
+    }
+    return { owed: owed };
+  }
+
+  function spreadLeftover(owed, leftover, ids, paidBy) {
+    if (leftover <= 0) {
+      return;
+    }
+    if (ids.indexOf(paidBy) !== -1) {
+      owed[paidBy] += leftover;
+      return;
+    }
+    for (var index = 0; index < leftover; index += 1) {
+      owed[ids[index % ids.length]] += 1;
+    }
+  }
+
+  // 'waiting' (no answer yet), 'landed' (Got It) or 'notyet' (Not Yet)
+  function paymentState(records, spaceId, paymentId) {
+    var confirm = recordValue(records, sharedKey(spaceId, CONFIRM_PREFIX + paymentId));
+    if (!isPlainObject(confirm)) {
+      return 'waiting';
+    }
+    return confirm.landed === true ? 'landed' : 'notyet';
+  }
+
+  // What `from` owes `to` in one tab; only payments the person paid confirmed count. Negative:
+  // `to` owes `from`.
+  function owes(records, spaceId, from, to) {
+    var total = 0;
+    var expenses = expensesIn(records, spaceId);
+    for (var index = 0; index < expenses.length; index += 1) {
+      var expense = expenses[index].value;
+      var owed = isPlainObject(expense.owed) ? expense.owed : {};
+      if (expense.paidBy === to && typeof owed[from] === 'number') {
+        total += owed[from];
+      }
+      if (expense.paidBy === from && typeof owed[to] === 'number') {
+        total -= owed[to];
+      }
+    }
+    var payments = paymentsIn(records, spaceId);
+    for (var paymentIndex = 0; paymentIndex < payments.length; paymentIndex += 1) {
+      var payment = payments[paymentIndex];
+      if (paymentState(records, spaceId, payment.id) !== 'landed') {
+        continue;
+      }
+      if (payment.value.from === from && payment.value.to === to) {
+        total -= payment.value.amount;
+      }
+      if (payment.value.from === to && payment.value.to === from) {
+        total += payment.value.amount;
+      }
+    }
+    return total;
+  }
+
+  // A person's net in one tab: positive is owed to them
+  function netIn(records, spaceId, personId) {
+    var net = 0;
+    var people = peopleIn(records, spaceId);
+    var ids = [];
+    for (var index = 0; index < people.length; index += 1) {
+      ids.push(people[index].id);
+    }
+    // People who left still count while money is open with them
+    var expenses = expensesIn(records, spaceId);
+    for (var expenseIndex = 0; expenseIndex < expenses.length; expenseIndex += 1) {
+      var owedIds = Object.keys(isPlainObject(expenses[expenseIndex].value.owed) ? expenses[expenseIndex].value.owed : {});
+      owedIds.push(expenses[expenseIndex].value.paidBy);
+      for (var owedIndex = 0; owedIndex < owedIds.length; owedIndex += 1) {
+        if (ids.indexOf(owedIds[owedIndex]) === -1) {
+          ids.push(owedIds[owedIndex]);
+        }
+      }
+    }
+    for (var idIndex = 0; idIndex < ids.length; idIndex += 1) {
+      if (ids[idIndex] !== personId) {
+        net += owes(records, spaceId, ids[idIndex], personId);
+      }
+    }
+    return net;
+  }
+
+  // A payment between two people that waits for the person paid
+  function waitingPayment(records, spaceId, from, to) {
+    var payments = paymentsIn(records, spaceId);
+    var latest = null;
+    for (var index = 0; index < payments.length; index += 1) {
+      var payment = payments[index];
+      if (payment.value.from !== from || payment.value.to !== to) {
+        continue;
+      }
+      if (paymentState(records, spaceId, payment.id) !== 'waiting') {
+        continue;
+      }
+      if (latest === null || String(payment.value.createdAt) > String(latest.value.createdAt)) {
+        latest = payment;
+      }
+    }
+    return latest;
+  }
+
+  // Payments sent to me that wait for my Got It, newest first, across every tab
+  function waitingForMe(records) {
+    var waiting = [];
+    var tabs = myTabs(records);
+    for (var tabIndex = 0; tabIndex < tabs.length; tabIndex += 1) {
+      var me = meIn(records, tabs[tabIndex]);
+      var payments = paymentsIn(records, tabs[tabIndex]);
+      for (var index = 0; index < payments.length; index += 1) {
+        var payment = payments[index];
+        if (payment.value.to === me && payment.value.from !== me && paymentState(records, tabs[tabIndex], payment.id) === 'waiting') {
+          waiting.push({ spaceId: tabs[tabIndex], id: payment.id, key: payment.key, value: payment.value });
+        }
+      }
+    }
+    waiting.sort(compareNewestPayment);
+    return waiting;
+  }
+
+  function compareNewestPayment(first, second) {
+    var firstAt = String(first.value.createdAt || '');
+    var secondAt = String(second.value.createdAt || '');
+    if (firstAt === secondAt) {
+      return 0;
+    }
+    return firstAt < secondAt ? 1 : -1;
+  }
+
+  // My payments the person paid said Not Yet to, so I can pay again
+  function notYetFor(records, spaceId, from, to) {
+    var payments = paymentsIn(records, spaceId);
+    for (var index = payments.length - 1; index >= 0; index -= 1) {
+      var payment = payments[index];
+      if (payment.value.from === from && payment.value.to === to && paymentState(records, spaceId, payment.id) === 'notyet') {
+        return payment;
+      }
+    }
+    return null;
+  }
+
+  // A tab with no money in it that nobody else has joined (left behind by an Undo): not listed,
+  // but still reused when the same people come back
+  function isQuietTab(records, spaceId) {
+    if (expensesIn(records, spaceId).length > 0 || paymentsIn(records, spaceId).length > 0) {
+      return false;
+    }
+    var others = othersIn(records, spaceId);
+    for (var index = 0; index < others.length; index += 1) {
+      if (others[index].joined) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function totals(records) {
+    var net = 0;
+    var owedToMe = 0;
+    var iOwe = 0;
+    var tabs = [];
+    var ids = myTabs(records);
+    for (var index = 0; index < ids.length; index += 1) {
+      if (isQuietTab(records, ids[index])) {
+        continue;
+      }
+      var me = meIn(records, ids[index]);
+      var tabNet = netIn(records, ids[index], me);
+      net += tabNet;
+      if (tabNet > 0) {
+        owedToMe += tabNet;
+      } else {
+        iOwe -= tabNet;
+      }
+      tabs.push({ id: ids[index], title: tabTitle(records, ids[index]), net: tabNet });
+    }
+    return { net: net, owedToMe: owedToMe, iOwe: iOwe, tabs: tabs };
+  }
+
+  /* ---------- The one line ---------- */
+
+  // "Dinner 60 with Aman and Priya", "Aman paid 24 for gas", "Split the Uber three ways, 36",
+  // "I had 20 of the 50 dinner with Maya". Names are matched against the people I share tabs
+  // with; a capitalised word after "with" / "and" that is nobody yet is a new person.
+  function parseLine(text, names) {
+    var known = Array.isArray(names) ? names : [];
+    var line = String(text || '').trim();
+    var words = line.split(/\s+/);
+    var parsed = { title: '', amount: null, names: [], newNames: [], paidBy: null, ways: null, mine: null };
+    var titleWords = [];
+    var amounts = [];
+    for (var index = 0; index < words.length; index += 1) {
+      var word = words[index];
+      var cleaned = word.replace(/^[(]+|[,.!?;:)]+$/g, '');
+      var lower = cleaned.toLowerCase();
+      var previous = bareWord(words[index - 1]);
+      var next = bareWord(words[index + 1]);
+      if (!cleaned) {
+        continue;
+      }
+      var money = /^\$?(\d{1,7}(?:\.\d{1,2})?)$/.exec(cleaned);
+      if (money) {
+        var numberValue = parseFloat(money[1]);
+        if (next === 'ways' || next === 'way') {
+          parsed.ways = Math.round(numberValue);
+          continue;
+        }
+        amounts.push({ cents: Math.round(numberValue * 100), afterHad: previous === 'had' });
+        continue;
+      }
+      if (NUMBER_WORDS[lower] !== undefined && (next === 'ways' || next === 'way')) {
+        parsed.ways = NUMBER_WORDS[lower];
+        continue;
+      }
+      if (lower === 'had' && (previous === 'i' || previous === 'me')) {
+        continue;
+      }
+      var knownName = null;
+      for (var nameIndex = 0; nameIndex < known.length; nameIndex += 1) {
+        if (sameName(known[nameIndex], cleaned)) {
+          knownName = known[nameIndex];
+        }
+      }
+      var isAfterWith = previous === 'with' || previous === 'and' || previous === '&' || previous === 'between';
+      var isPayer = next === 'paid' && index === 0;
+      if (knownName !== null || (isPayer && /^[A-Z][a-z'-]+$/.test(cleaned))) {
+        var name = knownName !== null ? knownName : cleaned;
+        if (isPayer) {
+          parsed.paidBy = name;
+        }
+        addName(parsed, name, knownName === null);
+        continue;
+      }
+      if (FILLER_WORDS.indexOf(lower) !== -1) {
+        continue;
+      }
+      if (isAfterWith && /^[A-Z][a-z'-]+$/.test(cleaned)) {
+        addName(parsed, cleaned, true);
+        continue;
+      }
+      titleWords.push(cleaned);
+    }
+    // "I had 20 of the 50": the larger is the total, the one after "had" is my part
+    for (var amountIndex = 0; amountIndex < amounts.length; amountIndex += 1) {
+      if (amounts[amountIndex].afterHad && amounts.length > 1) {
+        parsed.mine = amounts[amountIndex].cents;
+      } else if (parsed.amount === null) {
+        parsed.amount = amounts[amountIndex].cents;
+      }
+    }
+    parsed.title = capitalise(titleWords.join(' ')).slice(0, TITLE_MAX);
+    return parsed;
+  }
+
+  // A neighbouring word without its punctuation, in lower case ("" past either end)
+  function bareWord(word) {
+    var withoutPunctuation = String(word || '').replace(/[,.!?;:]+$/g, '');
+    return withoutPunctuation.toLowerCase();
+  }
+
+  function addName(parsed, name, isNew) {
+    for (var index = 0; index < parsed.names.length; index += 1) {
+      if (sameName(parsed.names[index], name)) {
+        return;
+      }
+    }
+    parsed.names.push(name);
+    if (isNew) {
+      parsed.newNames.push(name);
+    }
+  }
+
+  /* ---------- Plans: each returns the ops to write, never writes ---------- */
+
+  // A new tab for me and these names: space:info first (it makes the space on the server), then
+  // my person, then theirs
+  function planNewTab(records, me, otherNames, makeId) {
+    var spaceId = makeId('space');
+    var myId = makeId('person');
+    var ops = [setOp(sharedKey(spaceId, SPACE_INFO), { owner: myId })];
+    ops.push(setOp(sharedKey(spaceId, PERSON_PREFIX + myId), { name: me, by: myId }));
+    var ids = {};
+    for (var index = 0; index < otherNames.length; index += 1) {
+      var personId = makeId('person');
+      ids[otherNames[index].toLowerCase()] = personId;
+      ops.push(setOp(sharedKey(spaceId, PERSON_PREFIX + personId), { name: capitalise(cleanText(otherNames[index], NAME_MAX)), by: myId }));
+    }
+    return { spaceId: spaceId, me: myId, ops: ops, ids: ids };
+  }
+
+  // Adds the names not in the tab yet. Returns { ops, added: [{ id, name }] }.
+  function planAddPeople(records, spaceId, names, makeId) {
+    var me = meIn(records, spaceId);
+    var ops = [];
+    var added = [];
+    for (var index = 0; index < names.length; index += 1) {
+      var name = capitalise(cleanText(names[index], NAME_MAX));
+      if (!name || personNamed(records, spaceId, name) !== null) {
+        continue;
+      }
+      var duplicate = false;
+      for (var addedIndex = 0; addedIndex < added.length; addedIndex += 1) {
+        if (sameName(added[addedIndex].name, name)) {
+          duplicate = true;
+        }
+      }
+      if (duplicate) {
+        continue;
+      }
+      var personId = makeId('person');
+      ops.push(setOp(sharedKey(spaceId, PERSON_PREFIX + personId), { name: name, by: me }));
+      added.push({ id: personId, name: name });
+    }
+    return { ops: ops, added: added };
+  }
+
+  // An expense. input: { title, amount (cents), paidBy (name or null for me), names (others in
+  // it), spaceId (a tab already chosen, or null), ways, mine (my part in cents, or null), parts
+  // ([{ name, value }] or null), partsAre ('dollars' cents / 'shares'), date, myName }.
+  // Returns { ops, spaceId, key, added } or { problem }.
+  function planAddExpense(records, input, nowIso, makeId) {
+    var amount = input.amount;
+    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0 || amount > MAX_CENTS) {
+      return { problem: 'no-amount' };
+    }
+    var names = Array.isArray(input.names) ? input.names.slice() : [];
+    if (typeof input.paidBy === 'string' && input.paidBy && !sameName(input.paidBy, 'me')) {
+      var payerListed = false;
+      for (var nameIndex = 0; nameIndex < names.length; nameIndex += 1) {
+        if (sameName(names[nameIndex], input.paidBy)) {
+          payerListed = true;
+        }
+      }
+      if (!payerListed) {
+        names.push(input.paidBy);
+      }
+    }
+    var ops = [];
+    var spaceId = input.spaceId || null;
+    var added = [];
+    if (spaceId === null && names.length === 0) {
+      var last = lastTab(records);
+      var lastCount = last === null ? 0 : othersIn(records, last).length + 1;
+      if (last === null || (typeof input.ways === 'number' && input.ways !== lastCount)) {
+        return { problem: 'who' };
+      }
+      spaceId = last;
+    }
+    if (spaceId === null) {
+      spaceId = tabForNames(records, names);
+    }
+    if (spaceId === null) {
+      if (!input.myName) {
+        return { problem: 'my-name' };
+      }
+      var tab = planNewTab(records, input.myName, names, makeId);
+      spaceId = tab.spaceId;
+      ops = ops.concat(tab.ops);
+      for (var newIndex = 0; newIndex < names.length; newIndex += 1) {
+        added.push({ id: tab.ids[names[newIndex].toLowerCase()], name: capitalise(names[newIndex]) });
+      }
+    } else if (names.length > 0) {
+      // Named people missing from a named tab join it
+      var joining = planAddPeople(records, spaceId, names, makeId);
+      ops = ops.concat(joining.ops);
+      added = added.concat(joining.added);
+    }
+    var afterPeople = applyOps(records, ops);
+    var me = meIn(afterPeople, spaceId);
+    var inIds = [];
+    if (names.length > 0 && input.spaceId) {
+      inIds.push(me);
+      for (var inIndex = 0; inIndex < names.length; inIndex += 1) {
+        var listed = personNamed(afterPeople, spaceId, names[inIndex]);
+        if (listed !== null && inIds.indexOf(listed.id) === -1) {
+          inIds.push(listed.id);
+        }
+      }
+    } else {
+      var everyone = peopleIn(afterPeople, spaceId);
+      for (var everyoneIndex = 0; everyoneIndex < everyone.length; everyoneIndex += 1) {
+        inIds.push(everyone[everyoneIndex].id);
+      }
+    }
+    if (inIds.length < 2) {
+      return { problem: 'who' };
+    }
+    var paidBy = me;
+    if (typeof input.paidBy === 'string' && input.paidBy && !sameName(input.paidBy, 'me')) {
+      var payer = personNamed(afterPeople, spaceId, input.paidBy);
+      if (payer === null) {
+        return { problem: 'who' };
+      }
+      paidBy = payer.id;
+    }
+    var split = splitFor(afterPeople, spaceId, inIds, input, me);
+    if (split.problem) {
+      return { problem: split.problem };
+    }
+    var computed = computeOwed(amount, inIds, paidBy, split.mode, split.parts);
+    if (computed.problem) {
+      return { problem: computed.problem };
+    }
+    var expenseId = makeId('expense');
+    var key = sharedKey(spaceId, EXPENSE_PREFIX + expenseId);
+    var value = {
+      title: cleanText(input.title, TITLE_MAX) || 'Expense',
+      amount: amount,
+      date: typeof input.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : localDate(nowIso),
+      paidBy: paidBy,
+      split: { mode: split.mode, in: inIds },
+      owed: computed.owed,
+      by: me,
+      createdAt: nowIso
+    };
+    if (split.parts) {
+      value.split.parts = split.parts;
+    }
+    ops.push(setOp(key, value));
+    return { ops: ops, spaceId: spaceId, key: key, added: added };
+  }
+
+  // The split mode and parts by person id, from "I had 20" (mine) or named parts
+  function splitFor(records, spaceId, inIds, input, me) {
+    var hasParts = Array.isArray(input.parts) && input.parts.length > 0;
+    if (typeof input.mine !== 'number' && !hasParts) {
+      return { mode: 'equal', parts: null };
+    }
+    var mode = input.partsAre === 'shares' ? 'shares' : 'exact';
+    var parts = {};
+    if (typeof input.mine === 'number') {
+      parts[me] = input.mine;
+    }
+    var list = hasParts ? input.parts : [];
+    for (var index = 0; index < list.length; index += 1) {
+      var entry = list[index];
+      var personId = sameName(entry.name, 'me') || sameName(entry.name, 'i') ? me : null;
+      if (personId === null) {
+        var person = personNamed(records, spaceId, entry.name);
+        personId = person === null ? null : person.id;
+      }
+      if (personId === null || inIds.indexOf(personId) === -1 || typeof entry.value !== 'number' || entry.value < 0) {
+        return { problem: 'bad-parts' };
+      }
+      parts[personId] = entry.value;
+    }
+    return { mode: mode, parts: parts };
+  }
+
+  // The latest live expense whose title fits the words, across my tabs (or one tab)
+  function expenseByWords(records, words, spaceId) {
+    var said = withoutWords(words, EXPENSE_FILLER);
+    var tabs = spaceId ? [spaceId] : myTabs(records);
+    var best = null;
+    for (var tabIndex = 0; tabIndex < tabs.length; tabIndex += 1) {
+      var expenses = expensesIn(records, tabs[tabIndex]);
+      for (var index = 0; index < expenses.length; index += 1) {
+        var title = String(expenses[index].value.title).toLowerCase();
+        var fits = !said || title === said || title.indexOf(said) !== -1 || said.indexOf(title) !== -1;
+        if (!fits) {
+          continue;
+        }
+        var candidate = { spaceId: tabs[tabIndex], id: expenses[index].id, key: expenses[index].key, value: expenses[index].value };
+        if (best === null || String(candidate.value.createdAt) > String(best.value.createdAt)) {
+          best = candidate;
+        }
+      }
+    }
+    return best;
+  }
+
+  // A change to an expense: { amount (cents), title, paidBy (person id), in (person ids) }.
+  // The parts are worked out again; a mode with parts goes back to equal when people change.
+  function planEditExpense(records, spaceId, key, patch, nowIso) {
+    var current = recordValue(records, key);
+    if (!isPlainObject(current)) {
+      return { problem: 'no-expense' };
+    }
+    var me = meIn(records, spaceId);
+    var next = copyJson(current);
+    if (typeof patch.amount === 'number') {
+      if (!Number.isInteger(patch.amount) || patch.amount <= 0 || patch.amount > MAX_CENTS) {
+        return { problem: 'no-amount' };
+      }
+      next.amount = patch.amount;
+    }
+    if (typeof patch.title === 'string' && cleanText(patch.title, TITLE_MAX)) {
+      next.title = cleanText(patch.title, TITLE_MAX);
+    }
+    if (typeof patch.paidBy === 'string') {
+      next.paidBy = patch.paidBy;
+    }
+    var inIds = isPlainObject(next.split) && Array.isArray(next.split.in) ? next.split.in.slice() : Object.keys(next.owed || {});
+    var peopleChanged = false;
+    if (Array.isArray(patch.in)) {
+      inIds = patch.in.slice();
+      peopleChanged = true;
+    }
+    if (inIds.length < 1) {
+      return { problem: 'who' };
+    }
+    var mode = isPlainObject(next.split) && next.split.mode ? next.split.mode : 'equal';
+    var parts = isPlainObject(next.split) && isPlainObject(next.split.parts) ? next.split.parts : null;
+    if (peopleChanged || typeof patch.amount === 'number') {
+      mode = mode === 'shares' && !peopleChanged ? 'shares' : 'equal';
+      parts = mode === 'shares' ? parts : null;
+    }
+    var computed = computeOwed(next.amount, inIds, next.paidBy, mode, parts);
+    if (computed.problem) {
+      return { problem: computed.problem };
+    }
+    next.split = { mode: mode, in: inIds };
+    if (parts) {
+      next.split.parts = parts;
+    }
+    next.owed = computed.owed;
+    next.by = me;
+    next.editedAt = nowIso;
+    return { ops: [setOp(key, next)], value: next };
+  }
+
+  // Deleting keeps the record with deletedAt (Undo and history); it leaves every balance
+  function planDeleteExpense(records, spaceId, key, nowIso) {
+    var current = recordValue(records, key);
+    if (!isPlainObject(current)) {
+      return { problem: 'no-expense' };
+    }
+    var next = copyJson(current);
+    next.deletedAt = nowIso;
+    next.by = meIn(records, spaceId);
+    return { ops: [setOp(key, next)] };
+  }
+
+  // A payment from `from` to `to`. When I am the one paid (Got Paid), its confirm is written in
+  // the same change: I am the one who confirms. Otherwise it waits for the person paid.
+  function planPayment(records, spaceId, from, to, amount, how, nowIso, makeId) {
+    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0 || amount > MAX_CENTS) {
+      return { problem: 'no-amount' };
+    }
+    var me = meIn(records, spaceId);
+    if (from !== me && to !== me) {
+      return { problem: 'not-mine' };
+    }
+    var paymentId = makeId('payment');
+    var key = sharedKey(spaceId, PAYMENT_PREFIX + paymentId);
+    var value = { from: from, to: to, amount: amount, date: localDate(nowIso), how: HOW_LABELS[how] ? how : 'other', by: me, createdAt: nowIso };
+    if (to !== me) {
+      value.notify = nameOf(records, spaceId, me) + ' paid you ' + formatMoney(amount, null);
+    }
+    var ops = [setOp(key, value)];
+    if (to === me) {
+      ops.push(setOp(sharedKey(spaceId, CONFIRM_PREFIX + paymentId), { by: me, at: nowIso, landed: true }));
+    }
+    return { ops: ops, key: key, id: paymentId };
+  }
+
+  // Got It (landed true) or Not Yet (false): only the person paid
+  function planConfirm(records, spaceId, paymentId, landed, nowIso) {
+    var payment = recordValue(records, sharedKey(spaceId, PAYMENT_PREFIX + paymentId));
+    var me = meIn(records, spaceId);
+    if (!isPlainObject(payment) || payment.to !== me) {
+      return { problem: 'not-mine' };
+    }
+    return { ops: [setOp(sharedKey(spaceId, CONFIRM_PREFIX + paymentId), { by: me, at: nowIso, landed: landed === true })] };
+  }
+
+  function planRename(records, spaceId, name) {
+    var info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    if (!isPlainObject(info)) {
+      return { problem: 'no-tab' };
+    }
+    var next = copyJson(info);
+    var clean = cleanText(name, TITLE_MAX);
+    if (clean) {
+      next.name = clean;
+    } else {
+      delete next.name;
+    }
+    return { ops: [setOp(sharedKey(spaceId, SPACE_INFO), next)] };
+  }
+
+  /* ---------- Applying, Undo and the summary ---------- */
+
+  function applyOps(records, ops) {
+    var next = records.slice();
+    for (var opIndex = 0; opIndex < ops.length; opIndex += 1) {
+      var op = ops[opIndex];
+      var position = -1;
+      for (var index = 0; index < next.length; index += 1) {
+        if (next[index].key === op.key) {
+          position = index;
+        }
+      }
+      if (op.op === 'delete') {
+        if (position !== -1) {
+          next.splice(position, 1);
+        }
+        continue;
+      }
+      if (position === -1) {
+        next.push({ key: op.key, value: op.value });
+      } else {
+        next[position] = { key: op.key, value: op.value };
+      }
+    }
+    return next;
+  }
+
+  // Records Undo never takes back: the tab itself and its people (the server keeps people;
+  // removing one is its own action), and the page's own bookkeeping
+  function isUndoable(key) {
+    var parts = spaceKeyParts(key);
+    if (parts !== null) {
+      return parts.innerKey !== SPACE_INFO && parts.innerKey.indexOf(PERSON_PREFIX) !== 0;
+    }
+    return key === SETTINGS_KEY;
+  }
+
+  // The ops that put these keys back as they were before `ops`
+  function undoOpsFor(records, ops) {
+    var undo = [];
+    var seen = [];
+    for (var index = 0; index < ops.length; index += 1) {
+      var key = ops[index].key;
+      if (seen.indexOf(key) !== -1 || !isUndoable(key)) {
+        continue;
+      }
+      seen.push(key);
+      var before = recordValue(records, key);
+      if (before === null) {
+        undo.push(deleteOp(key));
+      } else {
+        var restored = copyJson(before);
+        delete restored.notify;
+        undo.push(setOp(key, restored));
+      }
+    }
+    return undo;
+  }
+
+  // Every change: its ops, then undo:last (what Undo puts back) and the summary the widget reads
+  function finishChange(records, ops, words, nowIso, settings) {
+    var undo = undoOpsFor(records, ops);
+    var after = applyOps(records, ops);
+    var finished = ops.slice();
+    if (undo.length > 0) {
+      finished.push(setOp(UNDO_KEY, { ops: undo, text: cleanText(words, 200) || 'Change', at: nowIso }));
+    }
+    finished.push(setOp(SUMMARY_KEY, summaryRecord(after, settings, nowIso)));
+    return finished;
+  }
+
+  // Undo: the saved ops, the undo record gone, the summary again
+  function planUndo(records, nowIso, settings) {
+    var saved = recordValue(records, UNDO_KEY);
+    if (!isPlainObject(saved) || !Array.isArray(saved.ops) || saved.ops.length === 0) {
+      return { problem: 'nothing' };
+    }
+    var ops = copyJson(saved.ops);
+    var after = applyOps(records, ops);
+    ops.push(deleteOp(UNDO_KEY));
+    ops.push(setOp(SUMMARY_KEY, summaryRecord(after, settings, nowIso)));
+    return { ops: ops, text: saved.text };
+  }
+
+  function summaryRecord(records, settings, nowIso) {
+    var sums = totals(records);
+    var label = sums.net > 0 ? 'Owed to You' : sums.net < 0 ? 'You Owe' : 'All Settled';
+    var tabs = [];
+    var sorted = sums.tabs.slice();
+    sorted.sort(compareByOpenMoney);
+    for (var index = 0; index < sorted.length && tabs.length < 8; index += 1) {
+      var tab = sorted[index];
+      tabs.push({
+        id: tab.id,
+        title: tab.title.slice(0, 60),
+        net: tab.net,
+        amount: tab.net === 0 ? 'Settled' : formatMoney(tab.net, settings),
+        owed: tab.net > 0,
+        owe: tab.net < 0
+      });
+    }
+    var waiting = waitingForMe(records);
+    var next = '';
+    if (waiting.length > 0) {
+      next = nameOf(records, waiting[0].spaceId, waiting[0].value.from) + ' paid you ' + formatMoney(waiting[0].value.amount, settings);
+    } else if (tabs.length > 0 && tabs[0].net !== 0) {
+      next = tabs[0].title;
+    }
+    return {
+      net: sums.net,
+      owedToMe: sums.owedToMe,
+      iOwe: sums.iOwe,
+      label: label,
+      amount: formatMoney(sums.net, settings),
+      owed: sums.net > 0,
+      owe: sums.net < 0,
+      next: next.slice(0, 80),
+      waiting: waiting.length,
+      tabs: tabs,
+      at: nowIso
+    };
+  }
+
+  function compareByOpenMoney(first, second) {
+    return Math.abs(second.net) - Math.abs(first.net);
+  }
+
+  /* ---------- Paying out (the shell opens the app; links never show on screen) ---------- */
+
+  function payLink(how, cents, note) {
+    var amount = (cents / 100).toFixed(2);
+    if (how === 'venmo') {
+      return 'https://venmo.com/?txn=pay&amount=' + amount + '&note=' + encodeURIComponent(note || 'Split');
+    }
+    if (how === 'cashapp') {
+      return 'https://cash.app/';
+    }
+    if (how === 'paypal') {
+      return 'https://www.paypal.com/myaccount/transfer/homepage/pay';
+    }
+    return null;
+  }
+
+  /* ---------- The widget (docs/WIDGETS.md) ---------- */
+
+  var INK = { light: '#111111', dark: '#F5F5F2' };
+  var INK_2 = { light: '#5E5E5E', dark: '#A8A8A3' };
+  var OWED = { light: '#1F8A5B', dark: '#4CC38A' };
+  var OWE = { light: '#C4521F', dark: '#FF8A4C' };
+  var PAPER = { light: '#DDF7F4', dark: '#10302D' };
+
+  // The amount in green (owed to me), orange (I owe) or ink (settled): three texts, one shown.
+  // A colour choice takes one binding and cannot nest, so each colour is its own piece.
+  function amountPieces(binding, style) {
+    return [
+      { text: binding + '.amount', style: style, color: OWED, if: binding + '.owed' },
+      { text: binding + '.amount', style: style, color: OWE, if: binding + '.owe' },
+      { text: binding + '.amount', style: style, color: INK, unless: binding + '.net' }
+    ];
+  }
+
+  function widgetRecords() {
+    var hero = [{ text: '$sum.label', style: 'caption', color: INK_2 }].concat(amountPieces('$sum', 'title'));
+    var small = { vstack: [
+      { text: 'Split', style: 'headline', color: INK },
+      { spacer: true },
+      { vstack: hero, spacing: 2, align: 'leading' },
+      { text: '$sum.next', style: 'caption', color: INK_2, lines: 1, if: '$sum.next' }
+    ], spacing: 4, align: 'leading' };
+    var tabRow = { hstack: [{ text: '$item.title', style: 'caption', color: INK, lines: 1 }, { spacer: true }].concat(amountPieces('$item', 'caption')) };
+    var medium = { hstack: [
+      { vstack: [{ text: 'Split', style: 'headline', color: INK }, { spacer: true }].concat(hero), spacing: 2, align: 'leading' },
+      { spacer: true },
+      { list: '$sum.tabs', limit: 3, row: tabRow, empty: 'Nobody yet', more: '+$more more' }
+    ], spacing: 12 };
+    var large = { vstack: [
+      { text: 'Split', style: 'headline', color: INK },
+      { vstack: hero, spacing: 2, align: 'leading' },
+      { text: '$sum.next', style: 'caption', color: INK_2, lines: 1, if: '$sum.next' },
+      { divider: true },
+      { list: '$sum.tabs', limit: 6, row: tabRow, empty: 'Nobody yet', more: '+$more more' },
+      { spacer: true }
+    ], spacing: 6, align: 'leading' };
+    var value = {
+      version: WIDGET_VERSION,
+      name: 'Split',
+      background: PAPER,
+      sources: { sum: { record: SUMMARY_KEY } },
+      small: small,
+      medium: medium,
+      large: large
+    };
+    // For a build that refuses colour pairs: one colour each, small only
+    var plainSmall = { vstack: [
+      { text: 'Split', style: 'headline' },
+      { spacer: true },
+      { text: '$sum.label', style: 'caption', color: 'secondary' },
+      { text: '$sum.amount', style: 'title' },
+      { text: '$sum.next', style: 'caption', color: 'secondary', lines: 1, if: '$sum.next' }
+    ], spacing: 2, align: 'leading' };
+    var plain = { version: WIDGET_VERSION, name: 'Split', sources: { sum: { record: SUMMARY_KEY } }, small: plainSmall };
+    return { key: WIDGET_KEY, value: value, plain: plain };
+  }
+
+  function sameWidget(existing, wanted) {
+    return isPlainObject(existing) && existing.version === wanted.version && JSON.stringify(existing.small) === JSON.stringify(wanted.small);
+  }
+
+  return {
+    SPACE_INFO: SPACE_INFO,
+    PERSON_PREFIX: PERSON_PREFIX,
+    EXPENSE_PREFIX: EXPENSE_PREFIX,
+    PAYMENT_PREFIX: PAYMENT_PREFIX,
+    CONFIRM_PREFIX: CONFIRM_PREFIX,
+    MEMBERSHIP_PREFIX: MEMBERSHIP_PREFIX,
+    SETTINGS_KEY: SETTINGS_KEY,
+    SUMMARY_KEY: SUMMARY_KEY,
+    UNDO_KEY: UNDO_KEY,
+    PENDING_PREFIX: PENDING_PREFIX,
+    WIDGET_KEY: WIDGET_KEY,
+    CHOICES: CHOICES,
+    HOW_LABELS: HOW_LABELS,
+    copyJson: copyJson,
+    setOp: setOp,
+    deleteOp: deleteOp,
+    recordValue: recordValue,
+    recordsWithPrefix: recordsWithPrefix,
+    sharedKey: sharedKey,
+    spaceKeyParts: spaceKeyParts,
+    idMaker: idMaker,
+    capitalise: capitalise,
+    cleanText: cleanText,
+    sameName: sameName,
+    localDate: localDate,
+    centsFrom: centsFrom,
+    formatMoney: formatMoney,
+    faceColour: faceColour,
+    settingsFrom: settingsFrom,
+    settingsRecord: settingsRecord,
+    isChoice: isChoice,
+    settingsAfterChange: settingsAfterChange,
+    spaceIdsOf: spaceIdsOf,
+    membershipOf: membershipOf,
+    meIn: meIn,
+    isOwnerIn: isOwnerIn,
+    peopleIn: peopleIn,
+    personById: personById,
+    personNamed: personNamed,
+    nameOf: nameOf,
+    myTabs: myTabs,
+    othersIn: othersIn,
+    tabTitle: tabTitle,
+    knownNames: knownNames,
+    myName: myName,
+    tabForNames: tabForNames,
+    tabByWords: tabByWords,
+    expensesIn: expensesIn,
+    paymentsIn: paymentsIn,
+    lastTab: lastTab,
+    isQuietTab: isQuietTab,
+    computeOwed: computeOwed,
+    paymentState: paymentState,
+    owes: owes,
+    netIn: netIn,
+    waitingPayment: waitingPayment,
+    waitingForMe: waitingForMe,
+    notYetFor: notYetFor,
+    totals: totals,
+    parseLine: parseLine,
+    planNewTab: planNewTab,
+    planAddPeople: planAddPeople,
+    planAddExpense: planAddExpense,
+    expenseByWords: expenseByWords,
+    planEditExpense: planEditExpense,
+    planDeleteExpense: planDeleteExpense,
+    planPayment: planPayment,
+    planConfirm: planConfirm,
+    planRename: planRename,
+    applyOps: applyOps,
+    undoOpsFor: undoOpsFor,
+    finishChange: finishChange,
+    planUndo: planUndo,
+    summaryRecord: summaryRecord,
+    payLink: payLink,
+    widgetRecords: widgetRecords,
+    sameWidget: sameWidget
+  };
+})();
+</script>
+<script>
+(function startSplit() {
+  'use strict';
+
+  var Logic = SplitLogic;
+  var HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  var TOAST_MS = 4500;
+  // While Split is on screen it reads the store again this often, so a friend's change shows
+  var LIVE_MS = 5000;
+
+  var state = {
+    records: [],
+    settings: Logic.settingsFrom(null),
+    open: null,
+    sheet: null,
+    menuOpen: false,
+    toast: null,
+    guest: false,
+    canAddWidget: false,
+    listening: false,
+    pendingLine: null
+  };
+  var toastTimer = null;
+  var liveTimer = null;
+  var recognition = null;
+  var makeId = Logic.idMaker(Math.random);
+
+  /* ---------- Small helpers ---------- */
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function escapeHtml(text) {
+    var value = String(text === null || text === undefined ? '' : text);
+    var replacements = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    var result = '';
+    for (var index = 0; index < value.length; index += 1) {
+      var character = value.charAt(index);
+      result += replacements[character] || character;
+    }
+    return result;
+  }
+
+  function money(cents) {
+    return Logic.formatMoney(cents, state.settings);
+  }
+
+  function myIdIn(spaceId) {
+    return Logic.meIn(state.records, spaceId);
+  }
+
+  function nameIn(spaceId, personId) {
+    return Logic.nameOf(state.records, spaceId, personId);
+  }
+
+  /* ---------- Writing ---------- */
+
+  async function writeOps(ops) {
+    for (var index = 0; index < ops.length; index += 1) {
+      var op = ops[index];
+      if (op.op === 'delete') {
+        await store.delete(op.key);
+      } else {
+        await store.set(op.key, op.value);
+      }
+    }
+  }
+
+  // One change: shown at once, Undo offered (and one more action, like Invite, when given), then
+  // written in order (space first, then people, then the expense, as the server needs them)
+  async function commit(ops, words, extraAction, withoutUndo) {
+    var finished = Logic.finishChange(state.records, ops, words, nowIso(), state.settings);
+    state.records = Logic.applyOps(state.records, finished);
+    showToast(words, extraAction || null, withoutUndo !== true);
+    render();
+    try {
+      await writeOps(finished);
+    } catch (error) {
+      console.warn('Split: could not save', error);
+      showToast('Couldn’t Save', null);
+      await refresh();
+    }
+  }
+
+  async function undoLast() {
+    var plan = Logic.planUndo(state.records, nowIso(), state.settings);
+    if (plan.problem) {
+      return;
+    }
+    state.records = Logic.applyOps(state.records, plan.ops);
+    showToast('Undone', null);
+    render();
+    try {
+      await writeOps(plan.ops);
+    } catch (error) {
+      console.warn('Split: could not undo', error);
+      await refresh();
+    }
+  }
+
+  async function writeRequest(fields) {
+    var key = 'request:' + makeId('request');
+    var value = { status: 'pending', createdAt: nowIso() };
+    var names = Object.keys(fields);
+    for (var index = 0; index < names.length; index += 1) {
+      value[names[index]] = fields[names[index]];
+    }
+    state.records = Logic.applyOps(state.records, [Logic.setOp(key, value)]);
+    try {
+      await store.set(key, value);
+    } catch (error) {
+      console.warn('Split: request refused', error);
+    }
+    return key;
+  }
+
+  /* ---------- Toast ---------- */
+
+  function showToast(text, action, withUndo) {
+    state.toast = { text: text, action: action || null, undo: withUndo === true };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, TOAST_MS);
+    renderToast();
+  }
+
+  function hideToast() {
+    state.toast = null;
+    renderToast();
+  }
+
+  function renderToast() {
+    var toast = byId('toast');
+    if (!state.toast) {
+      toast.hidden = true;
+      return;
+    }
+    var html = '<span>' + escapeHtml(state.toast.text) + '</span>';
+    if (state.toast.action) {
+      html += '<button data-action="toast-action">' + escapeHtml(state.toast.action.label) + '</button>';
+    }
+    if (state.toast.undo) {
+      html += '<button data-action="undo">Undo</button>';
+    }
+    toast.innerHTML = html;
+    toast.hidden = false;
+  }
+
+  function runToastAction() {
+    var action = state.toast && state.toast.action;
+    hideToast();
+    if (action) {
+      action.run();
+    }
+  }
+
+  /* ---------- The one line ---------- */
+
+  function lineInput(parsed) {
+    var input = {
+      title: parsed.title,
+      amount: parsed.amount,
+      paidBy: parsed.paidBy,
+      names: parsed.names,
+      spaceId: state.open,
+      ways: parsed.ways,
+      mine: parsed.mine,
+      parts: null,
+      partsAre: null,
+      date: null,
+      myName: Logic.myName(state.records, state.settings)
+    };
+    return input;
+  }
+
+  async function addLine(text) {
+    var parsed = Logic.parseLine(text, Logic.knownNames(state.records));
+    if (parsed.amount === null) {
+      showToast('Add an Amount', null);
+      return false;
+    }
+    var plan = Logic.planAddExpense(state.records, lineInput(parsed), nowIso(), makeId);
+    if (plan.problem === 'my-name') {
+      state.pendingLine = text;
+      openSheet({ kind: 'name' });
+      return false;
+    }
+    if (plan.problem) {
+      showToast(plan.problem === 'who' ? 'Add a Person' : 'Check the Amounts', null);
+      return false;
+    }
+    var expense = Logic.recordValue(Logic.applyOps(state.records, plan.ops), plan.key);
+    var words = 'Added ' + expense.title + ' · ' + money(expense.amount);
+    var toastAction;
+    if (plan.added.length > 0 && !state.guest) {
+      toastAction = { label: 'Invite ' + plan.added[0].name, run: makeInviter(plan.spaceId, plan.added[0].id) };
+    }
+    await commit(plan.ops, words, toastAction);
+    return true;
+  }
+
+  async function addFromBar(event) {
+    if (event) {
+      event.preventDefault();
+    }
+    var input = byId('add-input');
+    var added = await addLine(input.value);
+    if (added) {
+      input.value = '';
+      input.blur();
+      renderChips();
+    }
+  }
+
+  function renderChips() {
+    var text = byId('add-input').value;
+    var chips = byId('chips');
+    var go = byId('go');
+    if (!text.trim()) {
+      chips.innerHTML = '';
+      go.hidden = true;
+      return;
+    }
+    var parsed = Logic.parseLine(text, Logic.knownNames(state.records));
+    var html = '';
+    if (parsed.title) {
+      html += '<span class="pc">' + escapeHtml(parsed.title) + '</span>';
+    }
+    if (parsed.amount !== null) {
+      html += '<span class="pc">' + escapeHtml(money(parsed.amount)) + '</span>';
+    }
+    var names = parsed.names.slice();
+    if (state.open !== null && names.length === 0) {
+      var others = Logic.othersIn(state.records, state.open);
+      for (var index = 0; index < others.length; index += 1) {
+        names.push(others[index].name);
+      }
+    }
+    for (var nameIndex = 0; nameIndex < names.length; nameIndex += 1) {
+      var isNew = parsed.newNames.indexOf(names[nameIndex]) !== -1;
+      html += '<span class="pc' + (isNew ? ' new' : '') + '">' + escapeHtml(names[nameIndex]) + (isNew ? ' · New' : '') + '</span>';
+    }
+    var payer = parsed.paidBy ? parsed.paidBy + ' Paid' : 'You Paid';
+    var how = parsed.mine !== null ? 'Yours ' + money(parsed.mine) : parsed.ways ? parsed.ways + ' Ways' : 'Equal';
+    html += '<span class="pc">' + escapeHtml(payer + ' · ' + how) + '</span>';
+    chips.innerHTML = html;
+    go.hidden = parsed.amount === null;
+  }
+
+  /* ---------- Voice: the same line, spoken ---------- */
+
+  function speechRecognizer() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function voice() {
+    var Recognizer = speechRecognizer();
+    if (Recognizer === null) {
+      // No speech in this web view: the keyboard's own dictation key does the same
+      byId('add-input').focus();
+      return;
+    }
+    recognition = new Recognizer();
+    recognition.lang = navigator.language || 'en-US';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onresult = onSpeech;
+    recognition.onend = onSpeechEnd;
+    recognition.onerror = onSpeechEnd;
+    state.listening = true;
+    byId('heard').textContent = '';
+    byId('voice').hidden = false;
+    recognition.start();
+  }
+
+  function onSpeech(event) {
+    var heard = '';
+    for (var index = 0; index < event.results.length; index += 1) {
+      heard += event.results[index][0].transcript;
+    }
+    byId('heard').textContent = heard;
+    byId('add-input').value = heard;
+    renderChips();
+  }
+
+  async function onSpeechEnd() {
+    if (!state.listening) {
+      return;
+    }
+    state.listening = false;
+    byId('voice').hidden = true;
+    if (byId('add-input').value.trim()) {
+      await addFromBar(null);
+    }
+  }
+
+  function stopVoice() {
+    if (recognition) {
+      recognition.stop();
+    }
+  }
+
+  /* ---------- Settle, Got It, Got Paid ---------- */
+
+  function settle(spaceId, otherId) {
+    var owed = Logic.owes(state.records, spaceId, myIdIn(spaceId), otherId);
+    if (owed <= 0) {
+      return;
+    }
+    openSheet({ kind: 'settle', spaceId: spaceId, other: otherId, amount: owed });
+  }
+
+  async function payWith(how) {
+    var sheet = state.sheet;
+    closeSheet();
+    var plan = Logic.planPayment(state.records, sheet.spaceId, myIdIn(sheet.spaceId), sheet.other, sheet.amount, how, nowIso(), makeId);
+    if (plan.problem) {
+      return;
+    }
+    await commit(plan.ops, 'Sent ' + money(sheet.amount) + ' to ' + nameIn(sheet.spaceId, sheet.other));
+    var link = Logic.payLink(how, sheet.amount, Logic.tabTitle(state.records, sheet.spaceId));
+    if (link !== null && !state.guest) {
+      await writeRequest({ kind: 'open.link', url: link });
+    }
+  }
+
+  async function payVenmo() {
+    await payWith('venmo');
+  }
+
+  async function payCashapp() {
+    await payWith('cashapp');
+  }
+
+  async function payPaypal() {
+    await payWith('paypal');
+  }
+
+  async function payOther() {
+    await payWith('other');
+  }
+
+  async function gotPaid(spaceId, otherId) {
+    var owed = Logic.owes(state.records, spaceId, otherId, myIdIn(spaceId));
+    if (owed <= 0) {
+      return;
+    }
+    var plan = Logic.planPayment(state.records, spaceId, otherId, myIdIn(spaceId), owed, 'other', nowIso(), makeId);
+    if (plan.problem) {
+      return;
+    }
+    await commit(plan.ops, 'Got ' + money(owed) + ' from ' + nameIn(spaceId, otherId));
+  }
+
+  async function answerPayment(spaceId, paymentId, landed) {
+    var plan = Logic.planConfirm(state.records, spaceId, paymentId, landed, nowIso());
+    if (plan.problem) {
+      return;
+    }
+    var payment = Logic.recordValue(state.records, Logic.sharedKey(spaceId, Logic.PAYMENT_PREFIX + paymentId));
+    var name = nameIn(spaceId, payment.from);
+    var words = landed ? 'Got ' + money(payment.amount) + ' from ' + name : 'Told ' + name + ' Not Yet';
+    await commit(plan.ops, words);
+  }
+
+  /* ---------- Expenses ---------- */
+
+  function editExpense(spaceId, key) {
+    var value = Logic.recordValue(state.records, key);
+    if (!value) {
+      return;
+    }
+    var inIds = value.split && Array.isArray(value.split.in) ? value.split.in.slice() : Object.keys(value.owed || {});
+    openSheet({ kind: 'expense', spaceId: spaceId, key: key, paidBy: value.paidBy, inIds: inIds });
+  }
+
+  async function saveExpense() {
+    var sheet = state.sheet;
+    var title = byId('expense-title').value;
+    var dollars = parseFloat(String(byId('expense-amount').value).replace(/[$,\s]/g, ''));
+    var cents = Logic.centsFrom(dollars);
+    if (cents === null) {
+      showToast('Add an Amount', null);
+      return;
+    }
+    var patch = { amount: cents, title: title, paidBy: sheet.paidBy, in: sheet.inIds };
+    var plan = Logic.planEditExpense(state.records, sheet.spaceId, sheet.key, patch, nowIso());
+    if (plan.problem) {
+      showToast(plan.problem === 'who' ? 'Add a Person' : 'Check the Amounts', null);
+      return;
+    }
+    closeSheet();
+    await commit(plan.ops, 'Changed ' + plan.value.title);
+  }
+
+  async function deleteExpense(spaceId, key) {
+    var value = Logic.recordValue(state.records, key);
+    var plan = Logic.planDeleteExpense(state.records, spaceId, key, nowIso());
+    if (plan.problem) {
+      return;
+    }
+    closeSheet();
+    await commit(plan.ops, 'Deleted ' + value.title);
+  }
+
+  /* ---------- People and tabs (docs/SHARING.md: the shell does the native part) ---------- */
+
+  function makeInviter(spaceId, personId) {
+    function inviteNow() {
+      invite(spaceId, personId);
+    }
+    return inviteNow;
+  }
+
+  // The shell asks the server for this person's invite and opens Messages; no link on screen
+  async function invite(spaceId, personId) {
+    if (state.guest) {
+      return;
+    }
+    await writeRequest({ kind: 'space.invite', spaceId: spaceId, personId: personId });
+    render();
+  }
+
+  function invitedAlready(spaceId, personId) {
+    var requests = Logic.recordsWithPrefix(state.records, 'request:');
+    for (var index = 0; index < requests.length; index += 1) {
+      var value = requests[index].value;
+      if (value && value.kind === 'space.invite' && value.spaceId === spaceId && value.personId === personId && value.status === 'done') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function addPeople() {
+    var sheet = state.sheet;
+    var names = byId('people-names').value.split(/\s*(?:,|\band\b|&)\s*/);
+    var plan = Logic.planAddPeople(state.records, sheet.spaceId, names, makeId);
+    closeSheet();
+    if (plan.added.length === 0) {
+      return;
+    }
+    var first = plan.added[0];
+    var addedNames = [];
+    for (var index = 0; index < plan.added.length; index += 1) {
+      addedNames.push(plan.added[index].name);
+    }
+    var words = 'Added ' + addedNames.join(', ');
+    await commit(plan.ops, words, state.guest ? null : { label: 'Invite', run: makeInviter(sheet.spaceId, first.id) });
+  }
+
+  async function rename() {
+    var sheet = state.sheet;
+    var plan = Logic.planRename(state.records, sheet.spaceId, byId('tab-name').value);
+    closeSheet();
+    if (plan.problem) {
+      return;
+    }
+    await commit(plan.ops, 'Saved', null, true);
+  }
+
+  function canRemove(spaceId, personId) {
+    var me = myIdIn(spaceId);
+    if (!Logic.isOwnerIn(state.records, spaceId) || personId === me) {
+      return false;
+    }
+    var zero = Logic.owes(state.records, spaceId, me, personId) === 0;
+    var noneWaiting = Logic.waitingPayment(state.records, spaceId, me, personId) === null && Logic.waitingPayment(state.records, spaceId, personId, me) === null;
+    return zero && noneWaiting;
+  }
+
+  async function removePerson(spaceId, personId) {
+    if (!canRemove(spaceId, personId)) {
+      showToast('Settle First', null);
+      return;
+    }
+    closeSheet();
+    await writeRequest({ kind: 'space.remove', spaceId: spaceId, personId: personId });
+    showToast('Removed ' + nameIn(spaceId, personId), null);
+  }
+
+  async function leave(spaceId) {
+    closeSheet();
+    await writeRequest({ kind: 'space.leave', spaceId: spaceId });
+    state.open = null;
+    showToast('Left ' + Logic.tabTitle(state.records, spaceId), null);
+    render();
+  }
+
+  async function report(spaceId) {
+    closeSheet();
+    await writeRequest({ kind: 'space.report', spaceId: spaceId, reason: 'Reported from Split' });
+    state.open = null;
+    showToast('Reported', null);
+    render();
+  }
+
+  // What jess asked for that needs Split on screen: an invite opens Messages, a leave leaves
+  async function takePending() {
+    var pending = Logic.recordsWithPrefix(state.records, Logic.PENDING_PREFIX);
+    var invited = false;
+    for (var index = 0; index < pending.length; index += 1) {
+      var value = pending[index].value || {};
+      if (value.kind === 'invite' && invited) {
+        continue;
+      }
+      try {
+        await store.delete(pending[index].key);
+      } catch (error) {
+        console.warn('Split: pending not cleared', error);
+        continue;
+      }
+      state.records = Logic.applyOps(state.records, [Logic.deleteOp(pending[index].key)]);
+      if (value.kind === 'invite' && !state.guest) {
+        invited = true;
+        await writeRequest({ kind: 'space.invite', spaceId: value.spaceId, personId: value.personId });
+      } else if (value.kind === 'leave' && !state.guest) {
+        await writeRequest({ kind: 'space.leave', spaceId: value.spaceId });
+      } else if (value.kind === 'remove' && !state.guest) {
+        await writeRequest({ kind: 'space.remove', spaceId: value.spaceId, personId: value.personId });
+      } else if (value.kind === 'report' && !state.guest) {
+        await writeRequest({ kind: 'space.report', spaceId: value.spaceId, reason: 'Reported from Split' });
+      }
+    }
+  }
+
+  /* ---------- Settings, widget, menu ---------- */
+
+  async function setSetting(field, value) {
+    if (!Logic.isChoice(field, value)) {
+      return;
+    }
+    var next = Logic.settingsAfterChange(state.settings, field, value);
+    state.settings = next;
+    applyLook();
+    await commit([Logic.setOp(Logic.SETTINGS_KEY, Logic.settingsRecord(next))], 'Saved', null, true);
+  }
+
+  async function saveName() {
+    var name = byId('my-name').value;
+    if (!Logic.isChoice('name', name)) {
+      return;
+    }
+    closeSheet();
+    await setSetting('name', name);
+    if (state.pendingLine) {
+      var line = state.pendingLine;
+      state.pendingLine = null;
+      var added = await addLine(line);
+      if (added) {
+        byId('add-input').value = '';
+        renderChips();
+      }
+    }
+  }
+
+  async function publishWidget() {
+    if (state.guest) {
+      return;
+    }
+    var widget = Logic.widgetRecords();
+    var existing = null;
+    try {
+      existing = await store.get(widget.key);
+    } catch (error) {
+      return;
+    }
+    if (Logic.sameWidget(existing, widget.value) || Logic.sameWidget(existing, widget.plain)) {
+      return;
+    }
+    try {
+      await store.set(widget.key, widget.value);
+    } catch (error) {
+      console.warn('Split: widget refused, writing the plain one', error);
+      try {
+        await store.set(widget.key, widget.plain);
+      } catch (plainError) {
+        console.warn('Split: plain widget refused', plainError);
+      }
+    }
+  }
+
+  // What the shell can do: the Add Widget steps, and whether this is a guest on the web
+  async function askShell() {
+    try {
+      var requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'shell' }) };
+      var response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      var reply = await response.json();
+      var kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      state.guest = reply.ok === true && reply.guest === true;
+      state.canAddWidget = kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+    } catch (error) {
+      state.canAddWidget = false;
+    }
+  }
+
+  async function addHomeScreen() {
+    state.menuOpen = false;
+    render();
+    var key = await writeRequest({ kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick' });
+    var request = await store.get(key);
+    if (request && request.status !== 'pending') {
+      await store.delete(key);
+      state.records = Logic.applyOps(state.records, [Logic.deleteOp(key)]);
+    }
+  }
+
+  /* ---------- Sheets ---------- */
+
+  function openSheet(sheet) {
+    state.sheet = sheet;
+    state.menuOpen = false;
+    state.toast = null;
+    render();
+    var first = byId('sheet').querySelector('input');
+    if (first && sheet.kind !== 'expense') {
+      first.focus();
+    }
+  }
+
+  function closeSheet() {
+    state.sheet = null;
+    render();
+  }
+
+  function wayHtml(action, colour, mark, label) {
+    return '<button class="way" data-action="' + action + '"><i style="background:' + colour + '">' + mark + '</i>' + escapeHtml(label) + '</button>';
+  }
+
+  function settleSheetHtml(sheet) {
+    var ways = {
+      venmo: wayHtml('pay-venmo', '#3D95CE', 'V', 'Venmo'),
+      cashapp: wayHtml('pay-cashapp', '#00B140', '$', 'Cash App'),
+      paypal: wayHtml('pay-paypal', '#003087', 'P', 'PayPal')
+    };
+    var order = [state.settings.payApp];
+    var defaults = ['venmo', 'cashapp'];
+    for (var index = 0; index < defaults.length; index += 1) {
+      if (order.indexOf(defaults[index]) === -1) {
+        order.push(defaults[index]);
+      }
+    }
+    var html = '<h2>Pay ' + escapeHtml(nameIn(sheet.spaceId, sheet.other)) + ' ' + escapeHtml(money(sheet.amount)) + '</h2><div class="ways">';
+    for (var wayIndex = 0; wayIndex < order.length; wayIndex += 1) {
+      html += ways[order[wayIndex]];
+    }
+    html += wayHtml('pay-other', 'var(--pill)', '✓', 'Paid Another Way') + '</div>';
+    return html;
+  }
+
+  function expenseSheetHtml(sheet) {
+    var value = Logic.recordValue(state.records, sheet.key);
+    var people = Logic.peopleIn(state.records, sheet.spaceId);
+    var html = '<h2>' + escapeHtml(value.title) + '</h2>' +
+      '<label class="in" for="expense-title">What</label><input class="text" id="expense-title" value="' + escapeHtml(value.title) + '">' +
+      '<label class="in" for="expense-amount">Amount</label><input class="text" id="expense-amount" inputmode="decimal" value="' + (value.amount / 100).toFixed(2) + '">' +
+      '<label class="in">Paid By</label><div class="toggles">';
+    for (var index = 0; index < people.length; index += 1) {
+      var person = people[index];
+      html += '<button class="toggle' + (sheet.paidBy === person.id ? ' on' : '') + '" data-action="pick-payer" data-person="' + escapeHtml(person.id) + '">' + escapeHtml(person.me ? 'You' : person.name) + '</button>';
+    }
+    html += '</div><label class="in">Who’s In</label><div class="toggles">';
+    for (var inIndex = 0; inIndex < people.length; inIndex += 1) {
+      var inPerson = people[inIndex];
+      var isIn = sheet.inIds.indexOf(inPerson.id) !== -1;
+      html += '<button class="toggle' + (isIn ? ' on' : '') + '" data-action="toggle-in" data-person="' + escapeHtml(inPerson.id) + '">' + escapeHtml(inPerson.me ? 'You' : inPerson.name) + '</button>';
+    }
+    html += '</div><div class="actions"><button class="pill soft" data-action="delete-expense" data-key="' + escapeHtml(sheet.key) + '" data-space="' + escapeHtml(sheet.spaceId) + '">Delete</button>' +
+      '<button class="pill" data-action="save-expense">Save</button></div>';
+    return html;
+  }
+
+  function tabSheetHtml(sheet) {
+    var info = Logic.recordValue(state.records, Logic.sharedKey(sheet.spaceId, Logic.SPACE_INFO)) || {};
+    var html = '<h2>' + escapeHtml(Logic.tabTitle(state.records, sheet.spaceId)) + '</h2>' +
+      '<label class="in" for="tab-name">Name</label><input class="text" id="tab-name" placeholder="Tahoe Trip" value="' + escapeHtml(info.name || '') + '">' +
+      '<div class="actions"><button class="pill" data-action="rename">Save</button></div>';
+    if (!state.guest) {
+      var others = Logic.othersIn(state.records, sheet.spaceId);
+      var removable = '';
+      for (var index = 0; index < others.length; index += 1) {
+        if (canRemove(sheet.spaceId, others[index].id)) {
+          removable += '<button class="way danger" data-action="remove-person" data-person="' + escapeHtml(others[index].id) + '">Remove ' + escapeHtml(others[index].name) + '</button>';
+        }
+      }
+      html += '<div class="ways" style="margin-top:20px">' + removable +
+        '<button class="way danger" data-action="leave">Leave</button>' +
+        '<button class="way danger" data-action="report">Report</button></div>';
+    }
+    return html;
+  }
+
+  function choiceRow(field, label, options) {
+    var html = '<label class="in">' + escapeHtml(label) + '</label><div class="toggles">';
+    for (var index = 0; index < options.length; index += 1) {
+      var option = options[index];
+      var on = state.settings[field] === option.value;
+      html += '<button class="toggle' + (on ? ' on' : '') + '" data-action="set-setting" data-field="' + field + '" data-value="' + String(option.value) + '">' + escapeHtml(option.label) + '</button>';
+    }
+    return html + '</div>';
+  }
+
+  function settingsSheetHtml() {
+    return '<h2>Make It Yours</h2>' +
+      '<label class="in" for="my-name">Your Name</label><input class="text" id="my-name" value="' + escapeHtml(Logic.myName(state.records, state.settings)) + '">' +
+      '<div class="actions"><button class="pill" data-action="save-name">Save Name</button></div>' +
+      choiceRow('theme', 'Look', [{ value: 'auto', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]) +
+      choiceRow('textSize', 'Text Size', [{ value: 's', label: 'Small' }, { value: 'm', label: 'Medium' }, { value: 'l', label: 'Large' }, { value: 'xl', label: 'Extra Large' }]) +
+      choiceRow('payApp', 'Pay With', [{ value: 'venmo', label: 'Venmo' }, { value: 'cashapp', label: 'Cash App' }, { value: 'paypal', label: 'PayPal' }]) +
+      choiceRow('cents', 'Cents', [{ value: true, label: 'Always' }, { value: false, label: 'Only When Needed' }]);
+  }
+
+  function nameSheetHtml() {
+    return '<h2>Your Name</h2><input class="text" id="my-name" placeholder="Name" autocomplete="given-name">' +
+      '<div class="actions"><button class="pill" data-action="save-name">Done</button></div>';
+  }
+
+  function peopleSheetHtml() {
+    return '<h2>Add People</h2><input class="text" id="people-names" placeholder="Maya, Sam">' +
+      '<div class="actions"><button class="pill" data-action="save-people">Add</button></div>';
+  }
+
+  function howSheetHtml() {
+    return '<h2>How Split Works</h2><div class="how">' +
+      '<p><b>Dinner 60 with Aman and Priya</b> adds it, split equally, paid by you.</p>' +
+      '<p>The same people go on the same tab. Add someone new and it starts a new one.</p>' +
+      '<p>Settle marks what you paid. It counts when they tap Got It.</p>' +
+      '<p>Say it to jess too: “Sam paid me back 20”.</p></div>' +
+      '<div class="actions"><button class="pill" data-action="close-sheet">Done</button></div>';
+  }
+
+  function sheetHtml(sheet) {
+    var builders = {
+      settle: settleSheetHtml,
+      expense: expenseSheetHtml,
+      tab: tabSheetHtml,
+      settings: settingsSheetHtml,
+      name: nameSheetHtml,
+      people: peopleSheetHtml,
+      how: howSheetHtml
+    };
+    return '<div class="grab"></div>' + builders[sheet.kind](sheet);
+  }
+
+  /* ---------- Drawing ---------- */
+
+  function applyLook() {
+    var settings = state.settings;
+    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark);
+    document.body.className = (dark ? 'dark ' : '') + 'size-' + settings.textSize;
+  }
+
+  function faceHtml(person, extraClass) {
+    var waiting = extraClass.indexOf('big') !== -1 && !person.me && !person.joined;
+    var classes = 'face ' + extraClass + (waiting ? ' waiting' : '');
+    return '<span class="' + classes + '" style="background:' + Logic.faceColour(person.name) + '">' + escapeHtml(person.name.charAt(0).toUpperCase()) + '</span>';
+  }
+
+  function facesHtml(spaceId) {
+    var others = Logic.othersIn(state.records, spaceId);
+    var html = '<span class="faces">';
+    for (var index = 0; index < others.length && index < 3; index += 1) {
+      html += faceHtml(others[index], '');
+    }
+    return html + '</span>';
+  }
+
+  function amountHtml(net) {
+    if (net > 0) {
+      return '<div class="amt owed">' + escapeHtml(money(net)) + '<small>owed to you</small></div>';
+    }
+    if (net < 0) {
+      return '<div class="amt owe">' + escapeHtml(money(net)) + '<small>you owe</small></div>';
+    }
+    return '<div class="amt even">Settled</div>';
+  }
+
+  function topHtml(withBack) {
+    var html = '<div class="top">' + (withBack ? '<button class="chip" data-action="home">‹ Split</button>' : '<span></span>') +
+      '<button class="chip" data-action="menu" aria-label="Help">?</button>';
+    if (state.menuOpen) {
+      html += '<div class="menu" role="menu">';
+      if (state.canAddWidget && !state.guest) {
+        html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+      }
+      html += '<button role="menuitem" data-action="make-it-yours">Make It Yours</button>' +
+        '<button role="menuitem" data-action="show-how">How Split Works</button></div>';
+    }
+    return html + '</div>';
+  }
+
+  function confirmCardsHtml(onlySpace) {
+    var html = '';
+    var waiting = Logic.waitingForMe(state.records);
+    for (var index = 0; index < waiting.length; index += 1) {
+      var payment = waiting[index];
+      if (onlySpace && payment.spaceId !== onlySpace) {
+        continue;
+      }
+      var how = Logic.HOW_LABELS[payment.value.how] || 'Another way';
+      html += '<div class="confirm" data-key="' + escapeHtml(payment.key) + '">' +
+        '<div class="what">' + escapeHtml(nameIn(payment.spaceId, payment.value.from) + ' paid you ' + money(payment.value.amount)) + '<span>' + escapeHtml(how) + '</span></div>' +
+        '<button class="no" data-action="not-yet" data-space="' + escapeHtml(payment.spaceId) + '" data-payment="' + escapeHtml(payment.id) + '">Not Yet</button>' +
+        '<button class="yes" data-action="got-it" data-space="' + escapeHtml(payment.spaceId) + '" data-payment="' + escapeHtml(payment.id) + '">Got It</button></div>';
+    }
+    return html;
+  }
+
+  function tabMeta(spaceId) {
+    var me = myIdIn(spaceId);
+    var others = Logic.othersIn(state.records, spaceId);
+    for (var index = 0; index < others.length; index += 1) {
+      if (Logic.waitingPayment(state.records, spaceId, me, others[index].id) !== null) {
+        return 'Waiting for ' + others[index].name;
+      }
+    }
+    var expenses = Logic.expensesIn(state.records, spaceId);
+    var latest = null;
+    for (var expenseIndex = 0; expenseIndex < expenses.length; expenseIndex += 1) {
+      if (latest === null || String(expenses[expenseIndex].value.createdAt) > String(latest.value.createdAt)) {
+        latest = expenses[expenseIndex];
+      }
+    }
+    return latest === null ? 'Nothing yet' : latest.value.title + ' · ' + money(latest.value.amount);
+  }
+
+  function homeHtml() {
+    var sums = Logic.totals(state.records);
+    var label = sums.net > 0 ? 'Owed to You' : sums.net < 0 ? 'You Owe' : 'All Settled';
+    var tone = sums.net > 0 ? 'owed' : sums.net < 0 ? 'owe' : '';
+    var html = topHtml(false) + '<h1 class="h1">Split</h1>' +
+      '<div class="hero"><div class="lab">' + label + '</div><div class="num ' + tone + '">' + escapeHtml(money(sums.net)) + '</div></div>';
+    html += confirmCardsHtml(null);
+    if (sums.tabs.length > 0) {
+      html += '<div class="lab2">People</div><div class="card">';
+      for (var index = 0; index < sums.tabs.length; index += 1) {
+        var tab = sums.tabs[index];
+        html += '<button class="row" data-action="open-tab" data-space="' + escapeHtml(tab.id) + '">' + facesHtml(tab.id) +
+          '<div class="mid"><div class="name">' + escapeHtml(tab.title) + '</div><div class="meta">' + escapeHtml(tabMeta(tab.id)) + '</div></div>' +
+          amountHtml(tab.net) + '</button>';
+      }
+      html += '</div>';
+    }
+    return html;
+  }
+
+  function personFaceHtml(spaceId, person) {
+    if (person.me) {
+      return '<div class="person">' + faceHtml(person, 'big') + 'You</div>';
+    }
+    if (!person.joined && !state.guest && !invitedAlready(spaceId, person.id)) {
+      return '<button class="person" data-action="invite" data-person="' + escapeHtml(person.id) + '">' + faceHtml(person, 'big') + 'Invite</button>';
+    }
+    var label = person.joined ? person.name : 'Invited';
+    return '<div class="person">' + faceHtml(person, 'big') + escapeHtml(label) + '</div>';
+  }
+
+  function balanceRowHtml(spaceId, other) {
+    var me = myIdIn(spaceId);
+    var iOwe = Logic.owes(state.records, spaceId, me, other.id);
+    var mine = Logic.waitingPayment(state.records, spaceId, me, other.id);
+    var theirs = Logic.waitingPayment(state.records, spaceId, other.id, me);
+    var name = escapeHtml(other.name);
+    var line;
+    var right;
+    if (mine !== null) {
+      line = 'You sent <b>' + escapeHtml(money(mine.value.amount)) + '</b>';
+      right = '<span class="waitchip">Waiting for ' + name + '</span>';
+    } else if (theirs !== null) {
+      line = name + ' sent <b>' + escapeHtml(money(theirs.value.amount)) + '</b>';
+      right = '<button class="pill" data-action="got-it" data-space="' + escapeHtml(spaceId) + '" data-payment="' + escapeHtml(theirs.id) + '">Got It</button>';
+    } else if (iOwe > 0) {
+      var notYet = Logic.notYetFor(state.records, spaceId, me, other.id);
+      line = 'You owe ' + name + ' <b>' + escapeHtml(money(iOwe)) + '</b>' + (notYet ? '<span>' + name + ' said Not Yet</span>' : '');
+      right = '<button class="pill" data-action="settle" data-person="' + escapeHtml(other.id) + '">Settle</button>';
+    } else if (iOwe < 0) {
+      line = name + ' owes you <b>' + escapeHtml(money(-iOwe)) + '</b>';
+      right = '<button class="pill soft" data-action="got-paid" data-person="' + escapeHtml(other.id) + '">Got Paid</button>';
+    } else {
+      line = name;
+      right = '<span class="done">Settled ✓</span>';
+    }
+    return '<div class="bal">' + faceHtml(other, '') + '<div class="mid">' + line + '</div>' + right + '</div>';
+  }
+
+  function compareNewest(first, second) {
+    var firstAt = String(first.value.createdAt || '');
+    var secondAt = String(second.value.createdAt || '');
+    if (firstAt === secondAt) {
+      return 0;
+    }
+    return firstAt < secondAt ? 1 : -1;
+  }
+
+  function activityHtml(spaceId) {
+    var me = myIdIn(spaceId);
+    var items = Logic.expensesIn(state.records, spaceId).concat(Logic.paymentsIn(state.records, spaceId));
+    items.sort(compareNewest);
+    if (items.length === 0) {
+      return '<div class="empty">Nothing yet</div>';
+    }
+    var html = '';
+    for (var index = 0; index < items.length; index += 1) {
+      var item = items[index];
+      var value = item.value;
+      if (item.key.indexOf('/' + Logic.PAYMENT_PREFIX) !== -1) {
+        var from = value.from === me ? 'You' : nameIn(spaceId, value.from);
+        var to = value.to === me ? 'you' : nameIn(spaceId, value.to);
+        var paymentState = Logic.paymentState(state.records, spaceId, item.id);
+        var status = paymentState === 'landed' ? 'Got It' : paymentState === 'notyet' ? 'Not Yet' : 'Waiting';
+        html += '<div class="row" data-key="' + escapeHtml(item.key) + '"><div class="mid"><div class="name">' + escapeHtml(from + ' paid ' + to) + '</div>' +
+          '<div class="meta">' + escapeHtml(money(value.amount) + ' · ' + status) + '</div></div></div>';
+        continue;
+      }
+      var payer = value.paidBy === me ? 'You' : nameIn(spaceId, value.paidBy);
+      var myPart = value.owed && typeof value.owed[me] === 'number' ? value.owed[me] : 0;
+      html += '<div class="row" data-key="' + escapeHtml(item.key) + '"><button class="mid" style="text-align:left" data-action="edit-expense" data-key="' + escapeHtml(item.key) + '">' +
+        '<div class="name">' + escapeHtml(value.title) + '</div>' +
+        '<div class="meta"><b>' + escapeHtml(payer) + '</b> paid ' + escapeHtml(money(value.amount)) + ' · your part ' + escapeHtml(money(myPart)) + '</div></button>' +
+        '<button class="del" data-action="delete-expense" data-key="' + escapeHtml(item.key) + '" data-space="' + escapeHtml(spaceId) + '" aria-label="Delete">×</button></div>';
+    }
+    return html;
+  }
+
+  function tabHtml(spaceId) {
+    var people = Logic.peopleIn(state.records, spaceId);
+    var html = topHtml(true) + '<button class="h1" data-action="tab-menu">' + escapeHtml(Logic.tabTitle(state.records, spaceId)) + '</button><div class="people">';
+    for (var index = 0; index < people.length; index += 1) {
+      html += personFaceHtml(spaceId, people[index]);
+    }
+    if (!state.guest) {
+      html += '<button class="person addp" data-action="add-people"><span class="face big">+</span>Add</button>';
+    }
+    html += '</div>' + confirmCardsHtml(spaceId) + '<div class="lab2">Balances</div><div class="card">';
+    var others = Logic.othersIn(state.records, spaceId);
+    for (var otherIndex = 0; otherIndex < others.length; otherIndex += 1) {
+      html += balanceRowHtml(spaceId, others[otherIndex]);
+    }
+    html += '</div><div class="lab2">Activity</div><div class="card">' + activityHtml(spaceId) + '</div>';
+    return html;
+  }
+
+  function render() {
+    applyLook();
+    if (state.open !== null && Logic.myTabs(state.records).indexOf(state.open) === -1) {
+      state.open = null;
+    }
+    byId('view').innerHTML = state.open === null ? homeHtml() : tabHtml(state.open);
+    byId('add-input').placeholder = state.open === null ? 'Dinner 60 with Aman' : 'Taxi 18';
+    var layer = byId('layer');
+    if (state.sheet) {
+      byId('sheet').innerHTML = sheetHtml(state.sheet);
+      layer.hidden = false;
+    } else {
+      layer.hidden = true;
+    }
+    renderChips();
+    renderToast();
+  }
+
+  /* ---------- Taps ---------- */
+
+  function dataOf(element, name) {
+    return element.getAttribute('data-' + name);
+  }
+
+  function spaceFor(element) {
+    return dataOf(element, 'space') || state.open;
+  }
+
+  function onClick(event) {
+    var target = event.target.closest('[data-action]');
+    if (!target) {
+      if (state.menuOpen) {
+        state.menuOpen = false;
+        render();
+      }
+      return;
+    }
+    var action = dataOf(target, 'action');
+    if (action !== 'menu' && state.menuOpen) {
+      state.menuOpen = false;
+    }
+    if (action === 'add-line') {
+      return;
+    }
+    if (action === 'voice') {
+      voice();
+    } else if (action === 'stop-voice') {
+      stopVoice();
+    } else if (action === 'menu') {
+      state.menuOpen = !state.menuOpen;
+      render();
+    } else if (action === 'home') {
+      state.open = null;
+      render();
+    } else if (action === 'open-tab') {
+      state.open = dataOf(target, 'space');
+      window.scrollTo(0, 0);
+      render();
+    } else if (action === 'tab-menu') {
+      openSheet({ kind: 'tab', spaceId: state.open });
+    } else if (action === 'rename') {
+      rename();
+    } else if (action === 'add-people') {
+      openSheet({ kind: 'people', spaceId: state.open });
+    } else if (action === 'save-people') {
+      addPeople();
+    } else if (action === 'invite') {
+      invite(state.open, dataOf(target, 'person'));
+    } else if (action === 'remove-person') {
+      removePerson(state.sheet ? state.sheet.spaceId : state.open, dataOf(target, 'person'));
+    } else if (action === 'leave') {
+      leave(state.sheet ? state.sheet.spaceId : state.open);
+    } else if (action === 'report') {
+      report(state.sheet ? state.sheet.spaceId : state.open);
+    } else if (action === 'settle') {
+      settle(state.open, dataOf(target, 'person'));
+    } else if (action === 'pay-venmo') {
+      payVenmo();
+    } else if (action === 'pay-cashapp') {
+      payCashapp();
+    } else if (action === 'pay-paypal') {
+      payPaypal();
+    } else if (action === 'pay-other') {
+      payOther();
+    } else if (action === 'got-paid') {
+      gotPaid(state.open, dataOf(target, 'person'));
+    } else if (action === 'got-it') {
+      answerPayment(spaceFor(target), dataOf(target, 'payment'), true);
+    } else if (action === 'not-yet') {
+      answerPayment(spaceFor(target), dataOf(target, 'payment'), false);
+    } else if (action === 'edit-expense') {
+      editExpense(state.open, dataOf(target, 'key'));
+    } else if (action === 'pick-payer') {
+      state.sheet.paidBy = dataOf(target, 'person');
+      keepSheetFields();
+    } else if (action === 'toggle-in') {
+      togglePersonIn(dataOf(target, 'person'));
+    } else if (action === 'save-expense') {
+      saveExpense();
+    } else if (action === 'delete-expense') {
+      deleteExpense(spaceFor(target), dataOf(target, 'key'));
+    } else if (action === 'undo') {
+      hideToast();
+      undoLast();
+    } else if (action === 'toast-action') {
+      runToastAction();
+    } else if (action === 'close-sheet') {
+      closeSheet();
+    } else if (action === 'make-it-yours') {
+      openSheet({ kind: 'settings' });
+    } else if (action === 'show-how') {
+      openSheet({ kind: 'how' });
+    } else if (action === 'set-setting') {
+      var raw = dataOf(target, 'value');
+      var value = raw === 'true' ? true : raw === 'false' ? false : raw;
+      setSetting(dataOf(target, 'field'), value);
+    } else if (action === 'save-name') {
+      saveName();
+    } else if (action === 'add-home-screen') {
+      addHomeScreen();
+    }
+  }
+
+  // Toggling a person in the edit sheet redraws it; what was typed stays
+  function keepSheetFields() {
+    var title = byId('expense-title').value;
+    var amount = byId('expense-amount').value;
+    render();
+    byId('expense-title').value = title;
+    byId('expense-amount').value = amount;
+  }
+
+  function togglePersonIn(personId) {
+    var inIds = state.sheet.inIds;
+    var position = inIds.indexOf(personId);
+    if (position === -1) {
+      inIds.push(personId);
+    } else if (inIds.length > 1) {
+      inIds.splice(position, 1);
+    }
+    keepSheetFields();
+  }
+
+  function onSheetKey(event) {
+    if (event.key !== 'Enter' || !state.sheet) {
+      return;
+    }
+    var submits = { name: 'save-name', people: 'save-people', tab: 'rename', expense: 'save-expense' };
+    var action = submits[state.sheet.kind];
+    if (event.target.id === 'my-name' && state.sheet.kind === 'settings') {
+      action = 'save-name';
+    }
+    if (action) {
+      event.preventDefault();
+      var button = byId('sheet').querySelector('[data-action="' + action + '"]');
+      if (button) {
+        button.click();
+      }
+    }
+  }
+
+  /* ---------- Start ---------- */
+
+  async function loadRecords() {
+    var records = await store.query('');
+    var settingsValue = Logic.recordValue(records, Logic.SETTINGS_KEY);
+    state.settings = Logic.settingsFrom(settingsValue);
+    state.records = records;
+  }
+
+  async function refresh() {
+    await loadRecords();
+    render();
+  }
+
+  // Reads the store again while Split is on screen and nothing is being typed
+  async function liveTick() {
+    var typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (document.visibilityState !== 'visible' || state.sheet || typing || state.listening) {
+      return;
+    }
+    var before = JSON.stringify(state.records);
+    try {
+      await loadRecords();
+    } catch (error) {
+      return;
+    }
+    if (JSON.stringify(state.records) !== before) {
+      render();
+    }
+  }
+
+  async function onVisible() {
+    if (document.visibilityState === 'visible') {
+      await refresh();
+      await takePending();
+    }
+  }
+
+  // Opened from a jess card: open the tab that holds the changed record
+  async function openFocus() {
+    var focus = await store.focus();
+    if (!focus || typeof focus.key !== 'string') {
+      return;
+    }
+    var parts = Logic.spaceKeyParts(focus.key);
+    if (parts !== null && Logic.myTabs(state.records).indexOf(parts.spaceId) !== -1) {
+      state.open = parts.spaceId;
+      render();
+    }
+  }
+
+  async function start() {
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onSheetKey);
+    document.addEventListener('visibilitychange', onVisible);
+    byId('add-bar').addEventListener('submit', addFromBar);
+    byId('add-input').addEventListener('input', renderChips);
+    await askShell();
+    try {
+      await refresh();
+      await openFocus();
+    } catch (error) {
+      console.warn('Split: could not load', error);
+      render();
+    }
+    await takePending();
+    publishWidget();
+    liveTimer = setInterval(liveTick, LIVE_MS);
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
