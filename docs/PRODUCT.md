@@ -1153,12 +1153,13 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
 3. **Two choices, in the middle.** After the change: "Make It Truly Yours", "Change how any Sidekick
    looks, what it says and what it does.", then two plain-text boxes side by side (no icons; founder,
    2026-11-28): **Personalize More** (opens
-   Edit again) and **Continue to Sign In** (founder, 2026-11-28: no "try it out", no "play around", no
-   "it's yours"; two options, left and right).
+   Edit again; white, ink outline) and **Continue to Sign In** (black; founder, 2026-11-28: no "try it
+   out", no "play around", no "it's yours"; two options, left and right; colours swapped later that day
+   so Continue to Sign In is black everywhere).
    **Playing around** (founder, 2026-11-28): after Personalize More the card does not come back after
-   later changes. A glass **Continue to Sign In** button stays at the top right, under the page's own
-   top-right button, hidden while Edit is open; the three-finger hint plays once each time they return
-   to the page. Tapping it goes to step 4. Not in `agent/first-run` yet (built before this decision).
+   later changes. A black **Continue to Sign In** button (same black as in the card) appears at the
+   top right the moment Personalize More is tapped and stays there, Edit included, under the page's own
+   top-right button; the three-finger hint plays once each time they return to the page. Tapping it goes to step 4. Not in `agent/first-run` yet (built before this decision).
 4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
    Midas slab: "Midas", "Software with a personal touch".
 5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
