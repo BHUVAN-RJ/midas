@@ -371,7 +371,9 @@ var store = (function createMidasStore() {
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
-//   font        one of FONT_NAMES (iOS fonts only); with a selector the engine sets font-family
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
 //   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
 //
@@ -408,19 +410,24 @@ var MidasSettings = (function createMidasSettings() {
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
-  // Font families a person can pick by saying it (founder, 2026-11-26: "Let's get font as well").
-  // iOS fonts only, no downloads: the page never loads anything.
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
   var FONT_STACKS = {
     system: '-apple-system, system-ui, sans-serif',
     rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
     serif: 'ui-serif, "New York", Georgia, serif',
     mono: 'ui-monospace, "SF Mono", Menlo, monospace',
     typewriter: '"American Typewriter", "Courier New", serif',
-    handwriting: '"Noteworthy", "Bradley Hand", cursive',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
     marker: '"Marker Felt", "Chalkboard SE", cursive',
     chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
   };
-  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
   // auto: the page's own weights, as built
   var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
   var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
@@ -751,14 +758,29 @@ var MidasSettings = (function createMidasSettings() {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
     }
     if (entry.type === 'font') {
-      var stack = FONT_STACKS[value];
-      return stack ? entry.selector + ' { font-family: ' + stack + ' !important; }' : '';
+      return fontRuleFor(entry.selector, value);
     }
     if (entry.type === 'weight') {
       var weight = FONT_WEIGHTS[value];
       return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
     }
     return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
   }
 
   // The style sheet for the stored settings. A setting left at its default draws nothing, so the
@@ -1013,6 +1035,9 @@ var MidasSettings = (function createMidasSettings() {
     FONT_WEIGHTS: FONT_WEIGHTS,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
     catalogueProblems: catalogueProblems,
     entryFor: entryFor,
     allowedValues: allowedValues,
