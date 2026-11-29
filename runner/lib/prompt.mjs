@@ -32,6 +32,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   "reminder-test": "reminder-test",
   // Founder, 2026-11-08: Money (expenses in USD, receipts from the page or from jess's camera).
   money: "money",
+  // Founder, 2026-11-28: Alarm (docs/briefs/alarm-sidekick.md; the wake puzzle, D9, is built by it).
+  alarm: "alarm",
 };
 
 export function templateNameForSidekick(sidekickId) {

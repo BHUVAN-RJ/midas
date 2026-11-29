@@ -34,9 +34,11 @@ one-time alarms clean up after ringing; Skip next with Undo; swipe delete with U
 banner (shell gap 1); ring, Stop, 9 min Snooze and countdown card (shell has them); next-alarm
 widget; agent tools. Reasons: midas-intel `alarm/ANALYSIS.md` section 4.
 
-Not possible on iOS (do not offer): fade-in, alarm volume, vibrate-only, a mission before Stop.
+Not possible on iOS (do not offer): fade-in, alarm volume, vibrate-only, blocking Stop. A wake
+puzzle is possible as follow-up alarms each minute until solved (D9, `records.md` section 5).
 
 ## Status
 
-Docs and a prototype, 2026-11-28. Nothing is built until the founder picks in the prototype and
-says build.
+Built 2026-11-28 as `sidekicks/alarm/` (founder: "Build according to that"), with the founder's
+picks D1-D10 in `docs/briefs/alarm-sidekick.md`: no quick row (D3), one-time alarms delete after
+they ring (D2), Apple Clock's add sheet (D4). Where these docs and the page differ, the page wins.
