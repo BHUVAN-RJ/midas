@@ -1,0 +1,2251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Timer</title>
+<style>
+/* Timer Sidekick (founder go, 2026-11-28): the basic preset of docs/primitives/study-timer/.
+   One-tap start, countdown / stopwatch / pomodoro, pause, stop with Undo, +5, overtime, tracks
+   with goals, Today and Week, edit and add sessions, "Still Going?", end alert, widget,
+   Settings with every option of the primitive. Everything on request is in
+   docs/primitives/study-timer/repair.md. */
+:root {
+  color-scheme: light;
+  --bg: #FAF8F5; --bg2: #F0ECE7; --card: #FFFFFF; --ink: #1C1A18; --ink2: #77706A; --ink3: #B8B0A8;
+  --rule: #E7E1DA; --accent: #E8590C; --accent-ink: #FFFFFF; --amber: #D9820B; --green: #2F9E6A;
+  --red: #D9483B; --toast: #1C1A18; --toast-ink: #FFFFFF; --scrim: rgba(0, 0, 0, .32);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) {
+    color-scheme: dark;
+    --bg: #12100E; --bg2: #26221F; --card: #1E1B18; --ink: #F3EEE8; --ink2: #A39B93; --ink3: #57504A;
+    --rule: #2E2A26; --accent-ink: #12100E; --amber: #F0A23A; --green: #4CC28A; --red: #F06A5E;
+    --toast: #F3EEE8; --toast-ink: #12100E; --scrim: rgba(0, 0, 0, .55);
+  }
+}
+:root.force-dark {
+  color-scheme: dark;
+  --bg: #12100E; --bg2: #26221F; --card: #1E1B18; --ink: #F3EEE8; --ink2: #A39B93; --ink3: #57504A;
+  --rule: #2E2A26; --accent-ink: #12100E; --amber: #F0A23A; --green: #4CC28A; --red: #F06A5E;
+  --toast: #F3EEE8; --toast-ink: #12100E; --scrim: rgba(0, 0, 0, .55);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 96px); -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button[disabled] { opacity: .35; }
+input, select { font: inherit; color: inherit; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px 0 22px; }
+.title { font: 700 32px/1.1 -apple-system, "SF Pro Display", system-ui, sans-serif; margin: 6px 0; letter-spacing: -.4px; }
+.round { width: 32px; height: 32px; border-radius: 16px; background: var(--bg2); color: var(--ink2); display: grid; place-items: center; font-size: 16px; font-weight: 700; }
+.link { color: var(--accent); font-size: 17px; }
+.link.strong { font-weight: 600; }
+.timer-page { display: flex; flex-direction: column; align-items: center; padding: 4px 20px 0; }
+.chip-track { margin: 4px 0 14px; padding: 8px 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--rule); font-size: 16px; font-weight: 600; }
+.face { position: relative; width: 260px; height: 260px; display: grid; place-items: center; }
+.face svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.face .drain { position: absolute; inset: 0; border-radius: 28px; overflow: hidden; background: var(--bg2); }
+.face .drain i { position: absolute; left: 0; right: 0; bottom: 0; opacity: .85; }
+.digits { position: relative; font-size: 60px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -1px; text-align: center; line-height: 1; }
+.digits small { display: block; font-size: 14px; font-weight: 600; color: var(--ink2); letter-spacing: .08em; margin-top: 10px; text-transform: uppercase; }
+.face.over .digits { color: var(--amber); }
+.face.paused .digits { opacity: .45; }
+.face.brk .digits { color: var(--green); }
+.chips { display: flex; gap: 8px; margin: 18px 0 4px; }
+.chip { height: 36px; min-width: 50px; padding: 0 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--rule); font-weight: 600; font-size: 15px; }
+.chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.controls { display: flex; gap: 20px; align-items: center; margin-top: 18px; }
+.go { width: 84px; height: 84px; border-radius: 42px; background: var(--accent); color: var(--accent-ink); font-size: 18px; font-weight: 700; }
+.go.green { background: var(--green); width: auto; padding: 0 22px; }
+.ctl { width: 68px; height: 68px; border-radius: 34px; border: 2px solid var(--rule); background: var(--card); font-weight: 600; font-size: 15px; }
+.ctl.stop { color: var(--red); }
+.pill { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--card); border: 1px solid var(--rule); font-weight: 600; font-size: 14px; }
+.pill.on { background: var(--ink); color: var(--bg); }
+.today-line { margin-top: 18px; color: var(--ink2); font-size: 15px; }
+.rounds { display: flex; gap: 7px; margin-top: 10px; }
+.rounds i { width: 9px; height: 9px; border-radius: 5px; background: var(--rule); }
+.rounds i.on { background: var(--accent); }
+.still { width: 100%; margin: 0 0 12px; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--rule); }
+.still h4 { margin: 0 0 2px; font-size: 17px; }
+.still p { margin: 0 0 10px; color: var(--ink2); font-size: 14px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.card-list { margin: 0 16px; background: var(--card); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
+.trow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; min-height: 56px; border-top: 1px solid var(--rule); }
+.trow:first-child { border-top: 0; }
+.trow.running { background: color-mix(in srgb, var(--tc) 12%, var(--card)); }
+.trow.add { color: var(--accent); }
+.trow .em { font-size: 22px; width: 28px; text-align: center; }
+.trow .tx { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; }
+.trow .tt { font-size: 17px; }
+.trow .grow { flex: 1; }
+.trow .sub { font-size: 13px; color: var(--ink2); margin-top: 2px; }
+.trow .val { font-variant-numeric: tabular-nums; color: var(--ink2); font-size: 15px; }
+.trow .dot { width: 10px; height: 10px; border-radius: 5px; }
+.play { width: 34px; height: 34px; border-radius: 17px; background: color-mix(in srgb, var(--tc) 18%, transparent); color: var(--tc); font-size: 13px; flex: none; }
+.ring { transform: rotate(-90deg); flex: none; }
+.seg-wrap { display: flex; justify-content: center; margin: 0 0 8px; }
+.seg { display: inline-flex; background: var(--bg2); border-radius: 10px; padding: 2px; }
+.seg.wrap { flex-wrap: wrap; justify-content: flex-end; }
+.seg button { padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.total { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 22px 10px; }
+.total.center { text-align: center; }
+.stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--rule); margin: 0 22px; }
+.stack i { display: block; height: 100%; }
+.sub-h { font-size: 13px; color: var(--ink2); text-transform: uppercase; letter-spacing: .05em; margin: 20px 22px 8px; font-weight: 600; }
+.sub-h.split { display: flex; justify-content: space-between; align-items: center; }
+.sub-h .link { text-transform: none; letter-spacing: 0; font-size: 15px; }
+.week-nav { display: flex; justify-content: space-between; align-items: center; margin: 0 22px; }
+.week { display: flex; align-items: flex-end; gap: 10px; height: 160px; margin: 10px 26px 0; }
+.bar-day { flex: 1; display: flex; flex-direction: column-reverse; border-radius: 6px; overflow: hidden; background: var(--rule); }
+.bar-day i { display: block; }
+.week-l { display: flex; gap: 10px; margin: 6px 26px 0; font-size: 12px; color: var(--ink2); }
+.week-l span { flex: 1; text-align: center; }
+.empty { text-align: center; padding: 100px 40px 0; }
+.empty.small { padding: 30px 0; }
+.empty h2 { font-size: 22px; margin: 0 0 18px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; padding: 0 22px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.soft { background: var(--bg2); color: var(--ink); }
+.btn.wide { width: 100%; }
+.btn.red { color: var(--red); }
+.how { margin: 0 22px; }
+.how p { margin: 0 0 12px; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: space-around; padding: 10px 0 calc(env(safe-area-inset-bottom) + 10px); background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--rule); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.tabs button { font-size: 14px; font-weight: 600; color: var(--ink2); padding: 6px 18px; }
+.tabs button.on { color: var(--accent); }
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 20; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 90vh; overflow-y: auto; background: var(--bg); border-radius: 14px 14px 0 0; z-index: 21; padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
+.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink3); margin: 6px auto 0; }
+.sheet .sbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; }
+.sheet .sbar h3 { margin: 0; font-size: 17px; }
+.field { margin: 8px 18px; background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; display: flex; gap: 8px; align-items: center; }
+.field.between { justify-content: space-between; }
+.field.bad input { color: var(--red); }
+.field input, .field select { flex: 1; border: 0; outline: 0; background: transparent; font-size: 17px; min-width: 0; text-align: right; }
+.field input[data-input="track-title"], .field input[data-input="session-note"] { text-align: left; }
+.muted { color: var(--ink2); }
+.picks { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 18px; }
+.emo { width: 40px; height: 40px; border-radius: 10px; font-size: 22px; }
+.emo.on { background: var(--bg2); }
+.dot-btn { width: 30px; height: 30px; border-radius: 15px; }
+.dot-btn.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.opt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 18px; }
+.after { padding: 20px 18px 0; }
+.menu-catch { position: fixed; inset: 0; z-index: 20; }
+.menu { position: fixed; top: calc(env(safe-area-inset-top) + 52px); right: 14px; z-index: 21; min-width: 220px; background: var(--card); border-radius: 13px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); overflow: hidden; }
+.menu button { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); font-size: 16px; }
+.menu button:last-child { border-bottom: 0; }
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 70px); z-index: 30; background: var(--toast); color: var(--toast-ink); border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.toast button { color: var(--accent); font-weight: 700; }
+.alert { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--scrim); }
+.alert .box { width: 270px; background: var(--bg); border-radius: 14px; text-align: center; overflow: hidden; }
+.alert h4 { margin: 18px 16px 14px; font-size: 17px; }
+.alert .acts { display: flex; border-top: 1px solid var(--rule); }
+.alert .acts button { flex: 1; padding: 12px; color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="main"></div>
+<script>
+// Midas local store for Sidekicks. Paste this into the Sidekick bundle's inline script (its
+// hash goes into the deploy like any other script). It talks to the Midas shell on the phone
+// through plain fetch to the Sidekick's own origin: no bridge, works without a connection.
+//
+//   await store.set('reminder:42', { at: new Date(2026, 9, 9, 9, 0).toISOString(),
+//                                    title: 'Call mom', repeat: { every: 'week' },
+//                                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+//   const reminder = await store.get('reminder:42');     // null if absent
+//   const all = await store.query('reminder:');          // [{ key, value }], sorted by key
+//   await store.update('reminder:42', { done: true, snoozedUntil: null });  // merge, RFC 7396
+//   await store.delete('reminder:42');
+//   var ref = await store.putFile(blob);                 // "file:<id>", put it in a record
+//   img.src = await store.fileUrl(ref);                  // a blob: URL for the file's bytes
+//
+// Every record has a type: the Sidekick's manifest.json declares one JSON Schema per key prefix
+// under "types", and the shell stamps "$type" and checks the value on every set and update. A
+// record that does not fit is rejected at write time: the promise rejects with the reason and
+// nothing is written. `update` merges a patch into the stored record: a field set to null is
+// removed, an object field is merged, every other field is replaced.
+//
+// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
+// shell keeps the file, sends it to the server before the record that points to it, and gives it
+// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+var store = (function createMidasStore() {
+  var storeURL = window.location.origin + '/_midas/store';
+  var filesURL = window.location.origin + '/_midas/files';
+
+  async function sendToShell(request) {
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    };
+    var response = await fetch(storeURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
+  async function setRecord(key, value) {
+    await sendToShell({ op: 'set', key: key, value: value });
+  }
+
+  async function getRecord(key) {
+    var reply = await sendToShell({ op: 'get', key: key });
+    return reply.value;
+  }
+
+  async function updateRecord(key, patch) {
+    var reply = await sendToShell({ op: 'update', key: key, patch: patch });
+    return reply.value;
+  }
+
+  async function deleteRecord(key) {
+    await sendToShell({ op: 'delete', key: key });
+  }
+
+  async function queryRecords(prefix) {
+    var reply = await sendToShell({ op: 'query', prefix: prefix || '' });
+    return reply.records;
+  }
+
+  async function putFile(blob) {
+    // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
+    var bytes = await new Response(blob).arrayBuffer();
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+      body: bytes,
+    };
+    var response = await fetch(filesURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply.ref;
+  }
+
+  async function fileUrl(reference) {
+    var fileId = String(reference).replace(/^file:/, '');
+    var response = await fetch(filesURL + '/' + encodeURIComponent(fileId));
+    if (!response.ok) {
+      throw new Error('no such file');
+    }
+    var blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  return { set: setRecord, get: getRecord, update: updateRecord, delete: deleteRecord, query: queryRecords, putFile: putFile, fileUrl: fileUrl };
+})();
+
+/* copied from index.html: begin */
+var TimerLogic = (function createTimerLogic() {
+  'use strict';
+
+  // Record keys (docs/primitives/study-timer/records.md; shape agreed with daily-progress 2026-11-28)
+  const TRACK_PREFIX = 'track:';
+  const SESSION_PREFIX = 'session:';
+  const ALERT_PREFIX = 'reminder:timer-';
+  const SETTINGS_KEY = 'settings:self';
+  const RUNNING_KEY = 'running:self';
+  const TOTAL_PREFIX = 'total:';
+  const WIDGET_KEY = 'widget:main';
+  const WIDGET_VERSION = 1;
+  const MINUTE_MS = 60000;
+  const HOUR_MS = 3600000;
+  const DAY_MS = 86400000;
+  const TRASH_DAYS = 30;
+  // A stop under 10 seconds is a mis-tap: not saved (ST-RUN-02, checklist D38)
+  const SHORT_SEC = 10;
+  // A second Start within a second is the same tap (D37)
+  const DOUBLE_TAP_MS = 1000;
+  const LENGTHS = [25, 45, 60, 90];
+  const MAX_MINUTES = 600;
+  const COLORS = ['#E8590C', '#2F6FEB', '#2F9E6A', '#8B5CF6', '#D9483B', '#0EA5A4', '#CA8A04', '#DB2777', '#64748B', '#7C3AED'];
+  const EMOJIS = ['📐', '📚', '✍️', '💻', '🎸', '🧪', '🏃', '🎨', '🧠', '🗣️'];
+  const NO_TASK_COLOR = '#64748B';
+
+  // The basic preset (docs/primitives/study-timer/recipe.md section 2)
+  const BASIC = {
+    startMode: 'countdown', defaultMin: 60, focusMin: 25, breakMin: 5, longBreakMin: 15, rounds: 4,
+    autoNext: false, overtime: 'count', endAlert: 'timeSensitive', endSound: 'bell', face: 'digits',
+    showSeconds: true, theme: 'auto', accent: '#E8590C', goals: true,
+    dayStarts: '00:00', weekStarts: 'mon', forgotHours: 4
+  };
+  const PRESETS = {
+    basic: { name: 'Basic', values: {} },
+    pomodoro: { name: 'Pomodoro', values: { startMode: 'pomodoro', face: 'ring' } },
+    study: { name: 'Study', values: { startMode: 'stopwatch', face: 'minimal', theme: 'dark' } },
+    tracker: { name: 'Tracker', values: { startMode: 'stopwatch', face: 'minimal', endAlert: 'off' } },
+    calm: { name: 'Calm', values: { defaultMin: 45, face: 'drain', endSound: 'soft', showSeconds: false, accent: '#2F9E6A' } }
+  };
+  // Every option a person can change, with the values the page offers (ST-SET-01)
+  const OPTIONS = {
+    startMode: ['countdown', 'stopwatch', 'pomodoro'],
+    defaultMin: [25, 45, 60, 90],
+    overtime: ['count', 'stop'],
+    autoNext: [false, true],
+    endAlert: ['timeSensitive', 'alarm', 'off'],
+    endSound: ['bell', 'chime', 'soft', 'off'],
+    face: ['digits', 'ring', 'drain', 'minimal'],
+    showSeconds: [true, false],
+    theme: ['auto', 'light', 'dark'],
+    accent: ['#E8590C', '#2F6FEB', '#2F9E6A', '#8B5CF6', '#D9483B', '#0EA5A4'],
+    goals: [true, false],
+    dayStarts: ['00:00', '04:00'],
+    weekStarts: ['mon', 'sun'],
+    forgotHours: [2, 4, 8, 'off']
+  };
+
+  function newId(nowMs) {
+    return nowMs.toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+  }
+
+  function settingsFrom(value) {
+    const settings = {};
+    for (const field of Object.keys(BASIC)) {
+      const saved = value ? value[field] : undefined;
+      settings[field] = OPTIONS[field] && OPTIONS[field].indexOf(saved) === -1 ? BASIC[field] : (saved === undefined ? BASIC[field] : saved);
+    }
+    settings.preset = value && value.preset ? value.preset : 'basic';
+    return settings;
+  }
+
+  function presetSettings(name) {
+    const values = PRESETS[name] ? PRESETS[name].values : {};
+    const settings = settingsFrom(values);
+    settings.preset = PRESETS[name] ? name : 'basic';
+    return settings;
+  }
+
+  /* ---------- Time: never counted by ticks (records.md section 2) ---------- */
+
+  function pausedSoFar(session, nowMs) {
+    let paused = session.pausedSec || 0;
+    if (session.pausedAt) {
+      paused += Math.max(0, (nowMs - Date.parse(session.pausedAt)) / 1000);
+    }
+    return paused;
+  }
+
+  function elapsedSec(session, nowMs) {
+    if (session.endedAt) {
+      return session.durationSec || 0;
+    }
+    const raw = (nowMs - Date.parse(session.startedAt)) / 1000;
+    return Math.max(0, raw - pausedSoFar(session, nowMs));
+  }
+
+  // Seconds left on a countdown; negative once it is past zero (overtime)
+  function leftSec(session, nowMs) {
+    return (session.plannedSec || 0) - elapsedSec(session, nowMs);
+  }
+
+  function dayStartOffsetMin(settings) {
+    const parts = String(settings.dayStarts || '00:00').split(':');
+    return Number(parts[0]) * 60 + Number(parts[1] || 0);
+  }
+
+  function pad(number) {
+    return String(number).padStart(2, '0');
+  }
+
+  function dateKey(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  // The day a moment counts for: the phone's local date, shifted by "day starts" (night owls)
+  function dayKeyFor(ms, settings) {
+    return dateKey(new Date(ms - dayStartOffsetMin(settings) * MINUTE_MS));
+  }
+
+  function nextDayStart(ms, settings) {
+    const offset = dayStartOffsetMin(settings) * MINUTE_MS;
+    const shifted = new Date(ms - offset);
+    shifted.setHours(24, 0, 0, 0);
+    return shifted.getTime() + offset;
+  }
+
+  function weekDays(nowMs, settings, weekOffset) {
+    const today = new Date(nowMs - dayStartOffsetMin(settings) * MINUTE_MS);
+    const weekday = today.getDay();
+    const back = settings.weekStarts === 'sun' ? weekday : (weekday + 6) % 7;
+    const days = [];
+    for (let index = 0; index < 7; index += 1) {
+      const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back + weekOffset * 7 + index, 12);
+      days.push(dateKey(day));
+    }
+    return days;
+  }
+
+  /* ---------- Formatting (the page's words, docs/WRITING.md) ---------- */
+
+  function clock(totalSec, withSeconds) {
+    const sec = Math.max(0, Math.floor(totalSec));
+    const hours = Math.floor(sec / 3600);
+    const minutes = Math.floor((sec % 3600) / 60);
+    const seconds = sec % 60;
+    if (!withSeconds && hours === 0) {
+      return minutes + ' min';
+    }
+    let text = hours > 0 ? hours + ':' + pad(minutes) : String(minutes);
+    if (withSeconds) {
+      text += ':' + pad(seconds);
+    }
+    return text;
+  }
+
+  function duration(totalSec) {
+    const minutes = Math.floor(Math.max(0, totalSec) / 60);
+    if (minutes < 60) {
+      return minutes + ' min';
+    }
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest ? hours + ' h ' + rest : hours + ' h';
+  }
+
+  /* ---------- Reading records ---------- */
+
+  function valuesWithPrefix(records, prefix) {
+    const found = [];
+    for (const record of records) {
+      if (record.key.indexOf(prefix) === 0) {
+        found.push(record);
+      }
+    }
+    return found;
+  }
+
+  function idOf(key, prefix) {
+    return key.slice(prefix.length);
+  }
+
+  function liveTracks(records) {
+    const tracks = [];
+    for (const record of valuesWithPrefix(records, TRACK_PREFIX)) {
+      if (!record.value.archivedAt) {
+        tracks.push(record);
+      }
+    }
+    tracks.sort(compareTrackOrder);
+    return tracks;
+  }
+
+  function compareTrackOrder(first, second) {
+    return (first.value.order || 0) - (second.value.order || 0);
+  }
+
+  function liveSessions(records) {
+    const sessions = [];
+    for (const record of valuesWithPrefix(records, SESSION_PREFIX)) {
+      if (!record.value.deletedAt) {
+        sessions.push(record);
+      }
+    }
+    return sessions;
+  }
+
+  function runningSessions(records) {
+    const running = [];
+    for (const record of liveSessions(records)) {
+      if (!record.value.endedAt) {
+        running.push(record);
+      }
+    }
+    return running;
+  }
+
+  function trashedSessions(records) {
+    const trashed = [];
+    for (const record of valuesWithPrefix(records, SESSION_PREFIX)) {
+      if (record.value.deletedAt) {
+        trashed.push(record);
+      }
+    }
+    trashed.sort(compareDeletedNewestFirst);
+    return trashed;
+  }
+
+  function compareDeletedNewestFirst(first, second) {
+    return Date.parse(second.value.deletedAt) - Date.parse(first.value.deletedAt);
+  }
+
+  function normalTitle(text) {
+    return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  // The one track a person named: exact title first, then a unique part of a title
+  function trackNamed(tracks, title) {
+    const wanted = normalTitle(title);
+    if (!wanted) {
+      return { problem: 'not-found', matches: [] };
+    }
+    const exact = [];
+    const partial = [];
+    for (const record of tracks) {
+      const name = normalTitle(record.value.title);
+      if (name === wanted) {
+        exact.push(record);
+      } else if (name.indexOf(wanted) !== -1) {
+        partial.push(record);
+      }
+    }
+    if (exact.length === 1) {
+      return { record: exact[0] };
+    }
+    const matches = exact.length > 1 ? exact : partial;
+    if (matches.length === 1) {
+      return { record: matches[0] };
+    }
+    return { problem: matches.length > 1 ? 'ambiguous' : 'not-found', matches: matches };
+  }
+
+  /* ---------- Totals (checklist D9-D11: from seconds, running included) ---------- */
+
+  function dayTotals(records, dayKey, nowMs, settings) {
+    const totals = { sec: 0, byTrack: {}, sessions: [] };
+    for (const record of liveSessions(records)) {
+      const session = record.value;
+      const key = session.endedAt ? session.dayKey : dayKeyFor(nowMs, settings);
+      if (key !== dayKey) {
+        continue;
+      }
+      const sec = elapsedSec(session, nowMs);
+      const trackKey = session.trackId || '';
+      totals.sec += sec;
+      totals.byTrack[trackKey] = (totals.byTrack[trackKey] || 0) + sec;
+      totals.sessions.push(record);
+    }
+    totals.sessions.sort(compareStartedNewestFirst);
+    return totals;
+  }
+
+  function compareStartedNewestFirst(first, second) {
+    return Date.parse(second.value.startedAt) - Date.parse(first.value.startedAt);
+  }
+
+  // Time on a track for its goal's period (ST-GOAL-01): today, or this week
+  function goalPeriodSec(records, track, nowMs, settings) {
+    if (track.value.goalPer !== 'week') {
+      return dayTotals(records, dayKeyFor(nowMs, settings), nowMs, settings).byTrack[idOf(track.key, TRACK_PREFIX)] || 0;
+    }
+    let sum = 0;
+    for (const day of weekDays(nowMs, settings, 0)) {
+      sum += dayTotals(records, day, nowMs, settings).byTrack[idOf(track.key, TRACK_PREFIX)] || 0;
+    }
+    return sum;
+  }
+
+  /* ---------- Building records ---------- */
+
+  function newTrack(fields, nowMs, order) {
+    const value = { title: String(fields.title).trim().slice(0, 80), emoji: fields.emoji || EMOJIS[0], color: fields.color || COLORS[1], order: order, createdAt: new Date(nowMs).toISOString() };
+    if (fields.goalMin) {
+      value.goalMin = fields.goalMin;
+      value.goalPer = fields.goalPer === 'week' ? 'week' : 'day';
+    }
+    return value;
+  }
+
+  function startMinutes(track, mode, settings) {
+    if (mode === 'pomodoro') {
+      return settings.focusMin;
+    }
+    if (track && track.defaultSec) {
+      return Math.round(track.defaultSec / 60);
+    }
+    return settings.defaultMin;
+  }
+
+  // A new running session (ST-RUN-01). track is { key, value } or null for No Task.
+  function newSession(track, mode, minutes, nowMs, settings, timeZone) {
+    const value = { mode: mode, startedAt: new Date(nowMs).toISOString(), dayKey: dayKeyFor(nowMs, settings), timeZone: timeZone, source: 'timer', pausedSec: 0 };
+    if (track) {
+      value.trackId = idOf(track.key, TRACK_PREFIX);
+      value.title = track.value.title;
+    }
+    if (mode !== 'stopwatch') {
+      value.plannedSec = minutes * 60;
+      value.endsAt = new Date(nowMs + minutes * MINUTE_MS).toISOString();
+    }
+    return value;
+  }
+
+  function copyOf(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function paused(session, nowMs) {
+    const value = copyOf(session);
+    value.pausedAt = new Date(nowMs).toISOString();
+    return value;
+  }
+
+  function resumed(session, nowMs) {
+    const value = copyOf(session);
+    value.pausedSec = pausedSoFar(session, nowMs);
+    delete value.pausedAt;
+    if (value.plannedSec) {
+      value.endsAt = new Date(nowMs + leftSec(value, nowMs) * 1000).toISOString();
+    }
+    return value;
+  }
+
+  // +5 (ST-RUN-06): from zero when it is already in overtime
+  function extended(session, minutes, nowMs) {
+    const value = copyOf(session);
+    const over = Math.max(0, -leftSec(session, nowMs));
+    value.plannedSec = (value.plannedSec || 0) + minutes * 60 + Math.round(over);
+    if (!value.pausedAt) {
+      value.endsAt = new Date(nowMs + leftSec(value, nowMs) * 1000).toISOString();
+    }
+    return value;
+  }
+
+  // Stop at a moment: the real time is logged (D44, D45); a session past the day's start is
+  // saved as one record per day (records.md section 2). Returns { records: [{ key, value }],
+  // tooShort, durationSec }. The first part keeps the session's own key.
+  function stopped(key, session, atMs, settings) {
+    const value = copyOf(session);
+    const endMs = Math.max(atMs, Date.parse(value.startedAt));
+    value.pausedSec = pausedSoFar(value, endMs);
+    delete value.pausedAt;
+    delete value.endsAt;
+    delete value.lastSeenAt;
+    delete value.forgotKept;
+    value.endedAt = new Date(endMs).toISOString();
+    value.durationSec = Math.max(0, Math.round((endMs - Date.parse(value.startedAt)) / 1000 - value.pausedSec));
+    if (value.source === 'timer' && value.durationSec < SHORT_SEC) {
+      return { records: [], tooShort: true, durationSec: value.durationSec };
+    }
+    return { records: splitByDay(key, value, settings), tooShort: false, durationSec: value.durationSec };
+  }
+
+  function splitByDay(key, value, settings) {
+    const startMs = Date.parse(value.startedAt);
+    const endMs = Date.parse(value.endedAt);
+    if (dayKeyFor(startMs, settings) === dayKeyFor(Math.max(startMs, endMs - 1), settings)) {
+      value.dayKey = dayKeyFor(startMs, settings);
+      return [{ key: key, value: value }];
+    }
+    const parts = [];
+    let cursor = startMs;
+    let pauseLeft = value.pausedSec || 0;
+    let index = 0;
+    while (cursor < endMs) {
+      const boundary = Math.min(nextDayStart(cursor, settings), endMs);
+      const part = copyOf(value);
+      const span = (boundary - cursor) / 1000;
+      const pause = Math.min(pauseLeft, span);
+      pauseLeft -= pause;
+      part.startedAt = new Date(cursor).toISOString();
+      part.endedAt = new Date(boundary).toISOString();
+      part.pausedSec = Math.round(pause);
+      part.durationSec = Math.round(span - pause);
+      part.dayKey = dayKeyFor(cursor, settings);
+      parts.push({ key: index === 0 ? key : key + '-' + index, value: part });
+      cursor = boundary;
+      index += 1;
+    }
+    return parts;
+  }
+
+  // A session typed in or edited by hand (ST-EDIT-01, 02): the span is the truth, pauses dropped
+  function handSession(base, fields, settings) {
+    const value = base ? copyOf(base) : { mode: 'stopwatch', source: 'manual', timeZone: fields.timeZone };
+    if (fields.track) {
+      value.trackId = idOf(fields.track.key, TRACK_PREFIX);
+      value.title = fields.track.value.title;
+    } else if (fields.track === null) {
+      delete value.trackId;
+      delete value.title;
+    }
+    if (typeof fields.note === 'string') {
+      if (fields.note.trim()) {
+        value.note = fields.note.trim().slice(0, 500);
+      } else {
+        delete value.note;
+      }
+    }
+    value.startedAt = new Date(fields.startMs).toISOString();
+    value.endedAt = new Date(fields.endMs).toISOString();
+    value.pausedSec = 0;
+    delete value.pausedAt;
+    delete value.endsAt;
+    delete value.lastSeenAt;
+    delete value.forgotKept;
+    delete value.plannedSec;
+    value.durationSec = Math.round((fields.endMs - fields.startMs) / 1000);
+    value.dayKey = dayKeyFor(fields.startMs, settings);
+    return value;
+  }
+
+  // End after start and not in the future (D50)
+  function spanProblem(startMs, endMs, nowMs) {
+    if (!(startMs < endMs)) {
+      return 'end-before-start';
+    }
+    if (endMs > nowMs + MINUTE_MS) {
+      return 'future';
+    }
+    return null;
+  }
+
+  /* ---------- Outside: the end alert (ST-OUT-01) and the widget mirrors (ST-OUT-03) ---------- */
+
+  function alertKeyFor(sessionKey) {
+    return ALERT_PREFIX + idOf(sessionKey, SESSION_PREFIX);
+  }
+
+  // The end alert a running session needs, or null (stopwatch, paused, alerts off).
+  // snoozeMinutes 0: no Snooze button on a timer's end (alarm agent, 2026-11-28)
+  function alertFor(session, settings) {
+    if (!session.plannedSec || session.pausedAt || session.endedAt || settings.endAlert === 'off') {
+      return null;
+    }
+    const value = { at: session.endsAt, title: session.title || 'Time’s Up', notes: duration(session.plannedSec) + ' done', reminderType: settings.endAlert, timeZone: session.timeZone || 'UTC', snoozeMinutes: 0 };
+    return value;
+  }
+
+  function runningMirror(sessionKey, session, track) {
+    const value = { sessionId: idOf(sessionKey, SESSION_PREFIX), title: session.title || 'Timer', emoji: track ? track.emoji || '⏱' : '⏱', color: track ? track.color || NO_TASK_COLOR : NO_TASK_COLOR, startedAt: session.startedAt };
+    if (session.endsAt) {
+      value.endsAt = session.endsAt;
+    }
+    if (session.pausedAt) {
+      value.pausedAt = session.pausedAt;
+    }
+    return value;
+  }
+
+  function totalRecord(records, dayKey, nowMs, settings) {
+    const totals = dayTotals(records, dayKey, nowMs, settings);
+    const byTrack = [];
+    const tracksById = {};
+    for (const record of valuesWithPrefix(records, TRACK_PREFIX)) {
+      tracksById[idOf(record.key, TRACK_PREFIX)] = record.value;
+    }
+    for (const trackId of Object.keys(totals.byTrack)) {
+      const track = tracksById[trackId];
+      const entry = { title: track ? track.title : 'No Task', color: track ? track.color : NO_TASK_COLOR, sec: Math.round(totals.byTrack[trackId]), label: duration(totals.byTrack[trackId]) };
+      if (track) {
+        entry.trackId = trackId;
+      }
+      if (track && track.goalMin && track.goalPer !== 'week') {
+        entry.goalSec = track.goalMin * 60;
+      }
+      byTrack.push(entry);
+    }
+    byTrack.sort(compareSecDescending);
+    return { sec: Math.round(totals.sec), label: duration(totals.sec), byTrack: byTrack.slice(0, 20) };
+  }
+
+  function compareSecDescending(first, second) {
+    return second.sec - first.sec;
+  }
+
+  // Everything outside the page that follows the sessions: end alerts, running:self, today's
+  // total. Returns ops ({ op: 'set' | 'delete', key, value }) that make them match the records.
+  function outsideOps(records, nowMs, settings) {
+    const ops = [];
+    const running = runningSessions(records);
+    const wantedAlerts = {};
+    const tracksById = {};
+    for (const record of valuesWithPrefix(records, TRACK_PREFIX)) {
+      tracksById[idOf(record.key, TRACK_PREFIX)] = record.value;
+    }
+    for (const record of running) {
+      const alert = alertFor(record.value, settings);
+      if (alert) {
+        wantedAlerts[alertKeyFor(record.key)] = alert;
+      }
+    }
+    for (const record of valuesWithPrefix(records, ALERT_PREFIX)) {
+      if (!wantedAlerts[record.key]) {
+        ops.push({ op: 'delete', key: record.key });
+      }
+    }
+    for (const alertKey of Object.keys(wantedAlerts)) {
+      const existing = valueOf(records, alertKey);
+      if (!sameFields(existing, wantedAlerts[alertKey])) {
+        ops.push({ op: 'set', key: alertKey, value: wantedAlerts[alertKey] });
+      }
+    }
+    const existingMirror = valueOf(records, RUNNING_KEY);
+    if (running.length === 0) {
+      if (existingMirror) {
+        ops.push({ op: 'delete', key: RUNNING_KEY });
+      }
+    } else {
+      const newest = running.slice().sort(compareStartedNewestFirst)[0];
+      const mirror = runningMirror(newest.key, newest.value, tracksById[newest.value.trackId]);
+      if (!sameFields(existingMirror, mirror)) {
+        ops.push({ op: 'set', key: RUNNING_KEY, value: mirror });
+      }
+    }
+    const todayKey = TOTAL_PREFIX + dayKeyFor(nowMs, settings);
+    const total = totalRecord(records, dayKeyFor(nowMs, settings), nowMs, settings);
+    if (!sameFields(valueOf(records, todayKey), total)) {
+      ops.push({ op: 'set', key: todayKey, value: total });
+    }
+    return ops;
+  }
+
+  function valueOf(records, key) {
+    for (const record of records) {
+      if (record.key === key) {
+        return record.value;
+      }
+    }
+    return null;
+  }
+
+  // Same record apart from the shell's $type stamp
+  function sameFields(existing, wanted) {
+    if (!existing) {
+      return false;
+    }
+    const copy = copyOf(existing);
+    delete copy.$type;
+    return JSON.stringify(sortedFields(copy)) === JSON.stringify(sortedFields(wanted));
+  }
+
+  function sortedFields(value) {
+    if (Array.isArray(value)) {
+      const items = [];
+      for (const item of value) {
+        items.push(sortedFields(item));
+      }
+      return items;
+    }
+    if (value && typeof value === 'object') {
+      const sorted = {};
+      for (const field of Object.keys(value).sort()) {
+        sorted[field] = sortedFields(value[field]);
+      }
+      return sorted;
+    }
+    return value;
+  }
+
+  // Countdowns past zero with "At zero: Stop" end at their zero, even when Timer was closed
+  // (ST-RUN-03 B). Pomodoro focus phases always end at zero. Returns [{ key, value }] to write.
+  function settled(records, nowMs, settings) {
+    const writes = [];
+    for (const record of runningSessions(records)) {
+      const session = record.value;
+      if (!session.plannedSec || session.pausedAt) {
+        continue;
+      }
+      if (leftSec(session, nowMs) > 0) {
+        continue;
+      }
+      if (settings.overtime !== 'stop' && session.mode !== 'pomodoro') {
+        continue;
+      }
+      const result = stopped(record.key, session, Date.parse(session.endsAt), settings);
+      for (const part of result.records) {
+        writes.push(part);
+      }
+    }
+    return writes;
+  }
+
+  // "Still Going?" (ST-EDIT-03): a timer left running past the setting, not yet kept
+  function forgotten(records, nowMs, settings) {
+    if (settings.forgotHours === 'off') {
+      return null;
+    }
+    for (const record of runningSessions(records)) {
+      const session = record.value;
+      if (session.forgotKept) {
+        continue;
+      }
+      const over = session.plannedSec ? -leftSec(session, nowMs) : elapsedSec(session, nowMs);
+      if (over > settings.forgotHours * 3600) {
+        return record;
+      }
+    }
+    return null;
+  }
+
+  // Where "Stop at" stops a forgotten one: its zero, or the last time the page was open
+  function forgottenStopMs(session) {
+    if (session.endsAt) {
+      return Date.parse(session.endsAt);
+    }
+    if (session.lastSeenAt) {
+      return Date.parse(session.lastSeenAt);
+    }
+    return Date.parse(session.startedAt) + HOUR_MS;
+  }
+
+  // Trash older than 30 days goes on open
+  function expiredTrash(records, nowMs) {
+    const keys = [];
+    for (const record of trashedSessions(records)) {
+      if (nowMs - Date.parse(record.value.deletedAt) > TRASH_DAYS * DAY_MS) {
+        keys.push(record.key);
+      }
+    }
+    return keys;
+  }
+
+  /* ---------- The widget (docs/WIDGETS.md; blueprint in blocks/outside.md ST-OUT-03) ---------- */
+
+  function widgetRecord() {
+    const ink = { light: '#1C1A18', dark: '#F3EEE8' };
+    const soft = { light: '#77706A', dark: '#A39B93' };
+    const accent = { light: '#C2410C', dark: '#FF8A4C' };
+    // The shell reads one of if / unless per piece, so "countdown, not paused" and "running, not a
+    // countdown" are a piece inside a stack that carries the second condition
+    const countdown = { timer: '$run.endsAt', style: 'countdown', font: 'number', color: accent, if: '$run.endsAt' };
+    const countUp = { timer: '$run.startedAt', style: 'relative', font: 'number', color: accent, if: '$run.title' };
+    return {
+      version: WIDGET_VERSION,
+      name: 'Timer',
+      tint: '#E8590C',
+      background: { light: '#FFF8F2', dark: '#1B1410' },
+      sources: {
+        run: { record: RUNNING_KEY },
+        today: { record: TOTAL_PREFIX + '{today}' }
+      },
+      small: { vstack: [
+        { hstack: [{ text: '$run.emoji', style: 'headline' }, { text: '$run.title', style: 'headline', color: ink, lines: 1 }], if: '$run.title' },
+        { vstack: [countdown], unless: '$run.pausedAt' },
+        { text: 'Paused', style: 'title', color: soft, if: '$run.pausedAt' },
+        { vstack: [countUp], unless: '$run.endsAt' },
+        { text: 'Today', style: 'caption', color: soft, unless: '$run.title' },
+        { text: '$today.label', style: 'number', color: ink, unless: '$run.title' },
+        { spacer: true },
+        { text: '$today.label today', style: 'caption', color: soft, if: '$run.title' }
+      ], align: 'leading' },
+      medium: { hstack: [
+        { vstack: [
+          { text: '$run.title', style: 'headline', color: ink, lines: 1, if: '$run.title' },
+          { vstack: [countdown], unless: '$run.pausedAt' },
+          { text: 'Paused', style: 'headline', color: soft, if: '$run.pausedAt' },
+          { vstack: [countUp], unless: '$run.endsAt' },
+          { text: 'Today', style: 'caption', color: soft },
+          { text: '$today.label', style: 'number', color: ink }
+        ], align: 'leading' },
+        { list: '$today.byTrack', limit: 3, empty: 'No Time Yet', row: { hstack: [
+          { text: '$item.title', style: 'body', color: ink, lines: 1 },
+          { spacer: true },
+          { text: '$item.label', style: 'body', color: soft }
+        ] } }
+      ], spacing: 14 }
+    };
+  }
+
+  function sameWidget(existing, wanted) {
+    return Boolean(existing) && existing.version === wanted.version;
+  }
+
+  return {
+    TRACK_PREFIX: TRACK_PREFIX, SESSION_PREFIX: SESSION_PREFIX, ALERT_PREFIX: ALERT_PREFIX, SETTINGS_KEY: SETTINGS_KEY,
+    RUNNING_KEY: RUNNING_KEY, TOTAL_PREFIX: TOTAL_PREFIX, WIDGET_KEY: WIDGET_KEY, MINUTE_MS: MINUTE_MS, DAY_MS: DAY_MS,
+    DOUBLE_TAP_MS: DOUBLE_TAP_MS, LENGTHS: LENGTHS, MAX_MINUTES: MAX_MINUTES, COLORS: COLORS, EMOJIS: EMOJIS,
+    NO_TASK_COLOR: NO_TASK_COLOR, BASIC: BASIC, PRESETS: PRESETS, OPTIONS: OPTIONS,
+    newId: newId, settingsFrom: settingsFrom, presetSettings: presetSettings,
+    elapsedSec: elapsedSec, leftSec: leftSec, dayKeyFor: dayKeyFor, weekDays: weekDays,
+    clock: clock, duration: duration, idOf: idOf, valuesWithPrefix: valuesWithPrefix, valueOf: valueOf,
+    liveTracks: liveTracks, liveSessions: liveSessions, runningSessions: runningSessions, trashedSessions: trashedSessions,
+    trackNamed: trackNamed, dayTotals: dayTotals, goalPeriodSec: goalPeriodSec,
+    newTrack: newTrack, startMinutes: startMinutes, newSession: newSession, paused: paused, resumed: resumed,
+    extended: extended, stopped: stopped, handSession: handSession, spanProblem: spanProblem,
+    alertKeyFor: alertKeyFor, alertFor: alertFor, outsideOps: outsideOps, settled: settled,
+    forgotten: forgotten, forgottenStopMs: forgottenStopMs, expiredTrash: expiredTrash,
+    widgetRecord: widgetRecord, sameWidget: sameWidget, copyOf: copyOf
+  };
+})();
+/* copied from index.html: end */
+
+var TimerApp = (function runTimerPage() {
+  'use strict';
+
+  const Logic = TimerLogic;
+  const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  const TICK_MS = 1000;
+  const SEEN_MS = 300000;
+  const UNDO_MS = 4000;
+  const ACCENT_NAMES = { '#E8590C': 'Ember', '#2F6FEB': 'Blue', '#2F9E6A': 'Green', '#8B5CF6': 'Violet', '#D9483B': 'Red', '#0EA5A4': 'Teal' };
+  const OPTION_ROWS = [
+    ['Timer', [
+      ['startMode', 'Start As', [['countdown', 'Countdown'], ['stopwatch', 'Stopwatch'], ['pomodoro', 'Pomodoro']]],
+      ['defaultMin', 'Length', [[25, '25'], [45, '45'], [60, '60'], [90, '90']]],
+      ['overtime', 'At Zero', [['count', 'Keep Counting'], ['stop', 'Stop']]],
+      ['autoNext', 'Pomodoro Breaks', [[false, 'On Tap'], [true, 'By Themselves']]]
+    ]],
+    ['End', [
+      ['endAlert', 'End Alert', [['timeSensitive', 'Banner'], ['alarm', 'Alarm'], ['off', 'Off']]],
+      ['endSound', 'Sound', [['bell', 'Bell'], ['chime', 'Chime'], ['soft', 'Soft'], ['off', 'Off']]]
+    ]],
+    ['Look', [
+      ['face', 'Face', [['digits', 'Digits'], ['ring', 'Ring'], ['drain', 'Drain'], ['minimal', 'Minimal']]],
+      ['showSeconds', 'Seconds', [[true, 'Show'], [false, 'Hide']]],
+      ['theme', 'Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]],
+      ['accent', 'Colour', 'accent']
+    ]],
+    ['Days', [
+      ['goals', 'Goal Rings', [[true, 'On'], [false, 'Off']]],
+      ['dayStarts', 'Day Starts', [['00:00', 'Midnight'], ['04:00', '4 AM']]],
+      ['weekStarts', 'Week Starts', [['mon', 'Monday'], ['sun', 'Sunday']]],
+      ['forgotHours', 'Still Going? After', [[2, '2 h'], [4, '4 h'], [8, '8 h'], ['off', 'Off']]]
+    ]]
+  ];
+
+  const state = {
+    records: [], settings: Logic.settingsFrom(null), tab: 'timer', week: false, weekOffset: 0,
+    trackId: null, length: null, sheet: null, draft: null, menu: null, toast: null, alert: null,
+    pomo: null, rang: {}, lastStartMs: 0, homeScreen: false, busy: false
+  };
+  let toastTimer = null;
+
+  function nowMs() {
+    return Date.now();
+  }
+
+  function timeZone() {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    return options.timeZone || 'UTC';
+  }
+
+  /* Escapes text and attribute values alike, quotes included (data-value holds JSON) */
+  function escapeHtml(text) {
+    let value = text === null || text === undefined ? '' : String(text);
+    value = value.replace(/&/g, '&amp;');
+    value = value.replace(/</g, '&lt;');
+    value = value.replace(/>/g, '&gt;');
+    value = value.replace(/"/g, '&quot;');
+    return value.replace(/'/g, '&#39;');
+  }
+
+  /* ---------- Reading and writing ---------- */
+
+  async function readAll() {
+    const sessions = await store.query(Logic.SESSION_PREFIX);
+    const tracks = await store.query(Logic.TRACK_PREFIX);
+    const alerts = await store.query(Logic.ALERT_PREFIX);
+    const totals = await store.query(Logic.TOTAL_PREFIX);
+    const settings = await store.get(Logic.SETTINGS_KEY);
+    const running = await store.get(Logic.RUNNING_KEY);
+    const records = [];
+    appendAll(records, sessions);
+    appendAll(records, tracks);
+    appendAll(records, alerts);
+    appendAll(records, totals);
+    if (settings) {
+      records.push({ key: Logic.SETTINGS_KEY, value: settings });
+    }
+    if (running) {
+      records.push({ key: Logic.RUNNING_KEY, value: running });
+    }
+    state.records = records;
+    state.settings = Logic.settingsFrom(settings);
+    if (state.trackId && !trackRecord(state.trackId)) {
+      state.trackId = null;
+    }
+  }
+
+  function appendAll(target, list) {
+    for (const item of list || []) {
+      target.push(item);
+    }
+  }
+
+  async function write(key, value) {
+    try {
+      await store.set(key, value);
+      return true;
+    } catch (error) {
+      console.warn('Timer: save refused', key, error);
+      showAlert('Can’t Save');
+      return false;
+    }
+  }
+
+  async function remove(key) {
+    await store.delete(key);
+  }
+
+  async function applyOps(ops) {
+    for (const op of ops) {
+      if (op.op === 'delete') {
+        await remove(op.key);
+      } else {
+        await write(op.key, op.value);
+      }
+    }
+  }
+
+  // Keeps the end alerts, running:self and today's total in step with the sessions
+  async function syncOutside() {
+    await readAll();
+    const ops = Logic.outsideOps(state.records, nowMs(), state.settings);
+    if (ops.length) {
+      await applyOps(ops);
+      await readAll();
+    }
+  }
+
+  async function publishWidget() {
+    const wanted = Logic.widgetRecord();
+    const existing = await store.get(Logic.WIDGET_KEY);
+    if (Logic.sameWidget(existing, wanted)) {
+      return;
+    }
+    try {
+      await store.set(Logic.WIDGET_KEY, wanted);
+    } catch (error) {
+      console.warn('Timer: widget refused', error);
+    }
+  }
+
+  async function shellShowsHomeScreenSteps() {
+    try {
+      const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'shell' }) };
+      const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      const reply = await response.json();
+      const kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      return kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function requestHomeScreen() {
+    const requestKey = 'request:h' + Logic.newId(nowMs());
+    await store.set(requestKey, { kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick', status: 'pending', createdAt: new Date().toISOString() });
+    const request = await store.get(requestKey);
+    if (request && request.status !== 'pending') {
+      await store.delete(requestKey);
+    }
+  }
+
+  function trackRecord(trackId) {
+    if (!trackId) {
+      return null;
+    }
+    const key = Logic.TRACK_PREFIX + trackId;
+    const value = Logic.valueOf(state.records, key);
+    return value ? { key: key, value: value } : null;
+  }
+
+  function sessionRecord(key) {
+    const value = Logic.valueOf(state.records, key);
+    return value ? { key: key, value: value } : null;
+  }
+
+  /* ---------- Actions (each one is also a tool in tools.js) ---------- */
+
+  async function startTimer(trackId, mode, minutes) {
+    const now = nowMs();
+    if (Math.abs(now - state.lastStartMs) < Logic.DOUBLE_TAP_MS) {
+      return;
+    }
+    state.lastStartMs = now;
+    for (const running of Logic.runningSessions(state.records)) {
+      await stopSessionAt(running.key, now, true);
+    }
+    const track = trackRecord(trackId);
+    const value = Logic.newSession(track, mode, minutes, now, state.settings, timeZone());
+    if (mode === 'pomodoro') {
+      const round = state.pomo && state.pomo.round ? state.pomo.round : 1;
+      state.pomo = { round: round, trackId: trackId };
+    } else {
+      state.pomo = null;
+    }
+    state.rang = {};
+    await write(Logic.SESSION_PREFIX + Logic.newId(now), value);
+    await syncOutside();
+  }
+
+  async function pauseSession(key) {
+    const record = sessionRecord(key);
+    if (!record || record.value.endedAt || record.value.pausedAt) {
+      return;
+    }
+    await write(key, Logic.paused(record.value, nowMs()));
+    await syncOutside();
+  }
+
+  async function resumeSession(key) {
+    const record = sessionRecord(key);
+    if (!record || !record.value.pausedAt) {
+      return;
+    }
+    await write(key, Logic.resumed(record.value, nowMs()));
+    await syncOutside();
+  }
+
+  async function extendSession(key) {
+    const record = sessionRecord(key);
+    if (!record || !record.value.plannedSec || record.value.endedAt) {
+      return;
+    }
+    delete state.rang[key];
+    await write(key, Logic.extended(record.value, 5, nowMs()));
+    await syncOutside();
+  }
+
+  // Stop: saved as one record per day; Undo puts the running session back as it was
+  async function stopSessionAt(key, atMs, quiet) {
+    const record = sessionRecord(key);
+    if (!record || record.value.endedAt) {
+      return;
+    }
+    const result = Logic.stopped(key, record.value, atMs, state.settings);
+    if (result.tooShort) {
+      await remove(key);
+    } else {
+      for (const part of result.records) {
+        await write(part.key, part.value);
+      }
+    }
+    await syncOutside();
+    if (!quiet) {
+      const savedKeys = [];
+      for (const part of result.records) {
+        savedKeys.push(part.key);
+      }
+      showToast(result.tooShort ? 'Too Short' : 'Saved ' + Logic.duration(result.durationSec), { kind: 'stop', key: key, before: record.value, savedKeys: savedKeys });
+    }
+  }
+
+  async function keepGoing(key) {
+    const record = sessionRecord(key);
+    if (!record) {
+      return;
+    }
+    const value = Logic.copyOf(record.value);
+    value.forgotKept = true;
+    await write(key, value);
+    await readAll();
+  }
+
+  async function markSeen() {
+    const forgotten = Logic.forgotten(state.records, nowMs(), state.settings);
+    for (const record of Logic.runningSessions(state.records)) {
+      if (forgotten && forgotten.key === record.key) {
+        continue;
+      }
+      const value = Logic.copyOf(record.value);
+      value.lastSeenAt = new Date(nowMs()).toISOString();
+      await write(record.key, value);
+    }
+    await readAll();
+  }
+
+  async function saveTrack() {
+    const draft = state.draft;
+    const title = String(draft.title || '').trim();
+    if (!title) {
+      return;
+    }
+    const now = nowMs();
+    const existing = draft.key ? Logic.valueOf(state.records, draft.key) : null;
+    const order = existing ? existing.order : Logic.liveTracks(state.records).length;
+    const value = Logic.newTrack({ title: title, emoji: draft.emoji, color: draft.color, goalMin: draft.goalMin, goalPer: draft.goalPer }, now, order);
+    if (existing) {
+      value.createdAt = existing.createdAt;
+      if (existing.defaultSec) {
+        value.defaultSec = existing.defaultSec;
+      }
+    }
+    const key = draft.key || Logic.TRACK_PREFIX + Logic.newId(now);
+    await write(key, value);
+    // A rename rewrites the copied title on that track's sessions (records.md section 2)
+    if (existing && existing.title !== value.title) {
+      await retitleSessions(Logic.idOf(key, Logic.TRACK_PREFIX), value.title);
+    }
+    if (!draft.key) {
+      state.trackId = Logic.idOf(key, Logic.TRACK_PREFIX);
+    }
+    state.sheet = null;
+    state.draft = null;
+    await syncOutside();
+  }
+
+  async function retitleSessions(trackId, title) {
+    for (const record of Logic.valuesWithPrefix(state.records, Logic.SESSION_PREFIX)) {
+      if (record.value.trackId === trackId) {
+        const value = Logic.copyOf(record.value);
+        value.title = title;
+        await write(record.key, value);
+      }
+    }
+  }
+
+  async function archiveTrack(key) {
+    const record = trackRecord(Logic.idOf(key, Logic.TRACK_PREFIX));
+    if (!record) {
+      return;
+    }
+    const value = Logic.copyOf(record.value);
+    value.archivedAt = new Date(nowMs()).toISOString();
+    await write(key, value);
+    state.sheet = null;
+    if (state.trackId === Logic.idOf(key, Logic.TRACK_PREFIX)) {
+      state.trackId = null;
+    }
+    await syncOutside();
+    showToast('Archived ' + value.title, { kind: 'unarchive', key: key });
+  }
+
+  async function saveSession() {
+    const draft = state.draft;
+    const now = nowMs();
+    if (Logic.spanProblem(draft.startMs, draft.endMs, now)) {
+      return;
+    }
+    const track = draft.trackId ? trackRecord(draft.trackId) : null;
+    const existing = draft.key ? Logic.valueOf(state.records, draft.key) : null;
+    const key = draft.key || Logic.SESSION_PREFIX + Logic.newId(now);
+    const value = Logic.handSession(existing, { track: track, note: draft.note, startMs: draft.startMs, endMs: draft.endMs, timeZone: timeZone() }, state.settings);
+    const parts = Logic.stopped(key, value, draft.endMs, state.settings);
+    for (const part of parts.records) {
+      await write(part.key, part.value);
+    }
+    state.sheet = null;
+    state.draft = null;
+    await syncOutside();
+  }
+
+  async function deleteSession(key) {
+    const record = sessionRecord(key);
+    if (!record) {
+      return;
+    }
+    const value = Logic.copyOf(record.value);
+    value.deletedAt = new Date(nowMs()).toISOString();
+    await write(key, value);
+    state.sheet = null;
+    state.draft = null;
+    await syncOutside();
+    showToast('Deleted ' + Logic.duration(Logic.elapsedSec(record.value, nowMs())), { kind: 'restore', key: key });
+  }
+
+  async function restoreSession(key) {
+    const record = sessionRecord(key);
+    if (!record || !record.value.deletedAt) {
+      return;
+    }
+    const value = Logic.copyOf(record.value);
+    delete value.deletedAt;
+    await write(key, value);
+    await syncOutside();
+  }
+
+  async function setOption(field, value) {
+    const settings = Logic.copyOf(state.settings);
+    settings[field] = value;
+    settings.preset = 'custom';
+    await write(Logic.SETTINGS_KEY, Logic.settingsFrom(settings));
+    state.length = null;
+    if (field === 'startMode' && value !== 'pomodoro') {
+      state.pomo = null;
+    }
+    await syncOutside();
+  }
+
+  async function applyPreset(name) {
+    await write(Logic.SETTINGS_KEY, Logic.presetSettings(name));
+    state.length = null;
+    state.pomo = null;
+    await syncOutside();
+  }
+
+  async function undoLast() {
+    const undo = state.toast ? state.toast.undo : null;
+    hideToast();
+    if (!undo) {
+      return;
+    }
+    if (undo.kind === 'stop') {
+      for (const key of undo.savedKeys) {
+        await remove(key);
+      }
+      await write(undo.key, undo.before);
+    } else if (undo.kind === 'restore') {
+      await restoreSession(undo.key);
+      return;
+    } else if (undo.kind === 'unarchive') {
+      const record = Logic.valueOf(state.records, undo.key);
+      if (record) {
+        const value = Logic.copyOf(record);
+        delete value.archivedAt;
+        await write(undo.key, value);
+      }
+    }
+    await syncOutside();
+  }
+
+  /* ---------- Pomodoro (ST-RUN-04): each focus is one session; breaks are not logged ---------- */
+
+  function startBreak() {
+    const pomo = state.pomo;
+    const minutes = pomo.isLong ? state.settings.longBreakMin : state.settings.breakMin;
+    pomo.awaitingBreak = false;
+    pomo.breakOver = false;
+    pomo.breakEndsMs = nowMs() + minutes * Logic.MINUTE_MS;
+    pomo.breakSec = minutes * 60;
+  }
+
+  async function nextFocus() {
+    const round = state.pomo ? state.pomo.round + 1 : 1;
+    const trackId = state.pomo ? state.pomo.trackId : state.trackId;
+    state.pomo = { round: round, trackId: trackId };
+    state.lastStartMs = 0;
+    await startTimer(trackId, 'pomodoro', state.settings.focusMin);
+  }
+
+  /* ---------- The clock ---------- */
+
+  async function tick() {
+    if (state.busy) {
+      return;
+    }
+    state.busy = true;
+    try {
+      await tickOnce();
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function tickOnce() {
+    const now = nowMs();
+    for (const record of Logic.runningSessions(state.records)) {
+      const session = record.value;
+      if (session.plannedSec && !session.pausedAt && Logic.leftSec(session, now) <= 0 && !state.rang[record.key]) {
+        state.rang[record.key] = true;
+        playEnd();
+        if (session.mode === 'pomodoro') {
+          const round = state.pomo && state.pomo.round ? state.pomo.round : 1;
+          state.pomo = { round: round, trackId: session.trackId || null, awaitingBreak: true, isLong: round % state.settings.rounds === 0 };
+        }
+      }
+    }
+    const settledWrites = Logic.settled(state.records, now, state.settings);
+    if (settledWrites.length) {
+      for (const part of settledWrites) {
+        await write(part.key, part.value);
+      }
+      await syncOutside();
+      if (state.pomo && state.pomo.awaitingBreak && state.settings.autoNext) {
+        startBreak();
+      }
+    }
+    const pomo = state.pomo;
+    if (pomo && pomo.breakEndsMs && now >= pomo.breakEndsMs) {
+      pomo.breakEndsMs = null;
+      pomo.breakOver = true;
+      playEnd();
+      if (state.settings.autoNext) {
+        await nextFocus();
+      }
+    }
+    if (dayChanged()) {
+      await syncOutside();
+    }
+    if (!state.sheet) {
+      render();
+    }
+  }
+
+  // The day rolls over while Timer is open: Today empties, the new day's total is written
+  function dayChanged() {
+    const today = Logic.dayKeyFor(nowMs(), state.settings);
+    if (state.shownDay && state.shownDay !== today) {
+      state.shownDay = today;
+      return true;
+    }
+    state.shownDay = today;
+    return false;
+  }
+
+  let audio = null;
+  function playEnd() {
+    if (state.settings.endSound === 'off' || typeof AudioContext === 'undefined') {
+      return;
+    }
+    try {
+      audio = audio || new AudioContext();
+      const notes = { bell: [880, 660], chime: [660, 880, 1100], soft: [440] };
+      const chosen = notes[state.settings.endSound] || notes.bell;
+      for (let index = 0; index < chosen.length; index += 1) {
+        playTone(chosen[index], index * 0.22);
+      }
+    } catch (error) {
+      console.warn('Timer: no sound', error);
+    }
+  }
+
+  function playTone(frequency, delay) {
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, audio.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.25, audio.currentTime + delay + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + delay + 0.9);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(audio.currentTime + delay);
+    oscillator.stop(audio.currentTime + delay + 1);
+  }
+
+  /* ---------- Toast, alert ---------- */
+
+  function showToast(text, undo) {
+    state.toast = { text: text, undo: undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToastAndRender, UNDO_MS);
+  }
+
+  function hideToast() {
+    state.toast = null;
+    clearTimeout(toastTimer);
+  }
+
+  function hideToastAndRender() {
+    hideToast();
+    render();
+  }
+
+  function showAlert(title) {
+    state.alert = { title: title };
+  }
+
+  /* ---------- Drawing ---------- */
+
+  function render() {
+    const main = document.getElementById('main');
+    if (!main) {
+      return;
+    }
+    applyLook();
+    let html = '';
+    if (state.tab === 'timer') {
+      html = timerHtml();
+    } else if (state.tab === 'today') {
+      html = state.week ? weekHtml() : todayHtml();
+    } else if (state.tab === 'tracks') {
+      html = tracksHtml();
+    } else if (state.tab === 'how') {
+      html = howHtml();
+    }
+    html += tabBarHtml();
+    if (state.menu === 'help') {
+      html += helpMenuHtml();
+    }
+    if (state.sheet) {
+      html += '<div class="scrim" data-action="close-sheet"></div><div class="sheet" role="dialog"><div class="grab"></div>' + sheetHtml() + '</div>';
+    }
+    if (state.toast) {
+      html += '<div class="toast"><span>' + escapeHtml(state.toast.text) + '</span>' + (state.toast.undo ? '<button data-action="undo">Undo</button>' : '') + '</div>';
+    }
+    if (state.alert) {
+      html += '<div class="alert"><div class="box"><h4>' + escapeHtml(state.alert.title) + '</h4><div class="acts"><button data-action="close-alert">OK</button></div></div></div>';
+    }
+    main.innerHTML = html;
+  }
+
+  function applyLook() {
+    const root = document.documentElement;
+    if (!root || !root.style || !root.classList) {
+      return;
+    }
+    root.style.setProperty('--accent', state.settings.accent);
+    root.classList.toggle('force-dark', state.settings.theme === 'dark');
+    root.classList.toggle('force-light', state.settings.theme === 'light');
+  }
+
+  function barHtml(title) {
+    return '<div class="bar"><h1 class="title">' + escapeHtml(title) + '</h1><button class="round" data-action="toggle-help" aria-label="More">?</button></div>';
+  }
+
+  function tabBarHtml() {
+    const tabs = [['timer', 'Timer'], ['today', 'Today'], ['tracks', 'Tracks']];
+    let html = '<nav class="tabs">';
+    for (const tab of tabs) {
+      html += '<button class="' + (state.tab === tab[0] ? 'on' : '') + '" data-action="tab" data-tab="' + tab[0] + '">' + tab[1] + '</button>';
+    }
+    return html + '</nav>';
+  }
+
+  function helpMenuHtml() {
+    let html = '<div class="menu-catch" data-action="close-menu"></div><div class="menu" role="menu">';
+    html += '<button role="menuitem" data-action="open-settings">Settings</button>';
+    if (state.homeScreen) {
+      html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+    }
+    html += '<button role="menuitem" data-action="show-trash">Deleted Sessions</button>';
+    html += '<button role="menuitem" data-action="show-how">How Timer Works</button>';
+    return html + '</div>';
+  }
+
+  function faceHtml(fraction, color, digits, label, extraClass) {
+    let ring = '';
+    const face = state.settings.face;
+    if (face === 'drain') {
+      ring = '<div class="drain"><i style="height:' + Math.round(Math.max(0, Math.min(1, fraction)) * 100) + '%;background:' + color + '"></i></div>';
+    } else if (face !== 'minimal') {
+      const width = face === 'ring' ? 16 : 4;
+      const radius = 130 - width;
+      const length = 2 * Math.PI * radius;
+      const offset = length * (1 - Math.max(0, Math.min(1, fraction)));
+      ring = '<svg viewBox="0 0 260 260" aria-hidden="true"><circle cx="130" cy="130" r="' + radius + '" fill="none" stroke="var(--rule)" stroke-width="' + width + '"/>' +
+        '<circle cx="130" cy="130" r="' + radius + '" fill="none" stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round" stroke-dasharray="' + length.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/></svg>';
+    }
+    return '<div class="face ' + (extraClass || '') + '">' + ring + '<div class="digits">' + digits + '<small>' + escapeHtml(label) + '</small></div></div>';
+  }
+
+  function trackChipHtml(trackId, tappable) {
+    const track = trackRecord(trackId);
+    const label = track ? escapeHtml(track.value.emoji || '') + ' ' + escapeHtml(track.value.title) : 'No Task';
+    if (!tappable) {
+      return '<div class="chip-track" style="border-color:' + (track ? track.value.color : 'var(--rule)') + '">' + label + '</div>';
+    }
+    return '<button class="chip-track" data-action="open-track-picker">' + label + ' ▾</button>';
+  }
+
+  function todayLine() {
+    const now = nowMs();
+    const totals = Logic.dayTotals(state.records, Logic.dayKeyFor(now, state.settings), now, state.settings);
+    return '<div class="today-line">' + Logic.duration(totals.sec) + ' today</div>';
+  }
+
+  function timerHtml() {
+    const now = nowMs();
+    let html = barHtml('Timer') + '<div class="timer-page">';
+    const forgotten = Logic.forgotten(state.records, now, state.settings);
+    if (forgotten) {
+      html += stillGoingHtml(forgotten);
+    }
+    const running = Logic.runningSessions(state.records);
+    if (running.length) {
+      html += runningHtml(running[0], now);
+    } else if (state.pomo && (state.pomo.awaitingBreak || state.pomo.breakEndsMs || state.pomo.breakOver)) {
+      html += breakHtml(now);
+    } else {
+      html += readyHtml(now);
+    }
+    return html + '</div>';
+  }
+
+  function stillGoingHtml(record) {
+    const stopMs = Logic.forgottenStopMs(record.value);
+    return '<div class="still"><h4>Still Going?</h4><p>' + escapeHtml(record.value.title || 'No Task') + ' · started ' + timeText(Date.parse(record.value.startedAt)) + '</p><div class="row-btns">' +
+      '<button class="pill" data-action="keep-going" data-key="' + escapeHtml(record.key) + '">Keep</button>' +
+      '<button class="pill" data-action="stop-at" data-key="' + escapeHtml(record.key) + '" data-at="' + stopMs + '">Stop at ' + timeText(stopMs) + '</button>' +
+      '<button class="pill" data-action="open-session" data-key="' + escapeHtml(record.key) + '">Edit</button></div></div>';
+  }
+
+  function chosenMode() {
+    if (state.length === 0) {
+      return 'stopwatch';
+    }
+    if (state.length && state.settings.startMode === 'stopwatch') {
+      return 'countdown';
+    }
+    return state.settings.startMode;
+  }
+
+  function chosenMinutes(mode) {
+    if (mode === 'pomodoro') {
+      return state.length || state.settings.focusMin;
+    }
+    const track = trackRecord(state.trackId);
+    return state.length || Logic.startMinutes(track ? track.value : null, mode, state.settings);
+  }
+
+  function readyHtml() {
+    const mode = chosenMode();
+    const minutes = chosenMinutes(mode);
+    const track = trackRecord(state.trackId);
+    const color = track ? track.value.color : 'var(--accent)';
+    const labels = { countdown: 'Countdown', stopwatch: 'Stopwatch', pomodoro: 'Focus · ' + state.settings.rounds + ' Rounds' };
+    const digits = mode === 'stopwatch' ? Logic.clock(0, true) : Logic.clock(minutes * 60, state.settings.showSeconds);
+    let html = trackChipHtml(state.trackId, true);
+    html += faceHtml(mode === 'stopwatch' ? 0 : 1, color, digits, labels[mode]);
+    html += '<div class="chips">';
+    for (const length of Logic.LENGTHS) {
+      const on = mode !== 'stopwatch' && minutes === length;
+      html += '<button class="chip' + (on ? ' on' : '') + '" data-action="set-length" data-minutes="' + length + '">' + length + '</button>';
+    }
+    const custom = mode !== 'stopwatch' && Logic.LENGTHS.indexOf(minutes) === -1;
+    html += '<button class="chip' + (custom ? ' on' : '') + '" data-action="open-length">' + (custom ? minutes : '…') + '</button>';
+    html += '<button class="chip' + (mode === 'stopwatch' ? ' on' : '') + '" data-action="set-length" data-minutes="0" aria-label="Stopwatch">∞</button></div>';
+    html += '<div class="controls"><button class="go" data-action="start" data-mode="' + mode + '" data-minutes="' + minutes + '">Start</button></div>';
+    return html + todayLine();
+  }
+
+  function runningHtml(record, now) {
+    const session = record.value;
+    const track = trackRecord(session.trackId);
+    const color = track ? track.value.color : 'var(--accent)';
+    const countdown = Boolean(session.plannedSec);
+    const left = countdown ? Logic.leftSec(session, now) : 0;
+    const over = countdown && left <= 0;
+    const shown = countdown ? Math.abs(left) : Logic.elapsedSec(session, now);
+    const fraction = countdown ? left / session.plannedSec : (Logic.elapsedSec(session, now) % 3600) / 3600;
+    let label = countdown ? 'Left' : 'Stopwatch';
+    if (session.mode === 'pomodoro') {
+      label = 'Focus';
+    }
+    if (over) {
+      label = 'Time’s Up';
+    }
+    if (session.pausedAt) {
+      label = 'Paused';
+    }
+    const digits = (over ? '+' : '') + Logic.clock(shown, state.settings.showSeconds || over || !countdown);
+    const classes = (over ? 'over ' : '') + (session.pausedAt ? 'paused' : '');
+    const key = escapeHtml(record.key);
+    let html = trackChipHtml(session.trackId, false);
+    html += faceHtml(fraction, color, digits, label, classes);
+    if (session.mode === 'pomodoro') {
+      html += roundsHtml();
+    }
+    html += '<div class="controls">';
+    if (session.pausedAt) {
+      html += '<button class="ctl" data-action="resume" data-key="' + key + '">Resume</button>';
+    } else {
+      html += '<button class="ctl" data-action="pause" data-key="' + key + '">Pause</button>';
+    }
+    html += '<button class="ctl stop" data-action="stop" data-key="' + key + '">Stop</button>';
+    if (countdown) {
+      html += '<button class="pill" data-action="extend" data-key="' + key + '">+5</button>';
+    }
+    return html + '</div>' + todayLine();
+  }
+
+  function roundsHtml() {
+    const round = state.pomo && state.pomo.round ? state.pomo.round : 1;
+    let html = '<div class="rounds">';
+    for (let index = 1; index <= state.settings.rounds; index += 1) {
+      html += '<i class="' + (index <= round ? 'on' : '') + '"></i>';
+    }
+    return html + '</div>';
+  }
+
+  function breakHtml(now) {
+    const pomo = state.pomo;
+    const label = pomo.isLong ? 'Long Break' : 'Break';
+    let html = trackChipHtml(pomo.trackId, false);
+    if (pomo.awaitingBreak) {
+      const minutes = pomo.isLong ? state.settings.longBreakMin : state.settings.breakMin;
+      html += faceHtml(1, 'var(--green)', Logic.clock(minutes * 60, true), label, 'brk') + roundsHtml();
+      return html + '<div class="controls"><button class="go green" data-action="start-break">Start Break</button><button class="pill" data-action="skip-break">Skip</button><button class="pill" data-action="end-pomodoro">Stop</button></div>';
+    }
+    if (pomo.breakOver) {
+      html += faceHtml(1, 'var(--accent)', Logic.clock(state.settings.focusMin * 60, true), 'Break Over') + roundsHtml();
+      return html + '<div class="controls"><button class="go" data-action="skip-break">Focus</button><button class="pill" data-action="end-pomodoro">Stop</button></div>';
+    }
+    const left = (pomo.breakEndsMs - now) / 1000;
+    html += faceHtml(left / pomo.breakSec, 'var(--green)', Logic.clock(left, true), label, 'brk') + roundsHtml();
+    return html + '<div class="controls"><button class="pill" data-action="skip-break">Skip</button><button class="pill" data-action="end-pomodoro">Stop</button></div>';
+  }
+
+  function goalRingHtml(sec, goalSec, color) {
+    const fraction = Math.min(1, sec / goalSec);
+    const length = 2 * Math.PI * 11;
+    return '<svg class="ring" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="var(--rule)" stroke-width="4"/>' +
+      '<circle cx="14" cy="14" r="11" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + length.toFixed(1) + '" stroke-dashoffset="' + (length * (1 - fraction)).toFixed(1) + '"/></svg>';
+  }
+
+  function tracksHtml() {
+    const now = nowMs();
+    const tracks = Logic.liveTracks(state.records);
+    let html = barHtml('Tracks');
+    if (!tracks.length) {
+      return html + '<div class="empty"><h2>No Tracks</h2><button class="btn" data-action="new-track">New Track</button></div>';
+    }
+    const runningByTrack = {};
+    for (const record of Logic.runningSessions(state.records)) {
+      runningByTrack[record.value.trackId || ''] = record;
+    }
+    html += '<div class="card-list">';
+    for (const track of tracks) {
+      const trackId = Logic.idOf(track.key, Logic.TRACK_PREFIX);
+      const sec = Logic.goalPeriodSec(state.records, track, now, state.settings);
+      const goalSec = track.value.goalMin ? track.value.goalMin * 60 : 0;
+      const period = track.value.goalPer === 'week' ? ' this week' : '';
+      let sub = Logic.duration(sec) + ' today';
+      if (state.settings.goals && goalSec) {
+        sub = sec >= goalSec ? '✓ ' + Logic.duration(goalSec) + period : Logic.duration(sec) + ' of ' + Logic.duration(goalSec) + period;
+      }
+      const running = runningByTrack[trackId];
+      html += '<div class="trow' + (running ? ' running' : '') + '" style="--tc:' + escapeHtml(track.value.color) + '"><span class="em">' + escapeHtml(track.value.emoji || '') + '</span>' +
+        '<button class="tx" data-action="edit-track" data-key="' + escapeHtml(track.key) + '"><span class="tt">' + escapeHtml(track.value.title) + '</span><span class="sub">' + sub + '</span></button>' +
+        (state.settings.goals && goalSec ? goalRingHtml(sec, goalSec, track.value.color) : '') +
+        (running ? '<button class="play" data-action="stop" data-key="' + escapeHtml(running.key) + '" aria-label="Stop">■</button>' : '<button class="play" data-action="play-track" data-key="' + escapeHtml(track.key) + '" aria-label="Start">▶</button>') + '</div>';
+    }
+    html += '<button class="trow add" data-action="new-track"><span class="em">+</span><span class="tt">New Track</span></button></div>';
+    return html;
+  }
+
+  function segHtml() {
+    return '<div class="seg-wrap"><div class="seg"><button class="' + (state.week ? '' : 'on') + '" data-action="show-day">Today</button><button class="' + (state.week ? 'on' : '') + '" data-action="show-week">Week</button></div></div>';
+  }
+
+  function timeText(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function todayHtml() {
+    const now = nowMs();
+    const totals = Logic.dayTotals(state.records, Logic.dayKeyFor(now, state.settings), now, state.settings);
+    let html = barHtml('Today') + segHtml();
+    if (!totals.sessions.length) {
+      return html + '<div class="empty"><h2>No Time Yet</h2><button class="btn" data-action="add-time">Add Time</button></div>';
+    }
+    html += '<div class="total">' + Logic.duration(totals.sec) + '</div>' + stackHtml(totals) + '<div class="sub-h">Tracks</div><div class="card-list">';
+    for (const trackId of Object.keys(totals.byTrack)) {
+      const track = trackRecord(trackId);
+      html += '<div class="trow"><span class="dot" style="background:' + (track ? escapeHtml(track.value.color) : Logic.NO_TASK_COLOR) + '"></span><span class="tt grow">' + escapeHtml(track ? track.value.title : 'No Task') + '</span><span class="val">' + Logic.duration(totals.byTrack[trackId]) + '</span></div>';
+    }
+    html += '</div><div class="sub-h split">Sessions<button class="link" data-action="add-time">Add Time</button></div><div class="card-list">';
+    for (const record of totals.sessions) {
+      const session = record.value;
+      const start = Date.parse(session.startedAt);
+      const range = timeText(start) + '–' + (session.endedAt ? timeText(Date.parse(session.endedAt)) : 'now');
+      const tag = session.source === 'manual' ? ' · Added' : '';
+      html += '<button class="trow" data-action="open-session" data-key="' + escapeHtml(record.key) + '"><span class="tx"><span class="tt">' + escapeHtml(session.title || 'No Task') + '</span><span class="sub">' + range + tag + '</span></span><span class="val">' + Logic.duration(Logic.elapsedSec(session, now)) + '</span></button>';
+    }
+    return html + '</div>';
+  }
+
+  function stackHtml(totals) {
+    let html = '<div class="stack">';
+    for (const trackId of Object.keys(totals.byTrack)) {
+      const track = trackRecord(trackId);
+      const width = totals.byTrack[trackId] / Math.max(1, totals.sec) * 100;
+      html += '<i style="width:' + width.toFixed(2) + '%;background:' + (track ? escapeHtml(track.value.color) : Logic.NO_TASK_COLOR) + '"></i>';
+    }
+    return html + '</div>';
+  }
+
+  function weekHtml() {
+    const now = nowMs();
+    const days = Logic.weekDays(now, state.settings, state.weekOffset);
+    const totals = [];
+    let most = 3600;
+    let weekSec = 0;
+    for (const day of days) {
+      const dayTotal = Logic.dayTotals(state.records, day, now, state.settings);
+      totals.push(dayTotal);
+      most = Math.max(most, dayTotal.sec);
+      weekSec += dayTotal.sec;
+    }
+    const name = state.weekOffset === 0 ? 'This Week' : (state.weekOffset === -1 ? 'Last Week' : days[0]);
+    let html = barHtml('Week') + segHtml();
+    html += '<div class="week-nav"><button class="round" data-action="week-back" aria-label="Earlier">‹</button><b>' + name + '</b><button class="round" data-action="week-next" aria-label="Later"' + (state.weekOffset === 0 ? ' disabled' : '') + '>›</button></div>';
+    html += '<div class="total center">' + Logic.duration(weekSec) + '</div><div class="week">';
+    for (const dayTotal of totals) {
+      html += '<div class="bar-day" style="height:' + Math.max(3, dayTotal.sec / most * 100).toFixed(1) + '%">';
+      for (const trackId of Object.keys(dayTotal.byTrack)) {
+        const track = trackRecord(trackId);
+        html += '<i style="height:' + (dayTotal.byTrack[trackId] / Math.max(1, dayTotal.sec) * 100).toFixed(1) + '%;background:' + (track ? escapeHtml(track.value.color) : Logic.NO_TASK_COLOR) + '"></i>';
+      }
+      html += '</div>';
+    }
+    const letters = state.settings.weekStarts === 'sun' ? 'SMTWTFS' : 'MTWTFSS';
+    html += '</div><div class="week-l">';
+    for (let index = 0; index < 7; index += 1) {
+      html += '<span>' + letters[index] + '</span>';
+    }
+    return html + '</div>';
+  }
+
+  function howHtml() {
+    return '<div class="bar"><button class="link" data-action="tab" data-tab="timer">‹ Timer</button></div><h1 class="title">How Timer Works</h1><div class="how">' +
+      '<p>Tap Start. Pick a length or ∞ for a stopwatch.</p><p>Stop saves the time. Undo puts it back.</p>' +
+      '<p>Tracks keep time per task, with a goal for the day or week.</p><p>Today and Week show where the time went. Tap a session to change it.</p></div>';
+  }
+
+  function sheetHtml() {
+    if (state.sheet === 'pick-track') {
+      return pickTrackHtml();
+    }
+    if (state.sheet === 'track') {
+      return trackSheetHtml();
+    }
+    if (state.sheet === 'session') {
+      return sessionSheetHtml();
+    }
+    if (state.sheet === 'settings') {
+      return settingsHtml();
+    }
+    if (state.sheet === 'trash') {
+      return trashHtml();
+    }
+    if (state.sheet === 'length') {
+      return lengthSheetHtml();
+    }
+    return '';
+  }
+
+  function pickTrackHtml() {
+    let html = '<div class="sbar"><h3>Track</h3><button class="link" data-action="close-sheet">Done</button></div><div class="card-list">';
+    html += '<button class="trow" data-action="choose-track" data-key=""><span class="em">⏱</span><span class="tt grow">No Task</span>' + (state.trackId ? '' : '✓') + '</button>';
+    for (const track of Logic.liveTracks(state.records)) {
+      const trackId = Logic.idOf(track.key, Logic.TRACK_PREFIX);
+      html += '<button class="trow" data-action="choose-track" data-key="' + escapeHtml(track.key) + '"><span class="em">' + escapeHtml(track.value.emoji || '') + '</span><span class="tt grow">' + escapeHtml(track.value.title) + '</span>' + (state.trackId === trackId ? '✓' : '') + '</button>';
+    }
+    return html + '<button class="trow add" data-action="new-track"><span class="em">+</span><span class="tt">New Track</span></button></div>';
+  }
+
+  function trackSheetHtml() {
+    const draft = state.draft;
+    let html = '<div class="sbar"><button class="link" data-action="close-sheet">Cancel</button><h3>' + (draft.key ? 'Edit Track' : 'New Track') + '</h3><button class="link strong" data-action="save-track"' + (String(draft.title || '').trim() ? '' : ' disabled') + '>Save</button></div>';
+    html += '<div class="field"><input data-input="track-title" value="' + escapeHtml(draft.title) + '" placeholder="Title" maxlength="80"></div>';
+    html += '<div class="sub-h">Icon</div><div class="picks">';
+    for (const emoji of Logic.EMOJIS) {
+      html += '<button class="emo' + (draft.emoji === emoji ? ' on' : '') + '" data-action="track-emoji" data-value="' + escapeHtml(emoji) + '">' + emoji + '</button>';
+    }
+    html += '</div><div class="sub-h">Colour</div><div class="picks">';
+    for (const color of Logic.COLORS) {
+      html += '<button class="dot-btn' + (draft.color === color ? ' on' : '') + '" style="background:' + color + '" data-action="track-color" data-value="' + color + '" aria-label="' + color + '"></button>';
+    }
+    html += '</div><div class="sub-h">Goal</div><div class="field between"><span>' + (draft.goalMin ? Logic.duration(draft.goalMin * 60) : 'Off') + '</span><span><button class="pill" data-action="goal-less" aria-label="Less">−</button> <button class="pill" data-action="goal-more" aria-label="More">+</button></span></div>';
+    html += '<div class="field between"><span>Per</span><div class="seg"><button class="' + (draft.goalPer !== 'week' ? 'on' : '') + '" data-action="goal-per" data-value="day">Day</button><button class="' + (draft.goalPer === 'week' ? 'on' : '') + '" data-action="goal-per" data-value="week">Week</button></div></div>';
+    if (draft.key) {
+      html += '<div class="after"><button class="btn soft wide" data-action="archive-track" data-key="' + escapeHtml(draft.key) + '">Archive</button></div>';
+    }
+    return html;
+  }
+
+  function localInputValue(ms) {
+    const date = new Date(ms);
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0') + 'T' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+  }
+
+  function sessionSheetHtml() {
+    const draft = state.draft;
+    const problem = draft.running ? null : Logic.spanProblem(draft.startMs, draft.endMs, nowMs());
+    let html = '<div class="sbar"><button class="link" data-action="close-sheet">Cancel</button><h3>' + (draft.key ? 'Edit Session' : 'Add Time') + '</h3><button class="link strong" data-action="save-session"' + (problem || draft.running ? ' disabled' : '') + '>Save</button></div>';
+    html += '<div class="field between"><span>Track</span><select data-input="session-track"><option value="">No Task</option>';
+    for (const track of Logic.liveTracks(state.records)) {
+      const trackId = Logic.idOf(track.key, Logic.TRACK_PREFIX);
+      html += '<option value="' + escapeHtml(trackId) + '"' + (draft.trackId === trackId ? ' selected' : '') + '>' + escapeHtml(track.value.title) + '</option>';
+    }
+    html += '</select></div>';
+    if (!draft.key) {
+      html += '<div class="field between"><span>Length</span><span>';
+      for (const minutes of [15, 30, 60]) {
+        html += '<button class="pill" data-action="add-length" data-minutes="' + minutes + '">' + minutes + '</button> ';
+      }
+      html += '</span></div>';
+    }
+    html += '<div class="field between"><span>Start</span><input type="datetime-local" data-input="session-start" value="' + localInputValue(draft.startMs) + '"></div>';
+    if (draft.running) {
+      html += '<div class="field between"><span>End</span><span class="muted">Running</span></div>';
+    } else {
+      html += '<div class="field between' + (problem ? ' bad' : '') + '"><span>End</span><input type="datetime-local" data-input="session-end" value="' + localInputValue(draft.endMs) + '"></div>';
+      html += '<div class="field between"><span>Length</span><span class="muted">' + (problem ? '—' : Logic.duration((draft.endMs - draft.startMs) / 1000)) + '</span></div>';
+    }
+    html += '<div class="field"><input data-input="session-note" value="' + escapeHtml(draft.note || '') + '" placeholder="Note" maxlength="500"></div>';
+    if (draft.key) {
+      html += '<div class="after"><button class="btn soft wide red" data-action="delete-session" data-key="' + escapeHtml(draft.key) + '">Delete</button></div>';
+    }
+    return html;
+  }
+
+  function settingsHtml() {
+    let html = '<div class="sbar"><h3>Settings</h3><button class="link strong" data-action="close-sheet">Done</button></div><div class="sub-h">Start From</div><div class="picks">';
+    for (const name of Object.keys(Logic.PRESETS)) {
+      html += '<button class="pill' + (state.settings.preset === name ? ' on' : '') + '" data-action="apply-preset" data-value="' + name + '">' + Logic.PRESETS[name].name + '</button>';
+    }
+    html += '</div>';
+    for (const group of OPTION_ROWS) {
+      html += '<div class="sub-h">' + group[0] + '</div>';
+      for (const row of group[1]) {
+        html += '<div class="opt-row"><span>' + row[1] + '</span><div class="seg wrap">';
+        const choices = row[2] === 'accent' ? accentChoices() : row[2];
+        for (const choice of choices) {
+          const on = state.settings[row[0]] === choice[0];
+          html += '<button class="' + (on ? 'on' : '') + '" data-action="set-option" data-field="' + row[0] + '" data-value="' + escapeHtml(JSON.stringify(choice[0])) + '">' + escapeHtml(choice[1]) + '</button>';
+        }
+        html += '</div></div>';
+      }
+    }
+    return html;
+  }
+
+  // Any length from 1 to 600 minutes ("spend 1 hour 20 on this")
+  function lengthSheetHtml() {
+    const draft = state.draft;
+    const ok = Number.isInteger(draft.minutes) && draft.minutes >= 1 && draft.minutes <= Logic.MAX_MINUTES;
+    return '<div class="sbar"><button class="link" data-action="close-sheet">Cancel</button><h3>Length</h3><button class="link strong" data-action="save-length"' + (ok ? '' : ' disabled') + '>Save</button></div>' +
+      '<div class="field between"><span>Minutes</span><input type="number" inputmode="numeric" min="1" max="' + Logic.MAX_MINUTES + '" data-input="length-minutes" value="' + (ok ? draft.minutes : '') + '"></div>';
+  }
+
+  function accentChoices() {
+    const choices = [];
+    for (const color of Logic.OPTIONS.accent) {
+      choices.push([color, ACCENT_NAMES[color] || color]);
+    }
+    return choices;
+  }
+
+  function trashHtml() {
+    const trashed = Logic.trashedSessions(state.records);
+    let html = '<div class="sbar"><h3>Deleted Sessions</h3><button class="link strong" data-action="close-sheet">Done</button></div>';
+    if (!trashed.length) {
+      return html + '<div class="empty small"><h2>No Deleted Sessions</h2></div>';
+    }
+    html += '<div class="card-list">';
+    for (const record of trashed) {
+      html += '<div class="trow"><span class="tx"><span class="tt">' + escapeHtml(record.value.title || 'No Task') + '</span><span class="sub">' + escapeHtml(record.value.dayKey) + ' · ' + Logic.duration(record.value.durationSec || 0) + '</span></span><button class="link" data-action="restore-session" data-key="' + escapeHtml(record.key) + '">Restore</button></div>';
+    }
+    return html + '</div>';
+  }
+
+  /* ---------- Taps ---------- */
+
+  function openTrackSheet(key) {
+    const existing = key ? Logic.valueOf(state.records, key) : null;
+    state.draft = existing
+      ? { key: key, title: existing.title, emoji: existing.emoji, color: existing.color, goalMin: existing.goalMin || 0, goalPer: existing.goalPer || 'day' }
+      : { key: null, title: '', emoji: Logic.EMOJIS[0], color: Logic.COLORS[1], goalMin: 0, goalPer: 'day' };
+    state.sheet = 'track';
+  }
+
+  function openSessionSheet(key) {
+    const now = nowMs();
+    if (!key) {
+      state.draft = { key: null, trackId: state.trackId || '', startMs: now - 30 * Logic.MINUTE_MS, endMs: now, running: false, note: '' };
+    } else {
+      const session = Logic.valueOf(state.records, key);
+      state.draft = { key: key, trackId: session.trackId || '', startMs: Date.parse(session.startedAt), endMs: session.endedAt ? Date.parse(session.endedAt) : now, running: !session.endedAt, note: session.note || '' };
+    }
+    state.sheet = 'session';
+  }
+
+  function attribute(element, name) {
+    return element && element.getAttribute ? element.getAttribute(name) : null;
+  }
+
+  async function handleAction(action, element) {
+    const key = attribute(element, 'data-key');
+    const value = attribute(element, 'data-value');
+    const minutes = Number(attribute(element, 'data-minutes'));
+    if (action === 'tab') {
+      state.tab = attribute(element, 'data-tab') || 'timer';
+      state.week = false;
+      state.weekOffset = 0;
+    } else if (action === 'show-day') {
+      state.week = false;
+    } else if (action === 'show-week') {
+      state.week = true;
+      state.weekOffset = 0;
+    } else if (action === 'week-back') {
+      state.weekOffset -= 1;
+    } else if (action === 'week-next') {
+      state.weekOffset = Math.min(0, state.weekOffset + 1);
+    } else if (action === 'toggle-help') {
+      state.menu = state.menu === 'help' ? null : 'help';
+    } else if (action === 'close-menu') {
+      state.menu = null;
+    } else if (action === 'close-sheet') {
+      state.sheet = null;
+      state.draft = null;
+    } else if (action === 'close-alert') {
+      state.alert = null;
+    } else if (action === 'open-settings') {
+      state.menu = null;
+      state.sheet = 'settings';
+    } else if (action === 'show-trash') {
+      state.menu = null;
+      state.sheet = 'trash';
+    } else if (action === 'show-how') {
+      state.menu = null;
+      state.tab = 'how';
+    } else if (action === 'add-home-screen') {
+      state.menu = null;
+      await requestHomeScreen();
+    } else if (action === 'set-length') {
+      state.length = minutes;
+    } else if (action === 'open-length') {
+      state.draft = { minutes: chosenMinutes(chosenMode()) };
+      state.sheet = 'length';
+    } else if (action === 'save-length') {
+      if (Number.isInteger(state.draft.minutes) && state.draft.minutes >= 1 && state.draft.minutes <= Logic.MAX_MINUTES) {
+        state.length = state.draft.minutes;
+      }
+      state.sheet = null;
+      state.draft = null;
+    } else if (action === 'start') {
+      await startTimer(state.trackId, attribute(element, 'data-mode') || 'countdown', minutes || 0);
+    } else if (action === 'play-track') {
+      state.trackId = Logic.idOf(key, Logic.TRACK_PREFIX);
+      const mode = state.settings.startMode;
+      const track = trackRecord(state.trackId);
+      await startTimer(state.trackId, mode, Logic.startMinutes(track ? track.value : null, mode, state.settings));
+    } else if (action === 'pause') {
+      await pauseSession(key);
+    } else if (action === 'resume') {
+      await resumeSession(key);
+    } else if (action === 'extend') {
+      await extendSession(key);
+    } else if (action === 'stop') {
+      const record = sessionRecord(key);
+      if (record && record.value.mode === 'pomodoro') {
+        state.pomo = null;
+      }
+      await stopSessionAt(key, nowMs(), false);
+    } else if (action === 'stop-at') {
+      await stopSessionAt(key, Number(attribute(element, 'data-at')), false);
+    } else if (action === 'keep-going') {
+      await keepGoing(key);
+    } else if (action === 'start-break') {
+      startBreak();
+    } else if (action === 'skip-break') {
+      await nextFocus();
+    } else if (action === 'end-pomodoro') {
+      state.pomo = null;
+    } else if (action === 'open-track-picker') {
+      state.sheet = 'pick-track';
+    } else if (action === 'choose-track') {
+      state.trackId = key ? Logic.idOf(key, Logic.TRACK_PREFIX) : null;
+      state.length = null;
+      state.sheet = null;
+    } else if (action === 'new-track') {
+      openTrackSheet(null);
+    } else if (action === 'edit-track') {
+      openTrackSheet(key);
+    } else if (action === 'track-emoji') {
+      state.draft.emoji = value;
+    } else if (action === 'track-color') {
+      state.draft.color = value;
+    } else if (action === 'goal-less') {
+      state.draft.goalMin = Math.max(0, (state.draft.goalMin || 0) - 15);
+    } else if (action === 'goal-more') {
+      state.draft.goalMin = Math.min(1440, (state.draft.goalMin || 0) + 15);
+    } else if (action === 'goal-per') {
+      state.draft.goalPer = value === 'week' ? 'week' : 'day';
+    } else if (action === 'save-track') {
+      await saveTrack();
+    } else if (action === 'archive-track') {
+      await archiveTrack(key);
+    } else if (action === 'add-time') {
+      openSessionSheet(null);
+    } else if (action === 'open-session') {
+      openSessionSheet(key);
+    } else if (action === 'add-length') {
+      state.draft.endMs = nowMs();
+      state.draft.startMs = state.draft.endMs - minutes * Logic.MINUTE_MS;
+    } else if (action === 'save-session') {
+      await saveSession();
+    } else if (action === 'delete-session') {
+      await deleteSession(key);
+    } else if (action === 'restore-session') {
+      await restoreSession(key);
+    } else if (action === 'set-option') {
+      const field = attribute(element, 'data-field');
+      await setOption(field, JSON.parse(value));
+    } else if (action === 'apply-preset') {
+      await applyPreset(value);
+    } else if (action === 'undo') {
+      await undoLast();
+    }
+    render();
+  }
+
+  async function onClick(event) {
+    const element = event.target.closest ? event.target.closest('[data-action]') : null;
+    if (!element || element.disabled) {
+      return;
+    }
+    await handleAction(element.getAttribute('data-action'), element);
+  }
+
+  function onInput(event) {
+    const name = event.target.getAttribute ? event.target.getAttribute('data-input') : null;
+    if (!name || !state.draft) {
+      return;
+    }
+    if (name === 'track-title') {
+      state.draft.title = event.target.value;
+      const save = document.querySelector('[data-action="save-track"]');
+      if (save) {
+        save.disabled = !state.draft.title.trim();
+      }
+    } else if (name === 'length-minutes') {
+      state.draft.minutes = Math.round(Number(event.target.value));
+      const save = document.querySelector('[data-action="save-length"]');
+      if (save) {
+        save.disabled = !(state.draft.minutes >= 1 && state.draft.minutes <= Logic.MAX_MINUTES);
+      }
+    } else if (name === 'session-note') {
+      state.draft.note = event.target.value;
+    } else if (name === 'session-track') {
+      state.draft.trackId = event.target.value;
+    } else if (name === 'session-start' && event.type === 'change') {
+      state.draft.startMs = Date.parse(event.target.value);
+      render();
+    } else if (name === 'session-end' && event.type === 'change') {
+      state.draft.endMs = Date.parse(event.target.value);
+      render();
+    }
+  }
+
+  // Back on screen: time moved, a voice action may have changed a session
+  async function onVisible() {
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+    await syncOutside();
+    render();
+  }
+
+  async function tidyOnOpen() {
+    for (const key of Logic.expiredTrash(state.records, nowMs())) {
+      await remove(key);
+    }
+    const settledWrites = Logic.settled(state.records, nowMs(), state.settings);
+    for (const part of settledWrites) {
+      await write(part.key, part.value);
+    }
+    await syncOutside();
+  }
+
+  async function start() {
+    document.addEventListener('click', onClick);
+    document.addEventListener('input', onInput);
+    document.addEventListener('change', onInput);
+    document.addEventListener('visibilitychange', onVisible);
+    setInterval(tick, TICK_MS);
+    setInterval(markSeen, SEEN_MS);
+    await readAll();
+    await tidyOnOpen();
+    render();
+    await publishWidget();
+    state.homeScreen = await shellShowsHomeScreenSteps();
+    render();
+  }
+
+  const ready = start();
+
+  function whenReady() {
+    return ready;
+  }
+
+  function currentState() {
+    return state;
+  }
+
+  return { whenReady: whenReady, state: currentState, act: handleAction, render: render, tick: tickOnce };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1020 @@
+{
+  "id": "timer",
+  "name": "Timer",
+  "icon": {
+    "symbol": "timer",
+    "background": "#E8590C"
+  },
+  "reads": [],
+  "types": {
+    "track:": {
+      "$type": "timer.track",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "order",
+          "createdAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "emoji": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "goalMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "goalPer": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ]
+          },
+          "defaultSec": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 36000
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "session:": {
+      "$type": "timer.session",
+      "schema": {
+        "type": "object",
+        "required": [
+          "mode",
+          "startedAt",
+          "dayKey",
+          "source"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "trackId": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "stopwatch",
+              "countdown",
+              "pomodoro"
+            ]
+          },
+          "plannedSec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pausedSec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dayKey": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "timer",
+              "manual"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "forgotKept": {
+            "type": "boolean"
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Optional pointer to an item in another Sidekick (e.g. a To-Do task); not written yet"
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "timer.settings",
+      "schema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "pomodoro",
+              "study",
+              "tracker",
+              "calm",
+              "custom"
+            ]
+          },
+          "startMode": {
+            "type": "string",
+            "enum": [
+              "countdown",
+              "stopwatch",
+              "pomodoro"
+            ]
+          },
+          "defaultMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "focusMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 180
+          },
+          "breakMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "longBreakMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "rounds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "autoNext": {
+            "type": "boolean"
+          },
+          "overtime": {
+            "type": "string",
+            "enum": [
+              "count",
+              "stop"
+            ]
+          },
+          "endAlert": {
+            "type": "string",
+            "enum": [
+              "timeSensitive",
+              "alarm",
+              "normal",
+              "off"
+            ]
+          },
+          "endSound": {
+            "type": "string",
+            "enum": [
+              "bell",
+              "chime",
+              "soft",
+              "off"
+            ]
+          },
+          "face": {
+            "type": "string",
+            "enum": [
+              "digits",
+              "ring",
+              "drain",
+              "minimal"
+            ]
+          },
+          "showSeconds": {
+            "type": "boolean"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ]
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "goals": {
+            "type": "boolean"
+          },
+          "dayStarts": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "weekStarts": {
+            "type": "string",
+            "enum": [
+              "mon",
+              "sun"
+            ]
+          },
+          "forgotHours": {
+            "enum": [
+              2,
+              4,
+              8,
+              "off"
+            ]
+          }
+        }
+      }
+    },
+    "reminder:": {
+      "$type": "timer.end",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "at",
+          "timeZone"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "format": "time-zone"
+          },
+          "reminderType": {
+            "type": "string",
+            "enum": [
+              "alarm",
+              "timeSensitive",
+              "normal"
+            ]
+          },
+          "snoozeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "running:": {
+      "$type": "timer.running",
+      "schema": {
+        "type": "object",
+        "required": [
+          "sessionId",
+          "title",
+          "startedAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "emoji": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "total:": {
+      "$type": "timer.total",
+      "schema": {
+        "type": "object",
+        "required": [
+          "sec",
+          "label",
+          "byTrack"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "sec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "byTrack": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "sec"
+              ],
+              "properties": {
+                "trackId": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "sec": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "goalSec": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "description": "The user's study and focus timer: start, pause and stop a countdown, stopwatch or pomodoro, per track (subject or task), log or fix time, and say how much time went where today or this week.",
+    "rules": [
+      "A track is named by its title; a part of the title is enough when only one track has it.",
+      "One timer runs at a time; starting another stops and saves the first.",
+      "A stop under 10 seconds is not saved.",
+      "Deleted sessions stay for 30 days and can be restored.",
+      "Time past midnight is saved on each day it fell on."
+    ],
+    "notFor": [
+      "Reminders or alarms at a time of day, not tied to a timer.",
+      "Cooking step timers inside a recipe.",
+      "Planning the day or the to-do list itself."
+    ],
+    "examples": [
+      "Start a 45 minute timer for calculus",
+      "Start the stopwatch",
+      "Pause",
+      "Add 5 minutes",
+      "Stop the timer",
+      "I stopped at 3:10",
+      "How long is left?",
+      "How much did I study today?",
+      "How much physics this week?",
+      "Add 30 minutes of reading I did this morning",
+      "Delete that last session",
+      "Make a track for Spanish with 1 hour a day",
+      "Use pomodoro",
+      "Turn the end alert off"
+    ],
+    "tools": [
+      {
+        "name": "timer.start",
+        "description": "Start a timer, for a track when one is named. Stops any timer already running. A track name that does not exist yet becomes a new track.",
+        "_meta": {
+          "midas/page-actions": [
+            "start",
+            "play-track"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track",
+            "minutes",
+            "mode"
+          ],
+          "properties": {
+            "track": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The track (subject or task) by name, or null for no track."
+            },
+            "minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Countdown length in minutes (1 to 600), or null for the usual length."
+            },
+            "mode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "countdown",
+                "stopwatch",
+                "pomodoro",
+                null
+              ],
+              "description": "countdown, stopwatch (counts up) or pomodoro; null for the user's usual."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.pause",
+        "description": "Pause the running timer.",
+        "_meta": {
+          "midas/page-actions": [
+            "pause"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "timer.resume",
+        "description": "Resume the paused timer.",
+        "_meta": {
+          "midas/page-actions": [
+            "resume"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "timer.extend",
+        "description": "Add time to the running countdown, 5 minutes at a time.",
+        "_meta": {
+          "midas/page-actions": [
+            "extend"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minutes"
+          ],
+          "properties": {
+            "minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Minutes to add, a multiple of 5 up to 60, or null for 5."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.stop",
+        "description": "Stop the running timer and save the time.",
+        "_meta": {
+          "midas/page-actions": [
+            "stop",
+            "stop-at"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When it really stopped, an ISO time between its start and now, for 'I stopped at 3'; null for now."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.status",
+        "description": "Say what is running, how long is left or has passed, and today's total.",
+        "_meta": {
+          "midas/page-actions": [
+            "tab"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "timer.report",
+        "description": "Time spent for a day or a week, by track.",
+        "_meta": {
+          "midas/page-actions": [
+            "show-day",
+            "show-week"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "period",
+            "date",
+            "track"
+          ],
+          "properties": {
+            "period": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week"
+              ],
+              "description": "day or week."
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A day in it as YYYY-MM-DD, or null for today / this week."
+            },
+            "track": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Only this track, or null for all."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.add_time",
+        "description": "Log time done without the timer.",
+        "_meta": {
+          "midas/page-actions": [
+            "add-time",
+            "save-session"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track",
+            "minutes",
+            "start",
+            "note"
+          ],
+          "properties": {
+            "track": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The track by name, or null for no track."
+            },
+            "minutes": {
+              "type": "integer",
+              "description": "How long, in minutes."
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When it started, ISO time; null for ending now."
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A note, or null."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.edit_session",
+        "description": "Change a saved session: its track, length or note. With no session named, the last one.",
+        "_meta": {
+          "midas/page-actions": [
+            "open-session",
+            "save-session"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "session",
+            "track",
+            "minutes",
+            "note"
+          ],
+          "properties": {
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The session id from timer.report, or null for the last session."
+            },
+            "track": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "New track by name, \"\" for no track, or null to keep."
+            },
+            "minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "New length in minutes, or null to keep."
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "New note (\"\" clears it), or null to keep."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.delete_session",
+        "description": "Delete a saved session. It can be restored for 30 days.",
+        "_meta": {
+          "midas/page-actions": [
+            "delete-session"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "session"
+          ],
+          "properties": {
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The session id from timer.report, or null for the last session."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.restore_session",
+        "description": "Bring back a deleted session.",
+        "_meta": {
+          "midas/page-actions": [
+            "restore-session"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "session"
+          ],
+          "properties": {
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The session id, or null for the last one deleted."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.track_add",
+        "description": "Add a track (a subject or task to time), with an optional goal.",
+        "_meta": {
+          "midas/page-actions": [
+            "new-track",
+            "save-track"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "emoji",
+            "goal_minutes",
+            "goal_per"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The track's name."
+            },
+            "emoji": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "One of 📐 📚 ✍️ 💻 🎸 🧪 🏃 🎨 🧠 🗣️, or null."
+            },
+            "goal_minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Goal in minutes, a multiple of 15, or null for none."
+            },
+            "goal_per": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "day",
+                "week",
+                null
+              ],
+              "description": "Goal per day or week; null for day."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.track_edit",
+        "description": "Rename a track or change its goal.",
+        "_meta": {
+          "midas/page-actions": [
+            "edit-track",
+            "save-track"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track",
+            "title",
+            "goal_minutes",
+            "goal_per"
+          ],
+          "properties": {
+            "track": {
+              "type": "string",
+              "description": "The track by its current name."
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "New name, or null to keep."
+            },
+            "goal_minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "New goal in minutes (multiple of 15, 0 removes it), or null to keep."
+            },
+            "goal_per": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "day",
+                "week",
+                null
+              ],
+              "description": "day or week, or null to keep."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.track_archive",
+        "description": "Archive a track. Its time stays in the history.",
+        "_meta": {
+          "midas/page-actions": [
+            "archive-track"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "track"
+          ],
+          "properties": {
+            "track": {
+              "type": "string",
+              "description": "The track by name."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.set_setting",
+        "description": "Change one setting.",
+        "_meta": {
+          "midas/page-actions": [
+            "set-option"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "value"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "enum": [
+                "startMode",
+                "defaultMin",
+                "overtime",
+                "autoNext",
+                "endAlert",
+                "endSound",
+                "face",
+                "showSeconds",
+                "theme",
+                "accent",
+                "goals",
+                "dayStarts",
+                "weekStarts",
+                "forgotHours"
+              ],
+              "description": "Which setting."
+            },
+            "value": {
+              "type": "string",
+              "description": "The new value as text: startMode countdown|stopwatch|pomodoro; defaultMin 25|45|60|90; overtime count|stop; autoNext true|false; endAlert timeSensitive|alarm|off; endSound bell|chime|soft|off; face digits|ring|drain|minimal; showSeconds true|false; theme auto|light|dark; accent #E8590C|#2F6FEB|#2F9E6A|#8B5CF6|#D9483B|#0EA5A4; goals true|false; dayStarts 00:00|04:00; weekStarts mon|sun; forgotHours 2|4|8|off."
+            }
+          }
+        }
+      },
+      {
+        "name": "timer.apply_preset",
+        "description": "Switch to a ready-made setup.",
+        "_meta": {
+          "midas/page-actions": [
+            "apply-preset"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "preset"
+          ],
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": [
+                "basic",
+                "pomodoro",
+                "study",
+                "tracker",
+                "calm"
+              ],
+              "description": "basic, pomodoro, study (stopwatch, dark), tracker (stopwatch, no alerts) or calm."
+            }
+          }
+        }
+      }
+    ]
+  }
+}

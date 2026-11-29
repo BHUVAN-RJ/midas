@@ -21,6 +21,23 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "primitives-brief": { path: join(intelRoot, "docs", "research", "primitives-BRIEF.md"), about: "What a Sidekick can and cannot do in the shell" },
     "ios-notifications": { path: join(intelRoot, "docs", "research", "ios-notifications-reference.md"), about: "Every way iOS can reach a user outside the app, and what Midas supports" },
     "design-process": { path: join(intelRoot, "docs", "process", "sidekick-design-process.md"), about: "How the Reminders Sidekick was designed" },
+    // Timer's primitives (founder, 2026-11-28: built basic, the rest added through repair)
+    "timer-repair": { path: join(repoRoot, "docs", "primitives", "study-timer", "repair.md"), about: "Timer: what is built, and how to add each option (more stats, streaks, a Live Activity, ...)" },
+    "timer-records": { path: join(repoRoot, "docs", "primitives", "study-timer", "records.md"), about: "Timer: every record shape, the shape Daily Progress reads, the end alert" },
+    "timer-recipe": { path: join(repoRoot, "docs", "primitives", "study-timer", "recipe.md"), about: "Timer: the basic preset, the presets, the tools" },
+    "timer-block-run": { path: join(repoRoot, "docs", "primitives", "study-timer", "blocks", "run.md"), about: "Timer: start, pause, stop, countdown, stopwatch, pomodoro, overtime, +5" },
+    "timer-block-tracks": { path: join(repoRoot, "docs", "primitives", "study-timer", "blocks", "tracks.md"), about: "Timer: tracks (subjects, tasks) and goals" },
+    "timer-block-history": { path: join(repoRoot, "docs", "primitives", "study-timer", "blocks", "history.md"), about: "Timer: Today, Week, stats, editing and adding sessions, Still Going?" },
+    "timer-block-outside": { path: join(repoRoot, "docs", "primitives", "study-timer", "blocks", "outside.md"), about: "Timer: end alert, widget, Live Activity, controls, Siri" },
+    "timer-block-look": { path: join(repoRoot, "docs", "primitives", "study-timer", "blocks", "look.md"), about: "Timer: faces, themes, layout, settings, presets" },
+    "timer-block-extras": { path: join(repoRoot, "docs", "primitives", "study-timer", "blocks", "extras.md"), about: "Timer: options only on request (stakes, groups, focus blocking, ...) and the never list" },
+    "timer-live-timer": { path: join(repoRoot, "docs", "primitives", "study-timer", "shell", "live-timer.md"), about: "Timer: the Live Activity a running timer needs from the shell" },
+    "timer-controls": { path: join(repoRoot, "docs", "primitives", "study-timer", "shell", "timer-controls.md"), about: "Timer: widget start button, Control Center, Siri: what the shell lacks" },
+    "timer-analysis": { path: join(intelRoot, "docs", "research", "study-timer", "ANALYSIS.md"), about: "What users love and leave in study and focus timers" },
+    "timer-apps": { path: join(intelRoot, "docs", "research", "study-timer", "group-a-apps.md"), about: "Study timer apps compared, feature by feature" },
+    "timer-loves": { path: join(intelRoot, "docs", "research", "study-timer", "group-b-loves.md"), about: "What timer users love, in their words" },
+    "timer-hates": { path: join(intelRoot, "docs", "research", "study-timer", "group-c-hates.md"), about: "What timer users hate, in their words" },
+    "timer-platform": { path: join(intelRoot, "docs", "research", "study-timer", "group-d-platform.md"), about: "iOS timers: Live Activities, AlarmKit, background, what works" },
   };
 }
 
