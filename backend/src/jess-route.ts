@@ -10,6 +10,7 @@ import { PENDING_ID_PATTERN, growEnabled, growRepairTranscript, insertPendingSta
 import { claimRequest, keepAnswer, normalizedRequestId, reopenRequest } from "./jess-requests";
 import { DELETED_REASON, cancelJessWork, isRequestDeleted, parseCancelBody } from "./jess-cancel";
 import { queueVoiceRepair } from "./repairs";
+import { guestRepairRefusal } from "./guest-accounts";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing } from "./sidekicks";
 import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, voiceCallSettings, openRouterErrorText } from "./voice-route";
 
@@ -477,6 +478,14 @@ async function handleJess(c: JessHonoContext) {
   const files = run.outcome.status === "repair" || run.outcome.status === "grow";
   if (files && requestId !== null && (await isRequestDeleted(c.env.DB, userId, requestId))) {
     run.outcome = { status: "not-done", reason: DELETED_REASON, transcript: parsed.context.transcript };
+  }
+  // A guest's repair through jess has the same limits as one from the repair layer (founder,
+  // 2026-11-28): Reminders only, at most 5 before the account is saved
+  if (run.outcome.status === "repair" || run.outcome.status === "grow") {
+    const guestRefusal = await guestRepairRefusal(c.env.DB, userId, run.outcome.sidekickId);
+    if (guestRefusal !== null) {
+      run.outcome = { status: "not-done", reason: guestRefusal.reason, transcript: parsed.context.transcript };
+    }
   }
   if (run.outcome.status === "repair") {
     reportId = await queueVoiceRepair(c.env.DB, {

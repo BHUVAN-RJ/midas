@@ -6,6 +6,7 @@ import type { EditFailedPlan } from "./edit-failed";
 import { isNativeSidekick } from "./make-sidekick";
 import { dropStaleQuestions, handleAnswer, replyFromStored, sortAndPlace } from "./repair-sort";
 import { handleUndoSetting } from "./repair-setting";
+import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
@@ -540,6 +541,12 @@ async function handleCreateReport(c: RepairContext) {
   const alreadyStored = await existingReportForClientId(c.env.DB, userId, report.clientReportId);
   if (alreadyStored !== null) {
     return c.json({ id: alreadyStored.id, status: alreadyStored.status, ...replyFromStored(alreadyStored) }, 200);
+  }
+  // A guest repairs only Reminders, at most 5 times before saving (founder, 2026-11-28). A retry
+  // of a report already stored was answered above, so it never counts twice.
+  const guestRefusal = await guestRepairRefusal(c.env.DB, userId, report.sidekickId);
+  if (guestRefusal !== null) {
+    return c.json({ error: guestRefusal.error, reason: guestRefusal.reason }, guestRefusal.status);
   }
 
   const reportId = crypto.randomUUID();
