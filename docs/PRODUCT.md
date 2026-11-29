@@ -1246,6 +1246,9 @@ its own. First use: the study timer reads to-dos and can tick them; a tick in th
 in To-Do. Background or agent-initiated cross-writes stay out. One shell piece (cross-read +
 write-on-tap) serves daily-progress, timer, recipes and grocery: brief
 `docs/primitives/daily-progress/shell/cross-sidekick-read.md` (`agent/daily-progress`).
+Consent sheet (founder, 2026-11-28): title "Connect Timer to To-Do", no Privacy Policy link on the
+sheet; Sidekick Access in Settings in Midas's own design with the real Sidekick icons; names never
+split across lines, centred and aligned under their tiles. Built on `agent/cross-sidekick`.
 
 ## 3. Scope for v0
 
