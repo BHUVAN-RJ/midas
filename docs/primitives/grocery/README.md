@@ -48,4 +48,12 @@ be very offputting. It has to be integrated. … The groceries, you can go and b
 
 ## Status
 
-Docs and a prototype, 2026-11-28. Building waits for the founder's go.
+Built 2026-11-28 on `agent/grocery`, not deployed: `sidekicks/grocery/` (page, manifest, tools),
+repair agent `runner/agents/grocery.md`, tests `backend/test/grocery-{logic,tools,widget}.test.ts`
+and `runner-grocery-prompt.test.ts`.
+
+Waiting on others:
+- Recipes hand-off: the page reads `grocery-add:` only when the shell has `store.read`
+  (shared cross-Sidekick read brief; not built).
+- Sharing: server built on `agent/sharing` (`docs/SHARING.md`, shared keys `~<spaceId>/<key>`);
+  the shell side (pull of spaces, invite sheet, links) is not built. The page does not share yet.

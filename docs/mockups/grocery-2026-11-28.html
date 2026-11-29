@@ -54,7 +54,8 @@ input, select { font: inherit; color: inherit; }
 .more-btn { width: 34px; height: 34px; border-radius: 17px; background: var(--bg-raised); color: var(--ink-2); font-size: 20px; line-height: 30px; text-align: center; }
 
 /* ---------- List ---------- */
-.scroll { position: absolute; top: 140px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding-bottom: 180px; }
+.scroll { position: absolute; top: 140px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding-bottom: 180px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
 .sec { margin: 6px 0 4px; }
 .look-cards .sec { margin: 10px 14px; background: var(--card); border-radius: 14px; overflow: hidden; }
 .sec-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }

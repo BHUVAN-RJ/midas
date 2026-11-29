@@ -32,6 +32,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   "reminder-test": "reminder-test",
   // Founder, 2026-11-08: Money (expenses in USD, receipts from the page or from jess's camera).
   money: "money",
+  // Founder, 2026-11-28: Groceries (classic Sidekicks round, docs/primitives/grocery/).
+  grocery: "grocery",
 };
 
 export function templateNameForSidekick(sidekickId) {

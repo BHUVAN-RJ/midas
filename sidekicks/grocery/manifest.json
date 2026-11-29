@@ -3,7 +3,8 @@
   "name": "Groceries",
   "icon": {
     "symbol": "cart",
-    "background": "#C9F24D"
+    "background": "#C9F24D",
+    "backgroundDark": "#8DA936"
   },
   "reads": [
     "grocery-add"
