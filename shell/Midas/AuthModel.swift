@@ -72,11 +72,71 @@ final class AuthModel {
         }
     }
 
+    /// Sign In with a passkey already saved. From the first run the guest's session goes with it,
+    /// so the server discards the guest and its changes (founder, 2026-11-28: no merge).
     func signInWithPasskey() async {
+        let presentedToken = guestToken
         await runFlow(failureMessage: AuthCopy.signInFailed) {
             let challenge = try await self.api.loginChallenge()
             let assertion = try await self.passkeys.signIn(with: challenge)
-            return try await self.api.completeLogin(challengeId: challenge.challengeId, assertion: assertion)
+            return try await self.api.completeLogin(challengeId: challenge.challengeId, assertion: assertion, presentingToken: presentedToken)
+        }
+    }
+
+    // MARK: First run (founder, 2026-11-28, docs/briefs/first-run-edit-first.md section 3)
+
+    /// The stored session while it belongs to a guest; nil otherwise.
+    private var guestToken: String? {
+        guard user?.isGuest == true else {
+            return nil
+        }
+        return store.loadToken()
+    }
+
+    /// A new install with no session: a guest account, so the first edit is a real repair. A
+    /// network failure shows "Can't Connect"; Try Again checks again and starts a guest again.
+    func startGuest() async {
+        guard state == .signedOut, !isWorking else {
+            return
+        }
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            let session = try await api.createGuest()
+            store.saveToken(session.token)
+            state = .signedIn(session.user)
+        } catch {
+            errorMessage = AuthCopy.cannotConnect
+            state = .cannotConnect
+        }
+    }
+
+    /// Continue on the name card: Apple's passkey sheet, then the passkey and the name go on the
+    /// guest's own account. The session, the Reminders and the edit stay as they are.
+    func saveGuest(name: String) async {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            errorMessage = AuthCopy.nameMissing
+            return
+        }
+        guard !isWorking, let token = guestToken else {
+            return
+        }
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            let challenge = try await api.guestRegistrationChallenge(token: token, name: trimmedName)
+            let registration = try await passkeys.createPasskey(for: challenge)
+            let savedUser = try await api.completeGuestRegistration(token: token, challengeId: challenge.challengeId, registration: registration)
+            state = .signedIn(savedUser)
+        } catch PasskeyError.canceled {
+            // The person closed Apple's sheet; the name card stays.
+        } catch AuthAPIError.server(let status, _) where status == 409 {
+            errorMessage = AuthCopy.nameTaken
+        } catch {
+            errorMessage = AuthCopy.createAccountFailed
         }
     }
 
@@ -125,4 +185,6 @@ enum AuthCopy {
     static let unknownPasskey = "No account for this passkey."
     static let createAccountFailed = "Can’t create account. Try again."
     static let signInFailed = "Can’t sign in. Try again."
+    /// The name card's error when someone already has the name (first run, 2026-11-28).
+    static let nameTaken = "Name taken. Try another."
 }

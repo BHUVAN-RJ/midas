@@ -180,6 +180,9 @@ struct SidekickHomeTile: View {
     var body: some View {
         VStack(spacing: 6) {
             icon
+                // Home polish (first run, 2026-11-28; mockup .tile): a hairline drop and a soft lift
+                .shadow(color: .black.opacity(HomePolish.nearShadowOpacity), radius: 0.5, y: 1)
+                .shadow(color: .black.opacity(HomePolish.farShadowOpacity), radius: 10, y: 8)
                 .onGeometryChange(for: CGRect.self, of: Self.globalFrame, action: reportIconFrame)
                 .opacity(isHidden ? 0 : 1)
                 .overlay(alignment: .topLeading) {
@@ -191,7 +194,7 @@ struct SidekickHomeTile: View {
                     }
                 }
             Text(sidekick.name)
-                .font(.caption)
+                .font(.system(size: HomePolish.labelSize, weight: .medium))
                 .lineLimit(1)
                 .foregroundStyle(.primary)
                 .opacity(isHidden ? 0 : 1)
@@ -313,4 +316,13 @@ final class SwipeBackGestureDelegate: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
         return gestureRecognizer is UIScreenEdgePanGestureRecognizer
     }
+}
+
+/// The home's finish, from the first-run mockup (founder, 2026-11-28,
+/// docs/mockups/onboarding-edit-first-2026-11-23.html, home step).
+enum HomePolish {
+    static let labelSize: CGFloat = 12
+    static let initialDiameter: CGFloat = 34
+    static let nearShadowOpacity: Double = 0.05
+    static let farShadowOpacity: Double = 0.09
 }

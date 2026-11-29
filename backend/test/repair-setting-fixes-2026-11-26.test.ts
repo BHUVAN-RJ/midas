@@ -344,7 +344,9 @@ describe("fix 7: the circled part goes to the model", () => {
 
 describe("fix 8: font family and bold are settings", () => {
   it("the engine draws a font and a weight on the whole page, and nothing once removed (Undo)", () => {
-    expect(MidasSettings.cssFor(CATALOGUE, { "font.family": "handwriting" })).toBe('.screen { font-family: "Noteworthy", "Bradley Hand", cursive !important; }');
+    // "Handwritten" is the Midas hand, served by the shell from the app bundle, and the rule covers
+    // every element because form fields do not inherit a font (founder, 2026-11-28, PRODUCT.md first run).
+    expect(MidasSettings.cssFor(CATALOGUE, { "font.family": "handwriting" })).toBe('@font-face { font-family: "MidasHand"; src: url("/_midas/fonts/midas-hand.ttf") format("truetype"); font-weight: 100 900; font-display: block; }\n.screen, .screen * { font-family: "MidasHand", "Noteworthy", cursive !important; }');
     expect(MidasSettings.cssFor(CATALOGUE, { "font.family": "chalkboard" })).toContain('"Chalkboard SE"');
     expect(MidasSettings.cssFor(CATALOGUE, { "text.weight": "bold" })).toBe(".screen, .screen * { font-weight: 700 !important; }");
     expect(MidasSettings.cssFor(CATALOGUE, { "text.weight": "auto" })).toBe("");
@@ -356,10 +358,18 @@ describe("fix 8: font family and bold are settings", () => {
     const iosFamilies = ["-apple-system", "ui-rounded", "ui-serif", "ui-monospace", '"American Typewriter"', '"Noteworthy"', '"Marker Felt"', '"Chalkboard SE"'];
     for (const name of MidasSettings.FONT_NAMES) {
       const stack = MidasSettings.FONT_STACKS[name];
-      const firstFamily = stack.split(",")[0].trim();
-      expect(iosFamilies, name).toContain(firstFamily);
+      const families = stack.split(",").map((family: string) => family.trim());
       expect(stack, name).not.toMatch(/url\(|@import/);
+      // The one exception: handwriting is the Midas hand, shipped inside the app (never downloaded),
+      // with an iOS font behind it (founder, 2026-11-28, PRODUCT.md first run).
+      if (name === "handwriting") {
+        expect(families[0], name).toBe('"MidasHand"');
+        expect(families[1], name).toBe('"Noteworthy"');
+        continue;
+      }
+      expect(iosFamilies, name).toContain(families[0]);
     }
+    expect(MidasSettings.FONT_NAMES).toContain("handwriting");
   });
 
   it("Reminders' set_setting takes a font and bold, and the record passes the write gate", () => {

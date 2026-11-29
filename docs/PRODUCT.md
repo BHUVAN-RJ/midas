@@ -631,7 +631,7 @@ App Store submission. Full brief: `docs/briefs/build-22-2026-10-31.md`. Mockups:
   says **"On it"**, then **"Editing"** (A2). The first 5 sends show the hint **"Close anytime. Edits
   finish on their own."** in a frosted speech bubble (F3) under the pill, fading after 3 s.
 - **An edit that could not be made** (founder, 2026-11-01, replacing "Check back in some time."):
-  the Edit tag says **"Taking a Deeper Look"** with its orb still spinning and no close (L1), and
+  the Edit tag says **"Taking a Deeper Look"** with its orb still spinning (L1; since 2026-11-22 it has the cancelling X, see "An X on the repair tag"), and
   stays until the founder's fix lands, then turns into "Edit done. Tap to update" ("Fixed" if the
   person was away). Goal: a person's first edit always lands, never ends as a failure. A repair
   jess sent says "Taking a Deeper Look" on its Workdesk card until the fix settles it as done. No
@@ -1044,6 +1044,35 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **One app at a time: Reminders first (founder, 2026-11-23):** the current round (cycling tag, unclear
+  requests become a question, copy test fixes) finishes as it is. From the next round, repair work focuses
+  on Reminders only: find all its problems, fix them until it is completely built, and record every decision
+  and what went wrong or right as it happens. Then roll those fixes out to every other app, upgrade every
+  app (and the founder's copies), and add tests so each app supports the same. No other app gets repair
+  work until Reminders is done.
+- **The Editing tag cycles its word (founder, 2026-11-23):** while a code repair runs, the tag word
+  cycles Reading… → Editing… → Checking… → Finishing… (about 2.5 s each, looping); the orb and the X
+  stay. A question, Changed, Couldn't fix and Tap to update keep their own words.
+- **Unclear code requests become a question, never a refusal (founder, 2026-11-23):** job 08b4244b
+  ("That I can move around everywhere") went to the code lane at confidence 0.26 and the agent answered
+  unsupported because it could not tell what to move. When the repair agent cannot tell what to build, it
+  returns 2 or 3 concrete choices instead, and the phone shows them as the question card (same glow and
+  card as ask_back); the pick goes back to the code lane as a picked answer (never unclear). Unsupported
+  stays only for what the page truly cannot do.
+- **An add request with no drawing and no named place asks where (founder, 2026-11-23, job 844c1160):**
+  "Can you add more emojis on the screen" (Reminders, nothing drawn) went to code and the agent refused it
+  as unclear; founder: "then shouldn't it ask in the question". No-drawing add requests with no named place
+  ("add emojis on the screen", "add some colour") sort to ask_back, with options naming concrete places
+  ("Emoji on Each View Title", "An Emoji for Each Reminder"); if one still reaches the agent, it asks too.
+- **A copy's own broken tests do not block an unrelated repair (founder, 2026-11-23):** job 3903900c
+  (Reminders emojis) was fixed but failed the check on 7 copy tests that already failed before the change
+  (the settings engine upgrade left `MidasSettings.watch` unguarded and the tool list test without
+  `set_setting`). The copies are repaired, and the copy tests (Reminders, Care, To-Do, Water) are updated
+  by the Sidekick test guardian for the engine.
+- **Settings engine in Money, Reminder Test and Sounds (founder, 2026-11-22, extends D1):** the fast
+  settings lane only worked on Reminders, Care, To-Do and Water ("again its only on the reminders
+  app!?"). Money (50 settings), Reminder Test (45) and Sounds (36) now carry the engine, a catalogue and
+  `set_setting`; each catalogue starts with background, main colour and text size. Staging only.
 - **A picked card answer is never unclear (founder, 2026-11-22, job d82c7640):** To-Do "Make this
   different" + picked "Other layout" came back unsupported as unclear ("When I choose the option and
   it still fails, that looks like bullshit"). The repair agent's transcript carries, after the answer
@@ -1100,6 +1129,67 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
 - **Set by the lead, 2026-11-13 (founder may change):** a command said in repair mode ("create a
   reminder for medicine") is handed to jess as if said to jess, and repair mode closes. Setting and
   look requests go through the code lane until those lanes are built.
+
+### Plan additions, 2026-11-28: first run, edit first (founder, 2026-11-23 and 2026-11-28)
+
+Replaces the "Onboarding" entry in "Plan additions, 2026-10-31: build 22" (Touch and Hold, the
+popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-first-2026-11-23.html`
+(final 2026-11-28). Approved to build for the next TestFlight build after 47 (founder, 2026-11-28:
+"this is the finalized product we need to build"). Build guideline and product decisions:
+`docs/briefs/first-run-edit-first.md`.
+
+1. **Reminders first.** A new install opens on a real Reminders Sidekick (the person's own; they keep
+   it). A card near the middle of the screen, where people look (founder, 2026-11-28): "Change This
+   Sidekick", "Swipe down with three fingers.", a small Sign In.
+2. **A real edit.** The three-finger swipe opens Edit; the ask is a font change ("Change the Font",
+   three font chips, or say it), raised toward the middle above the pill, in the same card as "Make It
+   Truly Yours": "Say", then "“Make the font handwritten”", big and bold, no "Change the Font" (founder,
+   2026-11-28). "Handwritten" is the Midas hand, the same face as the wordmark; every other word follows
+   `docs/DESIGN.md` (SF Pro, no gradients, no spring bounces; founder, 2026-11-28: "Use one design
+   language"). The pill is the same glass as
+   every other card (frosted, blurred, thin rule, soft shadow; founder, 2026-11-28: "Use the
+   Midas-style pill ... the glassy-look pill that everything else uses"). Send makes the change for
+   real.
+3. **Two choices, in the middle.** After the change: "Make It Truly Yours", "Change how any Sidekick
+   looks, what it says and what it does.", then two plain-text boxes side by side (no icons; founder,
+   2026-11-28): **Personalize More** (opens
+   Edit again; white, ink outline) and **Continue to Sign In** (black; founder, 2026-11-28: no "try it
+   out", no "play around", no "it's yours"; two options, left and right; colours swapped later that day
+   so Continue to Sign In is black everywhere).
+   **Playing around** (founder, 2026-11-28): after Personalize More the card does not come back after
+   later changes. A black **Continue to Sign In** button (same black as in the card) appears at the
+   top right the moment Personalize More is tapped and stays there, Edit included, under the page's own
+   top-right button; the three-finger hint plays once each time they return to the page. Tapping it goes to step 4. Not in `agent/first-run` yet (built before this decision).
+4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
+   Midas slab: "Midas", "Software with a personal touch".
+5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
+   card hugs "Midas" and its line while it types (no empty space under it), then grows open and the
+   ask rises in line by line, "What should we call you?" in the Midas hand (the font of the Midas wordmark), field "Your name",
+   Continue, Sign In.
+6. **Passkey.** Continue raises Apple's passkey sheet, nothing more ("Save a passkey" is enough;
+   founder, 2026-11-28). "No passwords. Just passkey." is dropped: the sheet's words are Apple's.
+7. **Home, Jess first.** Straight to the Midas home, modernised (soft background with a faint Volt
+   glow, shadowed icons, glass initial). Jess and Make keep their own icons (founder, 2026-11-28:
+   "Don't change the icon of Jess"). Once, the home blurs, Jess's tile lifts with a Volt glow and a
+   glass card shows Jess doing things rather than saying so (founder, 2026-11-28: "I like this Jess
+   thing. Love it."): requests type into a bubble ("Remind me to call Mom at 6", "I just drank two
+   glasses", "Add milk to my list", "Make Reminders pink"), Jess thinks, the Sidekick that handles each
+   lights up with its name and a Volt check lands in the bubble. The point: for any task, go to Jess; it is Siri for every
+   Sidekick, never called Siri (founder, 2026-11-28). The line's key words carry the Volt
+   underline (J1: "Ask for anything."). Line open between J1 "Ask for anything. Jess
+   does it, in any Sidekick.", J2 "One place for everything you need done.", J3 "Say it once. Jess
+   handles the rest." Then OK; no other tap until OK.
+   Everywhere except the App Store listing, apps are called Sidekicks (founder, 2026-11-28).
+8. **Make: the founder's own work (2026-11-28).** Left out of this first run and its mockup ("I'll work
+   on it, but don't worry about make for now"). Earlier notes (remove the "Built by Hand" sheet; Make
+   becomes the Sidekick being made, `docs/ENHANCEMENTS.md` section 2) stand as his notes, not tasks.
+
+Final (founder, 2026-11-28): the choice card, the name ask, the passkey sheet and the Jess card.
+
+Defaults stated 2026-11-23, not overruled: a guest account before sign-in (passkey attached at step
+6); a font setting added to the fast settings lane; the AI consent sheet before the first Send; the
+mic prompt at the first swipe; a slow code-lane edit lets the flow move on and lands later; no skip
+except Sign In (VoiceOver gets a button); the Go Back, Make and Delete teach cards are dropped.
 
 ## 3. Scope for v0
 
@@ -1351,6 +1441,33 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 Built 2026-10-11; not yet tried on a phone.
 
 ## 6. Current state and next steps
+
+### Open, 2026-11-28: first run, edit first (agent/first-run; lead session)
+
+Brief `docs/briefs/first-run-edit-first.md`; decisions in section 2, "Plan additions, 2026-11-28: first
+run, edit first"; mockup `docs/mockups/onboarding-edit-first-2026-11-23.html` (final).
+
+- **Built, not shipped.** Branch `agent/first-run` (commits `d8ab026` build, `f7b3508` test log), worktree
+  `~/Desktop/Midas/midas-worktrees/first-run`, clean. Suites on the branch: backend 2020/2020, shell 1295
+  tests 0 failures, guard 42, midas-intel 31. No D1 migration (a guest is an account named `~guest-…`
+  with no passkey).
+- **Not pushed.** `merge/onboarding-edit-first` (mockup, these PRODUCT.md entries, ENHANCEMENTS §2, the
+  brief) and `agent/first-run` exist only locally; the session's push to main was refused by the
+  permission check. midas-intel design doc commits (rounds 1-8, 2026-11-28) are local too.
+- **Waiting on the founder:** how to see it run. A: merge to main, deploy staging (`cd
+  ~/Desktop/Midas/midas/backend && npx wrangler deploy --env staging`, then `node
+  scripts/deploy-sidekick.mjs reminders --env staging`, then the runner per DEPLOY.md 3.4 so the setting
+  lane knows the font type). B: a debug-only server override so Midas Test can use a local Worker
+  (new code; `PlatformConfig.swift` accepts only live and staging). Then: simulator walk of the 8 steps
+  against the mockup, then the TestFlight upload (next build after 47).
+- **Merge conflict to expect:** `agent/fix-all-1126` also adds `font.family` (handwriting = Noteworthy).
+  Conflicts in `shell/sdk/midas-settings.js`, `.d.ts`, `sidekicks/reminders/manifest.json`, `index.html`,
+  `tools.js`. Keep this branch's value: handwritten is the Midas hand (founder, 2026-11-28).
+- **Not built yet:** the play-around exit (section 2, first run step 3, "Playing around", 2026-11-28);
+  add it to `agent/first-run` before the walk.
+- **Open pick:** Jess's line J1 / J2 / J3 (built with J1, "Ask for anything. Jess does it, in any
+  Sidekick.").
+- Rough edges and out-of-brief findings: `docs/CONCERNS.md` section 31.
 
 ### Open, 2026-11-08: Money on staging (agent/money)
 

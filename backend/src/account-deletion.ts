@@ -170,7 +170,7 @@ function latestLiveSeqs(rows: InboxRow[]): number[] {
   return liveSeqs;
 }
 
-async function personReportIds(db: D1Database, userId: string): Promise<string[]> {
+export async function personReportIds(db: D1Database, userId: string): Promise<string[]> {
   const statement = boundStatement(db, "SELECT id FROM repair_reports WHERE user_id = ? ORDER BY id", userId);
   const result = await statement.all<{ id: string }>();
   const reportIds: string[] = [];
@@ -412,7 +412,7 @@ async function removeObjects(bucket: R2Bucket, keys: string[]): Promise<void> {
 }
 
 // R2 first: if it stops part way the request stays open and a second run finds the rest.
-async function removePersonObjects(env: DeletionBindings, objects: PersonObjects): Promise<void> {
+export async function removePersonObjects(env: DeletionBindings, objects: PersonObjects): Promise<void> {
   const files = env.FILES;
   if (files !== undefined) {
     await removeObjects(files, objects.files);
@@ -422,10 +422,10 @@ async function removePersonObjects(env: DeletionBindings, objects: PersonObjects
   await removeObjects(env.BUNDLES, objects.editFiles);
 }
 
-type LabelledStatement = { name: string; statement: D1PreparedStatement };
+export type LabelledStatement = { name: string; statement: D1PreparedStatement };
 
 // One batch, one transaction: children before parents (D1 enforces the foreign keys), users last.
-function personRowStatements(db: D1Database, userId: string): LabelledStatement[] {
+export function personRowStatements(db: D1Database, userId: string): LabelledStatement[] {
   return [
     { name: "repair_events", statement: boundStatement(db, "DELETE FROM repair_events WHERE report_id IN (SELECT id FROM repair_reports WHERE user_id = ?)", userId) },
     {

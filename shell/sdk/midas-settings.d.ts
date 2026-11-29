@@ -43,6 +43,8 @@ export type MidasSettingsModule = {
   FONT_STACKS: Record<string, string>;
   WEIGHT_NAMES: string[];
   FONT_WEIGHTS: Record<string, number>;
+  /** Where the shell serves the Midas hand on a Sidekick page's own origin. */
+  MIDAS_HAND_URL: string;
   catalogueProblems(catalogue: unknown): string[];
   entryFor(catalogue: unknown, key: string): SettingEntry | null;
   /** The values an entry may take; null for a colour (any #RRGGBB). */

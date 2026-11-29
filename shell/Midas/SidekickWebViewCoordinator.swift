@@ -45,6 +45,24 @@ final class SidekickWebViewCoordinator: NSObject {
         }
     }
 
+    /// Edit without the swipe: VoiceOver's "Swipe to Edit" and "Personalize More" in the first run
+    /// (founder, 2026-11-28). jess's orb starts in the pill, as for any layer not opened by fingers.
+    func startRepairWithoutSwipe() {
+        guard !isStartingRepair, let webView else {
+            return
+        }
+        isStartingRepair = true
+        Task { @MainActor in
+            let session = await RepairSession.begin(sidekickId: sidekickId, webView: webView, transcriber: OnDeviceSpeechTranscriber(options: .repair), uploader: ShellServices.shared.repairUploader)
+            isStartingRepair = false
+            guard let session else {
+                onRepairUnavailable?()
+                return
+            }
+            onRepairSession?(session)
+        }
+    }
+
     /// Loads the Sidekick's current version again and calls back once it has loaded (or failed),
     /// or after `timeout` at the latest, so an update never hangs on a slow network.
     func reloadPage(timeout: Duration = .seconds(3), finished: @escaping @MainActor () -> Void) {

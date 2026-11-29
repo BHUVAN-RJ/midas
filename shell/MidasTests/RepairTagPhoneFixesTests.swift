@@ -824,12 +824,6 @@ final class RepairOneWordPerStateTests: XCTestCase {
         XCTAssertEqual(asking?.words, RepairTagDisplay.question.words)
     }
 
-    func testTheOnboardingDemoUsesTheRealTagsWords() {
-        XCTAssertEqual(OnboardingTeachCopy.tagEdit, RepairTagCopy.repairMode)
-        XCTAssertEqual(OnboardingTeachCopy.tagOnIt, RepairTagCopy.onIt)
-        XCTAssertEqual(OnboardingTeachCopy.tagEditing, RepairTagCopy.repairing)
-    }
-
     func testTheCycleStopsOnFinishing() {
         XCTAssertEqual(RepairTagCycle.word(at: 7.6), "Finishing…")
         XCTAssertEqual(RepairTagCycle.word(at: 10.0), "Finishing…", "no loop back to Reading…")
