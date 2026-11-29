@@ -230,6 +230,7 @@
           "page.theme": { "type": "string", "enum": ["auto", "light", "dark"] },
           "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
           "title.show": { "type": "boolean" },
           "subtitle.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "subtitle.show": { "type": "boolean" },
@@ -1012,6 +1013,7 @@
                 "page.theme",
                 "title.colour",
                 "title.size",
+                "title.weight",
                 "title.show",
                 "subtitle.colour",
                 "subtitle.show",
@@ -1108,7 +1110,7 @@
         "role": "text"
       },
       { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": ".screen", "default": "system" },
-      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": ".screen", "default": "auto" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": ".screen, .screen *", "default": "auto" },
       {
         "key": "accent.colour",
         "label": "Main colour (buttons and links)",
@@ -1133,6 +1135,7 @@
         "darkDefault": "#0A84FF"
       },
       { "key": "title.size", "label": "List title size", "type": "size", "part": "title", "selector": ".large-title", "default": "m" },
+      { "key": "title.weight", "label": "List title weight (bold)", "type": "weight", "part": "title", "selector": ".large-title", "default": "auto" },
       { "key": "title.show", "label": "List title", "type": "show", "part": "title", "selector": ".large-title", "default": true },
       {
         "key": "subtitle.colour",
