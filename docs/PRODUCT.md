@@ -1217,6 +1217,10 @@ repair must be able to build it on request (page-only). Shell: AlarmBooking, Ala
 AlarmCountdownActivity, ReminderRecord, SidekickStoreChannel (`alarms` permission state for the
 page; request kinds `alarm.preview-sound`, `alarms.permission`). A shell change means a new app build.
 
+**Groceries: build approved (founder, 2026-11-28, in its tab).** Cook + Paper start, integrated
+scroll, repeat items, widget kept. Recipes hand-off stays option A (`grocery-add:` records grocery
+reads). Built on `agent/grocery`, not deployed.
+
 **Daily Progress (founder, 2026-11-28, in its tab).** Daily Progress *reads* To-Do (`todo.item`)
 and the timer, read-only: "Daily Progress is just like a recording... it should be read-only."
 Tile colour Sage `#9CAF88` ("choose the basic color, and let us just send it out").
