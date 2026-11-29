@@ -1153,8 +1153,13 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
 3. **Two choices, in the middle.** After the change: "Make It Truly Yours", "Change how any Sidekick
    looks, what it says and what it does.", then two plain-text boxes side by side (no icons; founder,
    2026-11-28): **Personalize More** (opens
-   Edit again) and **Continue to Sign In** (founder, 2026-11-28: no "try it out", no "play around", no
-   "it's yours"; two options, left and right).
+   Edit again; white, ink outline) and **Continue to Sign In** (black; founder, 2026-11-28: no "try it
+   out", no "play around", no "it's yours"; two options, left and right; colours swapped later that day
+   so Continue to Sign In is black everywhere).
+   **Playing around** (founder, 2026-11-28): after Personalize More the card does not come back after
+   later changes. A black **Continue to Sign In** button (same black as in the card) appears at the
+   top right the moment Personalize More is tapped and stays there, Edit included, under the page's own
+   top-right button; the three-finger hint plays once each time they return to the page. Tapping it goes to step 4. Not in `agent/first-run` yet (built before this decision).
 4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
    Midas slab: "Midas", "Software with a personal touch".
 5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
@@ -1436,6 +1441,33 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 Built 2026-10-11; not yet tried on a phone.
 
 ## 6. Current state and next steps
+
+### Open, 2026-11-28: first run, edit first (agent/first-run; lead session)
+
+Brief `docs/briefs/first-run-edit-first.md`; decisions in section 2, "Plan additions, 2026-11-28: first
+run, edit first"; mockup `docs/mockups/onboarding-edit-first-2026-11-23.html` (final).
+
+- **Built, not shipped.** Branch `agent/first-run` (commits `d8ab026` build, `f7b3508` test log), worktree
+  `~/Desktop/Midas/midas-worktrees/first-run`, clean. Suites on the branch: backend 2020/2020, shell 1295
+  tests 0 failures, guard 42, midas-intel 31. No D1 migration (a guest is an account named `~guest-…`
+  with no passkey).
+- **Not pushed.** `merge/onboarding-edit-first` (mockup, these PRODUCT.md entries, ENHANCEMENTS §2, the
+  brief) and `agent/first-run` exist only locally; the session's push to main was refused by the
+  permission check. midas-intel design doc commits (rounds 1-8, 2026-11-28) are local too.
+- **Waiting on the founder:** how to see it run. A: merge to main, deploy staging (`cd
+  ~/Desktop/Midas/midas/backend && npx wrangler deploy --env staging`, then `node
+  scripts/deploy-sidekick.mjs reminders --env staging`, then the runner per DEPLOY.md 3.4 so the setting
+  lane knows the font type). B: a debug-only server override so Midas Test can use a local Worker
+  (new code; `PlatformConfig.swift` accepts only live and staging). Then: simulator walk of the 8 steps
+  against the mockup, then the TestFlight upload (next build after 47).
+- **Merge conflict to expect:** `agent/fix-all-1126` also adds `font.family` (handwriting = Noteworthy).
+  Conflicts in `shell/sdk/midas-settings.js`, `.d.ts`, `sidekicks/reminders/manifest.json`, `index.html`,
+  `tools.js`. Keep this branch's value: handwritten is the Midas hand (founder, 2026-11-28).
+- **Not built yet:** the play-around exit (section 2, first run step 3, "Playing around", 2026-11-28);
+  add it to `agent/first-run` before the walk.
+- **Open pick:** Jess's line J1 / J2 / J3 (built with J1, "Ask for anything. Jess does it, in any
+  Sidekick.").
+- Rough edges and out-of-brief findings: `docs/CONCERNS.md` section 31.
 
 ### Open, 2026-11-08: Money on staging (agent/money)
 
