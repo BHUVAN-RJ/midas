@@ -7,7 +7,7 @@
     "backgroundDark": "#8DA936"
   },
   "reads": [
-    "grocery-add"
+    "recipes.groceryAdd"
   ],
   "agent": {
     "description": "A grocery list: things to buy grouped by recipe or aisle, a cart for what is got, things bought before to add again, and repeat items that come back on their own. Recipes can send their ingredients here.",

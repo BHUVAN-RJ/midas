@@ -380,6 +380,8 @@ var GroceryLogic = (function createGroceryLogic() {
   const KNOWN_PREFIX = 'known:';
   const TAKEN_PREFIX = 'taken:';
   const HANDOFF_PREFIX = 'grocery-add:';
+  // The recipes Sidekick's hand-off, read by its $type through the shell's read op (manifest reads)
+  const HANDOFF_TYPE = 'recipes.groceryAdd';
   const SETTINGS_KEY = 'settings:self';
   const WIDGET_KEY = 'widget:list';
   const WIDGET_VERSION = 1;
@@ -1416,8 +1418,15 @@ var GroceryLogic = (function createGroceryLogic() {
 
   /* ---------- The recipes hand-off (records.md section 5) ---------- */
 
-  function takenKeyFor(handoffKey) {
-    return TAKEN_PREFIX + handoffKey.slice(HANDOFF_PREFIX.length);
+  // One taken: per hand-off. Two Recipes copies can both hold "grocery-add:abc", so the key
+  // carries the Sidekick it came from when the shell names one.
+  function takenKeyFor(handoffKey, sidekick) {
+    const key = String(handoffKey);
+    const id = key.indexOf(HANDOFF_PREFIX) === 0 ? key.slice(HANDOFF_PREFIX.length) : key;
+    if (typeof sidekick === 'string' && sidekick) {
+      return TAKEN_PREFIX + sidekick + ':' + id;
+    }
+    return TAKEN_PREFIX + id;
   }
 
   function handoffItems(value) {
@@ -1462,7 +1471,7 @@ var GroceryLogic = (function createGroceryLogic() {
     const ops = [];
     const results = [];
     for (const handoff of handoffs) {
-      const takenKey = takenKeyFor(handoff.key);
+      const takenKey = takenKeyFor(handoff.key, handoff.sidekick);
       if (recordValue(working, takenKey) !== null) {
         continue;
       }
@@ -1707,6 +1716,7 @@ var GroceryLogic = (function createGroceryLogic() {
     KNOWN_PREFIX: KNOWN_PREFIX,
     TAKEN_PREFIX: TAKEN_PREFIX,
     HANDOFF_PREFIX: HANDOFF_PREFIX,
+    HANDOFF_TYPE: HANDOFF_TYPE,
     SETTINGS_KEY: SETTINGS_KEY,
     WIDGET_KEY: WIDGET_KEY,
     MAIN_LIST: MAIN_LIST,
@@ -1787,8 +1797,7 @@ var GroceryLogic = (function createGroceryLogic() {
     flashKey: null,
     toast: null,
     undo: null,
-    canAddWidget: false,
-    handoffsReadable: typeof store.read === 'function'
+    canAddWidget: false
   };
   let toastTimer = null;
   let keyCounter = 0;
@@ -2115,19 +2124,27 @@ var GroceryLogic = (function createGroceryLogic() {
     }
   }
 
-  // The recipes Sidekick's hand-offs, read through store.read (shared brief
-  // cross-sidekick-read.md). A shell without it has no store.read: nothing to take.
-  async function takeHandoffs() {
-    if (!state.handoffsReadable) {
-      return;
-    }
-    let handoffs = [];
+  // The recipes Sidekick's hand-offs, taken on open; each is taken once (taken:)
+  // Another Sidekick's records of one $type (manifest reads), through the shell's raw read op
+  // (agent/cross-sidekick): { ok: true, records: [{ key, value, sidekick }] } or { ok: false }.
+  // Not granted, not in reads, or an old shell ("unknown op read"): an empty list.
+  async function readOtherSidekick(type) {
     try {
-      handoffs = await store.read(Logic.HANDOFF_PREFIX);
+      const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'read', type: type }) };
+      const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      const reply = await response.json();
+      if (!reply || reply.ok !== true || !Array.isArray(reply.records)) {
+        return [];
+      }
+      return reply.records;
     } catch (error) {
-      return;
+      return [];
     }
-    if (!Array.isArray(handoffs) || !handoffs.length) {
+  }
+
+  async function takeHandoffs() {
+    const handoffs = await readOtherSidekick(Logic.HANDOFF_TYPE);
+    if (!handoffs.length) {
       return;
     }
     const plan = Logic.planTakeHandoffs(state.records, handoffs, nowIso(), keyMaker);

@@ -9,7 +9,7 @@ the prototype disagree, the founder decides.
 |---|---|
 | One HTML page, inline script and style, `midas-store.js` pasted in | `docs/PRODUCT.md` section 5 |
 | Records and their JSON Schemas in the manifest `types` | `records.md` |
-| `reads: ["grocery-add"]` | `records.md` 5; shared cross-read brief |
+| `reads: ["recipes.groceryAdd"]` | `records.md` 5; shared cross-read brief |
 | Agent block + `tools.js` | section 5 below |
 | Widget `widget:list` | section 6 below |
 | Words | `docs/WRITING.md` |
@@ -96,7 +96,7 @@ Each step ends with its tests and the whole suite (`scripts/test-all.sh`).
 4. Adding, suggestions, several at once.
 5. Ticking, cart, Undo, Clear; swipes, long press.
 6. Item card.
-7. Recipe hand-off (behind `store.read`; until the shared brief is built, tested with a stand-in).
+7. Recipe hand-off (the shell's raw `read` op, agent/cross-sidekick; tested with a stand-in).
 8. Make It Yours and presets.
 9. Widget.
 10. Agent tools with tests.

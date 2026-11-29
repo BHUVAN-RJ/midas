@@ -53,7 +53,7 @@ repair agent `runner/agents/grocery.md`, tests `backend/test/grocery-{logic,tool
 and `runner-grocery-prompt.test.ts`.
 
 Waiting on others:
-- Recipes hand-off: the page reads `grocery-add:` only when the shell has `store.read`
+- Recipes hand-off: the page POSTs `{ op: "read", type: "recipes.groceryAdd" }`; an app without it answers `ok: false`
   (shared cross-Sidekick read brief; not built).
 - Sharing: server built on `agent/sharing` (`docs/SHARING.md`, shared keys `~<spaceId>/<key>`);
   the shell side (pull of spaces, invite sheet, links) is not built. The page does not share yet.

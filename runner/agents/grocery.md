@@ -80,8 +80,10 @@ No operators, sort or pagination in `query`. Keys are `<prefix><id>`, for exampl
 type; a value that does not fit is refused and nothing is written. Prefer `store.update` for
 changing a few fields of an existing record.
 
-The page also calls `store.read("grocery-add:")` when the shell offers it (`typeof store.read ===
-'function'`): the recipes Sidekick's hand-off (below). Keep that guard; an older shell has no `read`.
+On open the page also reads the recipes Sidekick's hand-off (below) through `readOtherSidekick`:
+a POST of `{ op: "read", type: "recipes.groceryAdd" }` to the store address (the type is listed in
+the manifest `reads`), answered `{ ok: true, records: [{ key, value, sidekick }] }` or `{ ok: false }`
+(not allowed, or an older shell). Keep treating `ok: false` and any error as nothing to take.
 
 Files: let the user pick with `<input type="file" accept="image/*">`, read `input.files[0]`,
 `await store.putFile(file)`, and keep the returned `"file:<id>"` in a new optional field of the
@@ -115,7 +117,7 @@ What they mean:
     when the page opens on or after that day (`planReturnRepeats`).
 - `known:<slug>` (`grocery.known`): what the page has learned about a name: its `aisle` (moving an
   item teaches it), `count` and `lastAt` (for suggestions and Buy Again).
-- `taken:<id>` (`grocery.taken`): a recipes hand-off already put on the list, so it is never taken
+- `taken:<sidekick>:<id>` (`grocery.taken`): a recipes hand-off already put on the list, so it is never taken
   twice. The hand-off itself (`grocery-add:<id>`, `recipes.groceryAdd`) belongs to the recipes
   Sidekick: read it, never write or delete it.
 - `settings:self` (`grocery.settings`): every Make It Yours option, one field each

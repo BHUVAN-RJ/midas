@@ -96,7 +96,7 @@ fractions become decimals (1½ → 1.5); a range ("2-3 cloves") sends the upper 
 the range; "to taste" / "pinch of salt" sends no `qty` (`unit` left out or free text "pinch");
 a scaled recipe sends the scaled `qty`, `line` stays the original text.
 
-Grocery declares `reads: ["grocery-add"]`. On open it takes each `grocery-add:` it has no
+Grocery declares `reads: ["recipes.groceryAdd"]` (by `$type`; agent/cross-sidekick, 2026-11-28) and POSTs the raw op `{ op: "read", type: "recipes.groceryAdd" }` to `/_midas/store` (no SDK change; every page pins `midas-store.js`): `{ ok: true, records: [{ key, value, sidekick }] }`, or `ok: false` (not granted, old shell) = nothing to take. On open it takes each `grocery-add:` it has no
 `taken:<id>` for, adds the items through the merge rule (section 1) with
 `from: { kind, id, title, qty, unit }` from `source`, and writes `taken:<id>` `{ at, added, merged }`
 (`grocery.taken`) in its own records, so none is added twice. Removing a recipe's items: the
@@ -114,7 +114,7 @@ Who does what:
 The same item shape is the input of the `grocery.add` tool (jess). Needs cross-app read built
 (shell consent + backend grant): the shared brief `~/Desktop/Midas/midas-worktrees/daily-progress/docs/primitives/daily-progress/shell/cross-sidekick-read.md`
 (generic `reads`, read-only `store.read(type)`, consent sheet, grant records). Grocery reads
-`grocery-add:` through `store.read`. Option A stands until the founder picks.
+`recipes.groceryAdd` through the shell's raw `read` op (above). Option A stands.
 
 ## 6. `settings:self` (`grocery.settings`, "Make It Yours", GR-SET-01)
 
@@ -142,7 +142,9 @@ Every variation in the blocks is one field, plus `preset` (`basic`, `paper`, `st
 | `lists` | `one`, `several` | GR-LISTS-01 (on request) |
 | `shared` | `false`, `true` | GR-SHARE-01 (on request, needs build 2 sharing) |
 
-## 7. `taken:<grocery-add id>` (`grocery.taken`)
+## 7. `taken:<sidekick>:<grocery-add id>` (`grocery.taken`)
+
+The key carries the source Sidekick (two Recipes copies can hold the same key); `taken:<id>` when the shell names none.
 
 `{ at, added, merged, list }`: a recipes hand-off already taken (section 5). Never shown.
 

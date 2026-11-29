@@ -7,6 +7,46 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: grocery hand-off read by $type through the shell's read op (ACCEPTED)
+
+- Asked by: the grocery agent (worktree `grocery`, branch `agent/grocery`), with two corrections
+  the same day after the interface owner (`agent/cross-sidekick`) withdrew `store.read`.
+- Tests:
+  1. `backend/test/grocery-tools.test.ts`, "starts on the founder's pick and reads the recipes
+     hand-off" (written 2026-11-28, commit 2cc9472, against a placeholder prefix read).
+  2. `backend/test/grocery-handoff-read.test.ts`, last test (created 2026-11-28 this session,
+     uncommitted), was "asks the shell by $type and takes nothing when the read is refused".
+- Decision: `docs/PRODUCT.md` on branch `docs/classic-round-2026-11-28` (pushed, commit e1b87b4),
+  section 3: "Changed 2026-11-28 (founder): reads with consent are in", and section 2
+  "Cross-Sidekick write on a human tap (founder, 2026-11-28) ... One shell piece (cross-read +
+  write-on-tap) serves daily-progress, timer, recipes and grocery ... Built on
+  `agent/cross-sidekick`." Not yet on `main`. The interface (read by `$type`, manifest `reads`
+  lists `$type`s) is the owner's, 2026-11-28; the deploy gate change is commit 316951b
+  (cherry-picked here as 3b851af). The owner then replaced `store.read` with a raw
+  `{op:"read", type}` POST to `/_midas/store` (every page pins `midas-store.js` unchanged),
+  called by the page function `readOtherSidekick(type)`.
+- Change made:
+  1. `expect(manifest.reads).toEqual(["grocery-add"])` -> `toEqual(["recipes.groceryAdd"])`;
+     `toContain("store.read(Logic.HANDOFF_PREFIX)")` -> `toContain("readOtherSidekick(Logic.HANDOFF_TYPE)")`.
+     The `manifest.name` line is unchanged. Exact values, not widened.
+  2. `toContain("await store.read(Logic.HANDOFF_TYPE)")` -> `toContain("await readOtherSidekick(Logic.HANDOFF_TYPE)")`;
+     the regex `/catch \(error\) \{\s*return;/` removed and the test renamed "asks the shell by
+     $type". The refusal behaviour it stood for is now checked more strongly by the new
+     `backend/test/grocery-handoff-shell-op.test.ts`, which runs the page's real
+     `readOtherSidekick` against a stand-in fetch (ok:false not granted, unknown op, thrown
+     error) and expects an empty list each time.
+- Proof:
+  - Set manifest `reads` back to `["grocery-add"]`: test 1 failed, `expected [ 'grocery-add' ]
+    to deeply equal [ 'recipes.groceryAdd' ]` (line 121).
+  - Changed the page call to `readOtherSidekick(Logic.HANDOFF_PREFIX)`: test 1 and test 2 both
+    failed on their `toContain`.
+  - Changed the `catch` in `readOtherSidekick` from `return [];` to `throw error;`: the shell-op
+    test "takes nothing when not granted, on an old shell, or when the call fails" failed with
+    `Error: offline`.
+  - Both files restored from copies after each break and checked identical with `cmp`.
+- Suite after: `npx vitest run grocery-` 64 passed; backend `npm test` 187 files, 2065 passed,
+  typecheck clean. Shell and midas-intel: see the guardian's report for this request.
+
 ## 2026-11-13: runner-repair-data-job "records do not fit the new schema": no copy tests run (ACCEPTED)
 
 - Asked by: the W4 repair-lanes agent (worktree `repair-one-agent`, branch `agent/repair-one-agent`).

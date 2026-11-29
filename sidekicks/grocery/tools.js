@@ -22,6 +22,8 @@ var GroceryLogic = (function createGroceryLogic() {
   const KNOWN_PREFIX = 'known:';
   const TAKEN_PREFIX = 'taken:';
   const HANDOFF_PREFIX = 'grocery-add:';
+  // The recipes Sidekick's hand-off, read by its $type through the shell's read op (manifest reads)
+  const HANDOFF_TYPE = 'recipes.groceryAdd';
   const SETTINGS_KEY = 'settings:self';
   const WIDGET_KEY = 'widget:list';
   const WIDGET_VERSION = 1;
@@ -1058,8 +1060,15 @@ var GroceryLogic = (function createGroceryLogic() {
 
   /* ---------- The recipes hand-off (records.md section 5) ---------- */
 
-  function takenKeyFor(handoffKey) {
-    return TAKEN_PREFIX + handoffKey.slice(HANDOFF_PREFIX.length);
+  // One taken: per hand-off. Two Recipes copies can both hold "grocery-add:abc", so the key
+  // carries the Sidekick it came from when the shell names one.
+  function takenKeyFor(handoffKey, sidekick) {
+    const key = String(handoffKey);
+    const id = key.indexOf(HANDOFF_PREFIX) === 0 ? key.slice(HANDOFF_PREFIX.length) : key;
+    if (typeof sidekick === 'string' && sidekick) {
+      return TAKEN_PREFIX + sidekick + ':' + id;
+    }
+    return TAKEN_PREFIX + id;
   }
 
   function handoffItems(value) {
@@ -1104,7 +1113,7 @@ var GroceryLogic = (function createGroceryLogic() {
     const ops = [];
     const results = [];
     for (const handoff of handoffs) {
-      const takenKey = takenKeyFor(handoff.key);
+      const takenKey = takenKeyFor(handoff.key, handoff.sidekick);
       if (recordValue(working, takenKey) !== null) {
         continue;
       }
@@ -1349,6 +1358,7 @@ var GroceryLogic = (function createGroceryLogic() {
     KNOWN_PREFIX: KNOWN_PREFIX,
     TAKEN_PREFIX: TAKEN_PREFIX,
     HANDOFF_PREFIX: HANDOFF_PREFIX,
+    HANDOFF_TYPE: HANDOFF_TYPE,
     SETTINGS_KEY: SETTINGS_KEY,
     WIDGET_KEY: WIDGET_KEY,
     MAIN_LIST: MAIN_LIST,
@@ -1408,7 +1418,7 @@ var GroceryLogic = (function createGroceryLogic() {
     sameWidget: sameWidget
   };
 })();
-  /* copied from index.html: end */
+/* copied from index.html: end */
 
   const Logic = GroceryLogic;
 

@@ -118,9 +118,9 @@ describe("grocery: the bundle passes the deploy gate", () => {
   });
 
   it("starts on the founder's pick and reads the recipes hand-off", () => {
-    expect(manifest.reads).toEqual(["grocery-add"]);
+    expect(manifest.reads).toEqual(["recipes.groceryAdd"]);
     expect(manifest.name).toBe("Groceries");
-    expect(html).toContain("store.read(Logic.HANDOFF_PREFIX)");
+    expect(html).toContain("readOtherSidekick(Logic.HANDOFF_TYPE)");
   });
 });
 
