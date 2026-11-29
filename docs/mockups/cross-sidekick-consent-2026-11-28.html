@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross-Sidekick access: consent, 2026-11-28</title>
+<!--
+  Cross-Sidekick read + write-on-tap (founder, 2026-11-28). Shell consent sheet, the tap flow, and
+  where access is turned off. Design: docs/DESIGN.md (ink on paper, SF Pro, Sidekick tiles are the
+  colour, no gradients, no springs) and docs/WRITING.md (say the action, stop). Sheet layout copies
+  the AI consent sheet (shell/Midas/AIConsent.swift, BottomEdgeSheet). iPhone 16 Pro, 402 x 874.
+-->
+<style>
+  :root {
+    --paper: #FFFFFF; --ink: #111111; --ink-2: #6B6B6B; --ink-3: #BDBDBD;
+    --rule: rgba(17,17,17,0.12); --paper-2: #F3F2EF;
+    --timer: #E8590C; --todo: #C9F24D;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper-2); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  }
+  header { padding: 28px 32px 8px; }
+  header h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.3px; }
+  header p { margin: 0; color: var(--ink-2); font-size: 14px; }
+  .row { display: flex; gap: 36px; padding: 20px 32px 40px; flex-wrap: wrap; align-items: flex-start; }
+  .step { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .step .cap { font-size: 13px; color: var(--ink-2); max-width: 402px; text-align: center; }
+  .num { display: inline-block; width: 22px; height: 22px; border-radius: 11px; background: var(--ink);
+         color: var(--paper); font-size: 12px; font-weight: 600; line-height: 22px; text-align: center; margin-right: 6px; }
+  .phone {
+    width: 402px; height: 874px; border-radius: 54px; background: var(--paper);
+    border: 10px solid #1a1a1a; position: relative; overflow: hidden;
+  }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px;
+            border-radius: 18px; background: #000; z-index: 9; }
+  .status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 14px 32px 0;
+            font-size: 16px; font-weight: 600; }
+  /* Timer page (the Sidekick's own page; drawn plain, its look belongs to Timer) */
+  .page { padding: 10px 22px; }
+  .page h2 { font-size: 34px; margin: 8px 0 18px; letter-spacing: -0.4px; }
+  .face { border-radius: 28px; background: var(--timer); color: var(--paper); padding: 26px 22px; }
+  .face .task { font-size: 17px; font-weight: 600; opacity: 0.95; }
+  .face .clock { font-size: 64px; font-weight: 700; letter-spacing: -1px; font-variant-numeric: tabular-nums; margin: 6px 0 18px; }
+  .face .btns { display: flex; gap: 10px; }
+  .face button { flex: 1; height: 50px; border-radius: 25px; border: 0; font-size: 17px; font-weight: 600; font-family: inherit; }
+  .face .stop { background: rgba(255,255,255,0.22); color: var(--paper); }
+  .face .done { background: var(--paper); color: var(--ink); }
+  .tap { position: relative; }
+  .tap::after { content: ""; position: absolute; width: 44px; height: 44px; border-radius: 22px; border: 3px solid var(--ink);
+                left: 50%; top: 50%; transform: translate(-50%,-50%); }
+  .list-h { font-size: 13px; color: var(--ink-2); margin: 22px 4px 6px; text-transform: none; }
+  .todo-row { display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--rule); font-size: 17px; }
+  .check { width: 24px; height: 24px; border-radius: 12px; border: 2px solid var(--ink-3); flex: none; }
+  .check.on { background: var(--ink); border-color: var(--ink); position: relative; }
+  .check.on::after { content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px; border: solid var(--paper);
+                     border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+  .todo-row.gone { color: var(--ink-3); }
+  /* Sheet (BottomEdgeSheet + AIConsentView sizes) */
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,0.28); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 38px 38px 0 0;
+           padding: 14px 28px 30px; }
+  .grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--ink-3); margin: 0 auto 18px; }
+  .pair { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .tile { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+          font-size: 26px; border: 1px solid var(--rule); }
+  .tile.timer { background: var(--timer); color: var(--paper); }
+  .tile.todo { background: var(--todo); color: var(--ink); }
+  .arrow { font-size: 22px; color: var(--ink-2); }
+  .sheet h3 { font-size: 28px; font-weight: 700; letter-spacing: -0.4px; margin: 0 0 10px; }
+  .sheet .line { font-size: 17px; color: var(--ink-2); margin: 0; }
+  .sheet .privacy { font-size: 15px; text-decoration: underline; margin-top: 14px; display: inline-block; }
+  .allow { margin-top: 26px; height: 54px; border-radius: 16px; background: var(--ink); color: var(--paper);
+           display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; }
+  .notnow { height: 44px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; margin-top: 10px; }
+  /* Settings */
+  .settings { padding: 6px 20px; background: var(--paper-2); height: 100%; }
+  .settings h2 { font-size: 34px; margin: 8px 4px 18px; letter-spacing: -0.4px; }
+  .group-h { font-size: 13px; color: var(--ink-2); margin: 18px 16px 6px; }
+  .group { background: var(--paper); border-radius: 14px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--rule); font-size: 17px; }
+  .srow:last-child { border-bottom: 0; }
+  .srow .mini { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .srow .label { flex: 1; }
+  .toggle { width: 51px; height: 31px; border-radius: 16px; background: var(--ink); position: relative; }
+  .toggle::after { content: ""; position: absolute; right: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px; background: var(--paper); }
+  /* Picks */
+  .picks { padding: 0 32px 24px; max-width: 1300px; }
+  .picks h2 { font-size: 18px; margin: 10px 0 8px; }
+  .pick { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+  .opt { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 14px; cursor: pointer; font-size: 15px; }
+  .opt.sel { border: 2px solid var(--ink); padding: 9px 13px; }
+  .opt small { display: block; color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  .tag { font-size: 11px; font-weight: 600; background: var(--ink); color: var(--paper); border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+  .rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; padding: 0 32px 40px; max-width: 1300px; }
+  .rule { background: var(--paper); border-radius: 14px; padding: 14px 16px; font-size: 15px; display: flex; gap: 10px; }
+  .rule b { font-size: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Timer ticks To-Do on a tap</h1>
+  <p>Shell sheet, once per pair. Picks at the bottom change the sheet.</p>
+</header>
+
+<div class="row">
+  <!-- 1. Timer running, person taps Done -->
+  <div class="step">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="page">
+        <h2>Timer</h2>
+        <div class="face">
+          <div class="task">Read chapter 4</div>
+          <div class="clock">24:12</div>
+          <div class="btns">
+            <button class="stop">Stop</button>
+            <button class="done tap">Done</button>
+          </div>
+        </div>
+        <div class="list-h">To-Do</div>
+        <div class="todo-row"><span class="check"></span>Read chapter 4</div>
+        <div class="todo-row"><span class="check"></span>Problem set 3</div>
+      </div>
+    </div>
+    <div class="cap"><span class="num">1</span>Tap Done</div>
+  </div>
+
+  <!-- 2. First time only: the shell's sheet -->
+  <div class="step">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="page">
+        <h2>Timer</h2>
+        <div class="face">
+          <div class="task">Read chapter 4</div>
+          <div class="clock">24:12</div>
+          <div class="btns"><button class="stop">Stop</button><button class="done">Done</button></div>
+        </div>
+      </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grabber"></div>
+        <div class="pair" id="pair">
+          <div class="tile timer">⏱</div><div class="arrow">→</div><div class="tile todo">☑</div>
+        </div>
+        <h3 id="sheetTitle">Allow Timer to Use To-Do?</h3>
+        <p class="line" id="sheetLine">Timer can see and tick To-Do.</p>
+        <span class="privacy" id="sheetPrivacy">Privacy Policy</span>
+        <div class="allow">Allow</div>
+        <div class="notnow">Not Now</div>
+      </div>
+    </div>
+    <div class="cap"><span class="num">2</span>First time only. Allow, and the tap goes through</div>
+  </div>
+
+  <!-- 3. Done -->
+  <div class="step">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="page">
+        <h2>Timer</h2>
+        <div class="face" style="background:var(--paper-2);color:var(--ink)">
+          <div class="task">Read chapter 4</div>
+          <div class="clock">24:12</div>
+        </div>
+        <div class="list-h">To-Do</div>
+        <div class="todo-row gone"><span class="check on"></span>Read chapter 4</div>
+        <div class="todo-row"><span class="check"></span>Problem set 3</div>
+      </div>
+    </div>
+    <div class="cap"><span class="num">3</span>Ticked in To-Do too. Next time: 1 tap, no sheet</div>
+  </div>
+
+  <!-- 4. Settings: turn it off -->
+  <div class="step">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="settings">
+        <h2>Settings</h2>
+        <div class="group-h">Sidekick Access</div>
+        <div class="group">
+          <div class="srow"><span class="mini" style="background:var(--timer);color:#fff">⏱</span><span class="label">Timer → To-Do</span><span class="toggle"></span></div>
+          <div class="srow"><span class="mini" style="background:#9CAF88">▦</span><span class="label">Daily Progress → Timer</span><span class="toggle"></span></div>
+          <div class="srow"><span class="mini" style="background:#C9F24D">🛒</span><span class="label">Groceries → Recipes</span><span class="toggle"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap"><span class="num">4</span>Off here. The next use asks again</div>
+  </div>
+</div>
+
+<div class="picks">
+  <h2>Sheet words</h2>
+  <div class="pick" data-pick="words">
+    <div class="opt sel" data-title="Allow Timer to Use To-Do?" data-line="Timer can see and tick To-Do.">A. "Allow Timer to Use To-Do?" + one line<span class="tag">suggested</span><small>Title, one generic line, Privacy Policy (AI consent shape)</small></div>
+    <div class="opt" data-title="Allow Timer to Use To-Do?" data-line="">B. Title only<small>No line; tiles say who</small></div>
+    <div class="opt" data-title="Connect Timer and To-Do?" data-line="">C. "Connect Timer and To-Do?"<small>No line</small></div>
+  </div>
+  <h2>Privacy Policy link on the sheet</h2>
+  <div class="pick" data-pick="privacy">
+    <div class="opt sel" data-show="1">Shown<span class="tag">suggested</span><small>Same as AI consent</small></div>
+    <div class="opt" data-show="0">Hidden<small>Data never leaves Midas</small></div>
+  </div>
+</div>
+
+<div class="rules">
+  <div class="rule"><b>✓</b>Read: after Allow, any time the page asks</div>
+  <div class="rule"><b>✓</b>Tick: only within a second of a finger tap on the page</div>
+  <div class="rule"><b>✕</b>No tick from voice, jess, widgets, timers, background</div>
+  <div class="rule"><b>✕</b>No new records, no deletes in the other Sidekick</div>
+  <div class="rule"><b>✕</b>Not Now: no sheet again until the next tap that needs it</div>
+  <div class="rule"><b>✓</b>No To-Do installed: no sheet, Timer hides the rows</div>
+</div>
+
+<script>
+  // Wires the pick rows to the sheet in step 2
+  const sheetTitle = document.getElementById('sheetTitle');
+  const sheetLine = document.getElementById('sheetLine');
+  const sheetPrivacy = document.getElementById('sheetPrivacy');
+
+  function selectOption(optionElement) {
+    const pickRow = optionElement.parentElement;
+    const siblings = pickRow.querySelectorAll('.opt');
+    siblings.forEach(function clearSelection(sibling) { sibling.classList.remove('sel'); });
+    optionElement.classList.add('sel');
+    applyPick(pickRow.dataset.pick, optionElement);
+  }
+
+  function applyPick(pickName, optionElement) {
+    if (pickName === 'words') {
+      sheetTitle.textContent = optionElement.dataset.title;
+      const lineText = optionElement.dataset.line;
+      sheetLine.textContent = lineText;
+      sheetLine.style.display = lineText ? 'block' : 'none';
+    }
+    if (pickName === 'privacy') {
+      const isShown = optionElement.dataset.show === '1';
+      sheetPrivacy.style.display = isShown ? 'inline-block' : 'none';
+    }
+  }
+
+  function handleOptionClick(clickEvent) {
+    selectOption(clickEvent.currentTarget);
+  }
+
+  const allOptions = document.querySelectorAll('.opt');
+  allOptions.forEach(function wireOption(optionElement) {
+    optionElement.addEventListener('click', handleOptionClick);
+  });
+</script>
+</body>
+</html>
