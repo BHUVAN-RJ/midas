@@ -1216,6 +1216,10 @@ your own sound (**shell change**, `shell/Midas/Sounds/*.caf`, ~5 MB); wake puzzl
 repair must be able to build it on request (page-only). Shell: AlarmBooking, AlarmReminderShared,
 AlarmCountdownActivity, ReminderRecord, SidekickStoreChannel (`alarms` permission state for the
 page; request kinds `alarm.preview-sound`, `alarms.permission`). A shell change means a new app build.
+Built on `agent/alarm` 54b471a (not merged; all suites passed). Wake-puzzle follow-up alarms, when
+repair builds one, are `alarm.item` records with `role: "followup"`, not a separate type (one type
+per prefix). Not yet checked on a phone: AlarmKit playing an imported sound from Library/Sounds, and
+the skip-next path. Tile Amber `#FFBF00`.
 
 **Groceries: build approved (founder, 2026-11-28, in its tab).** Cook + Paper start, integrated
 scroll, repeat items, widget kept. Recipes hand-off stays option A (`grocery-add:` records grocery
