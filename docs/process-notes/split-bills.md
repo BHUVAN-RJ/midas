@@ -67,6 +67,15 @@ What worked, what did not, what took long, what to change. Feeds the `create-sid
   counts next to the phone.
 - Sharing protocol built on agent/sharing (server, shell, tests); see `docs/SHARING.md` there.
 
+## Picks locked (founder, 2026-11-28: "looks good, let's finalize that", plus jess)
+
+- Prototype 2's picks P1-P10 are in the primitive README ("Locked picks"); `group:` retired in
+  `records.md` (shared records are `~<space>/` keys), `confirm:` added with `landed`.
+- Voice: `agent-block.json` holds the full agent block (15 tools, 21 spoken examples covering add,
+  edit, settle with receiver confirm, people, undo). Written as a file next to the primitive so
+  the build pastes it into `manifest.json` unchanged.
+- Lesson: name the tool list while drawing the prototype; every button in it became one tool.
+
 ## What I would change in the process
 
 1. Grep midas-intel for prior research before step 2.

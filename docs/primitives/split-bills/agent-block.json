@@ -1,0 +1,259 @@
+{
+  "description": "Splitting costs with other people: add what someone paid and who it was for, change or delete it, see who owes whom and why, settle up (the person paid confirms), add or invite people, rename or leave a shared tab, and undo.",
+  "rules": [
+    "Amounts are dollars said, stored as whole cents. \"42\" is $42.00, \"18.50\" is $18.50.",
+    "Paid by me unless a person is named as the payer (\"Aman paid 24 for gas\").",
+    "The people named plus me pick the shared tab: the same people go into the tab they already share, a different set (one more or one fewer) starts a new tab. Never say \"group\".",
+    "A name nobody has yet is a new person; add the expense and offer Invite.",
+    "\"Split N ways\" with no names means me plus the people of the tab used last; when that is not N people, ask who.",
+    "Equal split unless parts are said (\"I had 20 of it\", \"Priya pays double\").",
+    "Money I say I paid stays waiting until the person paid confirms it. Money someone paid me is recorded as received at once (I am the one who confirms).",
+    "Only the person paid can confirm or say not yet.",
+    "Tools never move money. Pay opens Venmo, Cash App or PayPal; Invite opens Messages and the person taps Send.",
+    "Undo takes back my last change in Split."
+  ],
+  "notFor": [
+    "Sending or requesting money (bank, Venmo, Zelle transfers themselves).",
+    "My own spending with nobody else (the Money Sidekick).",
+    "Expenses of tabs I am not in."
+  ],
+  "examples": [
+    "I paid 42 for dinner with Sam and Priya",
+    "Split the Uber three ways, 36",
+    "Aman paid 24 for gas",
+    "Put 60 for groceries on the Tahoe trip",
+    "I had 20 of the 50 dinner with Maya",
+    "Make the dinner 48 not 42",
+    "Priya wasn't in the Uber",
+    "Delete the gas",
+    "How much does Sam owe me",
+    "What do I owe overall",
+    "Why do I owe Aman 30",
+    "Sam paid me back 20",
+    "I paid Aman back on Venmo",
+    "Settle up with Priya",
+    "Got Aman's money",
+    "Aman's payment hasn't come yet",
+    "Add Maya to the Tahoe trip",
+    "Invite Maya",
+    "Call this one Tahoe Trip",
+    "Leave the Tahoe trip",
+    "Undo that"
+  ],
+  "tools": [
+    {
+      "name": "split.add_expense",
+      "description": "Add something one person paid, split between people.",
+      "_meta": { "midas/page-actions": ["add-line", "voice"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "amount"],
+        "properties": {
+          "title": { "type": "string", "description": "What it was: \"Dinner\", \"Uber\". \"Expense\" when not said." },
+          "amount": { "type": "number", "exclusiveMinimum": 0, "description": "Total in dollars." },
+          "paidBy": { "type": ["string", "null"], "description": "Name of who paid; null for me." },
+          "with": { "type": "array", "items": { "type": "string" }, "description": "Names of the other people in it, not me. Empty to use the tab named in `tab` or used last." },
+          "tab": { "type": ["string", "null"], "description": "A shared tab's name when said (\"the Tahoe trip\"), else null." },
+          "ways": { "type": ["integer", "null"], "minimum": 2, "description": "\"Split N ways\" with no names; else null." },
+          "parts": { "type": ["object", "null"], "additionalProperties": { "type": "number" }, "description": "Unequal split: name -> dollars (\"I had 20\"), or name -> weight with partsAre \"shares\". Null for equal." },
+          "partsAre": { "type": ["string", "null"], "enum": ["dollars", "shares", null] },
+          "date": { "type": ["string", "null"], "description": "YYYY-MM-DD when a day is said, else null for today." }
+        }
+      }
+    },
+    {
+      "name": "split.edit_expense",
+      "description": "Change an expense: amount, title, who paid, who was in it.",
+      "_meta": { "midas/page-actions": ["edit-expense"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expense"],
+        "properties": {
+          "expense": { "type": "string", "description": "The expense as said (\"the dinner\", \"the Uber\"); the latest with that title." },
+          "amount": { "type": ["number", "null"] },
+          "title": { "type": ["string", "null"] },
+          "paidBy": { "type": ["string", "null"], "description": "New payer's name, or \"me\"." },
+          "add": { "type": "array", "items": { "type": "string" }, "description": "Names now in it." },
+          "remove": { "type": "array", "items": { "type": "string" }, "description": "Names not in it (\"Priya wasn't in the Uber\")." }
+        }
+      }
+    },
+    {
+      "name": "split.delete_expense",
+      "description": "Delete an expense (Undo brings it back).",
+      "_meta": { "midas/page-actions": ["delete-expense"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expense"],
+        "properties": {
+          "expense": { "type": "string", "description": "The expense as said; the latest with that title." }
+        }
+      }
+    },
+    {
+      "name": "split.balances",
+      "description": "Who owes whom: overall, with one person, or in one tab, with what for.",
+      "_meta": { "midas/page-actions": ["open-person", "open-tab"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "person": { "type": ["string", "null"], "description": "A name, or null for everyone." },
+          "tab": { "type": ["string", "null"] },
+          "why": { "type": "boolean", "description": "True for \"why\" / \"what for\": list the expenses behind the number." }
+        }
+      }
+    },
+    {
+      "name": "split.pay",
+      "description": "I paid someone back: records it as waiting for them to confirm, and opens the pay app when one is said.",
+      "_meta": { "midas/page-actions": ["settle", "pay-venmo", "pay-cashapp", "pay-other"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["to"],
+        "properties": {
+          "to": { "type": "string", "description": "Name of the person paid." },
+          "amount": { "type": ["number", "null"], "description": "Dollars; null for all I owe them." },
+          "how": { "type": ["string", "null"], "enum": ["venmo", "cashapp", "paypal", "other", null], "description": "Null: ask on the page." },
+          "tab": { "type": ["string", "null"] }
+        }
+      }
+    },
+    {
+      "name": "split.got_paid",
+      "description": "Someone paid me: records it as received (no confirm needed).",
+      "_meta": { "midas/page-actions": ["got-paid"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from"],
+        "properties": {
+          "from": { "type": "string" },
+          "amount": { "type": ["number", "null"], "description": "Dollars; null for all they owe me." },
+          "tab": { "type": ["string", "null"] }
+        }
+      }
+    },
+    {
+      "name": "split.confirm_payment",
+      "description": "Got It: a payment someone marked as sent to me has landed.",
+      "_meta": { "midas/page-actions": ["got-it"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from"],
+        "properties": {
+          "from": { "type": "string", "description": "Name of who sent it; the latest waiting payment from them." }
+        }
+      }
+    },
+    {
+      "name": "split.decline_payment",
+      "description": "Not Yet: a payment marked as sent to me has not landed.",
+      "_meta": { "midas/page-actions": ["not-yet"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from"],
+        "properties": {
+          "from": { "type": "string" }
+        }
+      }
+    },
+    {
+      "name": "split.add_people",
+      "description": "Add people to a shared tab. New names become people waiting to be invited.",
+      "_meta": { "midas/page-actions": ["add-people"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["names"],
+        "properties": {
+          "names": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "tab": { "type": ["string", "null"], "description": "The tab said; null for the one open or used last." }
+        }
+      }
+    },
+    {
+      "name": "split.invite",
+      "description": "Invite someone to their shared tab: opens Messages with the invite for them to send.",
+      "_meta": { "midas/page-actions": ["invite"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["person"],
+        "properties": {
+          "person": { "type": "string" },
+          "tab": { "type": ["string", "null"] }
+        }
+      }
+    },
+    {
+      "name": "split.remove_person",
+      "description": "Take someone out of a tab I made. Only at a zero balance with them.",
+      "_meta": { "midas/page-actions": ["remove-person"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["person"],
+        "properties": {
+          "person": { "type": "string" },
+          "tab": { "type": ["string", "null"] }
+        }
+      }
+    },
+    {
+      "name": "split.name_tab",
+      "description": "Name a shared tab (\"Tahoe Trip\"). A tab with no name shows its people.",
+      "_meta": { "midas/page-actions": ["rename"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "tab": { "type": ["string", "null"], "description": "The tab as said now (its name or its people); null for the one open or used last." }
+        }
+      }
+    },
+    {
+      "name": "split.leave",
+      "description": "Leave a shared tab; with report, also report it.",
+      "_meta": { "midas/page-actions": ["leave", "report"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tab"],
+        "properties": {
+          "tab": { "type": "string" },
+          "report": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "name": "split.undo",
+      "description": "Take back my last change in Split.",
+      "_meta": { "midas/page-actions": ["undo"] },
+      "inputSchema": { "type": "object", "additionalProperties": false, "required": [], "properties": {} }
+    },
+    {
+      "name": "split.set_setting",
+      "description": "Change a Make It Yours setting.",
+      "_meta": { "midas/page-actions": ["make-it-yours"] },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "value"],
+        "properties": {
+          "field": { "type": "string", "enum": ["theme", "textSize", "payApp", "cents"] },
+          "value": { "type": ["string", "boolean"] }
+        }
+      }
+    }
+  ]
+}

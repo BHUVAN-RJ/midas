@@ -12,8 +12,10 @@ payments. Same shape as `docs/primitives/todo/`.
 5. **Shell briefs** (`shell/`): native pieces the shell lacks. Not built.
 6. **Make it yours**: every variation is a field of `settings:self`.
 
-Prototype (clickable, every option live, the three people protocols side by side):
-`docs/mockups/split-bills-2026-11-28.html`.
+**Prototype (locked, founder 2026-11-28: "looks good, let's finalize that"):**
+`docs/mockups/split-bills-people-2026-11-28.html`. The first prototype
+(`docs/mockups/split-bills-2026-11-28.html`) is kept for history; where they differ, prototype 2
+wins.
 
 Research (midas-intel `docs/research/split-bills/`): `ANALYSIS.md`, `apps-love-hate.md`,
 `adding-people.md`; earlier `docs/research/split-user-research-2026-10-25.md` (L1-L8 likes,
@@ -44,12 +46,25 @@ Core: every well-rated ledger app has it (ANALYSIS §3), or its absence is a lea
 (ANALYSIS §2). Everything else is on request. The prototype's right panel lets the founder flip
 each one; the founder's picks win.
 
-## The open decision
+## Locked picks (founder, 2026-11-28, from prototype 2)
 
-How a person adds other people (on Midas or not): `blocks/people.md` SB-PPL-03, three options
-drawn in the prototype ("People" tab). Nothing about sharing is built in Midas today
-(`shell/people-protocol.md`).
+| # | Pick | Replaces |
+|---|---|---|
+| P1 | **One line adds.** "Dinner 60 with Aman and Priya" typed (Return) or said; parsed into chips (title, amount, people, payer, Equal). Paid by me, equal split by default. | SB-EXP-01 add sheet (sheet stays for edits and unequal splits) |
+| P2 | **People, never "group".** Home lists the shared tabs by their people ("Aman", "Aman, Priya") or a name when given ("Tahoe"). The people in the line pick the tab: same people = same tab; one more or fewer = a new tab, made with no step. | SB-GRP-01/02 groups home, New Group |
+| P3 | **Hero = my net** (Owed to You / You Owe / All Settled), tile wash, green/orange. | SB-BAL-01 summary card |
+| P4 | **Receiver confirms.** Settle → Venmo / Cash App / Paid Another Way writes `payment:` (waiting, "Waiting for Aman"). The person paid gets a Got It / Not Yet card on top of Home; Got It writes `confirm:<payment>`. "Got Paid" by the receiver is confirmed at once. Server rule: only payment.to confirms (agent/sharing). | SB-PAY-01 record payment |
+| P5 | **Invite through Messages, no link on screen.** Invite (face or toast) → pick in Messages → Send. New names become waiting faces (dashed). | SB-PPL-03 options A/B/C: protocol C (personal invites) built as the general sharing protocol (`docs/SHARING.md` on agent/sharing) |
+| P6 | **People without Midas use the same page on the web** (Riya). | — |
+| P7 | **Voice everywhere:** mic next to the line; every action a jess tool (`agent-block.json`, 15 tools). | SB-OUT-04 (12 tools) |
+| P8 | **Undo, never confirm:** every add, delete, settle and Got It has an Undo toast. | — |
+| P9 | **Taps:** voice 0, typed line 1, Got It 1, Settle 3, Invite 3, new tab with a third person 0. | — |
+| P10 | Look: paper, ink, one tile colour (Turquoise `#30D5C8`), ink pills, quiet "?" (building-blocks kit A). | — |
+
+Words on screen: "People", "Add", "Invite", "Settle", "Got It", "Not Yet", "Got Paid", "Waiting for
+<name>", "Settled". Internal word for a shared tab (records and tools only): "tab"; on screen it is
+its people or its name.
 
 ## Status
 
-Docs and a prototype, 2026-11-28. No Sidekick code until the founder says build.
+Picks locked 2026-11-28. No Sidekick code until the founder says build.

@@ -1,5 +1,8 @@
 # Groups (SB-GRP)
 
+> **Superseded 2026-11-28 (README "Locked picks" P2):** no groups and no group screen. A shared
+> tab is made by the people named in the line; the word "group" never shows. Below is history.
+
 A group is one running tab: a flat, a trip, or two people. Research: ANALYSIS §1 (L1, L2), §3.
 
 | ID | Name | Tag | Default |

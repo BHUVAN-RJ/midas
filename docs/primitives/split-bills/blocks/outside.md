@@ -45,23 +45,30 @@ image in R2 like `putFile` (max 20 MB) and writes one `share:<id>` record per im
 `image: "file:<id>"`. The page reads it, opens Add Expense with the photo attached (the expense's
 `receipt` = that file id, SB-EXP-06), then deletes the `share:` record.
 
-### SB-OUT-04 Agent tools
+### SB-OUT-04 Agent tools (locked 2026-11-28, founder: "Jess also able to add and control stuff")
 
-Every page action is a tool (`manifest.json` agent block, `tools.js`):
+The full block, ready to paste into `manifest.json` → `agent`: **`../agent-block.json`** (15 tools,
+21 voice examples, rules, "not for"). `tools.js` reuses the page's own functions; `context()`
+gives jess the people's names, the tabs (name or people) and my net with each, so names resolve.
 
-| Tool | Input | Does |
+| Tool | Says | Page action |
 |---|---|---|
-| `split.add_expense` | group, title, amount, paidBy?, in?, mode?, parts?, date? | SB-EXP-01 ("put $60 dinner on Tahoe, split with Aman and Priya") |
-| `split.edit_expense` | id, fields | SB-EXP-01 edit |
-| `split.delete_expense` | id | SB-LOG-02 |
-| `split.restore` | id | SB-LOG-02 |
-| `split.record_payment` | group, from, to, amount, how?, note? | SB-PAY-01 |
-| `split.balances` | group? person? | SB-BAL-01/02 ("how much does Aman owe me?") |
-| `split.settle_plan` | group | SB-BAL-03 |
-| `split.add_group` | name, people[] | SB-GRP-01 |
-| `split.add_person` | group, name, pay? | SB-PPL-01 |
-| `split.archive_group` | group | SB-GRP-03 |
-| `split.set_setting` | field, value | SB-SET-01 |
-| `split.invite` | group, person? | SB-PPL-03 (shape depends on A / B / C) |
+| `split.add_expense` | "I paid 42 for dinner with Sam and Priya", "split the Uber three ways, 36", "Aman paid 24 for gas" | the line |
+| `split.edit_expense` | "make the dinner 48 not 42", "Priya wasn't in the Uber" | edit sheet |
+| `split.delete_expense` | "delete the gas" | × on a row |
+| `split.balances` | "how much does Sam owe me", "why do I owe Aman 30" | open person / tab |
+| `split.pay` | "I paid Aman back on Venmo", "settle up with Priya" (waits for their Got It) | Settle |
+| `split.got_paid` | "Sam paid me back 20" | Got Paid |
+| `split.confirm_payment` | "got Aman's money" | Got It |
+| `split.decline_payment` | "Aman's payment hasn't come yet" | Not Yet |
+| `split.add_people` | "add Maya to the Tahoe trip" | Add |
+| `split.invite` | "invite Maya" (opens Messages; she taps Send) | Invite |
+| `split.remove_person` | "take Sam off the Tahoe trip" | (owner, zero balance) |
+| `split.name_tab` | "call this one Tahoe Trip" | rename |
+| `split.leave` | "leave the Tahoe trip" (report: true to report) | Leave / Report |
+| `split.undo` | "undo that" | Undo toast |
+| `split.set_setting` | "show dark mode" | Make It Yours |
 
-Rules: "not for" moving money; "not for" personal spending (Money Manager).
+Rules: tools never move money; the person paid confirms; "not for" personal spending (Money).
+Tests (at build): each example routes to its tool with the right input (jess route fixtures), and
+each tool's result equals the page action's.

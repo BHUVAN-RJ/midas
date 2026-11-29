@@ -1,5 +1,8 @@
 # Settle (SB-PAY)
 
+> **Locked 2026-11-28 (P4):** the payer's `payment:` waits until the person paid taps Got It
+> (`confirm:<payment>`, `landed: true`) or Not Yet (`landed: false`). See `records.md` 3b.
+
 Paying back. Research: D2 (payment plumbing), D6 (partial, notes); apps-love-hate §2 (link
 formats; Splitwise Pay steering is a top hate: 25 + 19 reviews).
 

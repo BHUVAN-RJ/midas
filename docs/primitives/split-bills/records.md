@@ -8,12 +8,22 @@ not fit. Max 64 KB per record. A field with no value is left out, never `null`. 
 **Money is integer cents** (`amount: 1250` is $12.50). No floats anywhere, so every sum closes
 to zero (D11). Currency is the group's (`USD` unless SB-EXP-09 is on).
 
-**Shared or personal.** PRODUCT.md section 5: only a Sidekick's core data is shared between
-people. For Split the core is `group:` (name and people), `expense:`, `payment:` and `log:`.
-`settings:self` and `widget:` are personal. How the core reaches the other people depends on the
-protocol the founder picks (SB-PPL-03); the shapes below hold for all three.
+**Shared or personal (locked 2026-11-28, `docs/SHARING.md` on agent/sharing).** Every shared
+record is a key inside a space: `~<spaceId>/expense:<id>`, `~<spaceId>/payment:<id>`,
+`~<spaceId>/confirm:<paymentId>`, `~<spaceId>/log:<id>`. The space's name is
+`~<spaceId>/space:info` `{ name?, owner }` and its people are `~<spaceId>/person:<pid>`
+`{ name, pay? }` (platform types; the server adds joinedAt, via, leftAt). Who I am:
+`space:<spaceId>` `{ me, role }`, written by the shell. So **`group:` is retired**: a tab is a
+space, its people are `person:` records, and the `group` field on expenses and payments is
+dropped (the key prefix carries it). Every shared write carries `by` (my person id).
+`settings:self`, `split:summary` and `widget:` stay personal (no `~`).
 
-## 1. `group:<id>` (`split.group`)
+## 1. `group:<id>` (`split.group`): RETIRED 2026-11-28
+
+Replaced by the space (`~sp/space:info`, `~sp/person:<pid>`). Kept below only for the fields that
+move: `people[].pay` → `person:` `pay`; `simplify`, `defaultSplit`, `archivedAt` → on request,
+as fields of `space:info` if ever picked.
+
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -33,7 +43,6 @@ their `id` and name for history.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `group` | string, required | `group:` id |
 | `title` | string, required | "Groceries" |
 | `amount` | integer cents, required, > 0 | Total |
 | `date` | `YYYY-MM-DD`, required | |
@@ -54,7 +63,6 @@ their `id` and name for history.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `group` | string, required | |
 | `from`, `to` | person ids, required | `from` paid `to` |
 | `amount` | integer cents, required, > 0 | Any amount: partial is normal (D6) |
 | `date` | `YYYY-MM-DD`, required | |
@@ -62,6 +70,14 @@ their `id` and name for history.
 | `note` | string | |
 | `expenses` | `[expense id]` | SB-PAY-03 only |
 | `by`, `createdAt`, `deletedAt` | | As expenses |
+
+## 3b. `confirm:<paymentId>` (`split.confirm`, locked P4)
+
+`{ by, at, landed }`. Written only by the payment's `to` person (server rule, agent/sharing).
+`landed: true` is Got It: the payment counts in balances. `landed: false` is Not Yet: the payment
+does not count, the payer sees "Not Yet" on it and can pay again. A payment with no confirm is
+waiting ("Waiting for Aman") and does not count. A payment the receiver records themself ("Got
+Paid") is written with its confirm (`landed: true`) in the same change.
 
 ## 4. `log:<id>` (`split.log`, SB-LOG-01)
 
@@ -97,14 +113,13 @@ Written on open when `version` changes. Reads `{ record: 'split:summary' }`.
 
 ## 8. `split:summary` (`split.summary`)
 
-`{ net, owedToMe, iOwe, groups: [{ id, name, net }], at }`, cents. Rewritten by the page after
+`{ net, owedToMe, iOwe, tabs: [{ id, title, net }], at }`, cents. Rewritten by the page after
 every change; the widget and Money Manager (cross-Sidekick read, shared brief) read it, so neither
 recomputes balances.
 
-## 9. Protocol records (depend on SB-PPL-03; see `shell/people-protocol.md`)
+## 9. Sharing requests (built on agent/sharing)
 
-- Option A (text them): `request:<id>` `{ kind: "share.text", text, url? }` (shared brief to
-  write: share out).
-- Option B (group link): `invite:<groupId>` `{ token, createdAt, revokedAt? }`, server-side.
-- Option C (personal links): `invite:<groupId>:<personId>` `{ token, status, joinedAs? }`,
-  server-side.
+- Invite: `request:<id>` `{ kind: "space.invite", spaceId, personId, status: "pending" }`; the
+  shell opens Messages; the outcome (`done` / `cancelled` / `failed`) lands in the same record.
+- Leave / report: `{ kind: "space.leave", spaceId }`, `{ kind: "space.report", spaceId, reason }`.
+- Invite tokens live on the server only; the page never sees one.

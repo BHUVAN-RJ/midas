@@ -1,5 +1,9 @@
 # People (SB-PPL)
 
+> **Decided 2026-11-28 (P5):** personal invites through Messages, no link on screen, web page for
+> people without Midas; built as the general sharing protocol (agent/sharing `docs/SHARING.md`).
+> Options A/B/C below are history.
+
 Who is in a tab, and how they get in. Research: midas-intel `docs/research/split-bills/adding-people.md`
 (patterns, complaints, iOS mechanisms, guideline text); ANALYSIS §4; D9 ("one friend won't install").
 
