@@ -67,4 +67,20 @@ its people or its name.
 
 ## Status
 
-Picks locked 2026-11-28. No Sidekick code until the founder says build.
+Picks locked 2026-11-28. Built 2026-11-29 (founder: "build the split bills now"), on
+`agent/split-bills`, on top of `agent/sharing`:
+
+| Piece | Where | Checked by |
+|---|---|---|
+| Page (P1-P10, light/dark, Make It Yours, ? menu with Add Widget) | `sidekicks/split-bills/index.html` | `backend/test/split-bills-logic.test.ts` |
+| Manifest, types (`split-bills.*`), agent block, 15 tools | `manifest.json`, `tools.js`, `agent-block.json` (equal to `manifest.agent`) | `backend/test/split-bills-tools.test.ts` |
+| Widget `widget:balance` (small, medium, large; reads `split:summary`) | `SplitLogic.widgetRecords` | `backend/test/split-bills-widget.test.ts` |
+| Repair agent | `runner/agents/split-bills.md`, `runner/lib/prompt.mjs`, `runner/lib/intel.mjs` | `backend/test/runner-split-bills-prompt.test.ts` |
+| Shell `space.remove`, `open.link` | `SpaceSync.swift`, `OpenLinkRequests.swift`, dispatch in `HomeScreenWidgetSheet.swift`, `ShellServices.swift` | `shell/MidasTests/SplitShellRequestsTests.swift` |
+
+Jess tools never open Messages or a payment app: an invite, leave, report or removal asked by
+voice is a `pending:<id>` record the page carries out on its next open (shell requests fire only
+from page writes).
+
+Widget colours: the shell refuses a colour choice nested in a choice, so the amount is three
+pieces (`if owed` green, `if owe` orange, `unless net` ink), one shown.

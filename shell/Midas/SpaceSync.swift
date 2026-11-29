@@ -13,6 +13,8 @@ import UIKit
 //     { kind: "space.invite", spaceId, personId }  Messages opens with that person's invite
 //     { kind: "space.leave",  spaceId }             I leave; the space leaves this phone
 //     { kind: "space.report", spaceId, reason? }    report, then leave
+//     { kind: "space.remove", spaceId, personId }   the owner takes someone out (Split: only
+//                                                   at a zero balance, which the page checks)
 //
 //   The invite link never shows on a Midas screen: the server makes it, Messages carries it.
 //   Opening it on a phone with Midas (universal link /i/<token>) joins and opens the Sidekick.
@@ -111,6 +113,14 @@ protocol SpaceSyncAPI: Sendable {
     func claimInvite(token: String) async throws -> ClaimedSpace
     func leave(spaceId: String) async throws
     func report(spaceId: String, reason: String) async throws
+    func remove(spaceId: String, personId: String) async throws
+}
+
+extension SpaceSyncAPI {
+    /// A stand-in that never removes, for APIs written before space.remove (2026-11-29).
+    func remove(spaceId: String, personId: String) async throws {
+        throw SpaceSyncError.badResponse
+    }
 }
 
 /// Pulls every space I am in into the local store. Called by RecordSync after its own pull.
@@ -144,7 +154,8 @@ enum SpaceRequestKind {
     static let invite = "space.invite"
     static let leave = "space.leave"
     static let report = "space.report"
-    static let all = [invite, leave, report]
+    static let remove = "space.remove"
+    static let all = [invite, leave, report, remove]
 }
 
 /// Opens Messages with an invite. Returns whether it was sent (false: cancelled or no Messages).
@@ -208,6 +219,16 @@ final class SpaceRequestCenter {
             case SpaceRequestKind.report:
                 let reason = value["reason"]?.stringValue ?? ""
                 try await api.report(spaceId: spaceId, reason: reason)
+                finish(sidekickId: sidekickId, key: key, status: "done", error: nil)
+                await syncAfterChange()
+            case SpaceRequestKind.remove:
+                guard let personId = value["personId"]?.stringValue, !personId.isEmpty else {
+                    finish(sidekickId: sidekickId, key: key, status: "failed", error: "missing personId")
+                    return
+                }
+                // The person must be on the server before the server can remove them.
+                await syncAfterChange()
+                try await api.remove(spaceId: spaceId, personId: personId)
                 finish(sidekickId: sidekickId, key: key, status: "done", error: nil)
                 await syncAfterChange()
             default:
@@ -337,6 +358,10 @@ struct RemoteSpaceSyncAPI: SpaceSyncAPI {
     func report(spaceId: String, reason: String) async throws {
         let body = try JSONEncoder().encode(["reason": reason])
         _ = try await send(path: "spaces/\(spaceId)/report", body: body)
+    }
+
+    func remove(spaceId: String, personId: String) async throws {
+        _ = try await send(path: "spaces/\(spaceId)/people/\(personId)/remove", body: Data("{}".utf8))
     }
 
     private struct PullBody: Encodable {

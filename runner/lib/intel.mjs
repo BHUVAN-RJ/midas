@@ -21,6 +21,18 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "primitives-brief": { path: join(intelRoot, "docs", "research", "primitives-BRIEF.md"), about: "What a Sidekick can and cannot do in the shell" },
     "ios-notifications": { path: join(intelRoot, "docs", "research", "ios-notifications-reference.md"), about: "Every way iOS can reach a user outside the app, and what Midas supports" },
     "design-process": { path: join(intelRoot, "docs", "process", "sidekick-design-process.md"), about: "How the Reminders Sidekick was designed" },
+    // Split (founder build go, 2026-11-29): its primitive, the sharing protocol, its research
+    "split-picks": { path: join(repoRoot, "docs", "primitives", "split-bills", "README.md"), about: "Split: the founder's locked picks P1-P10 and the words on screen" },
+    "split-records": { path: join(repoRoot, "docs", "primitives", "split-bills", "records.md"), about: "Split: every record shape, shared and personal, and the settle confirm" },
+    "split-recipe": { path: join(repoRoot, "docs", "primitives", "split-bills", "recipe.md"), about: "Split: the basic preset, what is on request, the build order" },
+    "split-blocks-expense": { path: join(repoRoot, "docs", "primitives", "split-bills", "blocks", "expense.md"), about: "Split: split modes, penny rule, several payers, receipts, recurring bills, currency" },
+    "split-blocks-balance": { path: join(repoRoot, "docs", "primitives", "split-bills", "blocks", "balance.md"), about: "Split: nets, per person with what for, simplify" },
+    "split-blocks-settle": { path: join(repoRoot, "docs", "primitives", "split-bills", "blocks", "settle.md"), about: "Split: payments, pay links, remind to pay" },
+    "split-blocks-history": { path: join(repoRoot, "docs", "primitives", "split-bills", "blocks", "history.md"), about: "Split: activity, undo, search, export" },
+    sharing: { path: join(repoRoot, "docs", "SHARING.md"), about: "Sharing between people: spaces, invites, web guests, what the shell and server do" },
+    "split-analysis": { path: join(intelRoot, "docs", "research", "split-bills", "ANALYSIS.md"), about: "What users love and leave in bill-splitting apps" },
+    "split-apps": { path: join(intelRoot, "docs", "research", "split-bills", "apps-love-hate.md"), about: "Splitwise, Tricount, Settle Up and others, feature by feature; pay links" },
+    "split-adding-people": { path: join(intelRoot, "docs", "research", "split-bills", "adding-people.md"), about: "How apps add people, and what iOS offers for it" },
   };
 }
 

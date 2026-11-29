@@ -1,6 +1,9 @@
 # Shell brief: open payment apps from a Sidekick
 
-**Status:** draft, 2026-11-28, not built.
+**Status:** built 2026-11-29 (`shell/Midas/OpenLinkRequests.swift`, `SplitShellRequestsTests`).
+As built: https only, hosts `venmo.com`, `cash.app`, `paypal.com`, `www.paypal.com`, `paypal.me`;
+status `done` (opened), `failed` (the system did not open it) or `refused` (not on the list). No
+`venmo://` scheme. The page does not wait on the status. The text below is the original draft.
 
 Today `SidekickNavigationGuard` (`shell/Midas/SidekickWebViewFactory.swift`) cancels every
 navigation off the Sidekick's origin, so a Venmo link does nothing.

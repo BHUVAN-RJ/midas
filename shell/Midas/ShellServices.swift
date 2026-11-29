@@ -125,6 +125,8 @@ final class ShellServices {
             _ = await syncForSpaces.syncNow()
         })
         self.spaceAPI = spaceAPI
+        // Split's Settle opens Venmo, Cash App or PayPal (docs/primitives/split-bills/shell/open-pay-links.md)
+        requestDispatch.openLinks = OpenLinkRequestCenter(store: store, openURL: OpenLinkRequestCenter.openWithSystem)
         self.storeChannel.requestObserver = requestDispatch.handleRequestWritten
         // A page's Widget button shows only until its widget is on the Home Screen (founder, 2026-10-27)
         self.storeChannel.widgetPlacement = HomeScreenWidgetPlacement.live()
