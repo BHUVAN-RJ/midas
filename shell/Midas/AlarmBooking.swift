@@ -1,4 +1,5 @@
 @preconcurrency import AlarmKit
+import ActivityKit
 import CryptoKit
 import Foundation
 import SwiftUI
@@ -48,10 +49,11 @@ enum AlarmIdentifier {
 enum AlarmBookingFactory {
     /// AlarmKit on iOS 26 and later; nil before, so Alarm reminders are booked as Time Sensitive
     /// notifications (founder, 2026-10-24).
+    /// `sounds` finds each alarm's sound file (bundled or imported, Alarm Sidekick D8).
     @MainActor
-    static func live() -> AlarmBooking? {
+    static func live(sounds: AlarmSoundLibrary) -> AlarmBooking? {
         if #available(iOS 26.0, *) {
-            return AlarmKitBooking()
+            return AlarmKitBooking(sounds: sounds)
         }
         return nil
     }
@@ -63,9 +65,11 @@ enum AlarmBookingFactory {
 @MainActor
 final class AlarmKitBooking: AlarmBooking {
     private let manager: AlarmManager
+    private let sounds: AlarmSoundLibrary
 
-    init(manager: AlarmManager = .shared) {
+    init(manager: AlarmManager = .shared, sounds: AlarmSoundLibrary) {
         self.manager = manager
+        self.sounds = sounds
     }
 
     func requestAuthorizationIfNeeded() async -> Bool {
@@ -95,7 +99,9 @@ final class AlarmKitBooking: AlarmBooking {
 
     func book(_ booking: PlannedBooking) async throws {
         let alarmId = AlarmIdentifier.uuid(for: booking.identifier)
-        let configuration = Self.configuration(for: booking, alarmId: alarmId)
+        // An imported sound is converted on first use, so the file may take a moment.
+        let soundFileName = await sounds.alertSoundFileName(for: booking)
+        let configuration = Self.configuration(for: booking, alarmId: alarmId, soundFileName: soundFileName)
         _ = try await manager.schedule(id: alarmId, configuration: configuration)
     }
 
@@ -130,28 +136,56 @@ final class AlarmKitBooking: AlarmBooking {
         }
     }
 
-    /// The alarm for one booking: title the reminder's, Snooze starting a 9 minute countdown,
-    /// white like the mockup's ringing screen.
-    nonisolated static func configuration(for booking: PlannedBooking, alarmId: UUID) -> AlarmManager.AlarmConfiguration<MidasAlarmMetadata> {
+    /// The alarm for one booking: title the reminder's, Snooze starting a countdown of the
+    /// alarm's snooze length (none with `snoozeMinutes: 0`), its sound, white like the mockup's
+    /// ringing screen. `soundFileName` nil is iOS's default sound.
+    nonisolated static func configuration(for booking: PlannedBooking, alarmId: UUID, soundFileName: String?) -> AlarmManager.AlarmConfiguration<MidasAlarmMetadata> {
         let title = LocalizedStringResource("\(booking.title)")
-        let snoozeButton = AlarmButton(text: "Snooze", textColor: .black, systemImageName: "zzz")
-        let alert: AlarmPresentation.Alert
-        if #available(iOS 26.1, *) {
-            alert = AlarmPresentation.Alert(title: title, secondaryButton: snoozeButton, secondaryButtonBehavior: .countdown)
-        } else {
-            let stopButton = AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill")
-            alert = AlarmPresentation.Alert(title: title, stopButton: stopButton, secondaryButton: snoozeButton, secondaryButtonBehavior: .countdown)
-        }
+        let alert = alert(title: title, snoozeMinutes: booking.alarmSnoozeMinutes)
         let countdown = AlarmPresentation.Countdown(title: title)
         let presentation = AlarmPresentation(alert: alert, countdown: countdown)
         let metadata = MidasAlarmMetadata(sidekickId: booking.identity.sidekickId, reminderId: booking.identity.reminderId,
                                           title: booking.title, sidekickName: booking.subtitle)
         let attributes = AlarmAttributes(presentation: presentation, metadata: metadata, tintColor: .white)
-        let countdownDuration = Alarm.CountdownDuration(preAlert: nil, postAlert: AlarmReminderShared.snoozeSeconds)
         let stopIntent = StopAlarmReminderIntent(alarmId: alarmId, sidekickId: booking.identity.sidekickId, reminderId: booking.identity.reminderId)
-        let snoozeIntent = SnoozeAlarmReminderIntent(alarmId: alarmId, sidekickId: booking.identity.sidekickId, reminderId: booking.identity.reminderId)
-        return AlarmManager.AlarmConfiguration(countdownDuration: countdownDuration, schedule: schedule(for: booking), attributes: attributes,
-                                               stopIntent: stopIntent, secondaryIntent: snoozeIntent, sound: .default)
+        var snoozeIntent: SnoozeAlarmReminderIntent?
+        if booking.alarmSnoozeMinutes > 0 {
+            snoozeIntent = SnoozeAlarmReminderIntent(alarmId: alarmId, sidekickId: booking.identity.sidekickId, reminderId: booking.identity.reminderId)
+        }
+        return AlarmManager.AlarmConfiguration(countdownDuration: countdownDuration(snoozeMinutes: booking.alarmSnoozeMinutes), schedule: schedule(for: booking),
+                                               attributes: attributes, stopIntent: stopIntent, secondaryIntent: snoozeIntent,
+                                               sound: alertSound(fileName: soundFileName))
+    }
+
+    /// The ringing screen: Stop (iOS's) and Snooze, or Stop alone when the snooze is off.
+    nonisolated static func alert(title: LocalizedStringResource, snoozeMinutes: Int) -> AlarmPresentation.Alert {
+        var snoozeButton: AlarmButton?
+        var snoozeBehavior: AlarmPresentation.Alert.SecondaryButtonBehavior?
+        if snoozeMinutes > 0 {
+            snoozeButton = AlarmButton(text: "Snooze", textColor: .black, systemImageName: "zzz")
+            snoozeBehavior = .countdown
+        }
+        if #available(iOS 26.1, *) {
+            return AlarmPresentation.Alert(title: title, secondaryButton: snoozeButton, secondaryButtonBehavior: snoozeBehavior)
+        }
+        let stopButton = AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill")
+        return AlarmPresentation.Alert(title: title, stopButton: stopButton, secondaryButton: snoozeButton, secondaryButtonBehavior: snoozeBehavior)
+    }
+
+    /// Snooze's countdown (`postAlert`); nil when the snooze is off.
+    nonisolated static func countdownDuration(snoozeMinutes: Int) -> Alarm.CountdownDuration? {
+        guard snoozeMinutes > 0 else {
+            return nil
+        }
+        return Alarm.CountdownDuration(preAlert: nil, postAlert: AlarmRing.snoozeSeconds(minutes: snoozeMinutes))
+    }
+
+    /// A file in the app bundle or Library/Sounds, by its name ("sunrise.caf"); nil is iOS's default.
+    nonisolated static func alertSound(fileName: String?) -> AlertConfiguration.AlertSound {
+        guard let fileName else {
+            return .default
+        }
+        return .named(fileName)
     }
 
     /// A one-time moment is a fixed date; a repeating trigger (daily, or weekly on one weekday)

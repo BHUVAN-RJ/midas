@@ -44,6 +44,8 @@ final class ShellServices {
     let pushRegistration: PushRegistration
     /// Settings: deleting a Sidekick, Sign Out, Delete Account (founder, 2026-10-31).
     let account: AccountCenter
+    /// The Alarm Sidekick's requests: preview a sound, ask for alarms (founder, 2026-11-28).
+    let alarmRequests: AlarmShellRequests
     /// "Allow AI?" (Apple 5.1.2(i), founder 2026-11-02): asked before jess or Edit sends anything.
     let aiConsent: AIConsentCenter
 
@@ -75,7 +77,13 @@ final class ShellServices {
         self.aiConsent = aiConsent
         let store = LocalRecordStore(fileURL: LocalRecordStore.defaultFileURL())
         self.store = store
-        self.storeChannel = SidekickStoreChannel(store: store, reservedValidators: Self.reservedRecordValidators)
+        let storeChannel = SidekickStoreChannel(store: store, reservedValidators: Self.reservedRecordValidators)
+        self.storeChannel = storeChannel
+        // An alarm's imported sound (Alarm Sidekick D8) is a stored file, fetched if the phone lacks it.
+        func importedSoundData(_ fileId: String) async -> (data: Data, contentType: String)? {
+            await storeChannel.fileData(fileId: fileId)
+        }
+        let alarmSounds = AlarmSoundLibrary(fileData: importedSoundData)
         let directoryFetcher = RemoteSidekickDirectoryFetcher(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         let directoryCacheURL = SidekickDirectory.defaultCacheFileURL(platformOrigin: PlatformConfig.platformOrigin)
         let directory = SidekickDirectory(cacheFileURL: directoryCacheURL, fetcher: directoryFetcher)
@@ -91,7 +99,7 @@ final class ShellServices {
             return names
         }
         self.notificationEngine = NotificationEngine(store: store, booking: UserNotificationBooking(), stateFileURL: NotificationEngine.defaultStateFileURL(),
-                                                     alarms: AlarmBookingFactory.live(), sidekickNames: sidekickNames)
+                                                     alarms: AlarmBookingFactory.live(sounds: alarmSounds), sidekickNames: sidekickNames)
         // The validator ships with the app; without it no write could be checked, so a missing
         // or broken script is a build error, not something to carry on from.
         let recordSchema: RecordSchemaEngine
@@ -119,7 +127,17 @@ final class ShellServices {
         self.remindersImport = remindersImport
         let homeScreenWidgets = HomeScreenWidgetCenter(store: store)
         self.homeScreenWidgets = homeScreenWidgets
-        let requestDispatch = ShellRequestDispatch(homeScreen: homeScreenWidgets, remindersImport: remindersImport)
+        var requestDispatch = ShellRequestDispatch(homeScreen: homeScreenWidgets, remindersImport: remindersImport)
+        let alarmRequests = AlarmShellRequests(store: store, sounds: alarmSounds, player: AlarmSoundPreviewPlayer(), permission: LiveAlarmPermission())
+        // Alarms just allowed: the engine re-plans, so alarm reminders ring as alarms.
+        let engineForAlarms = self.notificationEngine
+        func replanAfterAlarmPermission() async {
+            await engineForAlarms.refresh()
+        }
+        alarmRequests.afterPermissionChange = replanAfterAlarmPermission
+        self.alarmRequests = alarmRequests
+        requestDispatch.alarmRequests = alarmRequests
+        self.storeChannel.alarmRequests = alarmRequests
         self.storeChannel.requestObserver = requestDispatch.handleRequestWritten
         // A page's Widget button shows only until its widget is on the Home Screen (founder, 2026-10-27)
         self.storeChannel.widgetPlacement = HomeScreenWidgetPlacement.live()

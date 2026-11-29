@@ -43,8 +43,15 @@ struct HomeScreenWidgetRequest: Identifiable, Equatable, Sendable {
 struct ShellRequestDispatch {
     let homeScreen: HomeScreenWidgetCenter
     let remindersImport: AppleRemindersImportCenter
+    /// The Alarm Sidekick's requests (preview a sound, ask for alarms); nil leaves them to the
+    /// import, which marks them failed.
+    var alarmRequests: AlarmShellRequests? = nil
 
     func handleRequestWritten(sidekickId: String, key: String, value: JSONValue) {
+        if let alarmRequests, AlarmShellRequests.claims(kind: value["kind"]?.stringValue) {
+            alarmRequests.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
         if value["kind"]?.stringValue == ShellRequests.homeScreenWidgetKind {
             homeScreen.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
             return

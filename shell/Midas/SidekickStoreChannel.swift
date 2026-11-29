@@ -10,8 +10,9 @@ typealias ReservedRecordValidator = @MainActor (JSONValue) -> String?
 ///
 /// Requests: {"op":"set","key":k,"value":v} | {"op":"get","key":k} | {"op":"delete","key":k}
 ///           | {"op":"query","prefix":p} | {"op":"update","key":k,"patch":p} (JSON Merge Patch)
-///           | {"op":"shell"}: what this build can do, `{ requests: [kinds] }`; an older build
-///             answers "unknown op shell" (docs/WIDGETS.md, "Add to Home Screen")
+///           | {"op":"shell"}: what this build can do, `{ requests: [kinds], alarms? }`; an older
+///             build answers "unknown op shell" (docs/WIDGETS.md, "Add to Home Screen"; `alarms`
+///             is AlarmKit's permission, AlarmShellRequests.swift)
 ///           | {"op":"widget-placed"}: `{ placed: true|false }`, whether this Sidekick's widget is on
 ///             the Home Screen (async: `handleAsync`; HomeScreenWidgetPlacement.swift)
 ///           | {"op":"read","type":t}: `{ records: [{key, value, sidekick}] }`, other Sidekicks'
@@ -46,6 +47,9 @@ final class SidekickStoreChannel {
     var requestObserver: (@MainActor (_ sidekickId: String, _ key: String, _ value: JSONValue) -> Void)?
     /// Answers `widget-placed`; nil answers "not placed".
     var widgetPlacement: HomeScreenWidgetPlacement?
+    /// The alarm requests (preview a sound, ask for alarms) and AlarmKit's permission for
+    /// `{ op: "shell" }`; nil in a channel without them, which then lists neither.
+    var alarmRequests: AlarmShellRequests?
 
     static let widgetPlacedOperation = "widget-placed"
 
@@ -89,7 +93,7 @@ final class SidekickStoreChannel {
         case "update":
             return handleUpdate(sidekickId: sidekickId, request: request)
         case "shell":
-            return Self.success(Self.shellCapabilities())
+            return Self.success(Self.shellCapabilities(alarmRequests: alarmRequests))
         case "focus":
             // Given once: a reload or the next open shows the page as usual
             let focus = pendingFocus.removeValue(forKey: sidekickId)
@@ -325,13 +329,22 @@ final class SidekickStoreChannel {
         return key
     }
 
-    /// The request kinds this build carries out, for a page that hides what an older build lacks.
-    static func shellCapabilities() -> [String: JSONValue] {
+    /// The request kinds this build carries out, for a page that hides what an older build lacks,
+    /// and, with the alarm requests wired, AlarmKit's permission (`alarms`, Alarm Sidekick gap 1).
+    static func shellCapabilities(alarmRequests: AlarmShellRequests? = nil) -> [String: JSONValue] {
+        var kindNames = ShellRequests.supportedKinds
+        if alarmRequests != nil {
+            kindNames.append(contentsOf: ShellRequests.alarmKinds)
+        }
         var kinds: [JSONValue] = []
-        for kind in ShellRequests.supportedKinds {
+        for kind in kindNames {
             kinds.append(.string(kind))
         }
-        return ["requests": .array(kinds)]
+        var capabilities: [String: JSONValue] = ["requests": .array(kinds)]
+        if let alarmRequests {
+            capabilities["alarms"] = .string(alarmRequests.permissionState.rawValue)
+        }
+        return capabilities
     }
 
     private static func success(_ fields: [String: JSONValue]) -> Reply {

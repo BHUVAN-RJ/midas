@@ -43,6 +43,8 @@ targets:
     # Shared/ is also compiled into the widget extension: Sidekick entry, icon, widget contract.
     # sdk/ ships as resources: the record validator and shell types the app runs in
     # JavaScriptCore, the same files the Worker imports (unified data, 2026-10-15).
+    # Midas/Sounds/*.caf (the alarm sounds, founder 2026-11-28) are copied to the bundle's top
+    # level as resources by the Midas entry below, where AlarmKit finds them by name.
     sources:
       - Midas
       - Shared
