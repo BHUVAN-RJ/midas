@@ -224,9 +224,38 @@ struct VoiceTranscriberOptions: Equatable, Sendable {
     var endOfSpeechSilence: Duration?
     /// Ends listening this long after it started, however much is still being said.
     var maximumDuration: Duration = .seconds(5 * 60)
+    /// How the microphone's audio session is set up (voice notes, 2026-11-28).
+    var audioSession: VoiceAudioSessionStyle = .listen
+    /// When the recogniser ends by itself (its final result, or an error) while the microphone
+    /// still runs, a new recognition starts on the same audio instead of ending listening. The
+    /// new listen's words keep their times on the caller's clock. Voice notes only.
+    var restartsWhenRecognizerEnds = false
+    /// False: audio only (the microphone, the level meter and the audio sink), no recogniser,
+    /// so speech recognition need not be granted. A voice note without a transcript.
+    var transcribes = true
 
     /// A repair session is short; the maximum is a backstop, not a feature.
     static let repair = VoiceTranscriberOptions()
+
+    /// A voice note (founder, 2026-11-28, docs/primitives/voice-notes/build-contract.md): no
+    /// silence end, a 12 hour backstop, recorded with playback and Bluetooth allowed, and the
+    /// recogniser restarted whenever iOS ends it.
+    static let voiceNote = VoiceTranscriberOptions(endOfSpeechSilence: nil, maximumDuration: .seconds(12 * 60 * 60), audioSession: .noteRecording, restartsWhenRecognizerEnds: true)
+}
+
+/// The audio session a listen sets up.
+enum VoiceAudioSessionStyle: Equatable, Sendable {
+    /// `.record` / `.measurement`, others ducked: repair, jess, voice reminders.
+    case listen
+    /// `.playAndRecord` with Bluetooth microphones and the speaker allowed, kept running in the
+    /// background (`audio` background mode): voice notes.
+    case noteRecording
+}
+
+/// Receives every microphone buffer on iOS's audio thread (voice notes write them to a file).
+/// Must not be main-actor: it is called where the tap runs.
+protocol VoiceAudioSink: AnyObject, Sendable {
+    func receive(_ buffer: AVAudioPCMBuffer)
 }
 
 /// The microphone's loudness while listening, 0 (silence) to 1, for whatever draws it (jess's orb,
@@ -313,6 +342,18 @@ protocol SpeechRecognitionEngine: AnyObject {
     func stopAudio()
     func startRecognition(request: SFSpeechAudioBufferRecognitionRequest, resultHandler: @escaping VoiceRecognitionHandler)
     func cancelRecognition()
+    /// `startAudio(tap:)` with an audio session style. The default ignores the style.
+    func startAudio(tap: @escaping VoiceAudioTap, sessionStyle: VoiceAudioSessionStyle) throws
+    /// Starts the microphone again after iOS stopped it (a call, Siri), the same tap still on.
+    func resumeAudio() throws
+}
+
+extension SpeechRecognitionEngine {
+    func startAudio(tap: @escaping VoiceAudioTap, sessionStyle: VoiceAudioSessionStyle) throws {
+        try startAudio(tap: tap)
+    }
+
+    func resumeAudio() throws {}
 }
 
 /// What the recognition callback hands back to the main actor.
@@ -327,11 +368,43 @@ enum VoiceRecognitionEvent: Equatable, Sendable {
 }
 
 /// Holds the recognition request for the audio tap, which runs off the main actor.
+/// A voice note swaps the request when the recogniser restarts, and stops feeding it while
+/// paused, so the request sits behind a lock the audio thread takes per buffer.
 final class VoiceRecognitionRequestBox: @unchecked Sendable {
-    let request: SFSpeechAudioBufferRecognitionRequest
+    private let lock = NSLock()
+    private var storedRequest: SFSpeechAudioBufferRecognitionRequest
+    private var storedIsFeeding = true
 
-    init(request: SFSpeechAudioBufferRecognitionRequest) {
-        self.request = request
+    init(request: SFSpeechAudioBufferRecognitionRequest, isFeeding: Bool = true) {
+        self.storedRequest = request
+        self.storedIsFeeding = isFeeding
+    }
+
+    /// The request the audio goes to now.
+    var request: SFSpeechAudioBufferRecognitionRequest {
+        lock.withLock { storedRequest }
+    }
+
+    /// False while a voice note is paused or records without a transcript: buffers are dropped.
+    var isFeeding: Bool {
+        get { lock.withLock { storedIsFeeding } }
+        set { lock.withLock { storedIsFeeding = newValue } }
+    }
+
+    /// A new recognition on the same audio; the buffers go to `newRequest` from now on.
+    func replace(with newRequest: SFSpeechAudioBufferRecognitionRequest, isFeeding: Bool) {
+        lock.withLock {
+            storedRequest = newRequest
+            storedIsFeeding = isFeeding
+        }
+    }
+
+    /// Called on iOS's audio thread.
+    func append(_ buffer: AVAudioPCMBuffer) {
+        let target: SFSpeechAudioBufferRecognitionRequest? = lock.withLock {
+            storedIsFeeding ? storedRequest : nil
+        }
+        target?.append(buffer)
     }
 }
 
@@ -369,11 +442,27 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
     private var joiner = VoiceSegmentJoiner()
     private var sessionStartedAt = Date()
 
-    init(options: VoiceTranscriberOptions = .repair, permissions: VoicePermissionSystem = LiveVoicePermissionSystem(), engine: SpeechRecognitionEngine? = nil, audioLevel: VoiceAudioLevelMeter = VoiceAudioLevelMeter()) {
+    /// Gets every microphone buffer as well (voice notes write the file from it); nil for the
+    /// voice features that only want words.
+    private let audioSink: VoiceAudioSink?
+    /// Told when a new recognition starts on running audio (`restartsWhenRecognizerEnds`, or
+    /// `resumeRecognition`), with the moment its audio starts: its words restart from nothing.
+    var onRecognitionRestart: (@MainActor (Date) -> Void)?
+    /// Recognition stopped while the audio runs on (a voice note paused).
+    private(set) var isRecognitionSuspended = false
+    /// When the current recognition started, to tell a recogniser that fails at once.
+    private var recognitionStartedAt = Date()
+    /// Recognitions in a row that failed within a second of starting; past the limit no new one
+    /// starts, so a broken recogniser cannot spin. Reset by any words heard.
+    private var quickFailureCount = 0
+    static let quickFailureLimit = 5
+
+    init(options: VoiceTranscriberOptions = .repair, permissions: VoicePermissionSystem = LiveVoicePermissionSystem(), engine: SpeechRecognitionEngine? = nil, audioLevel: VoiceAudioLevelMeter = VoiceAudioLevelMeter(), audioSink: VoiceAudioSink? = nil) {
         self.options = options
         self.audioLevel = audioLevel
         self.permissions = permissions
         self.engine = engine ?? LiveSpeechRecognitionEngine()
+        self.audioSink = audioSink
     }
 
     var isListening: Bool {
@@ -399,21 +488,40 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
     /// model; nothing listens then.
     func start(sessionStartedAt: Date, onUpdate: @escaping @MainActor (VoiceTranscript) -> Void, onEnd: (@MainActor (VoiceTranscriptionEnd) -> Void)?) async throws {
         lastFailure = nil
-        guard VoicePermissions.state(system: permissions) == .granted else {
-            voiceLog.error("start refused: microphone or speech recognition not granted")
-            throw VoiceTranscriberError.notAuthorized
-        }
-        guard engine.isOnDeviceAvailable else {
-            voiceLog.error("start refused: no on-device speech model for this language")
-            throw VoiceTranscriberError.onDeviceUnavailable
+        if options.transcribes {
+            guard VoicePermissions.state(system: permissions) == .granted else {
+                voiceLog.error("start refused: microphone or speech recognition not granted")
+                throw VoiceTranscriberError.notAuthorized
+            }
+            guard engine.isOnDeviceAvailable else {
+                voiceLog.error("start refused: no on-device speech model for this language")
+                throw VoiceTranscriberError.onDeviceUnavailable
+            }
+        } else {
+            // Audio only: the microphone is all it needs
+            guard permissions.microphone == .granted else {
+                voiceLog.error("start refused: microphone not granted")
+                throw VoiceTranscriberError.notAuthorized
+            }
         }
         if isListening {
             finish(.stopped)
         }
         let request = Self.makeRequest(options: options)
-        let box = VoiceRecognitionRequestBox(request: request)
+        let box = VoiceRecognitionRequestBox(request: request, isFeeding: options.transcribes)
         do {
-            try engine.startAudio(tap: Self.makeAudioTap(feeding: box, meter: audioLevel))
+            let tap: VoiceAudioTap
+            if let audioSink {
+                tap = Self.makeAudioTap(feeding: box, meter: audioLevel, sink: audioSink)
+                try engine.startAudio(tap: tap, sessionStyle: options.audioSession)
+            } else if options.audioSession == .listen {
+                // Exactly as before voice notes: repair, jess and voice reminders
+                tap = Self.makeAudioTap(feeding: box, meter: audioLevel)
+                try engine.startAudio(tap: tap)
+            } else {
+                tap = Self.makeAudioTap(feeding: box, meter: audioLevel)
+                try engine.startAudio(tap: tap, sessionStyle: options.audioSession)
+            }
         } catch {
             let failure = VoiceFailure(error)
             lastFailure = failure
@@ -430,14 +538,105 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
         self.sessionStartedAt = sessionStartedAt
         wordClock = VoiceWordClock(listenStartMs: Self.milliseconds(from: sessionStartedAt, to: audioStartedAt))
         joiner = VoiceSegmentJoiner()
-        let resultHandler = Self.makeResultHandler(audioStartedAt: audioStartedAt, sessionStartedAt: sessionStartedAt, deliver: makeDelivery(listen: listenID))
-        engine.startRecognition(request: request, resultHandler: resultHandler)
+        isRecognitionSuspended = false
+        quickFailureCount = 0
+        recognitionStartedAt = audioStartedAt
+        if options.transcribes {
+            let resultHandler = Self.makeResultHandler(audioStartedAt: audioStartedAt, sessionStartedAt: sessionStartedAt, deliver: makeDelivery(listen: listenID))
+            engine.startRecognition(request: request, resultHandler: resultHandler)
+        }
         maximumTimer = endTimer(after: options.maximumDuration, reason: .maximumLength)
         voiceLog.info("listening started")
     }
 
     func stop() {
         finish(.stopped)
+    }
+
+    // MARK: Voice notes: recognition that pauses and restarts on running audio
+
+    /// Ends the current recognition and stops feeding the recogniser; the microphone, the meter
+    /// and the audio sink keep running. Words not yet delivered are lost, so the caller keeps
+    /// what it was last given.
+    func suspendRecognition() {
+        guard isListening, !isRecognitionSuspended else {
+            return
+        }
+        isRecognitionSuspended = true
+        silenceTimer?.cancel()
+        silenceTimer = nil
+        endCurrentRecognition()
+        voiceLog.info("recognition suspended")
+    }
+
+    /// Starts the microphone again if iOS stopped it, and a new recognition.
+    func resumeRecognition() throws {
+        guard isListening else {
+            return
+        }
+        do {
+            try engine.resumeAudio()
+        } catch {
+            let failure = VoiceFailure(error)
+            lastFailure = failure
+            voiceLog.error("microphone failed to resume: \(failure.summary, privacy: .public)")
+            throw VoiceTranscriberError.audioFailed
+        }
+        isRecognitionSuspended = false
+        quickFailureCount = 0
+        beginRecognition()
+    }
+
+    /// The old request gets no more audio and its late callbacks are dropped (listen id).
+    private func endCurrentRecognition() {
+        guard let box = requestBox else {
+            return
+        }
+        box.isFeeding = false
+        box.request.endAudio()
+        if options.transcribes {
+            engine.cancelRecognition()
+        }
+        listenID += 1
+    }
+
+    /// A new recognition on the running audio; its words are timed on the same caller's clock.
+    private func beginRecognition() {
+        guard let box = requestBox else {
+            return
+        }
+        let audioStartedAt = Date()
+        recognitionStartedAt = audioStartedAt
+        let request = Self.makeRequest(options: options)
+        listenID += 1
+        lastHeardText = ""
+        // A new recognition starts its words afresh: the caller (VoiceNoteRecorder) already kept
+        // the earlier recognition's words, so the joiner must not carry them into this one.
+        joiner = VoiceSegmentJoiner()
+        wordClock = VoiceWordClock(listenStartMs: Self.milliseconds(from: sessionStartedAt, to: audioStartedAt))
+        box.replace(with: request, isFeeding: options.transcribes)
+        if options.transcribes {
+            let resultHandler = Self.makeResultHandler(audioStartedAt: audioStartedAt, sessionStartedAt: sessionStartedAt, deliver: makeDelivery(listen: listenID))
+            engine.startRecognition(request: request, resultHandler: resultHandler)
+        }
+        onRecognitionRestart?(audioStartedAt)
+    }
+
+    /// The recogniser ended by itself while a voice note records: start another, unless it keeps
+    /// failing at once.
+    private func restartRecognitionAfterEnd(failed: Bool) {
+        let ranForMs = Self.milliseconds(from: recognitionStartedAt, to: Date())
+        if failed && ranForMs < 1000 {
+            quickFailureCount += 1
+        }
+        endCurrentRecognition()
+        guard quickFailureCount < Self.quickFailureLimit else {
+            voiceLog.error("recogniser keeps failing; recording goes on without words")
+            isRecognitionSuspended = true
+            return
+        }
+        voiceLog.info("recogniser ended by itself; listening again on the same audio")
+        beginRecognition()
     }
 
     private static func milliseconds(from start: Date, to end: Date) -> Int {
@@ -465,6 +664,7 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
         guard isListening else {
             return
         }
+        let restarts = options.restartsWhenRecognizerEnds
         switch event {
         case .heard(let heard):
             let transcript = timed(joiner.merged(heard))
@@ -472,20 +672,33 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
             // Partial results repeat; only new words restart the silence count
             if transcript.text != lastHeardText {
                 lastHeardText = transcript.text
+                quickFailureCount = 0
                 restartSilenceTimer()
             }
         case .heardFinal(let heard):
             let transcript = timed(joiner.merged(heard))
             onUpdate?(transcript)
             voiceLog.info("recogniser finished by itself")
-            finish(.recognizerFinished)
+            if restarts {
+                restartRecognitionAfterEnd(failed: false)
+            } else {
+                finish(.recognizerFinished)
+            }
         case .failed:
             voiceLog.error("recogniser failed without details")
-            finish(.failed)
+            if restarts {
+                restartRecognitionAfterEnd(failed: true)
+            } else {
+                finish(.failed)
+            }
         case .failedWith(let failure):
             lastFailure = failure
             voiceLog.error("recogniser failed: \(failure.summary, privacy: .public)")
-            finish(.failed)
+            if restarts {
+                restartRecognitionAfterEnd(failed: true)
+            } else {
+                finish(.failed)
+            }
         }
     }
 
@@ -517,9 +730,11 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
         silenceTimer = nil
         engine.stopAudio()
         audioLevel.reset()
+        box.isFeeding = false
         box.request.endAudio()
         engine.cancelRecognition()
         requestBox = nil
+        isRecognitionSuspended = false
         onUpdate = nil
         let endHandler = onEnd
         onEnd = nil
@@ -545,15 +760,25 @@ final class OnDeviceSpeechTranscriber: VoiceTranscribing, RepairTranscribing {
     /// Runs on iOS's audio thread: no actor.
     nonisolated static func makeAudioTap(feeding box: VoiceRecognitionRequestBox) -> VoiceAudioTap {
         { buffer, _ in
-            box.request.append(buffer)
+            box.append(buffer)
         }
     }
 
     /// The same tap, also measuring how loud each buffer is. Runs on iOS's audio thread: no actor.
     nonisolated static func makeAudioTap(feeding box: VoiceRecognitionRequestBox, meter: VoiceAudioLevelMeter) -> VoiceAudioTap {
         { buffer, _ in
-            box.request.append(buffer)
+            box.append(buffer)
             meter.record(buffer)
+        }
+    }
+
+    /// The same tap, also handing each buffer to a sink (a voice note's file). Runs on iOS's
+    /// audio thread: no actor (the Swift 6 trap, bug 1, 2026-10-14).
+    nonisolated static func makeAudioTap(feeding box: VoiceRecognitionRequestBox, meter: VoiceAudioLevelMeter, sink: VoiceAudioSink) -> VoiceAudioTap {
+        { buffer, _ in
+            box.append(buffer)
+            meter.record(buffer)
+            sink.receive(buffer)
         }
     }
 
@@ -620,6 +845,69 @@ final class LiveSpeechRecognitionEngine: SpeechRecognitionEngine {
         try installTapAndStart(tap)
     }
 
+    /// The tap of a voice note, kept to put it back when the route changes (AirPods in or out).
+    private var noteTap: VoiceAudioTap?
+    private var configurationObserver: NSObjectProtocol?
+
+    func startAudio(tap: @escaping VoiceAudioTap, sessionStyle: VoiceAudioSessionStyle) throws {
+        guard sessionStyle == .noteRecording else {
+            try startAudio(tap: tap)
+            return
+        }
+        let audioSession = AVAudioSession.sharedInstance()
+        // Voice notes (founder, 2026-11-28): record with a Bluetooth headset's microphone allowed,
+        // play through the speaker, and keep running locked (`audio` background mode)
+        try audioSession.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothHFP, .defaultToSpeaker])
+        try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+        try installTapAndStart(tap)
+        noteTap = tap
+        watchConfigurationChanges()
+    }
+
+    /// After a call or Siri: the session back on and the engine running again, the tap kept.
+    func resumeAudio() throws {
+        guard !audioEngine.isRunning else {
+            return
+        }
+        try AVAudioSession.sharedInstance().setActive(true, options: .notifyOthersOnDeactivation)
+        if let noteTap {
+            // The input format may have changed while stopped: a fresh tap in the new format
+            audioEngine.inputNode.removeTap(onBus: 0)
+            try installTapAndStart(noteTap)
+        } else {
+            audioEngine.prepare()
+            try audioEngine.start()
+        }
+    }
+
+    /// A route change stops the engine and can change the input format (a headset plugged in):
+    /// the tap goes back on in the new format and the engine starts again.
+    private func watchConfigurationChanges() {
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+        }
+        configurationObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: audioEngine, queue: .main, using: Self.makeConfigurationHandler(engine: self))
+    }
+
+    /// Runs on the main queue, built outside the actor (the Swift 6 rule above).
+    nonisolated private static func makeConfigurationHandler(engine: LiveSpeechRecognitionEngine) -> @Sendable (Notification) -> Void {
+        let weakEngine = WeakSpeechEngine(engine: engine)
+        return { _ in
+            MainActor.assumeIsolated {
+                weakEngine.engine?.restartAfterConfigurationChange()
+            }
+        }
+    }
+
+    private func restartAfterConfigurationChange() {
+        guard let noteTap else {
+            return
+        }
+        voiceLog.info("audio route changed; microphone restarted")
+        audioEngine.inputNode.removeTap(onBus: 0)
+        try? installTapAndStart(noteTap)
+    }
+
     /// Hands the tap to iOS as it is. Never wrap it in a closure written here: that closure would
     /// be main-actor and trap when iOS calls it on the audio thread (bug 1, 2026-10-14).
     func installTapAndStart(_ tap: @escaping VoiceAudioTap) throws {
@@ -636,6 +924,11 @@ final class LiveSpeechRecognitionEngine: SpeechRecognitionEngine {
     }
 
     func stopAudio() {
+        noteTap = nil
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+            self.configurationObserver = nil
+        }
         if audioEngine.isRunning {
             audioEngine.stop()
         }
@@ -652,5 +945,14 @@ final class LiveSpeechRecognitionEngine: SpeechRecognitionEngine {
     func cancelRecognition() {
         recognitionTask?.cancel()
         recognitionTask = nil
+    }
+}
+
+/// Lets the route-change observer reach the engine without keeping it alive.
+private final class WeakSpeechEngine: @unchecked Sendable {
+    weak var engine: LiveSpeechRecognitionEngine?
+
+    init(engine: LiveSpeechRecognitionEngine) {
+        self.engine = engine
     }
 }

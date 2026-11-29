@@ -37,6 +37,8 @@ enum SidekickContentSecurityPolicy {
             "script-src \(scriptSources)",
             "style-src 'unsafe-inline'",
             "img-src data: blob:",
+            // Voice notes play `store.fileUrl` blobs in <audio> (founder, 2026-11-28)
+            "media-src blob:",
             "font-src data:",
             "connect-src \(connectSources.joined(separator: " "))",
             "base-uri 'none'",

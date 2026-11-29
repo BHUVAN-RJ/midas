@@ -90,7 +90,9 @@ targets:
           - CFBundleURLName: com.bhuvanrj.midas
             CFBundleURLSchemes: [midas]
         # Background refresh tops up booked reminders when Midas is not opened (notification engine).
-        UIBackgroundModes: [fetch]
+        # audio: a voice note keeps recording locked and after leaving its Sidekick (founder,
+        # 2026-11-28, docs/primitives/voice-notes/build-contract.md item 5).
+        UIBackgroundModes: [fetch, audio]
         BGTaskSchedulerPermittedIdentifiers: [com.bhuvanrj.midas.reminders-refresh]
         # Only standard HTTPS, which is exempt; answers export compliance on upload.
         ITSAppUsesNonExemptEncryption: false

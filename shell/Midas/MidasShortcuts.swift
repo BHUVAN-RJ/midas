@@ -19,5 +19,15 @@ struct MidasShortcuts: AppShortcutsProvider {
             shortTitle: "Ask jess",
             systemImageName: "waveform"  // JessSymbols.shortcut; App Intents needs a literal here
         )
+        // Voice Notes (founder, 2026-11-28): a new note, recording, the Sidekick open
+        AppShortcut(
+            intent: StartVoiceNoteIntent(),
+            phrases: [
+                "New voice note in \(.applicationName)",
+                "Record a voice note in \(.applicationName)",
+            ],
+            shortTitle: "New Voice Note",
+            systemImageName: "mic.fill"
+        )
     }
 }

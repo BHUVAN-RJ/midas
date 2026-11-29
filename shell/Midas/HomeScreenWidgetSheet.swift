@@ -16,7 +16,7 @@ import SwiftUI
 extension ShellRequests {
     static let homeScreenWidgetKind = "home-screen.widget"
     /// Every request kind this build carries out, as `{ op: "shell" }` lists them.
-    static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind]
+    static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind] + voiceNoteKinds
 }
 
 /// Which gallery entry the sheet walks to: Sidekick (the asking Sidekick's widget) or Sidekicks
@@ -42,6 +42,8 @@ struct HomeScreenWidgetRequest: Identifiable, Equatable, Sendable {
 @MainActor
 struct ShellRequestDispatch {
     let homeScreen: HomeScreenWidgetCenter
+    /// Voice notes' `audio.record` requests (founder, 2026-11-28); nil in a shell without them.
+    var voiceNotes: VoiceNoteRecorder? = nil
     let remindersImport: AppleRemindersImportCenter
     /// The Alarm Sidekick's requests (preview a sound, ask for alarms); nil leaves them to the
     /// import, which marks them failed.
@@ -60,6 +62,10 @@ struct ShellRequestDispatch {
         }
         if value["kind"]?.stringValue == ShellRequests.homeScreenWidgetKind {
             homeScreen.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if value["kind"]?.stringValue == ShellRequests.audioRecordKind, let voiceNotes {
+            voiceNotes.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
             return
         }
         remindersImport.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)

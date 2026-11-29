@@ -1,0 +1,2177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Voice Notes</title>
+<style>
+/* Voice Notes Sidekick (founder, 2026-11-28: "I need a voice notes app"; build approved the same
+   day). Apple-like list, orange accent. The Midas app records (request kind audio.record, shape B):
+   the page asks, the shell records with the voice pipeline, the page shows it.
+   Primitive: docs/primitives/voice-notes/; contract: docs/primitives/voice-notes/build-contract.md. */
+:root {
+  color-scheme: light;
+  --paper: #FFFFFF; --paper2: #F2F2F7; --ink: #1C1C1E; --ink2: rgba(60, 60, 67, .6); --ink3: rgba(60, 60, 67, .3);
+  --rule: rgba(60, 60, 67, .18); --sheet: #FFFFFF; --scrim: rgba(0, 0, 0, .3);
+  --accent: #F76B15; --accent-ink: #FFFFFF; --danger: #FF3B30; --toast: #1C1C1E; --toast-ink: #FFFFFF;
+}
+:root.dark {
+  color-scheme: dark;
+  --paper: #000000; --paper2: #1C1C1E; --ink: #F2F2F7; --ink2: rgba(235, 235, 245, .6); --ink3: rgba(235, 235, 245, .3);
+  --rule: rgba(84, 84, 88, .6); --sheet: #1C1C1E; --scrim: rgba(0, 0, 0, .55);
+  --danger: #FF453A; --toast: #F2F2F7; --toast-ink: #1C1C1E;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink);
+  font-family: -apple-system, system-ui, "SF Pro Text", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+body { overscroll-behavior-y: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+#main { min-height: 100vh; padding: env(safe-area-inset-top) 0 calc(150px + env(safe-area-inset-bottom)); }
+.top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 4px 24px; min-height: 52px; position: relative; }
+.back { color: var(--accent); font-size: 17px; display: inline-flex; align-items: center; gap: 3px; }
+.back svg { width: 12px; height: 20px; }
+.help { width: 30px; height: 30px; border-radius: 15px; background: var(--paper2); color: var(--ink2); font-weight: 700; font-size: 15px; }
+.help-catch { position: fixed; inset: 0; z-index: 4; }
+.help-menu { position: absolute; right: 16px; top: 46px; z-index: 5; min-width: 220px; background: var(--sheet); border: 1px solid var(--rule);
+  border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); overflow: hidden; }
+.help-menu button { display: flex; width: 100%; justify-content: space-between; align-items: center; padding: 12px 16px; font-size: 17px; }
+.help-menu button + button { border-top: 1px solid var(--rule); }
+.h1 { font-size: 34px; font-weight: 700; margin: 2px 24px 10px; letter-spacing: .2px; }
+.search { margin: 0 16px 6px; display: flex; align-items: center; gap: 6px; background: var(--paper2); border-radius: 10px; padding: 8px 10px; color: var(--ink2); }
+.search svg { width: 16px; height: 16px; flex: none; }
+.search input { flex: 1; border: 0; background: none; outline: none; font-size: 17px; color: var(--ink); min-width: 0; }
+
+.day { font-size: 13px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .4px; padding: 18px 24px 6px; }
+.swipe { position: relative; overflow: hidden; }
+.swipe .under { position: absolute; inset: 0; background: var(--danger); color: #FFFFFF; display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; font-weight: 600; }
+.note-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 11px 16px 11px 24px;
+  background: var(--paper); border-bottom: .5px solid var(--rule); touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .2s; }
+.note-row.dragging { transition: none; }
+.note-row .grow { flex: 1; min-width: 0; }
+.note-row .t { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-row .m { font-size: 15px; color: var(--ink2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.note-row .line { font-size: 15px; color: var(--ink2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-row mark, .line mark, .tr mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; }
+.note-row.flash { animation: flash 1.4s; }
+@keyframes flash { from { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); } to { background: var(--paper); } }
+.link-row { display: flex; justify-content: space-between; width: 100%; padding: 14px 16px 14px 24px; font-size: 17px; border-bottom: .5px solid var(--rule); }
+.link-row span:last-child { color: var(--ink2); }
+.empty { text-align: center; padding: 70px 24px; }
+.empty h2 { margin: 0; font-size: 22px; }
+
+/* Record button (VN-REC-01) */
+.rec { width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--ink3); display: grid; place-items: center; }
+.rec i { display: block; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); transition: all .2s; }
+.rec:active { transform: scale(.93); }
+.rec.big { width: 140px; height: 140px; border-width: 5px; }
+.rec.big i { width: 116px; height: 116px; }
+.rec.stop i { width: 28px; height: 28px; border-radius: 7px; }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; place-items: center;
+  padding: 14px 0 calc(22px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--paper2) 92%, transparent);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: .5px solid var(--rule); }
+.record-home { display: grid; place-items: center; height: 300px; }
+.recent { font-size: 13px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .4px; padding: 0 24px 6px; }
+
+/* Recording screen (VN-REC-02) */
+.recording { position: fixed; inset: 0; z-index: 10; background: var(--sheet); display: flex; flex-direction: column; align-items: center;
+  padding: calc(18px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--ink3); margin-bottom: 22px; }
+.grab-area { padding: 6px 40px 0; }
+.rec-name { font-size: 17px; font-weight: 600; color: var(--ink2); }
+.clock { font-size: 64px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; margin: 14px 0 4px; }
+.clock.paused { animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.rec-state { height: 22px; font-size: 15px; color: var(--ink2); }
+canvas.wave { width: 100%; max-width: 380px; height: 110px; margin: 18px 0 8px; }
+.live-words { width: 100%; max-width: 380px; font-size: 18px; line-height: 1.45; color: var(--ink2); max-height: 4.4em; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; }
+.rec-controls { margin-top: auto; display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 320px; }
+.rec-controls .side { width: 76px; font-size: 17px; color: var(--accent); }
+.mini-bar { position: fixed; left: 10px; right: 10px; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 6; height: 56px; border-radius: 16px;
+  background: var(--sheet); box-shadow: 0 6px 24px rgba(0, 0, 0, .2); display: flex; align-items: center; gap: 10px; padding: 0 16px;
+  font-weight: 600; font-variant-numeric: tabular-nums; width: calc(100% - 20px); text-align: left; }
+.mini-bar .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--accent); animation: blink 1s infinite; }
+.mini-bar .grow { flex: 1; }
+
+/* Note (VN-NOTE) */
+.n-title { font-size: 28px; font-weight: 700; margin: 4px 24px 2px; outline: none; border-radius: 8px; padding: 2px 4px; margin-left: 20px; }
+.n-title:focus { background: var(--paper2); }
+.n-meta { color: var(--ink2); font-size: 15px; margin: 0 24px 16px; }
+.big-wave { position: relative; height: 86px; margin: 6px 24px; display: flex; align-items: center; gap: 2px; touch-action: none; }
+.big-wave i { flex: 1; border-radius: 2px; background: var(--ink3); }
+.big-wave i.on { background: var(--accent); }
+.times { display: flex; justify-content: space-between; margin: 0 24px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 36px; margin: 16px 0 4px; }
+.skip { width: 48px; height: 48px; display: grid; place-items: center; color: var(--ink); }
+.skip svg { width: 40px; height: 40px; overflow: visible; }
+.play { width: 66px; height: 66px; border-radius: 33px; background: var(--ink); color: var(--paper); display: grid; place-items: center; }
+.play svg { width: 26px; height: 26px; }
+.speed-row { display: flex; justify-content: center; margin: 8px 0 0; }
+.speed { appearance: none; -webkit-appearance: none; background: var(--paper2); border: 0; border-radius: 15px; padding: 6px 14px; font-size: 15px; font-weight: 600; text-align: center; }
+.tr-head { display: flex; justify-content: space-between; margin: 26px 24px 6px; font-size: 13px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .4px; }
+.tr { display: block; width: calc(100% - 32px); margin: 0 16px; padding: 6px 8px; border-radius: 8px; text-align: left; font-size: 18px; line-height: 1.45; color: var(--ink2);
+  user-select: text; -webkit-user-select: text; }
+.tr.now { color: var(--ink); background: var(--paper2); }
+.text-style .tr { color: var(--ink); font-size: 20px; }
+.text-style .tr.now { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.shimmer { height: 16px; margin: 12px 24px; border-radius: 6px; background: linear-gradient(90deg, var(--paper2), var(--rule), var(--paper2)); background-size: 200% 100%; animation: shim 1.2s infinite; }
+@keyframes shim { to { background-position: -200% 0; } }
+.slim { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: 10px 16px calc(24px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--paper2) 94%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: .5px solid var(--rule);
+  display: flex; align-items: center; gap: 10px; }
+.slim .play { width: 44px; height: 44px; }
+.slim .play svg { width: 18px; height: 18px; }
+.slim .skip { width: 40px; height: 40px; }
+.slim .skip svg { width: 32px; height: 32px; }
+.slim .bar { flex: 1; height: 28px; display: flex; align-items: center; touch-action: none; }
+.slim .bar span { position: relative; display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--rule); }
+.slim .bar b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--accent); }
+.slim .now-time { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; min-width: 34px; }
+
+/* Settings */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 12px 24px; border-bottom: .5px solid var(--rule); font-size: 17px; }
+.set-row select { appearance: none; -webkit-appearance: none; background: var(--paper2); border: 0; border-radius: 10px; padding: 7px 12px; font-size: 16px; color: var(--accent); }
+.swatches { display: flex; gap: 10px; }
+.swatch { width: 30px; height: 30px; border-radius: 15px; border: 3px solid var(--paper); box-shadow: 0 0 0 1px var(--rule); }
+.swatch.on { box-shadow: 0 0 0 2px var(--ink); }
+.deleted-row { display: flex; align-items: center; gap: 12px; padding: 11px 16px 11px 24px; border-bottom: .5px solid var(--rule); }
+.deleted-row .grow { flex: 1; min-width: 0; }
+.deleted-row button { color: var(--accent); font-size: 15px; }
+
+/* Sheets and toasts */
+.layer { position: fixed; inset: 0; z-index: 20; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.alert { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 270px; border-radius: 14px; background: var(--sheet); text-align: center; overflow: hidden; }
+.alert h3 { margin: 20px 16px 18px; font-size: 17px; }
+.alert button { width: 100%; padding: 12px; border-top: .5px solid var(--rule); font-size: 17px; color: var(--accent); font-weight: 600; }
+.toast { position: fixed; left: 12px; right: 12px; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 15; background: var(--toast); color: var(--toast-ink);
+  border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast button { font-weight: 600; color: var(--accent); flex: none; }
+.loading { text-align: center; padding: 120px 24px; color: var(--ink2); }
+</style>
+</head>
+<body>
+<div id="main"></div>
+<div id="layers"></div>
+<script>
+// Midas local store for Sidekicks. Paste this into the Sidekick bundle's inline script (its
+// hash goes into the deploy like any other script). It talks to the Midas shell on the phone
+// through plain fetch to the Sidekick's own origin: no bridge, works without a connection.
+//
+//   await store.set('reminder:42', { at: new Date(2026, 9, 9, 9, 0).toISOString(),
+//                                    title: 'Call mom', repeat: { every: 'week' },
+//                                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+//   const reminder = await store.get('reminder:42');     // null if absent
+//   const all = await store.query('reminder:');          // [{ key, value }], sorted by key
+//   await store.update('reminder:42', { done: true, snoozedUntil: null });  // merge, RFC 7396
+//   await store.delete('reminder:42');
+//   var ref = await store.putFile(blob);                 // "file:<id>", put it in a record
+//   img.src = await store.fileUrl(ref);                  // a blob: URL for the file's bytes
+//
+// Every record has a type: the Sidekick's manifest.json declares one JSON Schema per key prefix
+// under "types", and the shell stamps "$type" and checks the value on every set and update. A
+// record that does not fit is rejected at write time: the promise rejects with the reason and
+// nothing is written. `update` merges a patch into the stored record: a field set to null is
+// removed, an object field is merged, every other field is replaced.
+//
+// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
+// shell keeps the file, sends it to the server before the record that points to it, and gives it
+// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+//
+// Opened from a jess work log card (founder, 2026-10-31), the page is told which record jess
+// changed: give every record's element `data-key="<its key>"` and the change is found, centred
+// and marked in Volt by itself. A page that shows records in lists, months or days also opens the
+// one holding the key, and a page with its own scroller scrolls to it itself (the SDK only scrolls
+// a container that really scrolls); an edit's old value and a deleted record's row (with Undo)
+// are the page's:
+//
+//   var focus = await store.focus();   // { key, op: 'new'|'edit'|'delete', before } or null
+//   store.markChange(element);         // centre and mark an element again (after a re-render)
+var store = (function createMidasStore() {
+  var storeURL = window.location.origin + '/_midas/store';
+  var filesURL = window.location.origin + '/_midas/files';
+
+  async function sendToShell(request) {
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    };
+    var response = await fetch(storeURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
+  async function setRecord(key, value) {
+    await sendToShell({ op: 'set', key: key, value: value });
+  }
+
+  async function getRecord(key) {
+    var reply = await sendToShell({ op: 'get', key: key });
+    return reply.value;
+  }
+
+  async function updateRecord(key, patch) {
+    var reply = await sendToShell({ op: 'update', key: key, patch: patch });
+    return reply.value;
+  }
+
+  async function deleteRecord(key) {
+    await sendToShell({ op: 'delete', key: key });
+  }
+
+  async function queryRecords(prefix) {
+    var reply = await sendToShell({ op: 'query', prefix: prefix || '' });
+    return reply.records;
+  }
+
+  async function putFile(blob) {
+    // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
+    var bytes = await new Response(blob).arrayBuffer();
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+      body: bytes,
+    };
+    var response = await fetch(filesURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply.ref;
+  }
+
+  async function fileUrl(reference) {
+    var fileId = String(reference).replace(/^file:/, '');
+    var response = await fetch(filesURL + '/' + encodeURIComponent(fileId));
+    if (!response.ok) {
+      throw new Error('no such file');
+    }
+    var blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  // The change a jess card opened this page at; asked once, kept for the page's later calls
+  var focusRequest = null;
+
+  async function askFocus() {
+    try {
+      var reply = await sendToShell({ op: 'focus' });
+      return reply.focus || null;
+    } catch (error) {
+      // An older shell does not know the op: the page opens as usual
+      return null;
+    }
+  }
+
+  function readFocus() {
+    if (!focusRequest) {
+      focusRequest = askFocus();
+    }
+    return focusRequest;
+  }
+
+  // The mark (docs/mockups/jess-worklog-links-2026-10-31.html): Volt in 180 ms, held 1.2 s,
+  // faded over 1.2 s, with a 3 pt ink edge on the left (Volt alone is 1.2:1 on white)
+  var markInMs = 180;
+  var markHoldMs = 1200;
+  var markFadeMs = 1200;
+
+  // The nearest container that really scrolls; null when the page scrolls itself (a custom
+  // scroller), so the SDK never moves a container the page keeps still
+  function scrollingAncestor(element) {
+    var current = element.parentElement;
+    while (current && current !== document.body && current !== document.documentElement) {
+      var overflowY = window.getComputedStyle(current).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && current.scrollHeight > current.clientHeight) {
+        return current;
+      }
+      current = current.parentElement;
+    }
+    var page = document.scrollingElement || document.documentElement;
+    var pageOverflow = window.getComputedStyle(document.body).overflowY;
+    if (pageOverflow !== 'hidden' && page.scrollHeight > window.innerHeight) {
+      return page;
+    }
+    return null;
+  }
+
+  function centre(element) {
+    var container = scrollingAncestor(element);
+    if (!container) {
+      return;
+    }
+    var box = element.getBoundingClientRect();
+    var isPage = container === document.scrollingElement || container === document.documentElement;
+    var containerTop = isPage ? 0 : container.getBoundingClientRect().top;
+    var visibleHeight = isPage ? window.innerHeight : container.clientHeight;
+    var target = container.scrollTop + (box.top - containerTop) - (visibleHeight - box.height) / 2;
+    container.scrollTop = Math.max(0, target);
+  }
+
+  function markChange(element) {
+    if (!element) {
+      return;
+    }
+    centre(element);
+    var ownBackground = window.getComputedStyle(element).backgroundColor;
+    var total = markInMs + markHoldMs + markFadeMs;
+    var lit = { backgroundColor: '#CEFF00', boxShadow: 'inset 3px 0 0 #111111' };
+    var keyframes = [
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 0 },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: markInMs / total },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: (markInMs + markHoldMs) / total },
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 1 },
+    ];
+    element.animate(keyframes, { duration: total, easing: 'ease-out' });
+  }
+
+  function elementForKey(key) {
+    var all = document.querySelectorAll('[data-key]');
+    for (var index = 0; index < all.length; index += 1) {
+      if (all[index].getAttribute('data-key') === key) {
+        return all[index];
+      }
+    }
+    return null;
+  }
+
+  // Waits up to 3 s for the page to draw the record, then marks it once
+  var markWaitMs = 3000;
+
+  async function markFocusWhenDrawn() {
+    var focus = await readFocus();
+    if (!focus) {
+      return;
+    }
+    var found = elementForKey(focus.key);
+    if (found) {
+      markChange(found);
+      return;
+    }
+    var observer = new MutationObserver(checkForElement);
+    function checkForElement() {
+      var drawn = elementForKey(focus.key);
+      if (!drawn) {
+        return;
+      }
+      observer.disconnect();
+      markChange(drawn);
+    }
+    function stopWaiting() {
+      observer.disconnect();
+    }
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-key'] });
+    window.setTimeout(stopWaiting, markWaitMs);
+  }
+
+  markFocusWhenDrawn();
+
+  return { set: setRecord, get: getRecord, update: updateRecord, delete: deleteRecord, query: queryRecords, putFile: putFile, fileUrl: fileUrl, focus: readFocus, markChange: markChange };
+})();
+
+/* ======================================================================
+   VoiceLogic: the Sidekick's rules as plain functions (titles, search, settings, deletes, the
+   widget). tools.js carries this block character for character (deploy gate), so jess changes
+   notes exactly as the page does.
+   ====================================================================== */
+var VoiceLogic = (function createVoiceLogic() {
+  'use strict';
+
+  const NOTE_PREFIX = 'voice:';
+  const SETTINGS_KEY = 'settings:self';
+  const WIDGET_KEY = 'widget:main';
+  const KEEP_DAYS = 30;
+  const DAY_MS = 86400000;
+  // Founder, 2026-11-28: the title is the first few words said, plain (no model)
+  const TITLE_WORDS = 6;
+  const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const SKIPS = [5, 10, 15, 30];
+  const ACCENTS = ['#F76B15', '#E5484D', '#2F6FEB', '#30A46C', '#1C1C1E'];
+  // Founder picks, 2026-11-28: orange, skip 10 s, Apple-like list first
+  const DEFAULT_SETTINGS = {
+    home: 'list', noteStyle: 'audio', titleFrom: 'words', quality: 'voice', speed: 1, skip: 10,
+    deleted: 'keep30', theme: 'auto', accent: '#F76B15'
+  };
+  const CHOICES = {
+    home: ['list', 'record'],
+    noteStyle: ['audio', 'text'],
+    titleFrom: ['words', 'date'],
+    quality: ['voice', 'music'],
+    deleted: ['keep30', 'now'],
+    theme: ['auto', 'light', 'dark']
+  };
+  const SETTING_FIELDS = ['home', 'noteStyle', 'titleFrom', 'quality', 'speed', 'skip', 'deleted', 'theme', 'accent'];
+
+  function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  /* ---------- Settings ---------- */
+
+  function isAllowedSetting(field, value) {
+    if (field === 'speed') {
+      return SPEEDS.indexOf(value) !== -1;
+    }
+    if (field === 'skip') {
+      return SKIPS.indexOf(value) !== -1;
+    }
+    if (field === 'accent') {
+      return typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
+    }
+    const choices = CHOICES[field];
+    return Array.isArray(choices) && choices.indexOf(value) !== -1;
+  }
+
+  function settingsFrom(value) {
+    const settings = copyJson(DEFAULT_SETTINGS);
+    if (!isPlainObject(value)) {
+      return settings;
+    }
+    for (const field of SETTING_FIELDS) {
+      if (isAllowedSetting(field, value[field])) {
+        settings[field] = value[field];
+      }
+    }
+    return settings;
+  }
+
+  // A setting said as text ("1.5", "10", "dark") → { value } or { problem }
+  function settingValueFrom(field, text) {
+    if (SETTING_FIELDS.indexOf(field) === -1) {
+      return { problem: 'unknown-setting' };
+    }
+    const said = String(text == null ? '' : text).trim();
+    let value = said;
+    if (field === 'speed' || field === 'skip') {
+      const numberText = said.replace(/[x×s]$/i, '').replace(/\s*(seconds?|secs?)$/i, '');
+      value = Number(numberText);
+    }
+    if (field === 'accent') {
+      value = said.toUpperCase();
+    }
+    if (!isAllowedSetting(field, value)) {
+      return { problem: 'value-not-offered' };
+    }
+    return { value: value };
+  }
+
+  function settingsRecord(settings, existing, nowIso) {
+    const record = isPlainObject(existing) ? copyJson(existing) : {};
+    for (const field of SETTING_FIELDS) {
+      record[field] = settings[field];
+    }
+    record.updatedAt = nowIso;
+    return record;
+  }
+
+  /* ---------- Notes ---------- */
+
+  function noteIdOf(key) {
+    return key.slice(NOTE_PREFIX.length);
+  }
+
+  function compareNewestFirst(first, second) {
+    if (first.note.recordedAt === second.note.recordedAt) {
+      return first.id < second.id ? 1 : -1;
+    }
+    return first.note.recordedAt < second.note.recordedAt ? 1 : -1;
+  }
+
+  function compareDeletedLatestFirst(first, second) {
+    return first.note.deletedAt < second.note.deletedAt ? 1 : -1;
+  }
+
+  // records: [{ key, value }] → [{ id, key, note }] newest first
+  function notesFrom(records, wantDeleted) {
+    const found = [];
+    for (const record of records) {
+      if (typeof record.key !== 'string' || record.key.indexOf(NOTE_PREFIX) !== 0 || !isPlainObject(record.value)) {
+        continue;
+      }
+      if (typeof record.value.recordedAt !== 'string') {
+        continue;
+      }
+      const isDeleted = typeof record.value.deletedAt === 'string';
+      if (isDeleted !== wantDeleted) {
+        continue;
+      }
+      found.push({ id: noteIdOf(record.key), key: record.key, note: record.value });
+    }
+    found.sort(wantDeleted ? compareDeletedLatestFirst : compareNewestFirst);
+    return found;
+  }
+
+  function liveNotes(records) {
+    return notesFrom(records, false);
+  }
+
+  function deletedNotes(records) {
+    return notesFrom(records, true);
+  }
+
+  function findNote(list, id) {
+    for (const item of list) {
+      if (item.id === id) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  // The first words said, as a title: no punctuation at the ends, first letter capital
+  function firstWords(transcript, count) {
+    const words = String(transcript || '').trim().split(/\s+/);
+    const kept = [];
+    for (const word of words) {
+      const cleaned = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, '');
+      if (cleaned !== '') {
+        kept.push(cleaned);
+      }
+      if (kept.length === count) {
+        break;
+      }
+    }
+    if (kept.length === 0) {
+      return '';
+    }
+    const joined = kept.join(' ');
+    return joined.charAt(0).toUpperCase() + joined.slice(1);
+  }
+
+  function zoneOf(note, fallbackZone) {
+    return typeof note.timeZone === 'string' && note.timeZone !== '' ? note.timeZone : fallbackZone;
+  }
+
+  function safeZone(timeZone) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: timeZone });
+      return timeZone;
+    } catch (error) {
+      return 'UTC';
+    }
+  }
+
+  // "Fri 28 Nov, 9:41 AM"
+  function dateTitle(iso, timeZone) {
+    const date = new Date(iso);
+    const zone = safeZone(timeZone);
+    const dayPart = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone });
+    const timePart = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone });
+    return dayPart.replace(',', '') + ', ' + timePart;
+  }
+
+  function timeOfDay(iso, timeZone) {
+    const date = new Date(iso);
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: safeZone(timeZone) });
+  }
+
+  // YYYY-MM-DD in a zone
+  function dayKeyOf(iso, timeZone) {
+    const date = new Date(iso);
+    return date.toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: safeZone(timeZone) });
+  }
+
+  function displayTitle(note, settings, deviceZone) {
+    if (note.named === true && typeof note.title === 'string' && note.title !== '') {
+      return note.title;
+    }
+    const hasWords = note.transcriptStatus === 'done' && typeof note.transcript === 'string';
+    if (settings.titleFrom === 'words' && hasWords) {
+      const words = firstWords(note.transcript, TITLE_WORDS);
+      if (words !== '') {
+        return words;
+      }
+    }
+    return dateTitle(note.recordedAt, zoneOf(note, deviceZone));
+  }
+
+  function formatLength(milliseconds) {
+    const totalSeconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const paddedSeconds = seconds < 10 ? '0' + seconds : String(seconds);
+    if (hours > 0) {
+      const paddedMinutes = minutes < 10 ? '0' + minutes : String(minutes);
+      return hours + ':' + paddedMinutes + ':' + paddedSeconds;
+    }
+    return minutes + ':' + paddedSeconds;
+  }
+
+  function speedLabel(speed) {
+    return String(speed) + '×';
+  }
+
+  /* ---------- Search (VN-FIND-01): titles and transcripts, case and accent blind ---------- */
+
+  function foldText(text) {
+    const lower = String(text || '').toLowerCase();
+    const decomposed = lower.normalize('NFD');
+    return decomposed.replace(/[̀-ͯ]/g, '');
+  }
+
+  function segmentsOf(note) {
+    return Array.isArray(note.segments) ? note.segments : [];
+  }
+
+  // The first line holding the words, or null
+  function matchingSegment(note, query) {
+    const folded = foldText(query).trim();
+    if (folded === '') {
+      return null;
+    }
+    for (const segment of segmentsOf(note)) {
+      if (isPlainObject(segment) && foldText(segment.text).indexOf(folded) !== -1) {
+        return segment;
+      }
+    }
+    return null;
+  }
+
+  function transcriptExcerpt(note, query) {
+    const transcript = String(note.transcript || '');
+    const at = foldText(transcript).indexOf(foldText(query).trim());
+    if (at === -1) {
+      return null;
+    }
+    const start = Math.max(0, at - 40);
+    const end = Math.min(transcript.length, at + 80);
+    return (start > 0 ? '…' : '') + transcript.slice(start, end) + (end < transcript.length ? '…' : '');
+  }
+
+  // [{ id, key, note, line, t }] for notes whose title or transcript holds the words
+  function searchNotes(records, query, settings, deviceZone) {
+    const folded = foldText(query).trim();
+    const results = [];
+    if (folded === '') {
+      return results;
+    }
+    for (const item of liveNotes(records)) {
+      const segment = matchingSegment(item.note, query);
+      const excerpt = segment ? segment.text : transcriptExcerpt(item.note, query);
+      const titleHit = foldText(displayTitle(item.note, settings, deviceZone)).indexOf(folded) !== -1;
+      if (!segment && !excerpt && !titleHit) {
+        continue;
+      }
+      results.push({ id: item.id, key: item.key, note: item.note, line: excerpt, t: segment ? segment.t : null });
+    }
+    return results;
+  }
+
+  /* ---------- Changes ---------- */
+
+  function newNoteValue(nowIso, timeZone) {
+    return { recordedAt: nowIso, createdAt: nowIso, timeZone: timeZone, transcriptStatus: 'recording', durationMs: 0 };
+  }
+
+  // An empty title goes back to the automatic one
+  function noteAfterRename(note, title, nowIso) {
+    const renamed = copyJson(note);
+    const cleaned = String(title == null ? '' : title).replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (cleaned === '') {
+      delete renamed.title;
+      delete renamed.named;
+    } else {
+      renamed.title = cleaned;
+      renamed.named = true;
+    }
+    renamed.updatedAt = nowIso;
+    return renamed;
+  }
+
+  function noteAfterDelete(note, nowIso) {
+    const deleted = copyJson(note);
+    deleted.deletedAt = nowIso;
+    deleted.updatedAt = nowIso;
+    return deleted;
+  }
+
+  function noteAfterRestore(note, nowIso) {
+    const restored = copyJson(note);
+    delete restored.deletedAt;
+    restored.updatedAt = nowIso;
+    return restored;
+  }
+
+  // Notes in Recently Deleted for 30 days or more, removed when the page opens
+  function expiredNotes(records, nowMs) {
+    const expired = [];
+    for (const item of deletedNotes(records)) {
+      const deletedMs = Date.parse(item.note.deletedAt);
+      if (!isNaN(deletedMs) && nowMs - deletedMs >= KEEP_DAYS * DAY_MS) {
+        expired.push(item);
+      }
+    }
+    return expired;
+  }
+
+  function daysLeft(note, nowMs) {
+    const deletedMs = Date.parse(note.deletedAt);
+    const left = KEEP_DAYS - Math.floor((nowMs - deletedMs) / DAY_MS);
+    return Math.max(0, Math.min(KEEP_DAYS, left));
+  }
+
+  /* ---------- Widget (VN-OUT-01; docs/WIDGETS.md) ---------- */
+
+  const WIDGET_BACKGROUND = { light: '#FFFFFF', dark: '#1C1C1E' };
+  const WIDGET_MIC = { light: '#F76B15', dark: '#FF8A3D' };
+  const WIDGET_INK = { light: '#1C1C1E', dark: '#F2F2F7' };
+  const WIDGET_GREY = { light: '#8E8E93', dark: '#98989F' };
+
+  function widgetLine(item, settings, deviceZone) {
+    return {
+      title: displayTitle(item.note, settings, deviceZone).slice(0, 80),
+      meta: timeOfDay(item.note.recordedAt, zoneOf(item.note, deviceZone)) + ' · ' + formatLength(item.note.durationMs)
+    };
+  }
+
+  function widgetRows(lines) {
+    const rows = [];
+    for (const line of lines) {
+      rows.push({ vstack: [
+        { text: line.title, style: 'headline', color: WIDGET_INK, lines: 1 },
+        { text: line.meta, style: 'caption', color: WIDGET_GREY }
+      ], spacing: 2, align: 'leading' });
+    }
+    if (rows.length === 0) {
+      rows.push({ text: 'No Notes', style: 'headline', color: WIDGET_INK });
+    }
+    return rows;
+  }
+
+  // The latest two notes are written into the description (the shell has no "latest" source;
+  // docs/primitives/voice-notes/shell/widget-gaps.md); version changes with them
+  function widgetRecord(records, settings, deviceZone) {
+    const latest = liveNotes(records).slice(0, 2);
+    const lines = [];
+    for (const item of latest) {
+      lines.push(widgetLine(item, settings, deviceZone));
+    }
+    const mic = { symbol: 'mic.fill', color: WIDGET_MIC, size: 30 };
+    const first = lines.length > 0 ? lines[0] : { title: 'No Notes', meta: '' };
+    const smallParts = [mic, { spacer: true }, { text: first.title, style: 'headline', color: WIDGET_INK, lines: 2 }];
+    if (first.meta !== '') {
+      smallParts.push({ text: first.meta, style: 'caption', color: WIDGET_GREY });
+    }
+    const value = {
+      name: 'Voice Notes',
+      tint: '#F76B15',
+      background: WIDGET_BACKGROUND,
+      small: { vstack: smallParts, spacing: 4, align: 'leading' },
+      medium: { hstack: [
+        { symbol: 'mic.fill', color: WIDGET_MIC, size: 40 },
+        { vstack: widgetRows(lines), spacing: 10, align: 'leading' },
+        { spacer: true }
+      ], spacing: 16 }
+    };
+    value.version = widgetVersion(value);
+    return value;
+  }
+
+  // A short number from the description, so the page rewrites the widget only when it changed
+  function widgetVersion(value) {
+    const text = JSON.stringify(value);
+    let hash = 7;
+    for (let index = 0; index < text.length; index++) {
+      hash = (hash * 31 + text.charCodeAt(index)) % 1000000007;
+    }
+    return hash;
+  }
+
+  return {
+    NOTE_PREFIX: NOTE_PREFIX,
+    SETTINGS_KEY: SETTINGS_KEY,
+    WIDGET_KEY: WIDGET_KEY,
+    KEEP_DAYS: KEEP_DAYS,
+    TITLE_WORDS: TITLE_WORDS,
+    SPEEDS: SPEEDS,
+    SKIPS: SKIPS,
+    ACCENTS: ACCENTS,
+    DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    SETTING_FIELDS: SETTING_FIELDS,
+    isAllowedSetting: isAllowedSetting,
+    settingsFrom: settingsFrom,
+    settingValueFrom: settingValueFrom,
+    settingsRecord: settingsRecord,
+    noteIdOf: noteIdOf,
+    liveNotes: liveNotes,
+    deletedNotes: deletedNotes,
+    findNote: findNote,
+    firstWords: firstWords,
+    dateTitle: dateTitle,
+    timeOfDay: timeOfDay,
+    dayKeyOf: dayKeyOf,
+    zoneOf: zoneOf,
+    displayTitle: displayTitle,
+    formatLength: formatLength,
+    speedLabel: speedLabel,
+    foldText: foldText,
+    matchingSegment: matchingSegment,
+    searchNotes: searchNotes,
+    newNoteValue: newNoteValue,
+    noteAfterRename: noteAfterRename,
+    noteAfterDelete: noteAfterDelete,
+    noteAfterRestore: noteAfterRestore,
+    expiredNotes: expiredNotes,
+    daysLeft: daysLeft,
+    widgetRecord: widgetRecord
+  };
+})();
+
+/* ======================================================================
+   The page
+   ====================================================================== */
+(function startVoiceNotesPage() {
+  'use strict';
+
+  const Logic = VoiceLogic;
+  const RECORD_REQUEST_KIND = 'audio.record';
+  const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  const POLL_RECORDING_MS = 200;
+  const POLL_IDLE_MS = 1500;
+  const REQUEST_CHECK_MS = 150;
+  const START_WAIT_MS = 3000;
+  const STOP_WAIT_MS = 8000;
+  const UNDO_MS = 5000;
+  const SWIPE_DELETE_PX = 90;
+  const LONG_WORDS = 400;
+
+  const state = {
+    loaded: false,
+    failed: false,
+    records: [],
+    settings: Logic.settingsFrom(null),
+    view: 'home',
+    noteId: null,
+    query: '',
+    menuOpen: false,
+    alert: null,
+    toast: null,
+    canRecord: false,
+    canAddWidget: false,
+    recorder: null,
+    recordingShown: false,
+    minimized: false,
+    starting: false,
+    levels: [],
+    flashId: null,
+    pendingDeletes: {},
+    longTranscripts: {}
+  };
+
+  const player = {
+    audio: null,
+    noteId: null,
+    urls: {},
+    dragging: false
+  };
+
+  const main = document.getElementById('main');
+  const layers = document.getElementById('layers');
+
+  function deviceZone() {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    return options.timeZone || 'UTC';
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function makeId() {
+    const timePart = Date.now().toString(36);
+    const randomPart = Math.floor(Math.random() * 1e9).toString(36);
+    return timePart + randomPart;
+  }
+
+  function escapeHtml(value) {
+    const text = String(value == null ? '' : value);
+    let escaped = text.replace(/&/g, '&amp;');
+    escaped = escaped.replace(/</g, '&lt;');
+    escaped = escaped.replace(/>/g, '&gt;');
+    escaped = escaped.replace(/"/g, '&quot;');
+    return escaped.replace(/'/g, '&#39;');
+  }
+
+  function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  // Marks the query in already escaped text
+  function highlighted(text, query) {
+    const safe = escapeHtml(text);
+    const trimmed = query.trim();
+    if (trimmed === '') {
+      return safe;
+    }
+    const finder = new RegExp('(' + escapeRegExp(escapeHtml(trimmed)) + ')', 'ig');
+    return safe.replace(finder, '<mark>$1</mark>');
+  }
+
+  /* ---------- Icons ---------- */
+
+  function backIcon() {
+    return '<svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function searchIcon() {
+    return '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m11 11 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  }
+
+  function playIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>';
+  }
+
+  function pauseIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg>';
+  }
+
+  // The skip buttons, drawn like iOS's gobackward / goforward: an open circle, an arrow head at
+  // its top, the seconds centred inside (founder, 2026-11-28: the prototype's was "a bit fucked")
+  function skipIcon(seconds, forward) {
+    const arc = forward ? 'M20 6.2A14 14 0 1 1 9.1 9.6' : 'M20 6.2A14 14 0 1 0 30.9 9.6';
+    const head = forward ? 'M20 1.5 25 6.2 20 10.9' : 'M20 1.5 15 6.2 20 10.9';
+    return '<svg viewBox="0 0 40 40" aria-hidden="true">' +
+      '<path d="' + arc + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="' + head + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<text x="20" y="25.5" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" font-family="-apple-system, system-ui, sans-serif">' + seconds + '</text></svg>';
+  }
+
+  /* ---------- Theme ---------- */
+
+  function applyTheme() {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark = state.settings.theme === 'dark' || (state.settings.theme === 'auto' && prefersDark);
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.setProperty('--accent', state.settings.accent);
+  }
+
+  /* ---------- Reading ---------- */
+
+  async function readAll() {
+    const noteRecords = await store.query(Logic.NOTE_PREFIX);
+    const settingsValue = await store.get(Logic.SETTINGS_KEY);
+    state.records = noteRecords;
+    state.settings = Logic.settingsFrom(settingsValue);
+  }
+
+  function notes() {
+    const live = Logic.liveNotes(state.records);
+    const shown = [];
+    for (const item of live) {
+      if (!state.pendingDeletes[item.id]) {
+        shown.push(item);
+      }
+    }
+    return shown;
+  }
+
+  function noteById(id) {
+    for (const record of state.records) {
+      if (record.key === Logic.NOTE_PREFIX + id) {
+        return record.value;
+      }
+    }
+    return null;
+  }
+
+  function replaceRecord(key, value) {
+    for (const record of state.records) {
+      if (record.key === key) {
+        record.value = value;
+        return;
+      }
+    }
+    state.records.push({ key: key, value: value });
+  }
+
+  function removeRecord(key) {
+    const kept = [];
+    for (const record of state.records) {
+      if (record.key !== key) {
+        kept.push(record);
+      }
+    }
+    state.records = kept;
+  }
+
+  function titleOf(note) {
+    return Logic.displayTitle(note, state.settings, deviceZone());
+  }
+
+  /* ---------- Shell ---------- */
+
+  // A store op the SDK has no function for ({ op: 'shell' }, { op: 'recorder' })
+  async function shellOp(request) {
+    const requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request)
+    };
+    const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+    return response.json();
+  }
+
+  async function readShellKinds() {
+    try {
+      const reply = await shellOp({ op: 'shell' });
+      const kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      state.canRecord = kinds.indexOf(RECORD_REQUEST_KIND) !== -1;
+      state.canAddWidget = kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+    } catch (error) {
+      state.canRecord = false;
+      state.canAddWidget = false;
+    }
+  }
+
+  async function readRecorder() {
+    try {
+      const reply = await shellOp({ op: 'recorder' });
+      return reply.ok && reply.recorder ? reply.recorder : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function pause(milliseconds) {
+    return new Promise(function resolveAfterPause(resolve) {
+      setTimeout(resolve, milliseconds);
+    });
+  }
+
+  // Writes a request and reads back what the shell made of it, waiting up to maxWaitMs while it is
+  // still pending (a stop is answered only once the note holds its audio and words). A finished
+  // request is deleted.
+  async function sendRequest(fields, maxWaitMs) {
+    const requestKey = 'request:' + makeId();
+    const value = Object.assign({ status: 'pending', createdAt: nowIso() }, fields);
+    await store.set(requestKey, value);
+    const waitUntil = Date.now() + (maxWaitMs || 0);
+    let answered = await store.get(requestKey);
+    while (answered && answered.status === 'pending' && Date.now() < waitUntil) {
+      await pause(REQUEST_CHECK_MS);
+      answered = await store.get(requestKey);
+    }
+    if (answered && answered.status !== 'pending') {
+      await store.delete(requestKey);
+    }
+    return answered || value;
+  }
+
+  /* ---------- Recording (VN-REC) ---------- */
+
+  const RECORD_ERRORS = {
+    microphone: 'Turn On Microphone in Settings',
+    busy: 'Already Recording',
+    failed: 'Can’t Record',
+    'no-note': 'Can’t Record'
+  };
+
+  async function startRecording() {
+    if (state.starting || state.recorder) {
+      return;
+    }
+    stopPlayback();
+    if (!state.canRecord) {
+      showAlert('Update Midas to Record');
+      return;
+    }
+    state.starting = true;
+    state.levels = [];
+    const noteId = makeId();
+    const noteKey = Logic.NOTE_PREFIX + noteId;
+    const noteValue = Logic.newNoteValue(nowIso(), deviceZone());
+    // The note exists before the first sound, so nothing is lost if anything stops (VN-REC-01)
+    await store.set(noteKey, noteValue);
+    replaceRecord(noteKey, noteValue);
+    state.recordingShown = true;
+    state.minimized = false;
+    state.recorder = { note: noteKey, state: 'recording', elapsedMs: 0, level: 0, text: '' };
+    renderAll();
+    const answer = await sendRequest({ kind: RECORD_REQUEST_KIND, action: 'start', note: noteKey, quality: state.settings.quality }, START_WAIT_MS);
+    state.starting = false;
+    if (answer.status === 'failed') {
+      state.recorder = null;
+      state.recordingShown = false;
+      await store.delete(noteKey);
+      removeRecord(noteKey);
+      showAlert(RECORD_ERRORS[answer.error] || RECORD_ERRORS.failed);
+      return;
+    }
+    schedulePoll(POLL_RECORDING_MS);
+  }
+
+  async function recorderAction(action) {
+    if (!state.recorder) {
+      return;
+    }
+    const noteKey = state.recorder.note;
+    if (action === 'pause') {
+      state.recorder.state = 'paused';
+    }
+    if (action === 'resume') {
+      state.recorder.state = 'recording';
+    }
+    renderRecording();
+    if (action !== 'stop') {
+      await sendRequest({ kind: RECORD_REQUEST_KIND, action: action, note: noteKey });
+      return;
+    }
+    clearTimeout(pollTimer);
+    const answer = await sendRequest({ kind: RECORD_REQUEST_KIND, action: 'stop', note: noteKey }, STOP_WAIT_MS);
+    await finishRecording(noteKey);
+    // "not-recording" means the shell already stopped it (Lock Screen, a crash): the note is there
+    if (answer.status === 'failed' && answer.error !== 'not-recording') {
+      showAlert('Can’t Save Recording');
+    }
+    schedulePoll(POLL_IDLE_MS);
+  }
+
+  async function finishRecording(noteKey) {
+    state.recorder = null;
+    state.recordingShown = false;
+    state.minimized = false;
+    await readAll();
+    state.flashId = Logic.noteIdOf(noteKey);
+    if (state.view === 'note' || state.view === 'settings' || state.view === 'deleted') {
+      state.view = 'home';
+    }
+    renderAll();
+    await publishWidget();
+  }
+
+  let pollTimer = null;
+
+  function schedulePoll(delayMs) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollRecorder, delayMs);
+  }
+
+  // The shell is the recorder (shape B): the page draws what it reports. A recording started from
+  // the Control or the Lock Screen shows up here too.
+  async function pollRecorder() {
+    const live = await readRecorder();
+    const wasRecording = state.recorder !== null && !state.starting;
+    if (live) {
+      const isNew = state.recorder === null;
+      state.recorder = live;
+      state.levels.push(live.state === 'paused' ? 0 : Math.max(0, Math.min(1, Number(live.level) || 0)));
+      if (state.levels.length > 400) {
+        state.levels.shift();
+      }
+      if (isNew) {
+        state.recordingShown = true;
+        await readAll();
+        renderAll();
+      } else {
+        renderRecording();
+      }
+      schedulePoll(POLL_RECORDING_MS);
+      return;
+    }
+    if (wasRecording) {
+      await finishRecording(state.recorder.note);
+    }
+    schedulePoll(POLL_IDLE_MS);
+  }
+
+  function liveNoteTitle() {
+    const note = state.recorder ? noteById(Logic.noteIdOf(state.recorder.note)) : null;
+    return note ? Logic.dateTitle(note.recordedAt, Logic.zoneOf(note, deviceZone())) : '';
+  }
+
+  function recordingHtml() {
+    const recorder = state.recorder;
+    if (!recorder || !state.recordingShown) {
+      return '';
+    }
+    const elapsed = Logic.formatLength(recorder.elapsedMs);
+    const paused = recorder.state === 'paused';
+    if (state.minimized) {
+      return '<button class="mini-bar" data-action="expand-recording"><span class="dot"></span><span id="mini-time">' + elapsed +
+        '</span><span class="grow">' + (paused ? 'Paused' : 'Recording') + '</span><span style="color:var(--accent)">Open</span></button>';
+    }
+    const words = String(recorder.text || '');
+    return '<div class="recording" role="dialog" aria-label="Recording">' +
+      '<button class="grab-area" data-action="minimize-recording" aria-label="Minimise"><div class="grab"></div></button>' +
+      '<div class="rec-name">' + escapeHtml(liveNoteTitle()) + '</div>' +
+      '<div class="clock' + (paused ? ' paused' : '') + '" id="rec-clock">' + elapsed + '</div>' +
+      '<div class="rec-state" id="rec-state">' + (paused ? 'Paused' : '') + '</div>' +
+      '<canvas class="wave" id="rec-wave" width="760" height="220"></canvas>' +
+      '<div class="live-words" id="live-words">' + escapeHtml(words.slice(-LONG_WORDS)) + '</div>' +
+      '<div class="rec-controls">' +
+      '<button class="side" data-action="' + (paused ? 'resume-recording' : 'pause-recording') + '" id="pause-button">' + (paused ? 'Resume' : 'Pause') + '</button>' +
+      '<button class="rec stop" data-action="stop-recording" aria-label="Done"><i></i></button>' +
+      '<button class="side" data-action="stop-recording">Done</button>' +
+      '</div></div>';
+  }
+
+  // Updates the open recording screen in place (5 times a second)
+  function renderRecording() {
+    const recorder = state.recorder;
+    if (!recorder) {
+      return;
+    }
+    const elapsed = Logic.formatLength(recorder.elapsedMs);
+    const clock = document.getElementById('rec-clock');
+    const mini = document.getElementById('mini-time');
+    if (!clock && !mini) {
+      renderLayers();
+      return;
+    }
+    if (mini) {
+      mini.textContent = elapsed;
+      return;
+    }
+    const paused = recorder.state === 'paused';
+    clock.textContent = elapsed;
+    clock.classList.toggle('paused', paused);
+    document.getElementById('rec-state').textContent = paused ? 'Paused' : '';
+    const pauseButton = document.getElementById('pause-button');
+    pauseButton.textContent = paused ? 'Resume' : 'Pause';
+    pauseButton.dataset.action = paused ? 'resume-recording' : 'pause-recording';
+    document.getElementById('live-words').textContent = String(recorder.text || '').slice(-LONG_WORDS);
+    drawWave();
+  }
+
+  function drawWave() {
+    const canvas = document.getElementById('rec-wave');
+    if (!canvas || !canvas.getContext) {
+      return;
+    }
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue('--accent').trim();
+    const grey = styles.getPropertyValue('--ink3').trim();
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    const barWidth = 6;
+    const gap = 4;
+    const barCount = Math.floor(canvas.width / (barWidth + gap));
+    const start = Math.max(0, state.levels.length - barCount);
+    for (let index = start; index < state.levels.length; index++) {
+      const height = Math.max(4, state.levels[index] * canvas.height * 0.92);
+      const x = canvas.width - (state.levels.length - index) * (barWidth + gap);
+      context.fillStyle = index === state.levels.length - 1 ? accent : grey;
+      context.fillRect(x, (canvas.height - height) / 2, barWidth, height);
+    }
+  }
+
+  /* ---------- Playback (VN-NOTE-01) ---------- */
+
+  async function audioUrl(note) {
+    if (player.urls[note.file]) {
+      return player.urls[note.file];
+    }
+    const url = await store.fileUrl(note.file);
+    player.urls[note.file] = url;
+    return url;
+  }
+
+  async function playNote(noteId, fromMs) {
+    const note = noteById(noteId);
+    if (!note || typeof note.file !== 'string') {
+      return;
+    }
+    if (player.noteId !== noteId) {
+      stopPlayback();
+      let url = null;
+      try {
+        url = await audioUrl(note);
+      } catch (error) {
+        showAlert('Can’t Play This Note');
+        return;
+      }
+      player.audio = new Audio(url);
+      player.audio.preservesPitch = true;
+      player.audio.addEventListener('timeupdate', syncPlayer);
+      player.audio.addEventListener('ended', onPlaybackEnded);
+      player.audio.addEventListener('pause', syncPlayer);
+      player.audio.addEventListener('play', syncPlayer);
+      player.noteId = noteId;
+    }
+    player.audio.playbackRate = state.settings.speed;
+    if (typeof fromMs === 'number') {
+      player.audio.currentTime = Math.max(0, fromMs / 1000);
+    }
+    try {
+      await player.audio.play();
+    } catch (error) {
+      syncPlayer();
+    }
+  }
+
+  function onPlaybackEnded() {
+    if (player.audio) {
+      player.audio.currentTime = 0;
+    }
+    syncPlayer();
+  }
+
+  function pausePlayback() {
+    if (player.audio) {
+      player.audio.pause();
+    }
+  }
+
+  function stopPlayback() {
+    if (player.audio) {
+      player.audio.pause();
+      player.audio.removeEventListener('timeupdate', syncPlayer);
+    }
+    player.audio = null;
+    player.noteId = null;
+  }
+
+  function isPlaying(noteId) {
+    return player.noteId === noteId && player.audio !== null && !player.audio.paused;
+  }
+
+  function currentMs(noteId) {
+    if (player.noteId !== noteId || !player.audio) {
+      return 0;
+    }
+    return player.audio.currentTime * 1000;
+  }
+
+  function skipBy(seconds) {
+    const noteId = state.noteId;
+    const note = noteById(noteId);
+    if (!note) {
+      return;
+    }
+    const target = currentMs(noteId) + seconds * 1000;
+    const clamped = Math.max(0, Math.min(Math.max(0, (note.durationMs || 0) - 200), target));
+    playNote(noteId, clamped);
+  }
+
+  function seekToFraction(fraction) {
+    const note = noteById(state.noteId);
+    if (!note) {
+      return;
+    }
+    const bounded = Math.max(0, Math.min(1, fraction));
+    playNote(state.noteId, bounded * (note.durationMs || 0));
+  }
+
+  // Draws where playback is: wave bars, times, play button, the line being said
+  function syncPlayer() {
+    if (state.view !== 'note') {
+      return;
+    }
+    const note = noteById(state.noteId);
+    if (!note) {
+      return;
+    }
+    const nowMs = currentMs(state.noteId);
+    const duration = note.durationMs || 1;
+    const fraction = Math.min(1, nowMs / duration);
+    const bars = document.querySelectorAll('.big-wave i');
+    for (let index = 0; index < bars.length; index++) {
+      bars[index].classList.toggle('on', nowMs > 0 && (index + 1) / bars.length <= fraction + 0.0001);
+    }
+    const nowLabel = document.getElementById('now-time');
+    if (nowLabel) {
+      nowLabel.textContent = Logic.formatLength(nowMs);
+    }
+    const leftLabel = document.getElementById('left-time');
+    if (leftLabel) {
+      leftLabel.textContent = '−' + Logic.formatLength(duration - nowMs);
+    }
+    const fill = document.getElementById('slim-fill');
+    if (fill) {
+      fill.style.width = (fraction * 100) + '%';
+    }
+    const playButton = document.getElementById('play-button');
+    if (playButton) {
+      const playing = isPlaying(state.noteId);
+      playButton.innerHTML = playing ? pauseIcon() : playIcon();
+      playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+    markCurrentLine(note, nowMs);
+  }
+
+  function markCurrentLine(note, nowMs) {
+    const lines = document.querySelectorAll('.tr');
+    const segments = segmentsShown(note);
+    let currentIndex = -1;
+    if (player.noteId === state.noteId && nowMs > 0) {
+      for (let index = 0; index < segments.length; index++) {
+        if (Number(segments[index].t) <= nowMs) {
+          currentIndex = index;
+        }
+      }
+    }
+    for (let index = 0; index < lines.length; index++) {
+      lines[index].classList.toggle('now', index === currentIndex);
+    }
+  }
+
+  /* ---------- Long transcripts (kept as a file by the shell) ---------- */
+
+  function segmentsShown(note) {
+    const long = state.longTranscripts[note.transcriptFile];
+    if (long && Array.isArray(long.segments)) {
+      return long.segments;
+    }
+    return Array.isArray(note.segments) ? note.segments : [];
+  }
+
+  async function loadLongTranscript(note) {
+    if (typeof note.transcriptFile !== 'string' || state.longTranscripts[note.transcriptFile]) {
+      return;
+    }
+    try {
+      const fileId = note.transcriptFile.replace(/^file:/, '');
+      const response = await fetch(window.location.origin + '/_midas/files/' + encodeURIComponent(fileId));
+      const parsed = await response.json();
+      state.longTranscripts[note.transcriptFile] = parsed;
+      renderAll();
+    } catch (error) {
+      state.longTranscripts[note.transcriptFile] = { text: note.transcript || '', segments: note.segments || [] };
+    }
+  }
+
+  /* ---------- Changes ---------- */
+
+  async function renameNote(noteId, title) {
+    const key = Logic.NOTE_PREFIX + noteId;
+    const note = noteById(noteId);
+    if (!note) {
+      return;
+    }
+    const renamed = Logic.noteAfterRename(note, title, nowIso());
+    if (renamed.title === note.title && renamed.named === note.named) {
+      renderAll();
+      return;
+    }
+    await store.set(key, renamed);
+    replaceRecord(key, renamed);
+    renderAll();
+    await publishWidget();
+  }
+
+  // Delete with Undo, never "are you sure" (founder rule, 2026-11-28). keep30: into Recently
+  // Deleted. now: hidden at once, removed when the Undo is gone.
+  async function deleteNote(noteId) {
+    const key = Logic.NOTE_PREFIX + noteId;
+    const note = noteById(noteId);
+    if (!note) {
+      return;
+    }
+    if (player.noteId === noteId) {
+      stopPlayback();
+    }
+    const title = titleOf(note);
+    if (state.settings.deleted === 'keep30') {
+      const deleted = Logic.noteAfterDelete(note, nowIso());
+      await store.set(key, deleted);
+      replaceRecord(key, deleted);
+      showToast('Deleted “' + title + '”', { action: 'undo-delete', id: noteId });
+    } else {
+      state.pendingDeletes[noteId] = true;
+      showToast('Deleted “' + title + '”', { action: 'undo-delete', id: noteId, removeAfter: true });
+    }
+    if (state.view === 'note' && state.noteId === noteId) {
+      state.view = 'home';
+    }
+    renderAll();
+    await publishWidget();
+  }
+
+  async function undoDelete(noteId) {
+    const key = Logic.NOTE_PREFIX + noteId;
+    if (state.pendingDeletes[noteId]) {
+      delete state.pendingDeletes[noteId];
+    } else {
+      const note = noteById(noteId);
+      if (note && typeof note.deletedAt === 'string') {
+        const restored = Logic.noteAfterRestore(note, nowIso());
+        await store.set(key, restored);
+        replaceRecord(key, restored);
+      }
+    }
+    hideToast();
+    renderAll();
+    await publishWidget();
+  }
+
+  async function removeForGood(noteId) {
+    const key = Logic.NOTE_PREFIX + noteId;
+    delete state.pendingDeletes[noteId];
+    await store.delete(key);
+    removeRecord(key);
+  }
+
+  async function recoverNote(noteId) {
+    const key = Logic.NOTE_PREFIX + noteId;
+    const note = noteById(noteId);
+    if (!note) {
+      return;
+    }
+    const restored = Logic.noteAfterRestore(note, nowIso());
+    await store.set(key, restored);
+    replaceRecord(key, restored);
+    showToast('Recovered “' + titleOf(restored) + '”', null);
+    renderAll();
+    await publishWidget();
+  }
+
+  async function purgeExpired() {
+    const expired = Logic.expiredNotes(state.records, Date.now());
+    for (const item of expired) {
+      await store.delete(item.key);
+      removeRecord(item.key);
+    }
+  }
+
+  async function setOption(field, rawValue) {
+    let value = rawValue;
+    if (field === 'speed' || field === 'skip') {
+      value = Number(rawValue);
+    }
+    if (!Logic.isAllowedSetting(field, value)) {
+      return;
+    }
+    state.settings[field] = value;
+    const existing = await store.get(Logic.SETTINGS_KEY);
+    const record = Logic.settingsRecord(state.settings, existing, nowIso());
+    await store.set(Logic.SETTINGS_KEY, record);
+    if (field === 'speed' && player.audio) {
+      player.audio.playbackRate = value;
+    }
+    applyTheme();
+    renderAll();
+  }
+
+  async function copyText(noteId) {
+    const note = noteById(noteId);
+    const long = note ? state.longTranscripts[note.transcriptFile] : null;
+    const text = long && long.text ? long.text : (note && note.transcript) || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied', null);
+    } catch (error) {
+      showAlert('Can’t Copy');
+    }
+  }
+
+  function canShareFiles() {
+    if (!navigator.canShare || typeof File === 'undefined') {
+      return false;
+    }
+    try {
+      const probe = new File(['x'], 'probe.m4a', { type: 'audio/mp4' });
+      return navigator.canShare({ files: [probe] });
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function shareAudio(noteId) {
+    const note = noteById(noteId);
+    if (!note || typeof note.file !== 'string') {
+      return;
+    }
+    try {
+      const url = await audioUrl(note);
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const fileName = titleOf(note).replace(/[\\/:*?"<>|]/g, '').slice(0, 60) + '.m4a';
+      const file = new File([blob], fileName, { type: note.mime || 'audio/mp4' });
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      if (!error || error.name !== 'AbortError') {
+        showAlert('Can’t Share');
+      }
+    }
+  }
+
+  async function addWidget() {
+    await sendRequest({ kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick' });
+  }
+
+  // Rewrites widget:main only when what it shows changed (docs/WIDGETS.md "Done means" 1)
+  async function publishWidget() {
+    try {
+      const value = Logic.widgetRecord(state.records, state.settings, deviceZone());
+      const existing = await store.get(Logic.WIDGET_KEY);
+      if (existing && existing.version === value.version) {
+        return;
+      }
+      await store.set(Logic.WIDGET_KEY, value);
+    } catch (error) {
+      // A build that refuses the description keeps the page working; the widget waits
+    }
+  }
+
+  /* ---------- Toasts and alerts ---------- */
+
+  let toastTimer = null;
+
+  function showToast(text, undo) {
+    const previous = state.toast;
+    if (previous && previous.undo && previous.undo.removeAfter) {
+      removeForGood(previous.undo.id);
+    }
+    state.toast = { text: text, undo: undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(expireToast, UNDO_MS);
+    renderLayers();
+  }
+
+  async function expireToast() {
+    const toast = state.toast;
+    state.toast = null;
+    if (toast && toast.undo && toast.undo.removeAfter && state.pendingDeletes[toast.undo.id]) {
+      await removeForGood(toast.undo.id);
+    }
+    renderLayers();
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    state.toast = null;
+    renderLayers();
+  }
+
+  function showAlert(title) {
+    state.alert = title;
+    renderLayers();
+  }
+
+  /* ---------- Rendering ---------- */
+
+  function topBar(left) {
+    let html = '<div class="top">' + left + '<button class="help" data-action="toggle-help" aria-label="Help" aria-expanded="' + state.menuOpen + '">?</button>';
+    if (state.menuOpen) {
+      html += '<div class="help-catch" data-action="close-help"></div><div class="help-menu" role="menu">';
+      if (state.canAddWidget) {
+        html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+      }
+      html += '<button role="menuitem" data-action="show-settings">Settings</button>';
+      html += '<button role="menuitem" data-action="show-deleted">Recently Deleted</button>';
+      html += '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function noteRow(item, line) {
+    const note = item.note;
+    const meta = Logic.timeOfDay(note.recordedAt, Logic.zoneOf(note, deviceZone())) + ' · ' + Logic.formatLength(note.durationMs);
+    const flash = state.flashId === item.id ? ' flash' : '';
+    let html = '<div class="swipe"><div class="under">Delete</div>';
+    html += '<button class="note-row' + flash + '" data-action="open-note" data-id="' + escapeHtml(item.id) + '" data-key="' + escapeHtml(item.key) + '">';
+    html += '<div class="grow"><div class="t">' + highlighted(titleOf(note), state.query) + '</div>';
+    html += '<div class="m">' + escapeHtml(note.transcriptStatus === 'recording' ? 'Recording…' : meta) + '</div>';
+    if (line) {
+      html += '<div class="line">' + highlighted(line, state.query) + '</div>';
+    }
+    html += '</div></button></div>';
+    return html;
+  }
+
+  function dayLabel(iso) {
+    const zone = deviceZone();
+    const key = Logic.dayKeyOf(iso, zone);
+    const today = Logic.dayKeyOf(nowIso(), zone);
+    const yesterday = Logic.dayKeyOf(new Date(Date.now() - 86400000).toISOString(), zone);
+    if (key === today) {
+      return 'Today';
+    }
+    if (key === yesterday) {
+      return 'Yesterday';
+    }
+    const date = new Date(iso);
+    const label = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone });
+    return label.replace(',', '');
+  }
+
+  function listBody() {
+    const query = state.query.trim();
+    let html = '<div class="search">' + searchIcon() +
+      '<input type="search" data-action="search" id="search" placeholder="Search" value="' + escapeHtml(state.query) + '" aria-label="Search"></div>';
+    if (query !== '') {
+      const results = Logic.searchNotes(state.records, query, state.settings, deviceZone());
+      if (results.length === 0) {
+        return html + '<div class="empty"><h2>No Results</h2></div>';
+      }
+      for (const result of results) {
+        if (!state.pendingDeletes[result.id]) {
+          html += noteRow(result, result.line);
+        }
+      }
+      return html;
+    }
+    const shown = notes();
+    if (shown.length === 0) {
+      return html + '<div class="empty"><h2>No Notes</h2></div>';
+    }
+    let lastDay = '';
+    for (const item of shown) {
+      const label = dayLabel(item.note.recordedAt);
+      if (label !== lastDay) {
+        html += '<div class="day">' + escapeHtml(label) + '</div>';
+        lastDay = label;
+      }
+      html += noteRow(item, null);
+    }
+    return html;
+  }
+
+  function recordButton(big) {
+    return '<button class="rec' + (big ? ' big' : '') + '" data-action="start-recording" aria-label="Record"><i></i></button>';
+  }
+
+  function homeHtml() {
+    if (state.settings.home === 'record') {
+      const shown = notes();
+      let html = topBar('<span style="font-size:17px;font-weight:600">Voice Notes</span>');
+      html += '<div class="record-home">' + recordButton(true) + '</div>';
+      if (shown.length === 0) {
+        return html + '<div class="empty" style="padding-top:0"><h2>No Notes</h2></div>';
+      }
+      html += '<div class="recent">Recent</div>';
+      const recent = shown.slice(0, 3);
+      for (const item of recent) {
+        html += noteRow(item, null);
+      }
+      html += '<button class="link-row" data-action="show-all"><span>All Notes</span><span>' + shown.length + ' ›</span></button>';
+      return html;
+    }
+    let html = topBar('<span></span>') + '<h1 class="h1">Voice Notes</h1>' + listBody();
+    html += '<div class="dock">' + recordButton(false) + '</div>';
+    return html;
+  }
+
+  function allHtml() {
+    const back = '<button class="back" data-action="show-home">' + backIcon() + 'Back</button>';
+    return topBar(back) + '<h1 class="h1">All Notes</h1>' + listBody();
+  }
+
+  function waveBars(note) {
+    const peaks = typeof note.peaks === 'string' && note.peaks !== '' ? note.peaks : '3333333333333333333333333333333333333333';
+    let html = '';
+    const step = peaks.length > 60 ? 2 : 1;
+    for (let index = 0; index < peaks.length; index += step) {
+      const level = Number(peaks.charAt(index));
+      html += '<i style="height:' + (8 + level * 8) + 'px"></i>';
+    }
+    return html;
+  }
+
+  function speedSelect() {
+    let html = '<select class="speed" data-action="set-speed" aria-label="Speed">';
+    for (const speed of Logic.SPEEDS) {
+      html += '<option value="' + speed + '"' + (speed === state.settings.speed ? ' selected' : '') + '>' + Logic.speedLabel(speed) + '</option>';
+    }
+    return html + '</select>';
+  }
+
+  function transcriptHtml(note) {
+    if (note.transcriptStatus === 'off') {
+      return '';
+    }
+    let html = '<div class="tr-head"><span>Transcript</span></div>';
+    if (note.transcriptStatus === 'recording') {
+      return html + '<div class="shimmer"></div><div class="shimmer" style="width:70%"></div>';
+    }
+    if (note.transcriptStatus === 'failed') {
+      return html + '<div class="empty" style="padding:24px"><h2 style="font-size:17px">Not Saved</h2></div>';
+    }
+    const segments = segmentsShown(note);
+    if (segments.length === 0 && note.transcript) {
+      return html + '<div class="tr">' + highlighted(note.transcript, state.query) + '</div>';
+    }
+    if (segments.length === 0) {
+      return html + '<div class="empty" style="padding:24px"><h2 style="font-size:17px">No Words Found</h2></div>';
+    }
+    for (let index = 0; index < segments.length; index++) {
+      const segment = segments[index];
+      html += '<button class="tr" data-action="jump-line" data-t="' + Number(segment.t) + '">' + highlighted(segment.text, state.query) + '</button>';
+    }
+    return html;
+  }
+
+  function noteHtml() {
+    const note = noteById(state.noteId);
+    if (!note) {
+      state.view = 'home';
+      return homeHtml();
+    }
+    if (note.transcriptFile) {
+      loadLongTranscript(note);
+    }
+    const isText = state.settings.noteStyle === 'text';
+    const back = '<button class="back" data-action="show-home">' + backIcon() + 'Notes</button>';
+    const skip = state.settings.skip;
+    let html = '<div class="' + (isText ? 'text-style' : '') + '">' + topBar(back);
+    html += '<div class="n-title" contenteditable="true" spellcheck="false" role="textbox" aria-label="Title" data-action="rename-note" data-id="' + escapeHtml(state.noteId) + '">' + escapeHtml(titleOf(note)) + '</div>';
+    html += '<div class="n-meta">' + escapeHtml(Logic.dateTitle(note.recordedAt, Logic.zoneOf(note, deviceZone()))) + ' · ' + Logic.formatLength(note.durationMs) + '</div>';
+    const skipBack = '<button class="skip" data-action="skip-back" aria-label="Back ' + skip + ' Seconds">' + skipIcon(skip, false) + '</button>';
+    const skipForward = '<button class="skip" data-action="skip-forward" aria-label="Forward ' + skip + ' Seconds">' + skipIcon(skip, true) + '</button>';
+    const playButton = '<button class="play" id="play-button" data-action="toggle-play" aria-label="Play">' + playIcon() + '</button>';
+    if (!isText && note.file) {
+      html += '<div class="big-wave" data-action="scrub" id="big-wave">' + waveBars(note) + '</div>';
+      html += '<div class="times"><span id="now-time">0:00</span><span id="left-time">−' + Logic.formatLength(note.durationMs) + '</span></div>';
+      html += '<div class="controls">' + skipBack + playButton + skipForward + '</div>';
+      html += '<div class="speed-row">' + speedSelect() + '</div>';
+    }
+    html += '<div style="display:flex;gap:18px;margin:18px 24px 0">';
+    if (note.file && canShareFiles()) {
+      html += '<button class="back" data-action="share-audio" data-id="' + escapeHtml(state.noteId) + '">Share Audio</button>';
+    }
+    if (note.transcript) {
+      html += '<button class="back" data-action="copy-text" data-id="' + escapeHtml(state.noteId) + '">Copy Text</button>';
+    }
+    html += '<button class="back" style="color:var(--danger)" data-action="delete-note" data-id="' + escapeHtml(state.noteId) + '">Delete</button></div>';
+    html += transcriptHtml(note);
+    if (isText && note.file) {
+      html += '<div class="slim">' + skipBack + playButton + '<div class="bar" data-action="scrub" id="slim-bar"><span><b id="slim-fill"></b></span></div>' +
+        '<span class="now-time" id="now-time">0:00</span>' + speedSelect() + '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function deletedHtml() {
+    const back = '<button class="back" data-action="show-home">' + backIcon() + 'Notes</button>';
+    let html = topBar(back) + '<h1 class="h1">Recently Deleted</h1>';
+    const deleted = Logic.deletedNotes(state.records);
+    if (deleted.length === 0) {
+      return html + '<div class="empty"><h2>No Notes</h2></div>';
+    }
+    const nowMs = Date.now();
+    for (const item of deleted) {
+      const left = Logic.daysLeft(item.note, nowMs);
+      html += '<div class="deleted-row" data-key="' + escapeHtml(item.key) + '"><div class="grow"><div class="t" style="font-weight:600">' + escapeHtml(titleOf(item.note)) +
+        '</div><div class="m" style="color:var(--ink2);font-size:15px">' + left + (left === 1 ? ' day' : ' days') + '</div></div>' +
+        '<button data-action="recover-note" data-id="' + escapeHtml(item.id) + '">Recover</button></div>';
+    }
+    return html;
+  }
+
+  const SETTING_ROWS = [
+    { field: 'home', label: 'Home', options: [['list', 'List'], ['record', 'Record Button']] },
+    { field: 'noteStyle', label: 'Note', options: [['audio', 'Audio First'], ['text', 'Text First']] },
+    { field: 'titleFrom', label: 'Title', options: [['words', 'First Words'], ['date', 'Date and Time']] },
+    { field: 'quality', label: 'Quality', options: [['voice', 'Voice'], ['music', 'Music']] },
+    { field: 'speed', label: 'Speed', options: [['0.5', '0.5×'], ['0.75', '0.75×'], ['1', '1×'], ['1.25', '1.25×'], ['1.5', '1.5×'], ['1.75', '1.75×'], ['2', '2×']] },
+    { field: 'skip', label: 'Skip', options: [['5', '5 s'], ['10', '10 s'], ['15', '15 s'], ['30', '30 s']] },
+    { field: 'deleted', label: 'Deleted Notes', options: [['keep30', 'Keep 30 Days'], ['now', 'Delete Now']] },
+    { field: 'theme', label: 'Look', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] }
+  ];
+
+  function settingsHtml() {
+    const back = '<button class="back" data-action="show-home">' + backIcon() + 'Notes</button>';
+    let html = topBar(back) + '<h1 class="h1">Settings</h1>';
+    for (const row of SETTING_ROWS) {
+      html += '<label class="set-row"><span>' + row.label + '</span><select data-action="set-option" data-field="' + row.field + '" aria-label="' + row.label + '">';
+      for (const option of row.options) {
+        const selected = String(state.settings[row.field]) === option[0] ? ' selected' : '';
+        html += '<option value="' + option[0] + '"' + selected + '>' + option[1] + '</option>';
+      }
+      html += '</select></label>';
+    }
+    html += '<div class="set-row"><span>Colour</span><div class="swatches">';
+    for (const colour of Logic.ACCENTS) {
+      const on = state.settings.accent.toUpperCase() === colour ? ' on' : '';
+      html += '<button class="swatch' + on + '" style="background:' + colour + '" data-action="set-accent" data-value="' + colour + '" aria-label="Colour ' + colour + '"></button>';
+    }
+    return html + '</div></div>';
+  }
+
+  function renderLayers() {
+    let html = recordingHtml();
+    if (state.toast) {
+      html += '<div class="toast" role="status"><span>' + escapeHtml(state.toast.text) + '</span>';
+      if (state.toast.undo) {
+        html += '<button data-action="' + state.toast.undo.action + '" data-id="' + escapeHtml(state.toast.undo.id) + '">Undo</button>';
+      }
+      html += '</div>';
+    }
+    if (state.alert) {
+      html += '<div class="layer"><div class="scrim" data-action="close-alert"></div><div class="alert" role="alertdialog"><h3>' + escapeHtml(state.alert) +
+        '</h3><button data-action="close-alert">OK</button></div></div>';
+    }
+    layers.innerHTML = html;
+    if (state.recorder && state.recordingShown && !state.minimized) {
+      drawWave();
+    }
+  }
+
+  function renderAll() {
+    applyTheme();
+    if (!state.loaded) {
+      main.innerHTML = state.failed ? '<div class="empty"><h2>Can’t Open Notes</h2><p><button class="back" data-action="retry-load">Try Again</button></p></div>' : '<div class="loading">…</div>';
+      renderLayers();
+      return;
+    }
+    const searchHadFocus = document.activeElement && document.activeElement.id === 'search';
+    let html = '';
+    if (state.view === 'home') {
+      html = homeHtml();
+    } else if (state.view === 'all') {
+      html = allHtml();
+    } else if (state.view === 'note') {
+      html = noteHtml();
+    } else if (state.view === 'deleted') {
+      html = deletedHtml();
+    } else if (state.view === 'settings') {
+      html = settingsHtml();
+    }
+    main.innerHTML = html;
+    if (searchHadFocus) {
+      const search = document.getElementById('search');
+      if (search) {
+        search.focus();
+        search.setSelectionRange(search.value.length, search.value.length);
+      }
+    }
+    state.flashId = null;
+    renderLayers();
+    syncPlayer();
+  }
+
+  /* ---------- Events ---------- */
+
+  function openNote(noteId, fromMs) {
+    state.view = 'note';
+    state.noteId = noteId;
+    state.menuOpen = false;
+    renderAll();
+    window.scrollTo(0, 0);
+    if (typeof fromMs === 'number') {
+      playNote(noteId, fromMs);
+    }
+  }
+
+  function noteIdForSearchJump(noteId) {
+    const query = state.query.trim();
+    if (query === '') {
+      return null;
+    }
+    const note = noteById(noteId);
+    const segment = note ? Logic.matchingSegment(note, query) : null;
+    return segment ? Number(segment.t) : null;
+  }
+
+  function scrubFraction(element, clientX) {
+    const box = element.getBoundingClientRect();
+    return (clientX - box.left) / box.width;
+  }
+
+  const CLICK_ACTIONS = {
+    'start-recording': function onStartRecording() { startRecording(); },
+    'pause-recording': function onPauseRecording() { recorderAction('pause'); },
+    'resume-recording': function onResumeRecording() { recorderAction('resume'); },
+    'stop-recording': function onStopRecording() { recorderAction('stop'); },
+    'minimize-recording': function onMinimize() { state.minimized = true; renderLayers(); },
+    'expand-recording': function onExpand() { state.minimized = false; renderLayers(); },
+    'open-note': function onOpenNote(element) {
+      const fromMs = noteIdForSearchJump(element.dataset.id);
+      openNote(element.dataset.id, fromMs === null ? undefined : fromMs);
+    },
+    'show-home': function onShowHome() { state.view = 'home'; state.menuOpen = false; renderAll(); },
+    'show-all': function onShowAll() { state.view = 'all'; renderAll(); },
+    'show-settings': function onShowSettings() { state.view = 'settings'; state.menuOpen = false; renderAll(); },
+    'show-deleted': function onShowDeleted() { state.view = 'deleted'; state.menuOpen = false; renderAll(); },
+    'toggle-help': function onToggleHelp() { state.menuOpen = !state.menuOpen; renderAll(); },
+    'close-help': function onCloseHelp() { state.menuOpen = false; renderAll(); },
+    'add-home-screen': function onAddWidget() { state.menuOpen = false; renderAll(); addWidget(); },
+    'toggle-play': function onTogglePlay() {
+      if (isPlaying(state.noteId)) {
+        pausePlayback();
+      } else {
+        playNote(state.noteId);
+      }
+    },
+    'skip-back': function onSkipBack() { skipBy(-state.settings.skip); },
+    'skip-forward': function onSkipForward() { skipBy(state.settings.skip); },
+    'scrub': function onScrub(element, event) { seekToFraction(scrubFraction(element, event.clientX)); },
+    'jump-line': function onJumpLine(element) { playNote(state.noteId, Number(element.dataset.t)); },
+    'share-audio': function onShareAudio(element) { shareAudio(element.dataset.id); },
+    'copy-text': function onCopyText(element) { copyText(element.dataset.id); },
+    'delete-note': function onDeleteNote(element) { deleteNote(element.dataset.id); },
+    'undo-delete': function onUndoDelete(element) { undoDelete(element.dataset.id); },
+    'recover-note': function onRecoverNote(element) { recoverNote(element.dataset.id); },
+    'set-accent': function onSetAccent(element) { setOption('accent', element.dataset.value); },
+    'close-alert': function onCloseAlert() { state.alert = null; renderLayers(); },
+    'retry-load': function onRetryLoad() { load(); }
+  };
+
+  const CHANGE_ACTIONS = {
+    'set-option': function onSetOption(element) { setOption(element.dataset.field, element.value); },
+    'set-speed': function onSetSpeed(element) { setOption('speed', element.value); }
+  };
+
+  // Swipe left on a row deletes it (with Undo). Never starts within 20 pt of the left edge,
+  // which is the shell's back swipe.
+  const swipe = { row: null, startX: 0, startY: 0, dx: 0, moved: false };
+
+  function onPointerDown(event) {
+    const row = event.target.closest('.note-row');
+    if (!row || event.clientX < 20) {
+      swipe.row = null;
+      return;
+    }
+    swipe.row = row;
+    swipe.startX = event.clientX;
+    swipe.startY = event.clientY;
+    swipe.dx = 0;
+    swipe.moved = false;
+  }
+
+  function onPointerMove(event) {
+    if (!swipe.row) {
+      return;
+    }
+    const dx = event.clientX - swipe.startX;
+    const dy = event.clientY - swipe.startY;
+    if (!swipe.moved && Math.abs(dy) > Math.abs(dx)) {
+      swipe.row = null;
+      return;
+    }
+    if (Math.abs(dx) > 8) {
+      swipe.moved = true;
+    }
+    swipe.dx = Math.min(0, dx);
+    swipe.row.classList.add('dragging');
+    swipe.row.style.transform = 'translateX(' + Math.max(swipe.dx, -160) + 'px)';
+  }
+
+  function onPointerUp() {
+    const row = swipe.row;
+    if (!row) {
+      return;
+    }
+    row.classList.remove('dragging');
+    if (swipe.dx <= -SWIPE_DELETE_PX) {
+      row.style.transform = 'translateX(-100%)';
+      deleteNote(row.dataset.id);
+    } else {
+      row.style.transform = '';
+    }
+    swipe.row = null;
+  }
+
+  function onClick(event) {
+    if (swipe.moved) {
+      swipe.moved = false;
+      event.preventDefault();
+      return;
+    }
+    const element = event.target.closest('[data-action]');
+    if (!element) {
+      return;
+    }
+    const handler = CLICK_ACTIONS[element.dataset.action];
+    if (handler) {
+      handler(element, event);
+    }
+  }
+
+  function onChange(event) {
+    const element = event.target.closest('[data-action]');
+    if (!element) {
+      return;
+    }
+    const handler = CHANGE_ACTIONS[element.dataset.action];
+    if (handler) {
+      handler(element, event);
+    }
+  }
+
+  function onInput(event) {
+    if (event.target.dataset.action === 'search') {
+      state.query = event.target.value;
+      renderAll();
+    }
+  }
+
+  // Rename in place (VN-NOTE-04): Return or leaving the title saves; empty goes back to the
+  // first words said
+  function onFocusOut(event) {
+    const element = event.target;
+    if (element.dataset && element.dataset.action === 'rename-note') {
+      renameNote(element.dataset.id, element.textContent);
+    }
+  }
+
+  function onKeyDown(event) {
+    const element = event.target;
+    if (element.dataset && element.dataset.action === 'rename-note' && event.key === 'Enter') {
+      event.preventDefault();
+      element.blur();
+    }
+  }
+
+  function onVisibility() {
+    if (document.visibilityState === 'visible') {
+      refreshOnReturn();
+    }
+  }
+
+  async function refreshOnReturn() {
+    if (!state.loaded) {
+      return;
+    }
+    await readAll();
+    renderAll();
+    schedulePoll(0);
+  }
+
+  async function load() {
+    state.failed = false;
+    renderAll();
+    try {
+      await readAll();
+      await purgeExpired();
+      await readShellKinds();
+      state.loaded = true;
+    } catch (error) {
+      state.failed = true;
+    }
+    renderAll();
+    if (state.loaded) {
+      await publishWidget();
+      schedulePoll(0);
+      const focus = await store.focus();
+      if (focus && typeof focus.key === 'string' && focus.key.indexOf(Logic.NOTE_PREFIX) === 0 && focus.op !== 'delete') {
+        openNote(Logic.noteIdOf(focus.key));
+      }
+    }
+  }
+
+  document.addEventListener('click', onClick);
+  document.addEventListener('change', onChange);
+  document.addEventListener('input', onInput);
+  document.addEventListener('focusout', onFocusOut);
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('pointerdown', onPointerDown);
+  document.addEventListener('pointermove', onPointerMove);
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', onPointerUp);
+  document.addEventListener('visibilitychange', onVisibility);
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  }
+  load();
+})();
+</script>
+</body>
+</html>
