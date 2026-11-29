@@ -1437,6 +1437,31 @@ Built 2026-10-11; not yet tried on a phone.
 
 ## 6. Current state and next steps
 
+### Open, 2026-11-28: first run, edit first (agent/first-run; lead session)
+
+Brief `docs/briefs/first-run-edit-first.md`; decisions in section 2, "Plan additions, 2026-11-28: first
+run, edit first"; mockup `docs/mockups/onboarding-edit-first-2026-11-23.html` (final).
+
+- **Built, not shipped.** Branch `agent/first-run` (commits `d8ab026` build, `f7b3508` test log), worktree
+  `~/Desktop/Midas/midas-worktrees/first-run`, clean. Suites on the branch: backend 2020/2020, shell 1295
+  tests 0 failures, guard 42, midas-intel 31. No D1 migration (a guest is an account named `~guest-…`
+  with no passkey).
+- **Not pushed.** `merge/onboarding-edit-first` (mockup, these PRODUCT.md entries, ENHANCEMENTS §2, the
+  brief) and `agent/first-run` exist only locally; the session's push to main was refused by the
+  permission check. midas-intel design doc commits (rounds 1-8, 2026-11-28) are local too.
+- **Waiting on the founder:** how to see it run. A: merge to main, deploy staging (`cd
+  ~/Desktop/Midas/midas/backend && npx wrangler deploy --env staging`, then `node
+  scripts/deploy-sidekick.mjs reminders --env staging`, then the runner per DEPLOY.md 3.4 so the setting
+  lane knows the font type). B: a debug-only server override so Midas Test can use a local Worker
+  (new code; `PlatformConfig.swift` accepts only live and staging). Then: simulator walk of the 8 steps
+  against the mockup, then the TestFlight upload (next build after 47).
+- **Merge conflict to expect:** `agent/fix-all-1126` also adds `font.family` (handwriting = Noteworthy).
+  Conflicts in `shell/sdk/midas-settings.js`, `.d.ts`, `sidekicks/reminders/manifest.json`, `index.html`,
+  `tools.js`. Keep this branch's value: handwritten is the Midas hand (founder, 2026-11-28).
+- **Open pick:** Jess's line J1 / J2 / J3 (built with J1, "Ask for anything. Jess does it, in any
+  Sidekick.").
+- Rough edges and out-of-brief findings: `docs/CONCERNS.md` section 31.
+
 ### Open, 2026-11-08: Money on staging (agent/money)
 
 State: Money and the photo handover ("Plan additions, 2026-11-08") built on `agent/money`, on

@@ -500,3 +500,26 @@ and will make sure to add support for that".
   icons too.
 - **Status:** not designed or built. Founder will add support; design to be discussed first. Until
   then, Money's manifest fallback stays `dollarsign.circle.fill` (founder, 2026-11-09: "its fine").
+
+## 31. First run, edit first: rough edges after the build (raised 2026-11-28, lead session)
+
+Branch `agent/first-run` (`d8ab026`), brief `docs/briefs/first-run-edit-first.md`. Found by the build
+agent; none fixed. Pick up after the simulator walk (PRODUCT.md section 6, "Open, 2026-11-28: first run").
+
+- **Shrink into the tile:** the Reminders page squashes unevenly as it shrinks into its 60 pt tile
+  (step 4). Mockup scales it evenly.
+- **Notifications prompt over Jess:** after the passkey, the iOS notifications permission prompt can
+  appear on top of the Jess spotlight (step 8). Not decided when to ask instead.
+- **No local server for Midas Test:** `shell/Midas/PlatformConfig.swift` accepts only the live and
+  staging hosts, so no build can be walked against a local Worker before staging has the routes.
+- **One flaky shell test:** `JessWorklogLinkTests.testThePastedHelperReadsTheFocusAndMarksTheRecordUnderTheRealCSP`
+  failed once on the branch (`"onScreen":false`), then passed in the guardian's full run and on main.
+  Not investigated.
+- **Mockup shot:** `/tmp/first-run-shots/mock-step7.png` caught the Midas card mid-fade; retake at about
+  650 ms when the walk is done.
+- **Choices the build agent made where the brief was open** (founder may overrule): someone signed in
+  before this build never sees the first run or Jess; an install that saw the old intro counts as done;
+  closing mid-run resumes at step 1, the choice card or the name card; an edit that comes back
+  "can't" counts as no change (back to step 1); Jess's row shows the person's own Sidekicks without
+  jess, Make or Inbox; Sign In from the first run discards the guest and still shows Jess once.
+- **Make** is the founder's own work (2026-11-28); untouched by this build.
