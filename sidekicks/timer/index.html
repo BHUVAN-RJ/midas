@@ -2264,6 +2264,10 @@ var TimerApp = (function runTimerPage() {
       state.sheet = 'pick-track';
       await readTodos();
     } else if (action === 'choose-todo') {
+      // A tap, so reading To-Do here may show the shell's Allow sheet
+      if (!state.todos.length) {
+        await readTodos();
+      }
       state.todo = findTodo(attribute(element, 'data-sidekick') || '', key || '');
       state.trackId = null;
       state.length = null;
@@ -2359,7 +2363,6 @@ var TimerApp = (function runTimerPage() {
       return;
     }
     await syncOutside();
-    await readTodos();
     render();
   }
 
@@ -2383,7 +2386,8 @@ var TimerApp = (function runTimerPage() {
     setInterval(markSeen, SEEN_MS);
     await readAll();
     await tidyOnOpen();
-    await readTodos();
+    // To-Do is read only when the person opens the track picker: the first read shows the shell's
+    // Allow sheet, which must follow a tap, never the page opening
     render();
     await publishWidget();
     state.homeScreen = await shellShowsHomeScreenSteps();

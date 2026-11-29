@@ -1059,7 +1059,7 @@
       "A running session has no `endedAt` and no `durationSec`; a stopped one has both. Daily Progress reads `session:` and `track:` and counts `durationSec` of sessions without `deletedAt`, by `dayKey` and `trackId`: never change what those fields mean.",
       "A session past the day's start (midnight, or \"Day Starts\") is saved as one record per day (`session:<id>`, `session:<id>-1`, ...). A stop under 10 seconds is not saved.",
       "`reminder:timer-<sessionId>` is the running countdown's end alert, with `snoozeMinutes: 0`. `outsideOps` keeps it, `running:self` and `total:<day>` in step with the sessions after every change; the tools use the same function.",
-      "To-Do is read only. A to-do is ticked only by the person's Done tap on a to-do's timer (`finishTodo`, through `todoBridge`), never on open, on a timer, by a tool or to tidy up (founder, 2026-11-28). A shell that cannot read To-Do shows no To-Do rows and the timer works."
+      "To-Do is read only. A to-do is ticked only by the person's Done tap on a to-do's timer (`finishTodo`, through `todoBridge`), never on open, on a timer, by a tool or to tidy up (founder, 2026-11-28). To-Do is read only after a tap (opening the track picker, choosing a to-do), never on open: the first read shows the shell's Allow sheet. The tick is the first thing the Done tap sends (the shell takes it only within 1.5 s of the tap). A shell that cannot read To-Do shows no To-Do rows and the timer works."
     ]
   }
 }
