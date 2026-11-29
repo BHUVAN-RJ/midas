@@ -7,6 +7,8 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: merge conflict in TEST_CHANGES.md only, merge of origin/agent/test-build-47 (33d0430) into agent/test-build-47-classic (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
 ## 2026-11-29: entitlements tests: associated domains gain applinks: for live and staging (ACCEPTED)
 
 - Asked by: the lead session (worktree `test-build-47-classic`, branch `agent/test-build-47-classic`), 2026-11-29,
@@ -69,6 +71,52 @@ the test can still fail for the reason it exists.
   run one by one, not through one `scripts/test-all.sh` call.
 
 ## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/voice-notes (6d675e4) into agent/test-build-47-classic (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
+## 2026-11-28: merge of agent/first-run (178ba42) into build 47 (agent/test-build-47): font tests follow the Midas hand, old onboarding demo test removed, log conflict resolved (ACCEPTED, 4 items)
+
+- Asked by: the lead session merging first-run into build 47 (founder, 2026-11-28: "For build 47, I
+  want this thing integrated").
+- Decisions: `docs/PRODUCT.md` (from agent/first-run), first run step 2: '"Handwritten" is the Midas
+  hand, the same face as the wordmark' (founder, 2026-11-28); same file, "Merge conflict to expect":
+  "Keep this branch's value: handwritten is the Midas hand (founder, 2026-11-28)";
+  `docs/briefs/first-run-edit-first.md` section 3 item 3 ("the Midas hand (Caveat Bold, the same file
+  as the wordmark), served with the page") and item 4 ("Exactly what is removed: ... the four teach
+  cards").
+- Before (focused run): `repair-setting-fixes-2026-11-26.test.ts` 2 failed (both below), 34 passed
+  with `reminders-font.test.ts`.
+
+1. `TEST_CHANGES.md` merge conflict: kept every entry from both sides, newest first (build 47's
+   2026-11-28 entries, then first-run's 2026-11-28 entry, then build 47's older entries). Log only.
+2. `backend/test/repair-setting-fixes-2026-11-26.test.ts`, "the engine draws a font and a weight on
+   the whole page, and nothing once removed (Undo)": the handwriting expectation changes from
+   `.screen { font-family: "Noteworthy", "Bradley Hand", cursive !important; }` to the Midas hand
+   `@font-face` (`/_midas/fonts/midas-hand.ttf`) plus `.screen, .screen * { font-family:
+   "MidasHand", "Noteworthy", cursive !important; }` (rule covers the part and everything in it,
+   since form fields do not inherit a font). Still an exact `toBe`; no assertion removed.
+3. Same file, "only iOS fonts: every family the engine offers names fonts an iPhone has": every
+   family except handwriting must still start with an iOS font; handwriting must be exactly
+   `"MidasHand"` then `"Noteworthy"`; every stack (handwriting included) must still have no `url(` /
+   `@import`; and `FONT_NAMES` must contain handwriting. The @font-face itself is covered by item 2
+   and `reminders-font.test.ts`.
+4. `shell/MidasTests/RepairTagPhoneFixesTests.swift`, `RepairOneWordPerStateTests.
+   testTheOnboardingDemoUsesTheRealTagsWords` removed: it compared `OnboardingTeachCopy` tag words
+   with `RepairTagCopy`; first-run deletes `OnboardingTeachView.swift` and the teach cards, and the
+   new first run (`FirstRun*.swift`, `JessSpotlight.swift`) shows no tag demo, so nothing is left to
+   guard. Rest of the class unchanged.
+
+- Proof (items 2-3), each break in `shell/sdk/midas-settings.js`, run, then restored from a copy
+  (shasum 67f43c08 before and after):
+  A. marker stack to `"Comic Sans MS"`: "only iOS fonts" failed ("marker: expected [...] to include
+     '"Comic Sans MS"'").
+  B. handwriting stack back to `"Noteworthy", "Bradley Hand", cursive`: both failed ("handwriting:
+     expected '"Noteworthy"' to be '"MidasHand"'").
+  C. `url(x)` added to the handwriting stack: both failed ("not to match /url\(|@import/").
+  D. font rule only on the part, not `part *`: "engine draws a font" failed.
+  E. handwriting returns the rule without the @font-face: "engine draws a font" failed.
+  Item 4 is a deletion of a test for removed code; it does not compile against the merged tree.
+- After: `npx vitest run test/repair-setting-fixes-2026-11-26.test.ts test/reminders-font.test.ts`:
+  2 files, 36 tests passed. Full suite: not run by this request; the merge is still in progress
+  (other files unmerged), the lead runs `scripts/test-all.sh` after it.
 
 ## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/tests-prune (f4749dc) into agent/fix2-all (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
@@ -259,6 +307,104 @@ the test can still fail for the reason it exists.
 - Evidence that would settle it: the founder's 2026-11-28 Voice Notes build approval, naming the
   shell recording request the page can ask for, written and dated in `docs/PRODUCT.md` and the
   midas-intel design doc.
+
+## 2026-11-28: first run, edit first: four requests (all ACCEPTED)
+
+- Asked by: the first-run builder agent (worktree `first-run`, branch `agent/first-run`).
+- Decision for all four: `docs/PRODUCT.md`, "Plan additions, 2026-11-28: first run, edit first":
+  "Replaces the "Onboarding" entry in "Plan additions, 2026-10-31: build 22" (Touch and Hold, the
+  popup sign-in, the four teach cards) ... Approved to build ... (founder, 2026-11-28: "this is the
+  finalized product we need to build")"; defaults "a guest account before sign-in ... a font
+  setting added to the fast settings lane; the AI consent sheet before the first Send". Brief
+  `docs/briefs/first-run-edit-first.md` section 4: "Exactly what is removed: Touch and Hold, the
+  black hole intro, the old Midas popup sign-in ... and the four teach cards". Mirrored in
+  midas-intel `docs/designs/jess-personal-assistant-shell.md`.
+- Baseline before any change: backend 2018 passed / 2 failed (`settings-engine-sdk` "refuses what
+  the engine could not draw or check", and `legacy-quarantine-shell-pages`, which flags
+  `legacyIntroSeenKey` in the new app file `shell/Midas/FirstRunFlow.swift`; app code, not a
+  test change, not part of this request). The shell test target did not compile (the old tests
+  named removed types).
+
+### 1. Deleted `shell/MidasTests/OnboardingFlowTests.swift`, `OnboardingSignInPopupTests.swift`, `OnboardingTypedLineTests.swift`
+
+- Change: deleted all three files. They test only the black hole intro's physics, the popup's
+  beats/lift/typed line, the teach-card words and `OnboardingRules`/`OnboardingMemory`
+  intro/teach flags. All of those types and screens were removed from the app by the decision.
+- What survives into the new flow is covered by the new `shell/MidasTests/FirstRunTests.swift`
+  (`FirstRunFlagTests`): stages per sign-in state, a user signed in before this build goes home
+  and gets Welcome after Sign Out (`testSomeoneAlreadySignedInNeverSeesTheFirstRunOrJess`),
+  remembered across launches (`testSavingThePasskeyEndsTheFirstRunWithJessOnce`,
+  `testTheFirstRunIsShownOncePerInstall`), an install that saw the old intro is done
+  (`testAnInstallThatSawTheOldIntroIsDone`).
+- Proof: not applicable to a deletion; the behaviours that still exist are covered above.
+
+### 2. `shell/MidasTests/Build22DeadEndTests.swift`, `testOfflineLaunchWithAStoredSessionShowsCantConnectNotTheSignUpScreen`, lines 63-64
+
+- Change: the two `OnboardingRules.stage(for:introSeen:teachSeen:)` asserts became
+  `FirstRunRules.stage(for: model.state, firstRunDone: true)` and `(..., firstRunDone: false)`,
+  both still `== .cannotConnect`. Same intent: an offline launch with a stored session shows Can't
+  Connect whatever the onboarding state.
+
+### 3. `shell/MidasTests/AIConsentTests.swift`, A1 section
+
+- `testScreenShowsOnlyOnHomeUntilAnswered`: stage list `[.checking, .cannotConnect, .intro,
+  .welcome, .teach]` became `[.checking, .cannotConnect, .startingGuest, .firstRun, .welcome]`
+  (every non-home case of the new `OnboardingStage`).
+- `testNewUserSeesItAfterTheCardsThenHome` replaced by
+  `testGuestWhoSavedThePasskeyReachesHomeAndSeesItOnlyIfNotAnswered`: a guest's stage is
+  `.firstRun` and shows no Allow AI?; after `noteAuthState(from: .signedIn(guest), to:
+  .signedIn(user))` the stage is `.home` and it shows while not asked; after `decline()` it does
+  not. No cards exist any more; the consent sheet normally comes before the first Send, this keeps
+  the home fallback covered.
+- `testUserSignedInBeforeThisBuildSeesItOnce`: `OnboardingMemory` became `FirstRunMemory`
+  (same per-test `UserDefaults` suite; keys `midas.firstRun.*` do not clash with
+  `AIConsentMemory`), `noteAuthState(.signedIn(user))` became `noteAuthState(from: .checking,
+  to: .signedIn(user))`. Assertions unchanged.
+- MARK and file header comments no longer say "after the four cards".
+
+### 4. `backend/test/settings-engine-sdk.test.ts`, "refuses what the engine could not draw or check", line 43
+
+- Change: the unknown-type example `type: "font"` became `type: "gradient"`; expected message
+  `.type must be one of` unchanged. "font" is now a real type (`shell/sdk/midas-settings.js`
+  `TYPES`, added for the decision's font setting), so the old example no longer exercised the
+  unknown-type check.
+- Proof: added `'gradient'` to `TYPES` in `shell/sdk/midas-settings.js`; the test failed
+  (1 failed / 17 passed; received "settings.entries[0].default must be one of its values" instead
+  of ".type must be one of"). File restored from a copy; `cmp` with the copy identical.
+
+### 5. `shell/MidasTests/FirstRunTests.swift`, `testAnInstallThatSawTheOldIntroIsDone`, line 256
+
+- Asked by the same agent, later the same day. The app constant
+  `FirstRunMemory.legacyIntroSeenKey` was renamed `oldIntroSeenKey` in
+  `shell/Midas/FirstRunFlow.swift` because `backend/test/legacy-quarantine-shell-pages.test.ts`
+  (founder, 2026-10-20) refuses the word "legacy" in shell code; that test was right and is
+  unchanged. The value (`midas.onboarding.introSeen`) is unchanged.
+- Change: `FirstRunMemory.legacyIntroSeenKey` became `FirstRunMemory.oldIntroSeenKey`. Nothing
+  else. (`shell/MidasTests` is not in the quarantine's scanned paths.)
+- Proof: in a copy of the worktree's `shell/` (`/tmp/first-run-proof`, the worktree's app code
+  untouched) `FirstRunMemory.isDone` stopped reading `oldIntroSeenKey`. The test failed on
+  Midas Sim 2: line 257 `XCTAssertTrue failed`, line 258 `("startingGuest") is not equal to
+  ("welcome")`.
+
+### Proof for 2 and 3 (shell)
+
+- In the same copy (not the worktree's app code): `FirstRunRules.stage` returned `.startingGuest`
+  for `.cannotConnect` when the first run was not done; `AIConsentRules.showsOnboardingScreen`
+  also returned true on `.firstRun`; a signed-in non-guest got `.welcome` until the first run was
+  done, and `FirstRunRules.finish` ignored a `.checking` old state. All four tests failed on
+  Midas Sim 2 (4 executed, 4 failures):
+  - `Build22DeadEndTests.testOfflineLaunch...`: line 64 `("startingGuest") is not equal to
+    ("cannotConnect")`.
+  - `AIConsentTests.testScreenShowsOnlyOnHomeUntilAnswered`: "firstRun must not show Allow AI?".
+  - `AIConsentTests.testGuestWhoSavedThePasskeyReachesHomeAndSeesItOnlyIfNotAnswered`: "not over
+    the first run".
+  - `AIConsentTests.testUserSignedInBeforeThisBuildSeesItOnce`: line 167 `XCTAssertTrue failed`.
+
+### Suite after
+
+- Test guard: 42 tests OK. Backend (after the builder's `oldIntroSeenKey` rename): 2020 passed
+  / 0 failed, typecheck clean. Shell (worktree, leased simulator): 1295 tests, 0 failures, TEST
+  SUCCEEDED. midas-intel: 31 tests OK.
 
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 

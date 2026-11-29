@@ -42,6 +42,10 @@ final class SidekickSchemeHandler: NSObject, WKURLSchemeHandler {
             }
             return
         }
+        if requestPath == SidekickPageFonts.midasHandPath, urlSchemeTask.request.httpMethod == "GET" {
+            answerMidasHand(url: requestURL, task: urlSchemeTask)
+            return
+        }
         let isRootDocument = requestURL.path() == "/" || requestURL.path() == "" || requestURL.path() == "/index.html"
         guard isRootDocument else {
             respond(to: urlSchemeTask, url: requestURL, statusCode: 404, body: Data(), extraHeaders: [:])
@@ -116,6 +120,16 @@ final class SidekickSchemeHandler: NSObject, WKURLSchemeHandler {
         respond(to: task, url: url, statusCode: 200, body: file.data, extraHeaders: ["Content-Type": file.contentType, "Cache-Control": "no-store"])
     }
 
+    // The Midas hand for a page's font setting (shell/sdk/midas-settings.js, "handwriting"):
+    // the wordmark's own file from the app bundle, never from the network.
+    private func answerMidasHand(url: URL, task: WKURLSchemeTask) {
+        guard let fontData = SidekickPageFonts.midasHandData() else {
+            respond(to: task, url: url, statusCode: 404, body: Data(), extraHeaders: [:])
+            return
+        }
+        respond(to: task, url: url, statusCode: 200, body: fontData, extraHeaders: ["Content-Type": SidekickPageFonts.contentType, "Cache-Control": "max-age=31536000"])
+    }
+
     // WebKit hands the body over either as data or as a stream, depending on its size.
     private static func readBody(of request: URLRequest) -> Data {
         if let bodyData = request.httpBody {
@@ -169,5 +183,21 @@ final class SidekickSchemeHandler: NSObject, WKURLSchemeHandler {
         task.didReceive(response)
         task.didReceive(body)
         task.didFinish()
+    }
+}
+
+/// Fonts the shell serves to Sidekick pages on their own origin (first run, edit first; founder,
+/// 2026-11-28: "Handwritten" is the Midas hand, the same file as the wordmark).
+enum SidekickPageFonts {
+    /// The path the settings engine's @font-face names (MIDAS_HAND_URL in midas-settings.js).
+    static let midasHandPath = "/_midas/fonts/midas-hand.ttf"
+    static let midasHandFileName = "Caveat-Bold"
+    static let contentType = "font/ttf"
+
+    static func midasHandData(bundle: Bundle = .main) -> Data? {
+        guard let fileURL = bundle.url(forResource: midasHandFileName, withExtension: "ttf") else {
+            return nil
+        }
+        return try? Data(contentsOf: fileURL)
     }
 }

@@ -54,6 +54,9 @@ struct JessResultCard: Codable, Equatable, Identifiable, Sendable {
     /// The request carried a photo from jess's camera (founder, 2026-11-02); the photo is on the
     /// phone (JessResultsFile.photoURL). Nil on older cards.
     var hasPhoto: Bool? = nil
+    /// A guest's repair refused by the server (founder, 2026-11-28): its line in place of "Not
+    /// Done", and no Try Again. Nil on every other card.
+    var notDoneLine: String? = nil
 
     var orbState: JessOrbState {
         switch kind {
@@ -702,11 +705,11 @@ final class JessResults {
             }
             return .waiting(showWaiting(request.id))
         }
-        return .finished(finish(request.id, kind: JessResultCard.kind(for: result), sidekickName: sidekickName, link: routeContext.changeLink))
+        return .finished(finish(request.id, kind: JessResultCard.kind(for: result), sidekickName: sidekickName, link: routeContext.changeLink, notDoneLine: routeContext.notDoneLine))
     }
 
     /// The request leaves the disk and its card shows the result, at the top, in one write.
-    private func finish(_ requestId: UUID, kind: JessResultCard.Kind, sidekickName: String? = nil, link: JessChangeLink? = nil) -> JessResultCard? {
+    private func finish(_ requestId: UUID, kind: JessResultCard.Kind, sidekickName: String? = nil, link: JessChangeLink? = nil, notDoneLine: String? = nil) -> JessResultCard? {
         guard let requestPosition = requestIndex(requestId) else {
             return nil
         }
@@ -720,6 +723,9 @@ final class JessResults {
         var card = JessResultCard(id: request.id, kind: kind, transcript: request.transcript, createdAt: dependencies.now())
         card.sidekickName = sidekickName ?? logCard(requestId)?.sidekickName
         card.hasPhoto = request.hasPhoto
+        if kind == .notDone {
+            card.notDoneLine = notDoneLine
+        }
         // Only a done card links to its change
         if case .done = kind {
             card.link = link ?? request.appliedLink

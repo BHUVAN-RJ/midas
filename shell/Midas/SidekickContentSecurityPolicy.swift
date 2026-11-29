@@ -29,8 +29,11 @@ enum SidekickContentSecurityPolicy {
         let scriptSources = scriptHashes.isEmpty ? "'none'" : scriptHashes.joined(separator: " ")
         let platformConnectOrigin = platformOrigin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         var connectSources = [platformConnectOrigin]
+        // The Midas hand comes from the page's own origin (SidekickPageFonts), nothing else does
+        var fontSources = ["data:"]
         if let sidekickOrigin {
             connectSources.append(sidekickOrigin)
+            fontSources.append(sidekickOrigin)
         }
         let directives = [
             "default-src 'none'",
@@ -39,7 +42,7 @@ enum SidekickContentSecurityPolicy {
             "img-src data: blob:",
             // Voice notes play `store.fileUrl` blobs in <audio> (founder, 2026-11-28)
             "media-src blob:",
-            "font-src data:",
+            "font-src \(fontSources.joined(separator: " "))",
             "connect-src \(connectSources.joined(separator: " "))",
             "base-uri 'none'",
             "form-action 'none'",

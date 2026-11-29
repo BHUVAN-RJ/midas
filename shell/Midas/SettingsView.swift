@@ -28,6 +28,8 @@ struct AccountInitialCircle: View {
     var diameter: CGFloat = 32
     var fontSize: CGFloat = 14
     var textColor: Color?
+    /// Frosted glass in place of the flat paper circle (the home's top bar)
+    var onGlass = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -36,8 +38,15 @@ struct AccountInitialCircle: View {
             .font(.system(size: fontSize, weight: .semibold))
             .foregroundStyle(textColor ?? tokens.ink2.color)
             .frame(width: diameter, height: diameter)
-            .background(tokens.paper2.color, in: Circle())
+            .background {
+                if onGlass {
+                    Circle().fill(.ultraThinMaterial)
+                } else {
+                    Circle().fill(tokens.paper2.color)
+                }
+            }
             .overlay(Circle().stroke(tokens.rule.color, lineWidth: 1))
+            .shadow(color: .black.opacity(onGlass ? 0.08 : 0), radius: 6, y: 2)
     }
 }
 
@@ -127,7 +136,8 @@ struct HomeTopBar: View {
                 .foregroundStyle(.primary)
         } else {
             Button(action: onOpenSettings) {
-                AccountInitialCircle(name: userName)
+                // Home polish (first run, 2026-11-28): the initial on glass, 34 pt
+                AccountInitialCircle(name: userName, diameter: HomePolish.initialDiameter, fontSize: 15, onGlass: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")

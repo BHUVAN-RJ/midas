@@ -105,6 +105,9 @@ export type JessNotDoneReason =
   | "still-cannot-act"
   // Deleted on the Workdesk while the model answered (jess-cancel.ts, founder 2026-11-02)
   | "deleted"
+  // A guest asked for a repair it may not file (guest-accounts.ts, founder 2026-11-28)
+  | "guest-reminders-only"
+  | "guest-repair-limit"
   | (typeof CANNOT_ACT_REASONS)[number]
   // From the when, as resolveReply words them
   | "when-not-confident"

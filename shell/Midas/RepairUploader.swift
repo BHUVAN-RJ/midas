@@ -105,7 +105,17 @@ struct RemoteRepairUploadAPI: RepairUploadAPI {
         request.timeoutInterval = RepairAskBackSpec.requestTimeoutSeconds
         let (body, response) = try await session.data(for: request)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let outcome = Self.outcome(forStatusCode: statusCode)
+        return Self.sortedUpload(statusCode: statusCode, body: body)
+    }
+
+    /// The upload's outcome and lane from the reply. A guest refusal (403 guest-repair-limit or
+    /// guest-reminders-only, founder 2026-11-28) is refused for good, never retried, and its reply
+    /// carries the refusal so the tag shows the server's line.
+    static func sortedUpload(statusCode: Int, body: Data) -> RepairSortedUpload {
+        if let refusal = GuestRefusal.decode(statusCode: statusCode, body: body), refusal.refusesRepair {
+            return RepairSortedUpload(outcome: .rejected(statusCode: statusCode), reply: RepairSortReply.guestRefused(refusal))
+        }
+        let outcome = outcome(forStatusCode: statusCode)
         let reply = outcome == .accepted ? RepairSortReply.decode(body) : nil
         return RepairSortedUpload(outcome: outcome, reply: reply)
     }

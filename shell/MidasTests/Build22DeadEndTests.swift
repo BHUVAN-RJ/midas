@@ -60,8 +60,8 @@ final class Build22DeadEndTests: XCTestCase {
         await model.start()
         XCTAssertEqual(model.state, .cannotConnect)
         XCTAssertEqual(store.token, "kept")
-        XCTAssertEqual(OnboardingRules.stage(for: model.state, introSeen: true, teachSeen: true), .cannotConnect)
-        XCTAssertEqual(OnboardingRules.stage(for: model.state, introSeen: false, teachSeen: false), .cannotConnect)
+        XCTAssertEqual(FirstRunRules.stage(for: model.state, firstRunDone: true), .cannotConnect)
+        XCTAssertEqual(FirstRunRules.stage(for: model.state, firstRunDone: false), .cannotConnect)
     }
 
     func testTryAgainSignsInOnceTheServerAnswers() async {

@@ -197,6 +197,11 @@ enum RepairLaneRules {
         guard reply.laneKnown else {
             return .keepWatching
         }
+        // A guest's repair the server refused (founder, 2026-11-28): its line on the tag, nothing
+        // on its way
+        if let refusal = reply.guestRefusal {
+            return .message(refusal.text)
+        }
         if RepairSortRules.settingDone(reply) {
             return .changed(repairId: reply.id)
         }

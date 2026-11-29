@@ -15,6 +15,17 @@ import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { JESS_SIDEKICK_ID } from "./jess-sidekick";
 import { MAKE_SIDEKICK_ID } from "./make-sidekick";
 import { STARTER_SIDEKICK_IDS, starterAssignedAt } from "./starter-sidekicks";
+import {
+  discardGuestAccount,
+  GUEST_SIGNUP_LIMIT_TEXT,
+  guestNameFor,
+  guestSignupLimitReached,
+  guestSignupStatement,
+  hashClientIp,
+  isGuestAccount,
+  isGuestName,
+} from "./guest-accounts";
+import type { DeletionBindings } from "./account-deletion";
 
 // Passkeys are bound to this domain. Changing it invalidates every passkey already created.
 // The live Worker uses this default; the staging Worker sets RP_ID to its own domain, so a
@@ -36,6 +47,9 @@ export const MAX_NAME_LENGTH = 50;
 type AuthBindings = {
   DB: D1Database;
   RP_ID?: string;
+  // Discarding a guest on Sign In removes its R2 objects too (guest-accounts.ts)
+  BUNDLES?: R2Bucket;
+  FILES?: R2Bucket;
 };
 
 type AuthVariables = {
@@ -125,6 +139,10 @@ function cleanName(rawName: unknown): string | null {
   if (trimmedName.length === 0 || trimmedName.length > MAX_NAME_LENGTH) {
     return null;
   }
+  // The guest prefix marks an account without a passkey (guest-accounts.ts); nobody may pick it
+  if (isGuestName(trimmedName)) {
+    return null;
+  }
   return trimmedName;
 }
 
@@ -178,6 +196,21 @@ async function takeChallenge(
 function sessionInsert(db: D1Database, tokenHash: string, userId: string, nowIso: string) {
   const expiresAt = Date.now() + SESSION_LIFETIME_MS;
   return boundStatement(db, "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", tokenHash, userId, nowIso, expiresAt);
+}
+
+// The Sidekicks every new account has, a guest's included: jess from sign-up (founder,
+// 2026-10-22), Make (founder, 2026-10-24), then Reminders, Water and To-Do in that order (founder,
+// 2026-11-01), deployed or not (starter-sidekicks.ts).
+function newAccountAssignments(db: D1Database, userId: string, nowIso: string): D1PreparedStatement[] {
+  const assignJess = boundStatement(db, "INSERT INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, JESS_SIDEKICK_ID, nowIso);
+  const assignMake = boundStatement(db, "INSERT INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, MAKE_SIDEKICK_ID, nowIso);
+  const statements = [assignJess, assignMake];
+  for (const [listIndex, starterSidekickId] of STARTER_SIDEKICK_IDS.entries()) {
+    const starterTime = starterAssignedAt(nowIso, listIndex);
+    const assignStarter = boundStatement(db, "INSERT INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, starterSidekickId, starterTime);
+    statements.push(assignStarter);
+  }
+  return statements;
 }
 
 async function handleRegisterOptions(c: AuthContext) {
@@ -244,22 +277,11 @@ async function handleRegisterVerify(c: AuthContext) {
   const insertUser = boundStatement(c.env.DB, "INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)", userId, userName, nowIso);
   const insertPasskey = boundStatement(c.env.DB, "INSERT INTO passkeys (credential_id, user_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)", credential.id, userId, publicKey, credential.counter, transports, nowIso);
   const insertSession = sessionInsert(c.env.DB, tokenHash, userId, nowIso);
-  // jess is a Sidekick every user has from sign-up (founder, 2026-10-22)
-  const assignJess = boundStatement(c.env.DB, "INSERT INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, JESS_SIDEKICK_ID, nowIso);
-  // and so is Make (founder, 2026-10-24)
-  const assignMake = boundStatement(c.env.DB, "INSERT INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, MAKE_SIDEKICK_ID, nowIso);
-  // and Reminders, Water and To-Do in that order (founder, 2026-11-01), deployed or not
-  // (starter-sidekicks.ts)
-  const assignStarters: D1PreparedStatement[] = [];
-  for (const [listIndex, starterSidekickId] of STARTER_SIDEKICK_IDS.entries()) {
-    const starterTime = starterAssignedAt(nowIso, listIndex);
-    const assignStarter = boundStatement(c.env.DB, "INSERT INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, starterSidekickId, starterTime);
-    assignStarters.push(assignStarter);
-  }
+  const assignSidekicks = newAccountAssignments(c.env.DB, userId, nowIso);
   // One batch is one transaction: a user never exists without its passkey. Two sign-ups that
   // raced past the name check in /options meet the unique index here; the second is refused.
   try {
-    await c.env.DB.batch([insertUser, insertPasskey, insertSession, assignJess, assignMake, ...assignStarters]);
+    await c.env.DB.batch([insertUser, insertPasskey, insertSession, ...assignSidekicks]);
   } catch (error) {
     if (isUniqueNameViolation(error)) {
       return c.json({ error: NAME_TAKEN_ERROR }, 409);
@@ -332,8 +354,151 @@ async function handleLoginVerify(c: AuthContext) {
   const updateCounter = boundStatement(c.env.DB, "UPDATE passkeys SET counter = ? WHERE credential_id = ?", verification.authenticationInfo.newCounter, passkey.credential_id);
   const insertSession = sessionInsert(c.env.DB, tokenHash, user.id, nowIso);
   await c.env.DB.batch([updateCounter, insertSession]);
+  // Sign In from the first run replaces the guest the phone had (founder, 2026-11-28)
+  await discardPresentedGuest(c, user.id);
 
   return c.json({ token, user: { id: user.id, name: user.name } });
+}
+
+// The user id behind the request's bearer token, or null (no token, unknown or expired).
+async function sessionUserId(c: AuthContext): Promise<string | null> {
+  const authorization = c.req.header("Authorization") ?? "";
+  const bearerPrefix = "Bearer ";
+  if (!authorization.startsWith(bearerPrefix)) {
+    return null;
+  }
+  const tokenHash = await hashToken(authorization.slice(bearerPrefix.length));
+  const sessionStatement = boundStatement(c.env.DB, "SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?", tokenHash, Date.now());
+  const session = await sessionStatement.first<{ user_id: string }>();
+  return session === null ? null : session.user_id;
+}
+
+// A Sign In that still carries the phone's guest session discards that guest and everything it
+// made. Only a guest is ever removed (guest-accounts.ts checks), never the account signed in to.
+// A failure here never fails the sign in: the guest then simply has no session the phone keeps.
+async function discardPresentedGuest(c: AuthContext, signedInUserId: string): Promise<void> {
+  try {
+    const presentedUserId = await sessionUserId(c);
+    if (presentedUserId === null || presentedUserId === signedInUserId) {
+      return;
+    }
+    const environment = c.env as unknown as DeletionBindings;
+    await discardGuestAccount(environment, presentedUserId);
+  } catch (error) {
+    console.log(JSON.stringify({ event: "guest-discard-failed", message: error instanceof Error ? error.message : String(error) }));
+  }
+}
+
+/* ---------- Guests (first run, edit first; founder, 2026-11-28) ---------- */
+
+// POST /auth/guest: a new install's account before any passkey. It gets the same Sidekicks as a
+// sign-up and a normal session; its name is reserved until the person picks one (step 5).
+async function handleGuestCreate(c: AuthContext) {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  // At most 10 guests per client IP in 24 hours (founder, 2026-11-28; guest-accounts.ts). Cloudflare
+  // always sets CF-Connecting-IP in front of the Worker; without it (local runs) nothing is counted.
+  const clientIp = c.req.header("CF-Connecting-IP") ?? "";
+  const ipHash = clientIp.length > 0 ? await hashClientIp(clientIp) : null;
+  if (ipHash !== null && (await guestSignupLimitReached(c.env.DB, ipHash, nowMs))) {
+    console.log(JSON.stringify({ event: "guest-signup-limited" }));
+    return c.json({ error: GUEST_SIGNUP_LIMIT_TEXT, reason: "guest-signup-limit" }, 429);
+  }
+  const userId = randomId();
+  const guestName = guestNameFor(userId);
+  const token = newSessionToken();
+  const tokenHash = await hashToken(token);
+  const insertUser = boundStatement(c.env.DB, "INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)", userId, guestName, nowIso);
+  const insertSession = sessionInsert(c.env.DB, tokenHash, userId, nowIso);
+  const assignSidekicks = newAccountAssignments(c.env.DB, userId, nowIso);
+  const statements = [insertUser, insertSession, ...assignSidekicks];
+  if (ipHash !== null) {
+    statements.push(guestSignupStatement(c.env.DB, ipHash, nowIso));
+  }
+  await c.env.DB.batch(statements);
+  return c.json({ token, user: { id: userId, name: guestName, guest: true } });
+}
+
+// Only a guest may save its passkey; an account that already has one answers 409.
+async function requireGuest(c: AuthContext, next: Next) {
+  const stillGuest = await isGuestAccount(c.env.DB, c.get("userId"));
+  if (!stillGuest) {
+    return c.json({ error: "account already saved" }, 409);
+  }
+  await next();
+}
+
+// POST /auth/guest/register/options {name}: the passkey for this same account. The passkey's user
+// handle is the guest's own id, so the account, its Reminders and its edits stay as they are.
+async function handleGuestRegisterOptions(c: AuthContext) {
+  const body = await readJsonBody(c);
+  const name = cleanName(body.name);
+  if (name === null) {
+    return c.json({ error: `name must be 1 to ${MAX_NAME_LENGTH} characters` }, 400);
+  }
+  if (await isNameTaken(c.env.DB, name)) {
+    return c.json({ error: NAME_TAKEN_ERROR }, 409);
+  }
+  const userId = c.get("userId");
+  const options = await generateRegistrationOptions({
+    rpName: RELYING_PARTY_NAME,
+    rpID: relyingPartyId(c),
+    userID: isoBase64URL.toBuffer(userId),
+    userName: name,
+    userDisplayName: name,
+    attestationType: "none",
+    authenticatorSelection: {
+      residentKey: "required",
+      userVerification: "required",
+    },
+  });
+  const challengeId = await storeChallenge(c.env.DB, options.challenge, "register", userId, name);
+  return c.json({ challengeId, options });
+}
+
+// POST /auth/guest/register/verify {challengeId, credential}: the passkey is stored and the name
+// set in one transaction; the session the phone holds keeps working.
+async function handleGuestRegisterVerify(c: AuthContext) {
+  const body = await readJsonBody(c);
+  const userId = c.get("userId");
+  const challengeRow = await takeChallenge(c.env.DB, body.challengeId, "register");
+  // A challenge made for another account (or for a plain sign-up) never saves this one
+  if (challengeRow === null || challengeRow.user_id !== userId || challengeRow.user_name === null) {
+    return c.json({ error: "unknown or expired challenge" }, 400);
+  }
+
+  let verification;
+  try {
+    verification = await verifyRegistrationResponse({
+      response: body.credential as RegistrationResponseJSON,
+      expectedChallenge: challengeRow.challenge,
+      expectedOrigin: expectedOrigin(c),
+      expectedRPID: relyingPartyId(c),
+      requireUserVerification: true,
+    });
+  } catch {
+    return c.json({ error: "passkey could not be verified" }, 400);
+  }
+  if (!verification.verified) {
+    return c.json({ error: "passkey could not be verified" }, 400);
+  }
+
+  const credential = verification.registrationInfo.credential;
+  const publicKey = isoBase64URL.fromBuffer(credential.publicKey);
+  const transports = credential.transports ? JSON.stringify(credential.transports) : null;
+  const userName = challengeRow.user_name;
+  const nowIso = new Date().toISOString();
+  const insertPasskey = boundStatement(c.env.DB, "INSERT INTO passkeys (credential_id, user_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)", credential.id, userId, publicKey, credential.counter, transports, nowIso);
+  const setName = boundStatement(c.env.DB, "UPDATE users SET name = ? WHERE id = ?", userName, userId);
+  try {
+    await c.env.DB.batch([setName, insertPasskey]);
+  } catch (error) {
+    if (isUniqueNameViolation(error)) {
+      return c.json({ error: NAME_TAKEN_ERROR }, 409);
+    }
+    throw error;
+  }
+  return c.json({ user: { id: userId, name: userName } });
 }
 
 // Rejects any request without a live session; on success the user id is in c.get("userId").
@@ -360,6 +525,11 @@ async function handleMe(c: AuthContext) {
   if (user === null) {
     return c.json({ error: "sign in required" }, 401);
   }
+  // A guest says so; a saved account answers exactly as before
+  const stillGuest = isGuestName(user.name) && (await isGuestAccount(c.env.DB, user.id));
+  if (stillGuest) {
+    return c.json({ user: { id: user.id, name: user.name, guest: true } });
+  }
   return c.json({ user: { id: user.id, name: user.name } });
 }
 
@@ -381,3 +551,6 @@ authRoutes.post("/register/verify", handleRegisterVerify);
 authRoutes.post("/login/options", handleLoginOptions);
 authRoutes.post("/login/verify", handleLoginVerify);
 authRoutes.get("/me", requireSession, handleMe);
+authRoutes.post("/guest", handleGuestCreate);
+authRoutes.post("/guest/register/options", requireSession, requireGuest, handleGuestRegisterOptions);
+authRoutes.post("/guest/register/verify", requireSession, requireGuest, handleGuestRegisterVerify);
