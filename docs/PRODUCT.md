@@ -1221,6 +1221,19 @@ page; request kinds `alarm.preview-sound`, `alarms.permission`). A shell change 
 scroll, repeat items, widget kept. Recipes hand-off stays option A (`grocery-add:` records grocery
 reads). Built on `agent/grocery`, not deployed.
 
+**Voice Notes: build approved (founder, 2026-11-28, in its tab: "you can start implementing").**
+Recording option B from the start: the Midas app records, so recording continues when the phone is
+locked or the page is closed, with a Live Activity and a Control Center "New Voice Note" control.
+Same voice pipeline as the rest of Midas ("We have the pipeline for voice. Just use the same
+pipeline."): the transcript comes from Apple's on-device recognizer (OnDeviceSpeechTranscriber);
+the title is the first 6 words of the transcript, no model. Picks: accent orange `#F76B15`, skip
+10 s (selectable), a playback speed menu 0.5x to 2x, swipe to delete. The page asks the shell to
+record with a new request kind `audio.record` (start / pause / resume / stop / cancel), so
+`ShellRequests.supportedKinds` gains `"audio.record"`, and it reads live state through a new store
+op `{op:"recorder"}`. The microphone purpose string stays as decided 2026-11-01. Contract:
+`docs/primitives/voice-notes/build-contract.md` (`agent/voice-notes`). A shell change means a new
+app build.
+
 **Daily Progress (founder, 2026-11-28, in its tab).** Daily Progress *reads* To-Do (`todo.item`)
 and the timer, read-only: "Daily Progress is just like a recording... it should be read-only."
 Tile colour Sage `#9CAF88` ("choose the basic color, and let us just send it out").
