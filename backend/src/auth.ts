@@ -15,7 +15,16 @@ import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { JESS_SIDEKICK_ID } from "./jess-sidekick";
 import { MAKE_SIDEKICK_ID } from "./make-sidekick";
 import { STARTER_SIDEKICK_IDS, starterAssignedAt } from "./starter-sidekicks";
-import { discardGuestAccount, guestNameFor, isGuestAccount, isGuestName } from "./guest-accounts";
+import {
+  discardGuestAccount,
+  GUEST_SIGNUP_LIMIT_TEXT,
+  guestNameFor,
+  guestSignupLimitReached,
+  guestSignupStatement,
+  hashClientIp,
+  isGuestAccount,
+  isGuestName,
+} from "./guest-accounts";
 import type { DeletionBindings } from "./account-deletion";
 
 // Passkeys are bound to this domain. Changing it invalidates every passkey already created.
@@ -385,15 +394,28 @@ async function discardPresentedGuest(c: AuthContext, signedInUserId: string): Pr
 // POST /auth/guest: a new install's account before any passkey. It gets the same Sidekicks as a
 // sign-up and a normal session; its name is reserved until the person picks one (step 5).
 async function handleGuestCreate(c: AuthContext) {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  // At most 10 guests per client IP in 24 hours (founder, 2026-11-28; guest-accounts.ts). Cloudflare
+  // always sets CF-Connecting-IP in front of the Worker; without it (local runs) nothing is counted.
+  const clientIp = c.req.header("CF-Connecting-IP") ?? "";
+  const ipHash = clientIp.length > 0 ? await hashClientIp(clientIp) : null;
+  if (ipHash !== null && (await guestSignupLimitReached(c.env.DB, ipHash, nowMs))) {
+    console.log(JSON.stringify({ event: "guest-signup-limited" }));
+    return c.json({ error: GUEST_SIGNUP_LIMIT_TEXT, reason: "guest-signup-limit" }, 429);
+  }
   const userId = randomId();
   const guestName = guestNameFor(userId);
-  const nowIso = new Date().toISOString();
   const token = newSessionToken();
   const tokenHash = await hashToken(token);
   const insertUser = boundStatement(c.env.DB, "INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)", userId, guestName, nowIso);
   const insertSession = sessionInsert(c.env.DB, tokenHash, userId, nowIso);
   const assignSidekicks = newAccountAssignments(c.env.DB, userId, nowIso);
-  await c.env.DB.batch([insertUser, insertSession, ...assignSidekicks]);
+  const statements = [insertUser, insertSession, ...assignSidekicks];
+  if (ipHash !== null) {
+    statements.push(guestSignupStatement(c.env.DB, ipHash, nowIso));
+  }
+  await c.env.DB.batch(statements);
   return c.json({ token, user: { id: userId, name: guestName, guest: true } });
 }
 

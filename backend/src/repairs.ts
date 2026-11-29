@@ -10,6 +10,7 @@ import { handleUndoSetting } from "./repair-setting";
 import { startRepairClock } from "./repair-timing";
 import type { RepairClock } from "./repair-timing";
 import { handleCancelRepair } from "./repair-cancel";
+import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
@@ -603,6 +604,12 @@ async function handleCreateReport(c: RepairContext) {
       return c.json({ ...storedReply, sortStatus: alreadyStored.sort_status }, 200);
     }
     return c.json(storedReply, 200);
+  }
+  // A guest repairs only Reminders, at most 5 times before saving (founder, 2026-11-28). A retry
+  // of a report already stored was answered above, so it never counts twice.
+  const guestRefusal = await guestRepairRefusal(c.env.DB, userId, report.sidekickId);
+  if (guestRefusal !== null) {
+    return c.json({ error: guestRefusal.error, reason: guestRefusal.reason }, guestRefusal.status);
   }
 
   const reportId = crypto.randomUUID();
