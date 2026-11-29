@@ -16,6 +16,28 @@ struct MidasApp: App {
     init() {
         SidekickWidgetIntentBridge.perform = Self.performFromSidekickWidget
         VoiceReminderIntentBridge.open = Self.openVoiceReminder
+        VoiceNoteIntentBridge.perform = Self.performVoiceNoteAction
+    }
+
+    /// The voice note's Live Activity buttons, and "New Voice Note" from the control or a
+    /// Shortcut: a new note recording, then the Sidekick open; without the Sidekick, just Midas.
+    @MainActor
+    static func performVoiceNoteAction(_ action: VoiceNoteControlAction) async {
+        let services = ShellServices.shared
+        switch action {
+        case .pause:
+            services.voiceNotes.pause()
+        case .resume:
+            services.voiceNotes.resume()
+        case .stop:
+            _ = await services.voiceNotes.stop()
+        case .newNote:
+            guard services.directory.entry(withId: VoiceNotes.sidekickId) != nil else {
+                return
+            }
+            _ = await services.voiceNotes.startNewNote()
+            services.router.open(sidekickId: VoiceNotes.sidekickId)
+        }
     }
 
     /// "Ask jess" from the Action button, a Shortcut or the control: the Listening screen.

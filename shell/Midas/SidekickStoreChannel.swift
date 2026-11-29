@@ -16,6 +16,8 @@ typealias ReservedRecordValidator = @MainActor (JSONValue) -> String?
 ///             the Home Screen (async: `handleAsync`; HomeScreenWidgetPlacement.swift)
 ///           | {"op":"focus"}: `{ focus: {key, op, before?} | null }`, the record a jess work log
 ///             card opened this Sidekick at, given once (JessChangeLink.swift)
+///           | {"op":"recorder"}: `{ recorder: null | {note, state, elapsedMs, level, text} }`, this
+///             Sidekick's voice note while it records (VoiceNoteRecorder.swift); never writes
 /// Replies:  {"ok":true} plus "value" (get, update) or "records":[{"key","value"}] (query);
 ///           {"ok":false,"error":message} with status 400 on a bad request or a value that does
 ///           not fit its record type (the store's write gate refused it; nothing was written).
@@ -37,6 +39,10 @@ final class SidekickStoreChannel {
     var fileStore: FileStore?
     /// Fetches a file the phone does not have (a reinstall); nil means local files only.
     var fileTransfer: FileTransfer?
+    /// Answers `recorder` for the asking Sidekick: its live voice note, or null (Voice Notes,
+    /// founder 2026-11-28). Nil answers null.
+    var recorderStatus: (@MainActor (_ sidekickId: String) -> JSONValue)?
+
     /// Told about every `request:` record a Sidekick writes (shell requests, e.g. importing Apple
     /// Reminders). The Sidekick id comes from the origin, so a request can only ask for itself.
     var requestObserver: (@MainActor (_ sidekickId: String, _ key: String, _ value: JSONValue) -> Void)?
@@ -87,6 +93,8 @@ final class SidekickStoreChannel {
             // Given once: a reload or the next open shows the page as usual
             let focus = pendingFocus.removeValue(forKey: sidekickId)
             return Self.success(["focus": focus?.json ?? .null])
+        case "recorder":
+            return Self.success(["recorder": recorderStatus?(sidekickId) ?? .null])
         default:
             return Self.failure("unknown op \(operation)")
         }

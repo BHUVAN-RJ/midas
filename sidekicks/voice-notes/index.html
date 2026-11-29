@@ -842,6 +842,9 @@ var VoiceLogic = (function createVoiceLogic() {
   const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
   const POLL_RECORDING_MS = 200;
   const POLL_IDLE_MS = 1500;
+  const REQUEST_CHECK_MS = 150;
+  const START_WAIT_MS = 3000;
+  const STOP_WAIT_MS = 8000;
   const UNDO_MS = 5000;
   const SWIPE_DELETE_PX = 90;
   const LONG_WORDS = 400;
@@ -1043,12 +1046,25 @@ var VoiceLogic = (function createVoiceLogic() {
     }
   }
 
-  // Writes a request and reads back what the shell made of it; a finished request is deleted
-  async function sendRequest(fields) {
+  function pause(milliseconds) {
+    return new Promise(function resolveAfterPause(resolve) {
+      setTimeout(resolve, milliseconds);
+    });
+  }
+
+  // Writes a request and reads back what the shell made of it, waiting up to maxWaitMs while it is
+  // still pending (a stop is answered only once the note holds its audio and words). A finished
+  // request is deleted.
+  async function sendRequest(fields, maxWaitMs) {
     const requestKey = 'request:' + makeId();
     const value = Object.assign({ status: 'pending', createdAt: nowIso() }, fields);
     await store.set(requestKey, value);
-    const answered = await store.get(requestKey);
+    const waitUntil = Date.now() + (maxWaitMs || 0);
+    let answered = await store.get(requestKey);
+    while (answered && answered.status === 'pending' && Date.now() < waitUntil) {
+      await pause(REQUEST_CHECK_MS);
+      answered = await store.get(requestKey);
+    }
     if (answered && answered.status !== 'pending') {
       await store.delete(requestKey);
     }
@@ -1060,7 +1076,8 @@ var VoiceLogic = (function createVoiceLogic() {
   const RECORD_ERRORS = {
     microphone: 'Turn On Microphone in Settings',
     busy: 'Already Recording',
-    failed: 'Can’t Record'
+    failed: 'Can’t Record',
+    'no-note': 'Can’t Record'
   };
 
   async function startRecording() {
@@ -1084,7 +1101,7 @@ var VoiceLogic = (function createVoiceLogic() {
     state.minimized = false;
     state.recorder = { note: noteKey, state: 'recording', elapsedMs: 0, level: 0, text: '' };
     renderAll();
-    const answer = await sendRequest({ kind: RECORD_REQUEST_KIND, action: 'start', note: noteKey, quality: state.settings.quality });
+    const answer = await sendRequest({ kind: RECORD_REQUEST_KIND, action: 'start', note: noteKey, quality: state.settings.quality }, START_WAIT_MS);
     state.starting = false;
     if (answer.status === 'failed') {
       state.recorder = null;
@@ -1109,10 +1126,18 @@ var VoiceLogic = (function createVoiceLogic() {
       state.recorder.state = 'recording';
     }
     renderRecording();
-    await sendRequest({ kind: RECORD_REQUEST_KIND, action: action, note: noteKey });
-    if (action === 'stop') {
-      await finishRecording(noteKey);
+    if (action !== 'stop') {
+      await sendRequest({ kind: RECORD_REQUEST_KIND, action: action, note: noteKey });
+      return;
     }
+    clearTimeout(pollTimer);
+    const answer = await sendRequest({ kind: RECORD_REQUEST_KIND, action: 'stop', note: noteKey }, STOP_WAIT_MS);
+    await finishRecording(noteKey);
+    // "not-recording" means the shell already stopped it (Lock Screen, a crash): the note is there
+    if (answer.status === 'failed' && answer.error !== 'not-recording') {
+      showAlert('Can’t Save Recording');
+    }
+    schedulePoll(POLL_IDLE_MS);
   }
 
   async function finishRecording(noteKey) {
@@ -1767,7 +1792,7 @@ var VoiceLogic = (function createVoiceLogic() {
       return html + '<div class="shimmer"></div><div class="shimmer" style="width:70%"></div>';
     }
     if (note.transcriptStatus === 'failed') {
-      return html + '<div class="empty" style="padding:24px"><h2 style="font-size:17px">No Transcript</h2></div>';
+      return html + '<div class="empty" style="padding:24px"><h2 style="font-size:17px">Not Saved</h2></div>';
     }
     const segments = segmentsShown(note);
     if (segments.length === 0 && note.transcript) {

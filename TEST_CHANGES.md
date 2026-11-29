@@ -7,6 +7,78 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-28: HomeScreenWidgetSheetTests supported request kinds gain audio.record (ACCEPTED)
+
+- Asked by: the voice-notes lead agent (worktree `voice-notes`, branch `agent/voice-notes`),
+  re-asking the NEEDS-EVIDENCE entry below with the evidence it named.
+- Test: `shell/MidasTests/HomeScreenWidgetSheetTests.swift`,
+  `testThePageCanAskWhetherThisBuildHasTheSheet`, line 166.
+- Decision: midas-intel `docs/designs/jess-personal-assistant-shell.md` (commit `29e031c`, on
+  midas-intel `main`): "Voice Notes build approved ("you can start implementing"): the Midas app
+  records ...; new shell request kind `audio.record`." Distilled copy in midas `docs/PRODUCT.md`,
+  "Voice Notes: build approved (founder, 2026-11-28, in its tab: "you can start implementing")":
+  "The page asks the shell to record with a new request kind `audio.record` ..., so
+  `ShellRequests.supportedKinds` gains `"audio.record"`" (commit `a019635`, branch
+  `docs/classic-round-2026-11-28`, not yet on `main`).
+- Change made: expected list `["import.apple-reminders", "home-screen.widget"]` became
+  `["import.apple-reminders", "home-screen.widget", "audio.record"]`, with a one-line comment citing
+  the decision. Still an exact, ordered equality; nothing widened. The microphone-text request
+  (VoicePermissionConfigTests, below) was withdrawn and is untouched.
+- Proof: in a scratch copy of `shell/` at HEAD (`/private/tmp/tg-proof-35550`, the worktree's
+  in-progress app code did not compile) with the edited test, `supportedKinds` without
+  `audio.record`: the test failed, `XCTAssertEqual failed: ("["import.apple-reminders",
+  "home-screen.widget"]") is not equal to ("["import.apple-reminders", "home-screen.widget",
+  "audio.record"]")`. With `"audio.record"` appended to `supportedKinds` in the copy: 23 tests,
+  0 failures. Worktree app code not touched; `ShellRequests.supportedKinds` there still lacks
+  `audio.record` (it sits in `unlistedKinds` in `shell/Midas/VoiceNotes.swift`), so this test fails
+  in the worktree until the lead moves it into `supportedKinds`. (The lead has since done so:
+  `supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind, audioRecordKind]`.)
+- Baseline before the change: test guard OK; backend FAILED, `vitest: command not found`; shell
+  FAILED to compile, `HomeScreenWidgetSheet.swift:46: cannot find type 'VoiceNoteRecorder'` (lead's
+  work in progress); midas-intel OK.
+- Suite after (`scripts/test-all.sh` on a temporary iPhone 17 Pro sim): test guard OK; shell 1306
+  tests, 1 failure, `CareRemindersFieldsTests.testAnAppointmentIsOneRecordCarryingItsListsRules...`
+  ("Exceeded timeout of 10 seconds ... care reminders page loaded"), a page-load timeout unrelated
+  to this list; this test passed. Backend in that run 5 failed (`runner-repair-data-job` among
+  them); rerun alone, 1 failed / 2027 passed: `backend/test/runner-home-screen-rule.test.ts`, "the
+  shell lists the kind the rule names", line 51, which pins the source text
+  `static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind]`. That test was not
+  part of this request and is not changed here; it fails because of the same 2026-11-28 decision
+  and needs its own request. midas-intel OK.
+
+## 2026-11-28: VoicePermissionConfigTests microphone text (NEEDS-EVIDENCE)
+
+- Asked by: the voice-notes lead agent (worktree `voice-notes`, branch `agent/voice-notes`).
+- Test: `shell/MidasTests/VoicePermissionConfigTests.swift`,
+  `testInfoPlistAsksForTheMicrophoneInTheFoundersWords`.
+- Change asked for: expect "Midas records your voice notes and hears what you ask jess." instead
+  of "Midas listens when you speak a request or an edit.", and cite the new decision in the doc
+  comment.
+- Why not made: the current string is a written, dated founder decision in `docs/PRODUCT.md`
+  (Permissions, "build 22 (founder, 2026-11-01, "fix mic permission text"...)"), and it is still
+  there. The new string appears only in `docs/primitives/voice-notes/build-contract.md`, "Shell"
+  item 11, which is an untracked agent-written file, not `docs/PRODUCT.md` or the midas-intel
+  design doc. The design doc's "Classic Sidekicks round" section (2026-11-28) lists voice notes
+  in the round but records no Voice Notes build approval and no new microphone text;
+  `docs/PRODUCT.md` in this worktree has no "classic Sidekicks round" entry.
+- Evidence that would settle it: the founder's decision (Voice Notes build approved, microphone
+  text "Midas records your voice notes and hears what you ask jess.") written and dated in
+  `docs/PRODUCT.md` (replacing the 2026-11-01 Permissions text) and in the midas-intel design doc.
+
+## 2026-11-28: HomeScreenWidgetSheetTests supported request kinds (NEEDS-EVIDENCE)
+
+- Asked by: the voice-notes lead agent (worktree `voice-notes`, branch `agent/voice-notes`).
+- Test: `shell/MidasTests/HomeScreenWidgetSheetTests.swift`,
+  `testThePageCanAskWhetherThisBuildHasTheSheet`, line 164.
+- Change asked for: expect `["import.apple-reminders", "home-screen.widget", "audio.record"]`.
+- Why not made: same as the entry above. The `audio.record` request kind is named only in the
+  untracked `docs/primitives/voice-notes/build-contract.md` ("Shell" item 1); neither
+  `docs/PRODUCT.md` nor the midas-intel design doc records the Voice Notes build approval or a
+  shell `audio.record` request.
+- Evidence that would settle it: the founder's 2026-11-28 Voice Notes build approval, naming the
+  shell recording request the page can ask for, written and dated in `docs/PRODUCT.md` and the
+  midas-intel design doc.
+
 ## 2026-11-13: runner-repair-data-job "records do not fit the new schema": no copy tests run (ACCEPTED)
 
 - Asked by: the W4 repair-lanes agent (worktree `repair-one-agent`, branch `agent/repair-one-agent`).

@@ -46,6 +46,10 @@ final class ShellServices {
     let account: AccountCenter
     /// "Allow AI?" (Apple 5.1.2(i), founder 2026-11-02): asked before jess or Edit sends anything.
     let aiConsent: AIConsentCenter
+    /// Voice Notes' recorder (founder, 2026-11-28): `audio.record` requests, `{ op: "recorder" }`,
+    /// the Live Activity and "New Voice Note".
+    let voiceNotes: VoiceNoteRecorder
+    private let voiceNoteInterruptions: VoiceNoteInterruptionWatch
 
     /// Records the shell reads, checked when a Sidekick writes them: a bad reminder or a broken
     /// `widget:` description is refused with the reason.
@@ -118,6 +122,17 @@ final class ShellServices {
         self.storeChannel.requestObserver = requestDispatch.handleRequestWritten
         // A page's Widget button shows only until its widget is on the Home Screen (founder, 2026-10-27)
         self.storeChannel.widgetPlacement = HomeScreenWidgetPlacement.live()
+        // Voice Notes (founder, 2026-11-28): the dispatch with the recorder replaces the observer
+        // set above, everything else in it as it was
+        let voiceNotes = VoiceNoteRecorder(store: store, fileStore: fileStore, dependencies: .live())
+        self.voiceNotes = voiceNotes
+        var voiceNoteDispatch = requestDispatch
+        voiceNoteDispatch.voiceNotes = voiceNotes
+        self.storeChannel.requestObserver = voiceNoteDispatch.handleRequestWritten
+        self.storeChannel.recorderStatus = voiceNotes.recorderReply(askingSidekickId:)
+        let voiceNoteInterruptions = VoiceNoteInterruptionWatch()
+        self.voiceNoteInterruptions = voiceNoteInterruptions
+        voiceNoteInterruptions.start(recorder: voiceNotes)
         // The Reminders widget was retired for the Sidekick widget (founder, 2026-10-26): its files go.
         RetiredRemindersWidgetFiles.remove()
         // Repair reports: queued on disk first, sent now or on a later launch.
@@ -498,6 +513,11 @@ final class ShellAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         let engine = ShellServices.shared.notificationEngine
         // Alarm reminders' buttons (Snooze, Done, Stop) run in this process (AlarmReminderShared).
         AlarmReminderIntentBridge.press = Self.handleAlarmButton
+        // A voice note left by a crash is finished like a stop; its Live Activity ends
+        LiveVoiceNoteActivity.endLeftovers()
+        Task { @MainActor in
+            await ShellServices.shared.voiceNotes.recoverLeftovers()
+        }
         Task { @MainActor in
             await engine.refresh()
         }

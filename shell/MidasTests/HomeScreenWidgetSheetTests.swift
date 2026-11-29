@@ -162,7 +162,8 @@ final class HomeScreenWidgetSheetTests: XCTestCase {
         for kind in reply.body["requests"]?.arrayValue ?? [] {
             kinds.append(kind.stringValue ?? "")
         }
-        XCTAssertEqual(kinds, ["import.apple-reminders", "home-screen.widget"])
+        // "audio.record" added: Voice Notes build approved (founder, 2026-11-28), docs/PRODUCT.md.
+        XCTAssertEqual(kinds, ["import.apple-reminders", "home-screen.widget", "audio.record"])
     }
 
     // MARK: The widget it shows

@@ -18,6 +18,11 @@ struct MidasWidgetsBundle: WidgetBundle {
         if #available(iOS 18.0, *) {
             VoiceReminderControl()
         }
+        // Voice Notes (founder, 2026-11-28): the recording's Live Activity and its control
+        VoiceNoteActivity()
+        if #available(iOS 18.0, *) {
+            VoiceNoteControl()
+        }
         if #available(iOS 26.0, *) {
             AlarmCountdownActivity()
         }
