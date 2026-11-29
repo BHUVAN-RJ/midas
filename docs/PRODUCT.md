@@ -1058,6 +1058,12 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   Send never clears a waiting question or "Tap to update". (k) A rollback after "Edit done" is shown; a change
   made on the page never overwrites a repair's change; "Changed" only after the page redraws. Not fixed (founder):
   "hide everything", dictation word loss, upload failures, slow-call timing.
+- **Guest accounts before the passkey (founder, 2026-11-28, first run):** the first-run playground is Reminders
+  only: a guest (no passkey yet) can repair only Reminders, at most 5 repairs before the account is saved. Guest
+  account creation is rate limited. A guest account never saved is cleaned up after 7 days. Flow: the person gets
+  Reminders, changes whatever they want, then Skip or Continue goes to the page where a name and a passkey are
+  required; there is no way into the app without saving the passkey. Saving it keeps the same account, so the
+  edited Reminders is theirs (continuity, nothing lost).
 - **Tests that pin taste are removed (founder, 2026-11-28):** "when I've added the number of sounds, should it not
   be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
   (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
