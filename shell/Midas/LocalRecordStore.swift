@@ -62,6 +62,8 @@ final class LocalRecordStore {
     /// The account these records belong to (settings-delete, 2026-10-31). Nil on an install from
     /// before sign-out existed, until the signed-in account adopts the store.
     private(set) var ownerUserId: String?
+    /// Shared spaces (docs/SHARING.md): the last space-log sequence seen, by space id.
+    private(set) var spaceCursors: [String: Int] = [:]
     private var changeObservers: [@MainActor (LocalRecordChange) -> Void] = []
     /// Runs on every local write before anything is stored or queued.
     var writeGate: RecordWriteGate?
@@ -77,6 +79,7 @@ final class LocalRecordStore {
         self.hasCompletedInitialPull = savedState.hasCompletedInitialPull
         self.refusals = savedState.refusals ?? [:]
         self.ownerUserId = savedState.ownerUserId
+        self.spaceCursors = savedState.spaceCursors ?? [:]
     }
 
     /// One file per server, so a staging build and a live build never mix records. Live keeps the
@@ -235,6 +238,76 @@ final class LocalRecordStore {
         }
     }
 
+    /// Applies one page of POST /spaces/pull (docs/SHARING.md section 4). Ops land like personal
+    /// ops (a key with a local change still in the outbox keeps the local value), the cursors
+    /// move, each space's "space:<id>" record says who I am in it, and a space I am no longer in
+    /// (left, removed) leaves the phone with its records. Nothing here goes into the outbox.
+    func applySpacePull(spaces: [SpaceMembership], ops: [RemoteOp], cursors: [String: Int]) throws {
+        let keysWithPendingChanges = pendingKeys()
+        var changedRecords: [LocalRecordChange] = []
+        func noteChange(sidekickId: String, key: String) {
+            let recordId = LocalRecordChange(sidekickId: sidekickId, key: key)
+            if !changedRecords.contains(recordId) {
+                changedRecords.append(recordId)
+            }
+        }
+        for remoteOp in ops {
+            if keysWithPendingChanges.contains(Self.pendingKey(sidekickId: remoteOp.sidekickId, key: remoteOp.key)) {
+                continue
+            }
+            if applyWithoutOutbox(remoteOp) {
+                noteChange(sidekickId: remoteOp.sidekickId, key: remoteOp.key)
+            }
+        }
+        var currentSpaceIds = Set<String>()
+        for space in spaces {
+            currentSpaceIds.insert(space.id)
+            let membershipKey = SpaceMembership.recordKeyPrefix + space.id
+            let membershipOp = RemoteOp(seq: 0, opId: "space-" + space.id, sidekickId: space.sidekickId, key: membershipKey, value: space.recordValue, deleted: false)
+            if applyWithoutOutbox(membershipOp) {
+                noteChange(sidekickId: space.sidekickId, key: membershipKey)
+            }
+        }
+        for (spaceId, cursor) in cursors where currentSpaceIds.contains(spaceId) {
+            spaceCursors[spaceId] = max(spaceCursors[spaceId] ?? 0, cursor)
+        }
+        for removed in forgetSpaces(keeping: currentSpaceIds) {
+            noteChange(sidekickId: removed.sidekickId, key: removed.key)
+        }
+        try save()
+        for change in changedRecords {
+            notifyObservers(sidekickId: change.sidekickId, key: change.key)
+        }
+    }
+
+    // Removes every space this phone knows of that is not in `keeping`: its "space:<id>" record,
+    // its "~<id>/" records and its cursor. Returns what went.
+    private func forgetSpaces(keeping spaceIds: Set<String>) -> [LocalRecordChange] {
+        var removed: [LocalRecordChange] = []
+        // A space made on this phone whose first ops are still queued is not on the server yet.
+        var queuedSpaceIds = Set<String>()
+        for pendingOp in outbox {
+            if let spaceId = SpaceMembership.spaceId(inRecordKey: pendingOp.key) {
+                queuedSpaceIds.insert(spaceId)
+            }
+        }
+        for (sidekickId, records) in recordsBySidekick {
+            var keptRecords = records
+            for key in records.keys {
+                guard let spaceId = SpaceMembership.spaceId(inRecordKey: key), !spaceIds.contains(spaceId), !queuedSpaceIds.contains(spaceId) else {
+                    continue
+                }
+                keptRecords.removeValue(forKey: key)
+                removed.append(LocalRecordChange(sidekickId: sidekickId, key: key))
+            }
+            recordsBySidekick[sidekickId] = keptRecords
+        }
+        for spaceId in spaceCursors.keys where !spaceIds.contains(spaceId) {
+            spaceCursors.removeValue(forKey: spaceId)
+        }
+        return removed
+    }
+
     func markInitialPullCompleted() throws {
         hasCompletedInitialPull = true
         try save()
@@ -291,6 +364,7 @@ final class LocalRecordStore {
         lastPulledSeq = 0
         hasCompletedInitialPull = false
         ownerUserId = nil
+        spaceCursors = [:]
         try save()
         let sidekickIds = removedRecords.keys.sorted()
         for sidekickId in sidekickIds {
@@ -362,12 +436,14 @@ final class LocalRecordStore {
         var hasCompletedInitialPull: Bool
         var refusals: [String: String]? = nil
         var ownerUserId: String? = nil
+        /// Added 2026-11-28 (sharing); a file without it has seen no space ops.
+        var spaceCursors: [String: Int]? = nil
     }
 
     private func save() throws {
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let state = SavedState(records: recordsBySidekick, outbox: outbox, lastPulledSeq: lastPulledSeq, hasCompletedInitialPull: hasCompletedInitialPull, refusals: refusals, ownerUserId: ownerUserId)
+        let state = SavedState(records: recordsBySidekick, outbox: outbox, lastPulledSeq: lastPulledSeq, hasCompletedInitialPull: hasCompletedInitialPull, refusals: refusals, ownerUserId: ownerUserId, spaceCursors: spaceCursors)
         let encodedState = try JSONEncoder().encode(state)
         try encodedState.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

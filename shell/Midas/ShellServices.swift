@@ -15,6 +15,8 @@ final class ShellServices {
     let directory: SidekickDirectory
     let router: SidekickRouter
     let recordSync: RecordSync
+    /// The /spaces and /invites routes; used by the invite link opener.
+    let spaceAPI: RemoteSpaceSyncAPI
     let remindersImport: AppleRemindersImportCenter
     /// "Add to Home Screen": the sheet a Sidekick asks for (founder, 2026-10-26).
     let homeScreenWidgets: HomeScreenWidgetCenter
@@ -110,11 +112,19 @@ final class ShellServices {
         let syncAPI = RemoteRecordSyncAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         self.recordSync = RecordSync(store: store, api: syncAPI, fileStore: fileStore, fileTransfer: fileTransfer)
         self.recordSync.startSyncingAfterWrites()
+        // Sharing (founder, 2026-11-28; docs/SHARING.md): spaces pulled after each sync.
+        let spaceAPI = RemoteSpaceSyncAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        self.recordSync.spaceSync = SpaceSync(store: store, api: spaceAPI)
+        let syncForSpaces = self.recordSync
         let remindersImport = AppleRemindersImportCenter(store: store, source: EventKitRemindersSource())
         self.remindersImport = remindersImport
         let homeScreenWidgets = HomeScreenWidgetCenter(store: store)
         self.homeScreenWidgets = homeScreenWidgets
-        let requestDispatch = ShellRequestDispatch(homeScreen: homeScreenWidgets, remindersImport: remindersImport)
+        var requestDispatch = ShellRequestDispatch(homeScreen: homeScreenWidgets, remindersImport: remindersImport)
+        requestDispatch.spaces = SpaceRequestCenter(store: store, api: spaceAPI, sendInvite: SpaceInviteMessages.send, syncAfterChange: {
+            _ = await syncForSpaces.syncNow()
+        })
+        self.spaceAPI = spaceAPI
         self.storeChannel.requestObserver = requestDispatch.handleRequestWritten
         // A page's Widget button shows only until its widget is on the Home Screen (founder, 2026-10-27)
         self.storeChannel.widgetPlacement = HomeScreenWidgetPlacement.live()

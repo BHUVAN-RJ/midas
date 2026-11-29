@@ -55,6 +55,8 @@ final class RecordSync {
     private let fileStore: FileStore?
     private let fileTransfer: FileTransfer?
     private var scheduledSync: Task<Void, Never>?
+    /// Shared spaces (docs/SHARING.md): pulled after the personal ops. Nil without sharing.
+    var spaceSync: SpaceSync?
 
     init(store: LocalRecordStore, api: RecordSyncAPI, fileStore: FileStore? = nil, fileTransfer: FileTransfer? = nil) {
         self.store = store
@@ -119,6 +121,7 @@ final class RecordSync {
                 try await pushPendingFiles()
                 try await pushOutbox()
                 try await pullAll()
+                await pullSpaces()
             } catch {
                 lastSyncFailed = true
                 return false
@@ -195,6 +198,18 @@ final class RecordSync {
             reasonsByOpId[opId] = result.rejectionReasons[opId] ?? "refused by the server"
         }
         return reasonsByOpId
+    }
+
+    // A failed space pull leaves personal sync as it is; the next sync tries again.
+    private func pullSpaces() async {
+        guard let spaceSync else {
+            return
+        }
+        do {
+            try await spaceSync.pullAll()
+        } catch {
+            Self.logger.error("space pull failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     private func pullAll() async throws {

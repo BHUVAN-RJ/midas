@@ -14,6 +14,8 @@
 	<array>
 		<string>webcredentials:midas-api.midas-backend.workers.dev</string>
 		<string>webcredentials:midas-api-staging.midas-backend.workers.dev</string>
+		<string>applinks:midas-api.midas-backend.workers.dev</string>
+		<string>applinks:midas-api-staging.midas-backend.workers.dev</string>
 	</array>
 </dict>
 </plist>

@@ -102,6 +102,17 @@ Tools get the people in `context` so jess resolves names ("split dinner with Pri
 
 ## 7. Status
 
-Spec 2026-11-28. Build order: server (tables, push routing, pull, invites, claim, guest store,
-leave/report, push fan-out) with tests; SDK notes; shell (pull, me, requests, universal link);
-Split Bills page; Grocery wiring (grocery agent).
+Spec 2026-11-28. Build order: server; shell; Split Bills page; Grocery wiring (grocery agent).
+
+| Piece | State |
+|---|---|
+| Server: tables, push routing, pull, invites, claim, guest page and store, leave/report/remove, push notice | built, `backend/test/spaces-sharing.test.ts` |
+| AASA `applinks` for `/i/*`; `applinks:` in both entitlements files | built, `backend/test/spaces-applinks.test.ts` |
+| Shell: space pull after each sync, `space:<id>` records, left spaces leave the phone | built (`shell/Midas/SpaceSync.swift`), `SpaceSyncTests` |
+| Shell: `space.invite` (Messages compose, share sheet fallback), `space.leave`, `space.report` | built, `SpaceSyncTests` |
+| Shell: universal link `/i/<token>` → claim → sync → open the Sidekick | built; needs a device try (Associated Domains) |
+| `space.*` in the page's `shell` capabilities list | not yet: an existing test pins that list (test-guardian) |
+| Live pull every 3 s while a shared page is open | not yet |
+| Shared `reminder:` rings only for `for` | not yet |
+| Invite opened while signed out | dropped; tap the link again after sign-in |
+| Split Bills page, Grocery page | next |

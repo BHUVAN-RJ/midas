@@ -43,8 +43,14 @@ struct HomeScreenWidgetRequest: Identifiable, Equatable, Sendable {
 struct ShellRequestDispatch {
     let homeScreen: HomeScreenWidgetCenter
     let remindersImport: AppleRemindersImportCenter
+    /// space.invite, space.leave, space.report (docs/SHARING.md). Nil without sharing.
+    var spaces: SpaceRequestCenter? = nil
 
     func handleRequestWritten(sidekickId: String, key: String, value: JSONValue) {
+        if let spaces, SpaceRequestCenter.handles(kind: value["kind"]?.stringValue) {
+            spaces.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
         if value["kind"]?.stringValue == ShellRequests.homeScreenWidgetKind {
             homeScreen.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
             return
