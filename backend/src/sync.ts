@@ -6,6 +6,7 @@ import { isMakeSidekick } from "./make-sidekick";
 import { sendMakeEventsAfterResponse } from "./push";
 import { isValidSidekickVersion, makeRecordChecker } from "./record-types";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
+import { isSpaceKey, planSpaceOps, sendSpaceNoticesAfterResponse } from "./spaces";
 
 // Records backed up to the server (D4, 2026-10-10). The shell pushes every local write and
 // delete as an op and pulls the ops it has not seen. The server only appends: an op is never
@@ -163,10 +164,19 @@ async function handlePush(c: SyncContext) {
   const rejected: RejectedOp[] = [];
   const recordChecker = makeRecordChecker(c.env.BUNDLES, c.get("userId"));
   let totalValueBytes = 0;
+  const spaceOps: CleanOp[] = [];
+  const spaceRawValues: unknown[] = [];
   for (const rawOp of rawOps) {
     const result = cleanOp(rawOp);
     if (isRejected(result)) {
       rejected.push(result);
+      continue;
+    }
+    // Shared records (docs/SHARING.md) go to their space's log, planned after this loop.
+    if (isSpaceKey(result.key)) {
+      spaceOps.push(result);
+      spaceRawValues.push((rawOp as { value?: unknown }).value);
+      totalValueBytes += result.value === null ? 0 : byteLength(result.value);
       continue;
     }
     // A write must fit the schema of the version that wrote it (a delete has no content).
@@ -193,6 +203,19 @@ async function handlePush(c: SyncContext) {
     return c.json({ error: `at most ${MAX_PUSH_VALUE_BYTES} bytes of values per push` }, 413);
   }
 
+  const spaceReceivedAt = new Date().toISOString();
+  const spaceInput = { db: c.env.DB, bucket: c.env.BUNDLES, userId: c.get("userId"), guest: null, receivedAt: spaceReceivedAt };
+  const spacePlan = spaceOps.length > 0 ? await planSpaceOps(spaceInput, spaceOps, spaceRawValues) : null;
+  if (spacePlan !== null) {
+    for (const refused of spacePlan.rejected) {
+      rejected.push(refused);
+    }
+    if (spacePlan.statements.length > 0) {
+      await c.env.DB.batch(spacePlan.statements);
+      await sendSpaceNoticesAfterResponse(c, spacePlan.notices);
+    }
+  }
+
   if (cleanOps.length > 0) {
     const receivedAt = new Date().toISOString();
     const insert = insertOpsStatement(c.env.DB, c.get("userId"), cleanOps, receivedAt);
@@ -211,6 +234,11 @@ async function handlePush(c: SyncContext) {
   const accepted: string[] = [];
   for (const op of cleanOps) {
     accepted.push(op.opId);
+  }
+  if (spacePlan !== null) {
+    for (const opId of spacePlan.accepted) {
+      accepted.push(opId);
+    }
   }
   return c.json({ accepted, rejected });
 }
