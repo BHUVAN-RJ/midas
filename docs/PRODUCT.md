@@ -1254,6 +1254,19 @@ Consent sheet (founder, 2026-11-28): title "Connect Timer to To-Do", no Privacy 
 sheet; Sidekick Access in Settings in Midas's own design with the real Sidekick icons; names never
 split across lines, centred and aligned under their tiles. Built on `agent/cross-sidekick`.
 
+**Split Bills: build approved (founder, 2026-11-29: "build the split bills now").** Prototype 2
+picks locked (2026-11-28, "it looks good. Let's finalize that"): one line adds an expense (typed or
+spoken); people, never "group", and the people named pick the tab; the net is the biggest thing on
+screen; a payment counts only when the person paid confirms ("Got It"); invites go through
+Messages, no link on screen; a web page for people without Midas; Undo, never a confirm; Kit A look.
+jess adds and controls everything by voice ("I want Jess to also be able to add and control
+stuff"): 15 tools, never moving money. Primitive `docs/primitives/split-bills/` (`agent/split-bills`
+761e286).
+
+**Invite links open Midas (founder, 2026-11-29: "Yes, put the two invite lines in").** The app's
+Associated Domains gain `applinks:` for the live and staging servers (both entitlements files), so a
+tapped invite opens the Midas app on the join screen instead of Safari. Needs a phone try.
+
 ## 3. Scope for v0
 
 In:
