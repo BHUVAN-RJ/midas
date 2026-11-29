@@ -70,6 +70,8 @@ struct FirstRunMemory {
     static let resumeStepKey = "midas.firstRun.resumeStep"
     static let samplesSeededKey = "midas.firstRun.samplesSeeded"
     static let changeMadeKey = "midas.firstRun.changeMade"
+    /// Playing around (founder, 2026-11-28): Personalize More was tapped
+    static let playingKey = "midas.firstRun.playing"
     /// The old onboarding's flag (2026-10-31): an install that saw the old intro has finished
     /// onboarding; a signed-out phone like that shows WelcomeView, never the first run.
     static let oldIntroSeenKey = "midas.onboarding.introSeen"
@@ -122,6 +124,14 @@ struct FirstRunMemory {
     func rememberChange(_ isMade: Bool) {
         defaults.set(isMade, forKey: Self.changeMadeKey)
     }
+
+    var isPlaying: Bool {
+        defaults.bool(forKey: Self.playingKey)
+    }
+
+    func rememberPlaying(_ isPlaying: Bool) {
+        defaults.set(isPlaying, forKey: Self.playingKey)
+    }
 }
 
 enum FirstRunRules {
@@ -167,6 +177,23 @@ enum FirstRunRules {
     /// choices; with none, back to step 1.
     static func stepAfterEdit(changeMade: Bool) -> FirstRunStep {
         changeMade ? .changed : .swipe
+    }
+
+    /// Where Edit's end takes someone playing around (after Personalize More, founder 2026-11-28):
+    /// always back to their page with the top-right Continue to Sign In, never the card again and
+    /// never step 1, even after Undo back to no change.
+    static func stepAfterEditWhilePlaying() -> FirstRunStep {
+        .changed
+    }
+
+    /// The choice card shows on the changed page only before playing around starts.
+    static func showsChoiceCard(step: FirstRunStep, isPlaying: Bool) -> Bool {
+        step == .changed && !isPlaying
+    }
+
+    /// The top-right Continue to Sign In: from Personalize More until step 4, Edit included.
+    static func showsExitButton(step: FirstRunStep, isPlaying: Bool) -> Bool {
+        isPlaying && step < .midas
     }
 
     /// The Edit ask card (Say "Make the font handwritten", three chips) shows the first time only;
@@ -335,6 +362,8 @@ final class FirstRunFlow {
     private(set) var step: FirstRunStep
     /// A change was sent or made in Edit (it may still be on its way from the slow lane).
     private(set) var changeMade: Bool
+    /// Playing around: Personalize More was tapped (founder, 2026-11-28)
+    private(set) var isPlaying: Bool
     /// The Edit layer open now, for the ask card's chips.
     @ObservationIgnored var editSession: RepairSession?
     @ObservationIgnored private let memory: FirstRunMemory
@@ -342,9 +371,37 @@ final class FirstRunFlow {
     init(memory: FirstRunMemory = FirstRunMemory()) {
         self.memory = memory
         self.changeMade = memory.changeMade
+        self.isPlaying = memory.isPlaying
         let resumed = memory.resumeStep
-        // Without a change there is nothing to choose about: back to step 1
-        self.step = resumed == .changed && !memory.changeMade ? .swipe : resumed
+        if memory.isPlaying && resumed < .midas {
+            // Playing around: back on their page, the top-right button showing
+            self.step = .changed
+        } else {
+            // Without a change there is nothing to choose about: back to step 1
+            self.step = resumed == .changed && !memory.changeMade ? .swipe : resumed
+        }
+    }
+
+    var showsChoiceCard: Bool {
+        FirstRunRules.showsChoiceCard(step: step, isPlaying: isPlaying)
+    }
+
+    var showsExitButton: Bool {
+        FirstRunRules.showsExitButton(step: step, isPlaying: isPlaying)
+    }
+
+    /// Personalize More: playing around starts now (Edit opens next, without the ask card).
+    func startPlaying() {
+        isPlaying = true
+        memory.rememberPlaying(true)
+    }
+
+    /// The top-right Continue to Sign In, even mid-Edit: Edit closes, step 4 comes, the button goes.
+    func leavePlaying() {
+        let openSession = editSession
+        editSession = nil
+        openSession?.cancel()
+        go(to: .midas)
     }
 
     /// The ask card shows over Edit the first time only.
@@ -370,7 +427,12 @@ final class FirstRunFlow {
             changeMade = true
             memory.rememberChange(true)
         }
-        go(to: FirstRunRules.stepAfterEdit(changeMade: changeMade))
+        // Already left for step 4 from the top-right button: Edit's close changes nothing
+        guard step < .midas else {
+            return
+        }
+        let next = isPlaying ? FirstRunRules.stepAfterEditWhilePlaying() : FirstRunRules.stepAfterEdit(changeMade: changeMade)
+        go(to: next)
     }
 
     /// A chip on the ask card: its words go in the pill, ready for Send.

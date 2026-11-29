@@ -19,6 +19,10 @@ enum FirstRunSpec {
     /// Steps 4 and 5: the Midas card
     static let midasTop: CGFloat = 200
     static let midasSideInset: CGFloat = 24
+    /// Playing around's Continue to Sign In: under the page's own top-right button (mockup .exitpill)
+    static let exitRightInset: CGFloat = 16
+    static let exitTop: CGFloat = 96
+    static let exitHeight: CGFloat = 38
 
     // The glass card (DESIGN.md: frosted, blurred, thin rule, soft shadow; no gradients)
     static let glassWhite: Double = 0.82
@@ -154,6 +158,8 @@ struct FirstRunStageView: View {
     @State private var reveal = FirstRunReveal()
     @State private var name = ""
     @State private var choiceShown = false
+    /// Playing around: the three fingers once each time they come back to the page
+    @State private var playingHintShown = false
     @State private var askedForMicrophone = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
@@ -175,6 +181,13 @@ struct FirstRunStageView: View {
                     remindersPage(reminders, size: size)
                 }
                 cards(size: size)
+                if flow.showsExitButton {
+                    FirstRunExitButton(action: leavePlaying)
+                        .padding(.trailing, FirstRunSpec.exitRightInset)
+                        .padding(.top, FirstRunSpec.top(FirstRunSpec.exitTop, screenHeight: size.height))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .transition(.opacity)
+                }
             }
             .frame(width: size.width, height: size.height)
         }
@@ -203,7 +216,11 @@ struct FirstRunStageView: View {
         if flow.step >= .midas {
             showNameAtOnce()
         } else if flow.step == .changed {
-            choiceShown = true
+            if flow.isPlaying {
+                playHintOnce()
+            } else {
+                choiceShown = true
+            }
         }
     }
 
@@ -274,7 +291,13 @@ struct FirstRunStageView: View {
                     .transition(.opacity)
             }
         case .changed:
-            if choiceShown {
+            if playingHintShown {
+                FirstRunSwipeHint(reduceMotion: reduceMotion, screenHeight: size.height)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
+            if choiceShown && flow.showsChoiceCard {
                 FirstRunChoiceCard(onPersonalizeMore: personalizeMore, onContinue: continueToSignIn)
                     .padding(.horizontal, FirstRunSpec.cardSideInset)
                     .padding(.top, FirstRunSpec.top(FirstRunSpec.choiceTop, screenHeight: size.height))
@@ -326,6 +349,11 @@ struct FirstRunStageView: View {
         guard flow.step == .changed else {
             return
         }
+        // Playing around: no card, the three fingers once (founder, 2026-11-28)
+        if flow.isPlaying {
+            playHintOnce()
+            return
+        }
         // The page shows the change for a moment, then the two choices
         let delay = landedChange && !reduceMotion ? FirstRunSpec.choiceDelay : 0
         Task { @MainActor in
@@ -343,11 +371,37 @@ struct FirstRunStageView: View {
         page.coordinator?.startRepairWithoutSwipe()
     }
 
+    /// Personalize More: playing around starts, the top-right button shows at once, Edit opens
+    /// without the ask card.
     private func personalizeMore() {
         withAnimation(.easeOut(duration: 0.2)) {
             choiceShown = false
+            flow.startPlaying()
         }
         openEditWithoutSwipe()
+    }
+
+    /// The three fingers play one loop over the page, then go.
+    private func playHintOnce() {
+        guard !reduceMotion else {
+            return
+        }
+        withAnimation(.easeOut(duration: 0.25)) {
+            playingHintShown = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(FirstRunSpec.hintLoop))
+            withAnimation(.easeOut(duration: 0.25)) {
+                playingHintShown = false
+            }
+        }
+    }
+
+    /// The top-right Continue to Sign In, even mid-Edit: Edit closes, then step 4.
+    private func leavePlaying() {
+        playingHintShown = false
+        flow.leavePlaying()
+        startReveal()
     }
 
     // MARK: Midas and the name
@@ -359,6 +413,10 @@ struct FirstRunStageView: View {
             choiceShown = false
         }
         flow.go(to: .midas)
+        startReveal()
+    }
+
+    private func startReveal() {
         guard !reduceMotion else {
             showNameAtOnce()
             return
@@ -502,6 +560,24 @@ struct FirstRunHintPhase: Equatable {
             return FirstRunHintPhase(opacity: 1 - share, scale: 0.86 + 0.14 * share, travel: 1)
         }
         return FirstRunHintPhase(opacity: 0, scale: 1, travel: 1)
+    }
+}
+
+/// Playing around's way out: Continue to Sign In in ink, a capsule at the top right, above Edit.
+struct FirstRunExitButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(FirstRunCopy.continueToSignIn)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 16)
+                .frame(height: FirstRunSpec.exitHeight)
+                .background(Color(white: 0.067), in: Capsule())
+                .shadow(color: .black.opacity(FirstRunSpec.shadowOpacity), radius: 9, y: 6)
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -651,20 +727,22 @@ struct FirstRunChoiceCard: View {
                 .padding(.top, 8)
                 .padding(.bottom, 16)
             HStack(spacing: 10) {
+                // Personalize More on paper with an ink outline, Continue to Sign In in ink (founder,
+                // 2026-11-28: the black button is Continue to Sign In everywhere)
                 Button(action: onPersonalizeMore) {
                     choiceLabel(FirstRunCopy.personalizeMore)
-                        .foregroundStyle(Color.white)
-                        .background(Color(white: 0.067), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                Button(action: onContinue) {
-                    choiceLabel(FirstRunCopy.continueToSignIn)
                         .foregroundStyle(Color(white: 0.067))
                         .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 22, style: .continuous)
                                 .strokeBorder(Color(white: 0.067), lineWidth: 1.5)
                         }
+                }
+                .buttonStyle(.plain)
+                Button(action: onContinue) {
+                    choiceLabel(FirstRunCopy.continueToSignIn)
+                        .foregroundStyle(Color.white)
+                        .background(Color(white: 0.067), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
