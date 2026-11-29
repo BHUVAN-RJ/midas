@@ -156,8 +156,9 @@ final class NotificationEngine {
     }
 
     /// An alarm reminder's button (founder, 2026-10-24). Done is the notification's Done. Snooze
-    /// starts the countdown card and writes the snooze as the notification's Snooze does, 9
-    /// minutes out, the time the countdown rings again. Stop ends the alarm or the countdown and
+    /// starts the countdown card and writes the snooze as the notification's Snooze does, the
+    /// alarm's snooze length out (9 minutes unless the record says; Alarm Sidekick D7), the time
+    /// the countdown rings again. Stop ends the alarm or the countdown and
     /// removes a pending snooze, so it does not ring again; the reminder stays as it is.
     func handleAlarm(button: AlarmReminderButton, for identity: ReminderIdentity, alarmId: UUID?) async {
         switch button {
@@ -170,8 +171,10 @@ final class NotificationEngine {
             if let alarmId {
                 alarms?.startCountdown(alarmIds: [alarmId])
             }
-            await writeChange(named: "alarm snooze", for: identity) { _, part, _, now, _ in
-                ReminderChange.snoozePatch(until: now.addingTimeInterval(AlarmReminderShared.snoozeSeconds), part: part)
+            let bookedSnoozeMinutes = snoozeMinutesBooked(alarmId: alarmId)
+            await writeChange(named: "alarm snooze", for: identity) { currentValue, part, _, now, _ in
+                let snoozeMinutes = Self.snoozeMinutesForPress(booked: bookedSnoozeMinutes, recordValue: currentValue)
+                return ReminderChange.snoozePatch(until: now.addingTimeInterval(AlarmRing.snoozeSeconds(minutes: snoozeMinutes)), part: part)
             }
         case .stop:
             if let alarmId {
@@ -181,6 +184,28 @@ final class NotificationEngine {
                 ReminderChange.snoozeRemovalPatch(for: currentValue, part: part)
             }
         }
+    }
+
+    /// The snooze length the ringing alarm was booked with, so the record's `snoozedUntil` is the
+    /// time AlarmKit's countdown rings again even if the page changed the length since.
+    private func snoozeMinutesBooked(alarmId: UUID?) -> Int? {
+        guard let alarmId else {
+            return nil
+        }
+        for bookedAlarm in state.bookings where bookedAlarm.level == .alarm && AlarmIdentifier.uuid(for: bookedAlarm.identifier) == alarmId {
+            return bookedAlarm.alarmSnoozeMinutes
+        }
+        return nil
+    }
+
+    /// The booked length when known and over 0, else the record's, else 9 (a Snooze press never
+    /// writes a zero-minute snooze).
+    nonisolated static func snoozeMinutesForPress(booked: Int?, recordValue: JSONValue) -> Int {
+        if let booked, booked > 0 {
+            return booked
+        }
+        let recordMinutes = AlarmRing.snoozeMinutes(from: recordValue)
+        return recordMinutes > 0 ? recordMinutes : AlarmRing.defaultSnoozeMinutes
     }
 
     /// Writes one button's change into the item record, then re-plans. Nil from `makePatch`

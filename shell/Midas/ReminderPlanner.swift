@@ -47,6 +47,13 @@ struct PlannedBooking: Equatable, Codable, Sendable {
     /// The reminder's time as the phone shows it ("11:00 PM"), first in the body; "" for none.
     var timeText: String = ""
     var level: BookingLevel = .timeSensitive
+    /// Alarms only (Alarm Sidekick D7, founder 2026-11-28): Snooze's countdown in minutes; 0 books
+    /// the alarm without a Snooze button. Notifications keep their own Snooze buttons.
+    var alarmSnoozeMinutes: Int = AlarmRing.defaultSnoozeMinutes
+    /// Alarms only (D8): the sound, a bundled name or `file:<id>`; nil is iOS's default sound.
+    var alarmSound: String? = nil
+    /// The sound rung when `alarmSound` cannot be (an imported file that does not convert).
+    var alarmFallbackSound: String? = nil
 
     /// Layout A's body: the time, then the notes.
     var notificationBody: String {
@@ -77,6 +84,7 @@ struct PlannedBooking: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case identifier, identity, kind, trigger, fireDate, occurrence, title, body, subtitle, timeText, level
+        case alarmSnoozeMinutes, alarmSound, alarmFallbackSound
     }
 
     // State saved before 2026-10-24 has no subtitle, time or level; it still loads, so the
@@ -94,6 +102,11 @@ struct PlannedBooking: Equatable, Codable, Sendable {
         subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
         timeText = try container.decodeIfPresent(String.self, forKey: .timeText) ?? ""
         level = try container.decodeIfPresent(BookingLevel.self, forKey: .level) ?? .timeSensitive
+        // State saved before 2026-11-28 has no snooze length or sound: the 9 minutes and the
+        // default sound every alarm had then.
+        alarmSnoozeMinutes = try container.decodeIfPresent(Int.self, forKey: .alarmSnoozeMinutes) ?? AlarmRing.defaultSnoozeMinutes
+        alarmSound = try container.decodeIfPresent(String.self, forKey: .alarmSound)
+        alarmFallbackSound = try container.decodeIfPresent(String.self, forKey: .alarmFallbackSound)
     }
 
     static func makeIdentifier(identity: ReminderIdentity, kind: BookingKind, suffix: String) -> String {
@@ -162,9 +175,13 @@ struct ReminderPlanner: Sendable {
                 ledger[ledgerKey] = now
             }
             if style.level == .alarm {
-                alarmBookings.append(contentsOf: upcomingAlarms(for: record, style: style, handledThrough: handledThrough, now: now))
+                var recordAlarms = upcomingAlarms(for: record, style: style, handledThrough: handledThrough, now: now)
                 if let snoozeAlarm = snoozeBooking(for: record, style: style, now: now) {
-                    alarmBookings.append(snoozeAlarm)
+                    recordAlarms.append(snoozeAlarm)
+                }
+                // Each alarm carries its record's snooze length and sound (Alarm Sidekick D7, D8).
+                for recordAlarm in recordAlarms {
+                    alarmBookings.append(Self.withRing(of: record, recordAlarm))
                 }
                 continue
             }
@@ -338,6 +355,16 @@ struct ReminderPlanner: Sendable {
         return PlannedBooking(identifier: identifier, identity: record.identity, kind: .snooze, trigger: .date(snoozedUntil),
                               fireDate: snoozedUntil, occurrence: snoozedUntil, title: record.title, body: record.notes,
                               subtitle: style.subtitle, timeText: timeText(of: snoozedOccurrence), level: style.level)
+    }
+
+    /// An alarm booking with its record's snooze length and sound; notifications never get them,
+    /// so their bookings (and the decision to re-book them) are as before.
+    private static func withRing(of record: ReminderRecord, _ booking: PlannedBooking) -> PlannedBooking {
+        var ringingBooking = booking
+        ringingBooking.alarmSnoozeMinutes = record.snoozeMinutes
+        ringingBooking.alarmSound = record.alarmSound
+        ringingBooking.alarmFallbackSound = record.alarmFallbackSound
+        return ringingBooking
     }
 
     // Soonest first; ties broken by owner, reminder and identifier so the plan never flickers.

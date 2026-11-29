@@ -17,8 +17,10 @@ enum AlarmReminderButton: String, Sendable {
 }
 
 enum AlarmReminderShared {
-    /// Snooze on an alarm counts down 9 minutes, as Apple's Reminders and the mockup do
-    /// (notification-levels-2026-10-24, L7: "rings again at 11:09 PM" for 11:00 PM).
+    /// Snooze on an alarm counts down 9 minutes unless its record sets `snoozeMinutes` (Alarm
+    /// Sidekick D7, 2026-11-28; AlarmRing), as Apple's Reminders and the mockup do
+    /// (notification-levels-2026-10-24, L7: "rings again at 11:09 PM" for 11:00 PM). The countdown
+    /// card reads its ring time from AlarmKit, so it follows the per-alarm length by itself.
     static let snoozeSeconds: TimeInterval = 9 * 60
 }
 

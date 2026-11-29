@@ -131,6 +131,10 @@ struct ReminderExpansion: Sendable {
                                       doneThrough: nil, alerts: [], everyHours: nil, slotsDone: [:])
             // An hourly time rings at its item's level (founder, 2026-10-24).
             slot.reminderType = record.reminderType
+            // And with its item's snooze length and sound (Alarm Sidekick D7, D8).
+            slot.snoozeMinutes = record.snoozeMinutes
+            slot.alarmSound = record.alarmSound
+            slot.alarmFallbackSound = record.alarmFallbackSound
             slots.append(slot)
         }
         return slots
