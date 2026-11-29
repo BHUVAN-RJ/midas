@@ -79,6 +79,9 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
 .tag button { border: 0; background: none; padding: 0; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .tag .x { text-decoration: none; }
 .tag canvas { margin-left: -8px; }
+/* Play-around mode: the way out, top right (founder, 2026-11-28) */
+.exitpill { right: 16px; top: 96px; z-index: 55; height: 38px; border-radius: 19px; border: 0; padding: 0 16px; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--frost); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 1px var(--rule), 0 6px 18px var(--shadow); cursor: pointer; transition: opacity 0.25s; }
+.exitpill.off { opacity: 0; pointer-events: none; }
 .xbtn { left: 16px; top: 70px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rule); background: var(--paper); box-shadow: 0 2px 5px var(--shadow); z-index: 52; font-size: 15px; cursor: pointer; }
 .editbar { left: 12px; right: 12px; bottom: 42px; z-index: 52; transition: transform 0.34s ease-out, opacity 0.3s; }
 .editbar.off { transform: translateY(170px); opacity: 0; pointer-events: none; }
@@ -196,6 +199,7 @@ h1 { font-size: 24px; margin: 0 0 2px; letter-spacing: -0.3px; }
     <canvas class="ink" id="ink" width="402" height="874" hidden></canvas>
     <svg class="rim" id="rim" viewBox="0 0 402 874"></svg>
     <button class="xbtn" id="cancel" aria-label="Cancel" hidden>✕</button>
+    <button class="exitpill off" id="exit">Continue to Sign In</button>
     <div class="editbar off" id="editbar">
       <div class="ask" id="ask"></div>
       <div class="minis"><button class="mini" id="undo" disabled>Undo</button><button class="mini" id="clear" disabled>Clear</button></div>
@@ -233,7 +237,7 @@ const CHOICE_LINE = "Change how any Sidekick looks, what it says and what it doe
 const NAME_TITLE = "What should we call you?";
 // The line under Midas (founder, 2026-11-28)
 const MIDAS_LINE = "Software with a personal touch";
-const STEPS = [["swipe", "1 Swipe"], ["edit", "2 Edit"], ["changed", "3 Choose"], ["reveal", "4 Midas + name"], ["passkey", "5 Passkey"], ["home", "6 Home + Jess"]];
+const STEPS = [["swipe", "1 Swipe"], ["edit", "2 Edit"], ["changed", "3 Choose"], ["playing", "3b Playing"], ["reveal", "4 Midas + name"], ["passkey", "5 Passkey"], ["home", "6 Home + Jess"]];
 const EXAMPLE = "Make the font handwritten";
 const FONTS = [
   { match: /handwrit|cursive|script|hand/, family: '"MidasHand", cursive', chip: "Handwritten", say: "Make the font handwritten" },
@@ -246,7 +250,7 @@ const FONTS = [
 const COLOURS = { red: "#E5484D", pink: "#F06BA8", orange: "#FF8A1F", yellow: "#FFD93B", green: "#2FA65A", mint: "#B8EBD3", blue: "#2F7BFF", purple: "#8A5CF6", black: "#111111", cream: "#FBF4E4", beige: "#F4EEE3" };
 const CHOSEN_KEY = "midas-onboarding-edit-first-2026-11-23";
 
-const state = { step: "swipe", chosen: { ask: "A2", start: "B1", jess: "J1" }, jessShown: false, styles: [], allowed: false, kept: false, listening: false, strokes: [], name: "", timers: [], drag: null, stroke: null, progress: 0, editing: false };
+const state = { step: "swipe", playing: false, chosen: { ask: "A2", start: "B1", jess: "J1" }, jessShown: false, styles: [], allowed: false, kept: false, listening: false, strokes: [], name: "", timers: [], drag: null, stroke: null, progress: 0, editing: false };
 
 function byId(id) { return document.getElementById(id); }
 function make(tagName, className, text) {
@@ -553,7 +557,8 @@ function setTag(parts) {
 }
 function drawAsk() {
   const ask = byId("ask");
-  ask.hidden = state.kept;
+  // No ask card once they are playing around
+  ask.hidden = state.kept || state.playing;
   ask.replaceChildren();
   ask.append(make("p", "say", "Say"), make("h2", "", "“" + EXAMPLE + "”"));
   if (state.chosen.ask === "A1") { return; }
@@ -577,6 +582,7 @@ function openEdit() {
   clearTimers();
   state.step = "edit";
   state.editing = true;
+  byId("exit").classList.add("off");
   state.listening = true;
   state.strokes = [];
   drawStrokes();
@@ -604,6 +610,7 @@ function cancelEdit() {
   closeEdit();
   setTag(null);
   if (state.kept) { state.step = "home"; return; }
+  if (state.playing) { showPlaying(); return; }
   if (state.styles.length > 0) { showChanged(); } else { showSwipe(); }
 }
 function speakExample() {
@@ -662,7 +669,7 @@ function applyEdit(words) {
     state.styles.pop();
     drawStyles();
     setTag(null);
-    if (!state.kept && state.styles.length === 0) { showSwipe(); }
+    if (!state.kept && state.styles.length === 0 && !state.playing) { showSwipe(); }
   }
   setTag([document.createTextNode("Changed"), makeButton("", "Undo", undoEdit)]);
   function hideTag() { setTag(null); }
@@ -686,6 +693,7 @@ function showSwipe() {
   drawJumps();
 }
 function showChanged() {
+  if (state.playing) { showPlaying(); return; }
   state.step = "changed";
   byId("fingers").classList.add("off");
   byId("coach").classList.add("choice");
@@ -698,9 +706,25 @@ function showChanged() {
   setCoach([make("h2", "", CHOICE_TITLE), make("p", "", CHOICE_LINE), pair]);
   drawJumps();
 }
+// Personalize More: from now on no card after a change, just the way out at the top right
 function personalizeMore() {
+  state.playing = true;
   byId("coach").classList.remove("choice");
   openEdit();
+}
+function showPlaying() {
+  state.step = "playing";
+  byId("coach").classList.remove("choice");
+  setCoach(null);
+  byId("exit").classList.remove("off");
+  byId("fingers").classList.remove("off");
+  function hideHint() { if (state.step === "playing") { byId("fingers").classList.add("off"); } }
+  later(2.4, hideHint);
+  drawJumps();
+}
+function leavePlaying() {
+  byId("exit").classList.add("off");
+  keepPage();
 }
 function signInEarly() { showPasskeySheet("Sign In", "Use your saved passkey.", goHome); }
 
@@ -776,6 +800,8 @@ function keepPage() {
   clearTimers();
   state.step = "reveal";
   state.kept = true;
+  state.playing = false;
+  byId("exit").classList.add("off");
   setCoach(null);
   setTag(null);
   byId("fingers").classList.add("off");
@@ -1004,6 +1030,8 @@ function resetPhone() {
   state.jessShown = false;
   state.styles = [];
   state.kept = false;
+  state.playing = false;
+  byId("exit").classList.add("off");
   state.allowed = false;
   state.name = "";
   byId("grid").replaceChildren();
@@ -1021,6 +1049,7 @@ function goTo(step) {
   if (step === "edit") { openEdit(); return; }
   state.styles = [stylesFor(EXAMPLE)];
   if (step === "changed") { showChanged(); return; }
+  if (step === "playing") { state.playing = true; showPlaying(); return; }
   if (step === "reveal") { later(0.4, keepPage); return; }
   if (step === "home") { goHome(); return; }
   state.kept = true;
@@ -1093,6 +1122,7 @@ function start() {
   byId("undo").addEventListener("click", undoStroke);
   byId("clear").addEventListener("click", clearStrokes);
   byId("homebar").addEventListener("click", homeTapped);
+  byId("exit").addEventListener("click", leavePlaying);
   window.addEventListener("resize", fitPhone);
   fitPhone();
   drawPicks();

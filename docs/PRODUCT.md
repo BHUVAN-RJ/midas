@@ -1155,6 +1155,10 @@ popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-firs
    2026-11-28): **Personalize More** (opens
    Edit again) and **Continue to Sign In** (founder, 2026-11-28: no "try it out", no "play around", no
    "it's yours"; two options, left and right).
+   **Playing around** (founder, 2026-11-28): after Personalize More the card does not come back after
+   later changes. A glass **Continue to Sign In** button stays at the top right, under the page's own
+   top-right button, hidden while Edit is open; the three-finger hint plays once each time they return
+   to the page. Tapping it goes to step 4. Not in `agent/first-run` yet (built before this decision).
 4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
    Midas slab: "Midas", "Software with a personal touch".
 5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
@@ -1458,6 +1462,8 @@ run, edit first"; mockup `docs/mockups/onboarding-edit-first-2026-11-23.html` (f
 - **Merge conflict to expect:** `agent/fix-all-1126` also adds `font.family` (handwriting = Noteworthy).
   Conflicts in `shell/sdk/midas-settings.js`, `.d.ts`, `sidekicks/reminders/manifest.json`, `index.html`,
   `tools.js`. Keep this branch's value: handwritten is the Midas hand (founder, 2026-11-28).
+- **Not built yet:** the play-around exit (section 2, first run step 3, "Playing around", 2026-11-28);
+  add it to `agent/first-run` before the walk.
 - **Open pick:** Jess's line J1 / J2 / J3 (built with J1, "Ask for anything. Jess does it, in any
   Sidekick.").
 - Rough edges and out-of-brief findings: `docs/CONCERNS.md` section 31.
