@@ -36,6 +36,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   alarm: "alarm",
   // Founder, 2026-11-29: Split ("build the split bills now"; classic Sidekicks round, shared tabs).
   "split-bills": "split-bills",
+  // Founder, 2026-11-28: Voice Notes (build approved; the Midas app records, the page shows it).
+  "voice-notes": "voice-notes",
 };
 
 export function templateNameForSidekick(sidekickId) {
