@@ -500,8 +500,6 @@ async function existingReportForClientId(db: D1Database, userId: string, clientR
   return statement.first<ReportRow>();
 }
 
-type AssetPut = { key: string; put: Promise<unknown> };
-
 // Only the parts the phone sent are stored; a voice-only report has none.
 function putAssets(bucket: R2Bucket, reportId: string, report: CleanReport): { screenshotKey: string | null; drawingKey: string | null; strokesKey: string | null; puts: Promise<unknown>[] } {
   const puts: Promise<unknown>[] = [];

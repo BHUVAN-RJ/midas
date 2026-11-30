@@ -5,7 +5,6 @@ import { apnsConfigFromEnv, sendApnsPush } from "./apns";
 import type { ApnsDevice, ApnsEnvironment } from "./apns";
 import { pushFetchFromEnv } from "./push";
 import { makeRecordChecker, recordSchema } from "./record-types";
-import { SIDEKICK_ID_PATTERN } from "./sidekicks";
 import type { CleanOp, RejectedOp } from "./sync";
 
 // Sharing (founder, 2026-11-28; docs/SHARING.md). A shared record is a key "~<spaceId>/<key>".
@@ -1013,7 +1012,3 @@ export const guestRoutes = new Hono<{ Bindings: SpaceBindings }>();
 guestRoutes.get("/i/:token", handleInviteOpen);
 guestRoutes.get("/g", handleGuestPage);
 guestRoutes.post("/_midas/store", handleGuestStore);
-
-export function isValidSidekickIdForSpace(sidekickId: string): boolean {
-  return SIDEKICK_ID_PATTERN.test(sidekickId);
-}

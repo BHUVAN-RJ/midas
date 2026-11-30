@@ -12,7 +12,7 @@ import { DELETED_REASON, cancelJessWork, isRequestDeleted, parseCancelBody } fro
 import { queueVoiceRepair } from "./repairs";
 import { guestRepairRefusal } from "./guest-accounts";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing } from "./sidekicks";
-import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, voiceCallSettings, openRouterErrorText } from "./voice-route";
+import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, openRouterErrorText } from "./voice-route";
 
 // jess's prompt carries every Sidekick's tools, so DeepSeek takes longer than for a reminder alone:
 // 4 s per attempt timed out on staging (2026-10-22). 8 s per attempt, two attempts.

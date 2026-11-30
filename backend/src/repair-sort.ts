@@ -313,7 +313,7 @@ export function placementFor(result: SortResult, sidekickName: string | null, af
 }
 
 // The setting lane's result: done (no job, the phone hears the changes) or up to code
-export function placementAfterSetting(placement: Placement, outcome: SettingOutcome): Placement {
+export function placementAfterSetting(outcome: SettingOutcome): Placement {
   if (outcome.applied) {
     return { lane: "setting", status: "received", sortStatus: "sorted", question: null, message: CHANGED_TEXT, setting: settingReply(outcome.changes, false) };
   }
@@ -911,7 +911,7 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
   const writesSettings = placement.lane === "setting" || placement.lane === "undo";
   if (writesSettings && !(await isStillSorting(env.DB, report.id))) {
     // Placed while this sort ran (the lane route put a stuck sort in code): change nothing
-    placement = placementAfterSetting(placement, { applied: false, reason: "placed while sorting", latencyMs: 0, costUsd: 0 });
+    placement = placementAfterSetting({ applied: false, reason: "placed while sorting", latencyMs: 0, costUsd: 0 });
   }
   if (placement.lane === "undo") {
     const recent = await recentRepairsFor(env.DB, report, Date.now());
@@ -929,7 +929,7 @@ export async function sortAndPlace(c: Context, report: SortableReport, strokesJs
     clock.mark("settingStart");
     settingOutcome = await runSettingLane(env, speculative === null ? laneInput : { ...laneInput, speculative });
     clock.mark("settingDone");
-    placement = placementAfterSetting(placement, settingOutcome);
+    placement = placementAfterSetting(settingOutcome);
   }
   // A job for the runner waits for the report's files (they are written beside the sort)
   if (placement.status === "queued" && options.assetsStored !== undefined) {

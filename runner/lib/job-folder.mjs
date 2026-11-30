@@ -7,7 +7,7 @@
 //                                                  the test guard for the agent's own session
 //   outcome.json                                   written by the agent at the end
 // Nothing else: no .git, no CLAUDE.md, no node_modules, nothing from the repo.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
@@ -137,12 +137,4 @@ export function snapshotSidekickFiles(jobFolder, snapshotFolder) {
     const bytes = readFileSync(join(jobFolder, "sidekick", fileName));
     writeFileSync(join(snapshotFolder, fileName), bytes);
   }
-}
-
-export function sidekickFolderSize(jobFolder) {
-  let total = 0;
-  for (const fileName of presentSidekickFiles(jobFolder)) {
-    total += statSync(join(jobFolder, "sidekick", fileName)).size;
-  }
-  return total;
 }

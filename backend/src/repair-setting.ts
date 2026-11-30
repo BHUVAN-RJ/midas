@@ -104,11 +104,6 @@ export async function currentSettingsState(db: D1Database, userId: string, sidek
   return { record: isPlainObject(value) ? value : null, seq: row.seq };
 }
 
-export async function currentSettingsRecord(db: D1Database, userId: string, sidekickId: string): Promise<Record<string, unknown> | null> {
-  const state = await currentSettingsState(db, userId, sidekickId);
-  return state.record;
-}
-
 /* ---------- Writing ---------- */
 
 type PreparedWrite = { statement: D1PreparedStatement; opId: string } | { problem: string };
