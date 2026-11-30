@@ -1068,6 +1068,13 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
   (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
   tests that pin user-changeable content.
+- **Recipes, Grocery, Daily Progress and Timer join the new repair line (founder, 2026-11-30):** "let's
+  merge them and see if there are any problems. Fix them. Let me know what the problems are... Upgrade
+  them, their data structure, everything, to the new repairer as well." The four built classic Sidekicks
+  (agent/recipes, agent/grocery, agent/daily-progress, agent/study-timer) merge into the rollout line;
+  merge problems are fixed and product problems go to the founder; then each gets what the other ten got
+  on 2026-11-29 (settings engine and catalogue, delete means hide where it has no bin, the shared agent
+  rules, tests) and is deployed to staging and assigned to every staging account. Staging only.
 - **Every Sidekick moves to the new repair line, staging first (founder, 2026-11-29):** "now we can
   start upgrading all of the sidekicks to the new repair thing... every available sidekick... every
   sidekick will be assigned to everyone"; "only for staging, of course, but we'll push it to live once
