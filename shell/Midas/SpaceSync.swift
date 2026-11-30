@@ -251,14 +251,12 @@ final class SpaceRequestCenter {
     }
 
     private func finish(sidekickId: String, key: String, status: String, error: String?) {
-        var patch: [String: JSONValue] = [
-            "status": .string(status),
-            "finishedAt": .string(ISO8601DateFormatter.deviceZone.string(from: now())),
-        ]
+        var extraFields: [String: JSONValue] = [:]
         if let error {
-            patch["error"] = .string(error)
+            extraFields["error"] = .string(error)
         }
-        try? RecordWriter(store: store).update(sidekickId: sidekickId, key: key, patch: .object(patch))
+        ShellRequestRecord.finish(store: store, sidekickId: sidekickId, key: key, status: status,
+                                  finishedAt: now(), extraFields: extraFields)
     }
 }
 

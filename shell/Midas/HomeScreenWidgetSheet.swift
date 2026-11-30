@@ -114,14 +114,8 @@ final class HomeScreenWidgetCenter {
 
     /// Writes the outcome into the request record (a patch: what the Sidekick put in it stays).
     private func finish(sidekickId: String, requestKey: String, status: String, extraFields: [String: JSONValue]) {
-        var patch: [String: JSONValue] = [
-            "status": .string(status),
-            "finishedAt": .string(ISO8601DateFormatter.deviceZone.string(from: now())),
-        ]
-        for (fieldName, fieldValue) in extraFields {
-            patch[fieldName] = fieldValue
-        }
-        try? RecordWriter(store: store).update(sidekickId: sidekickId, key: requestKey, patch: .object(patch))
+        ShellRequestRecord.finish(store: store, sidekickId: sidekickId, key: requestKey, status: status,
+                                  finishedAt: now(), extraFields: extraFields)
     }
 }
 

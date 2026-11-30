@@ -65,10 +65,6 @@ final class OpenLinkRequestCenter {
     }
 
     private func finish(sidekickId: String, key: String, status: String) {
-        let patch: [String: JSONValue] = [
-            "status": .string(status),
-            "finishedAt": .string(ISO8601DateFormatter.deviceZone.string(from: now())),
-        ]
-        try? RecordWriter(store: store).update(sidekickId: sidekickId, key: key, patch: .object(patch))
+        ShellRequestRecord.finish(store: store, sidekickId: sidekickId, key: key, status: status, finishedAt: now())
     }
 }

@@ -183,14 +183,13 @@ final class VoiceNoteRecorder {
     }
 
     private func finishRequest(sidekickId: String, key: String, error: VoiceNoteRequestError?) {
-        var patch: [String: JSONValue] = [
-            "status": .string(error == nil ? "done" : "failed"),
-            "finishedAt": .string(ISO8601DateFormatter.deviceZone.string(from: dependencies.now())),
-        ]
+        let status = error == nil ? "done" : "failed"
+        var extraFields: [String: JSONValue] = [:]
         if let error {
-            patch["error"] = .string(error.rawValue)
+            extraFields["error"] = .string(error.rawValue)
         }
-        _ = try? RecordWriter(store: store).update(sidekickId: sidekickId, key: key, patch: .object(patch))
+        ShellRequestRecord.finish(store: store, sidekickId: sidekickId, key: key, status: status,
+                                  finishedAt: dependencies.now(), extraFields: extraFields)
     }
 
     // MARK: Start, pause, resume
