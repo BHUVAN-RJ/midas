@@ -49,8 +49,8 @@ be very offputting. It has to be integrated. … The groceries, you can go and b
 ## Status
 
 Built 2026-11-28 on `agent/grocery`, not deployed: `sidekicks/grocery/` (page, manifest, tools),
-repair agent `runner/agents/grocery.md`, tests `backend/test/grocery-{logic,tools,widget}.test.ts`
-and `runner-grocery-prompt.test.ts`.
+repair agent `runner/agents/grocery.md`, tests `backend/test/grocery-{logic,tools,widget,handoff-read,handoff-shell-op}.test.ts`
+and `runner-grocery-prompt.test.ts`. Open items: `docs/concerns/2026-11-29-grocery.md`.
 
 Waiting on others:
 - Recipes hand-off: the page POSTs `{ op: "read", type: "recipes.groceryAdd" }`; an app without it answers `ok: false`
