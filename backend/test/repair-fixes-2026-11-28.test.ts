@@ -179,14 +179,28 @@ function keyOf(change: { key: string }): string {
   return change.key;
 }
 
+function isSizeKey(key: string): boolean {
+  return settingKindOf(key) === "size";
+}
+
+// The keys a background colour repair changed. With roles (2026-11-26 (b)) a background change also
+// makes the text readable, so the repair carries text colour keys after page.colour; never a size key.
+function colourRepairKeys(colour: Reply): string[] {
+  const colourKeys = colour.setting?.changes.map(keyOf) ?? [];
+  expect(colourKeys[0]).toBe("page.colour");
+  expect(colourKeys.some(isSizeKey)).toBe(false);
+  return colourKeys;
+}
+
 /* ---------- (d) undo targets the right change ---------- */
 
 describe("(d) undo twice steps back and never re-applies", () => {
   it("first undo takes back the newest change, the second the one before, the third says nothing more", async () => {
     const env = makeEnv();
     const token = addSignedInUser(env, "ana");
-    await settingRepair(env, token, "p-1", "make the background blue", "page.colour", "#1E4E8C");
+    const colour = await settingRepair(env, token, "p-1", "make the background blue", "page.colour", "#1E4E8C");
     await settingRepair(env, token, "p-2", "make the number bigger", "amount.size", "xl");
+    const colourKeys = colourRepairKeys(colour);
 
     const first = await undoBySort(env, token, "p-u1", "undo that");
     expect(first.lane).toBe("undo");
@@ -194,10 +208,12 @@ describe("(d) undo twice steps back and never re-applies", () => {
 
     const second = await undoBySort(env, token, "p-u2", "undo");
     expect(second.lane).toBe("undo");
-    expect(second.setting?.changes.map(keyOf)).toEqual(["page.colour"]);
+    expect(second.setting?.changes.map(keyOf)).toEqual(colourKeys);
     const settings = latestSettings(env, "ana");
     expect(Object.hasOwn(settings, "amount.size")).toBe(false);
-    expect(Object.hasOwn(settings, "page.colour")).toBe(false);
+    for (const colourKey of colourKeys) {
+      expect(Object.hasOwn(settings, colourKey)).toBe(false);
+    }
 
     const third = await undoBySort(env, token, "p-u3", "undo");
     expect(third.lane).toBe("not_a_request");
@@ -224,15 +240,18 @@ describe("(d) 'undo the colour change' undoes the colour, not the newest size ch
   it("words naming a kind take back the newest repair of that kind", async () => {
     const env = makeEnv();
     const token = addSignedInUser(env, "ben");
-    await settingRepair(env, token, "p-1", "make the background blue", "page.colour", "#1E4E8C");
+    const colour = await settingRepair(env, token, "p-1", "make the background blue", "page.colour", "#1E4E8C");
     await settingRepair(env, token, "p-2", "make the number bigger", "amount.size", "xl");
+    const colourKeys = colourRepairKeys(colour);
 
     const undo = await undoBySort(env, token, "p-u", "undo the colour change");
 
-    expect(undo.setting?.changes.map(keyOf)).toEqual(["page.colour"]);
+    expect(undo.setting?.changes.map(keyOf)).toEqual(colourKeys);
     const settings = latestSettings(env, "ben");
     expect(settings["amount.size"]).toBe("xl");
-    expect(Object.hasOwn(settings, "page.colour")).toBe(false);
+    for (const colourKey of colourKeys) {
+      expect(Object.hasOwn(settings, colourKey)).toBe(false);
+    }
   });
 
   it("a setting key's kind is the part after its last dot", () => {

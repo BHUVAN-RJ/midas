@@ -28,6 +28,19 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "hydration.hidden",
+      "schema": {
+        "type": "object",
+        "required": ["hiddenAt", "key", "value"],
+        "properties": {
+          "$type": { "type": "string" },
+          "hiddenAt": { "type": "string", "format": "date-time" },
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "object" }
+        }
+      }
+    },
     "settings:": {
       "$type": "hydration.settings",
       "schema": {
@@ -76,7 +89,10 @@
           "dates.format": {
   "type": "string",
   "enum": ["auto", "day-month", "month-day", "day-month-year", "month-day-year", "weekday-day-month", "weekday-month-day", "numeric-day-first", "numeric-month-first"]
-}
+},
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] }
         }
       }
     },
@@ -186,7 +202,7 @@
       },
       {
         "name": "hydration.remove",
-        "description": "Remove one drink from today or an earlier day.",
+        "description": "Remove one drink from today or an earlier day (it is hidden from the person; the data is kept).",
         "_meta": { "midas/page-actions": ["remove-entry", "remove-widget-amount"] },
         "inputSchema": {
           "type": "object",
@@ -279,7 +295,7 @@
       },
       {
         "name": "hydration.set_setting",
-        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the font, bold text, the date format.",
         "_meta": { "midas/page-actions": ["drawSettings"] },
         "inputSchema": {
           "type": "object",
@@ -292,6 +308,9 @@
                 "page.colour",
                 "text.colour",
                 "page.size",
+                "allText.colour",
+                "font.family",
+                "text.weight",
                 "accent.colour",
                 "sea.colour",
                 "sea.show",
@@ -321,7 +340,7 @@
             },
             "value": {
               "type": "string",
-              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a font: system, rounded, serif, mono, typewriter, handwriting, marker or chalkboard; a text weight: auto, regular, medium, semibold, bold or heavy; a date format such as day-month or month-day-year; else one of the setting's choices."
             }
           }
         }
@@ -335,53 +354,41 @@
       "`reminder:water` is the one reminder, written by the page from the settings: a daily `repeat` at `remindStart`, `everyHours` (2, 3 or 4), `endTime` (`remindEnd`) and `listen: { key: 'water:{today}', field: 'ml', goal: 'settings:main.goalMl', dayGoalField: 'goalMl', quietMinutes: 45 }`. Keep that shape.",
       "Each day record keeps its own `goalMl`, so a goal change never rewrites past streaks.",
       "All amounts are stored in ml; the unit (`ml`, `l` or `oz`) changes only what is shown (1 oz = 29.5735 ml).",
-      "Keep the \"Widget\" button in Today's bottom bar (shown only until the widget is placed) and the request it writes. `widget:week` is retired: the page deletes it."
+      "Keep the \"Widget\" button in Today's bottom bar (shown only until the widget is placed) and the request it writes. `widget:week` is retired: the page deletes it.",
+      "Removing a drink hides it (founder, 2026-11-28 (e); 2026-11-29): the drink (or what the widget added) moves to a `hidden:drink-<date>-<ms>` record (`Logic.hiddenRecord`: the day it was on and the drink) before it comes off `water:<date>`; Undo of a drink just added is not a delete and hides nothing."
     ]
   },
   "settings": {
     "entries": [
-      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--sand", "default": "#F4EEE3" },
-      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--ink", "default": "#24343A" },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--sand", "default": "#F4EEE3", "role": "background", "darkDefault": "#0E1A1E" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--ink", "default": "#24343A", "role": "text", "darkDefault": "#E3EEEF", "follows": "allText.colour" },
       { "key": "page.size", "label": "Size of everything on the page", "type": "size", "part": "page", "selector": "#main", "default": "m" },
-      { "key": "accent.colour", "label": "Main button and switch colour", "type": "colour", "part": "accent", "selector": ":root", "css": "--accent", "default": "#2F7E87" },
-      {
-        "key": "sea.colour",
-        "label": "Sea (the rising water) colour",
-        "type": "colour",
-        "part": "sea",
-        "selector": ":root",
-        "css": ["--sea-top", "--sea-bottom", "--sea-back"],
-        "default": "#5E9FA8"
-      },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": "--ink", "default": "#24343A", "darkDefault": "#E3EEEF", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "accent.colour", "label": "Main button and switch colour", "type": "colour", "part": "accent", "selector": ":root", "css": "--accent", "default": "#2F7E87", "darkDefault": "#5FB3BA" },
+      { "key": "sea.colour", "label": "Sea (the rising water) colour", "type": "colour", "part": "sea", "selector": ":root", "css": ["--sea-top", "--sea-bottom", "--sea-back"], "default": "#5E9FA8" },
       { "key": "sea.show", "label": "Sea (the rising water)", "type": "show", "part": "sea", "selector": "#sea", "default": true },
-      { "key": "streak.colour", "label": "Streak (days in a row) colour", "type": "colour", "part": "streak", "selector": ".streak-chip", "css": "color", "default": "#24343A" },
+      { "key": "streak.colour", "label": "Streak (days in a row) colour", "type": "colour", "part": "streak", "selector": ".streak-chip", "css": "color", "default": "#24343A", "role": "text", "darkDefault": "#E3EEEF", "follows": "allText.colour" },
       { "key": "streak.size", "label": "Streak (days in a row) size", "type": "size", "part": "streak", "selector": ".streak-chip", "default": "m" },
       { "key": "streak.show", "label": "Streak (days in a row)", "type": "show", "part": "streak", "selector": ".streak-chip", "default": true },
-      {
-        "key": "drop.colour",
-        "label": "Water drop icon colour",
-        "type": "colour",
-        "part": "drop",
-        "selector": ".streak-chip svg, .first .mark",
-        "css": "color",
-        "default": "#6FAFB6"
-      },
+      { "key": "drop.colour", "label": "Water drop icon colour", "type": "colour", "part": "drop", "selector": ".streak-chip svg, .first .mark", "css": "color", "default": "#6FAFB6" },
       { "key": "help.show", "label": "Help (?) button", "type": "show", "part": "help", "selector": ".help", "default": true },
-      { "key": "amount.colour", "label": "Today's amount colour", "type": "colour", "part": "amount", "selector": ".amount .big", "css": "color", "default": "#24343A" },
+      { "key": "amount.colour", "label": "Today's amount colour", "type": "colour", "part": "amount", "selector": ".amount .big", "css": "color", "default": "#24343A", "role": "text", "darkDefault": "#E3EEEF", "follows": "allText.colour" },
       { "key": "amount.size", "label": "Today's amount size", "type": "size", "part": "amount", "selector": ".amount .big", "default": "m" },
       { "key": "goal.show", "label": "Goal line under the amount", "type": "show", "part": "goal", "selector": ".amount .of", "default": true },
       { "key": "presets.colour", "label": "Amount buttons colour", "type": "colour", "part": "presets", "selector": ".preset", "css": "background-color", "default": "#FFFFFF" },
-      { "key": "presets.textColour", "label": "Amount buttons text colour", "type": "colour", "part": "presets", "selector": ".preset", "css": "color", "default": "#24343A" },
+      { "key": "presets.textColour", "label": "Amount buttons text colour", "type": "colour", "part": "presets", "selector": ".preset", "css": "color", "default": "#24343A", "role": "text", "darkDefault": "#E3EEEF" },
       { "key": "presets.size", "label": "Amount buttons size", "type": "size", "part": "presets", "selector": ".presets", "default": "m" },
       { "key": "presets.show", "label": "Amount buttons", "type": "show", "part": "presets", "selector": ".presets", "default": true },
-      { "key": "week.colour", "label": "Week rings colour", "type": "colour", "part": "week", "selector": ":root", "css": "--day-ring", "default": "#24535A" },
+      { "key": "week.colour", "label": "Week rings colour", "type": "colour", "part": "week", "selector": ":root", "css": "--day-ring", "default": "#24535A", "darkDefault": "#7FD0D6" },
       { "key": "week.size", "label": "Week rings size", "type": "size", "part": "week", "selector": ".week", "default": "m" },
       { "key": "week.show", "label": "Week rings", "type": "show", "part": "week", "selector": ".week", "default": true },
       { "key": "nextLine.show", "label": "Next reminder line", "type": "show", "part": "next-line", "selector": ".next-line", "default": true },
       { "key": "bottom.size", "label": "Log and Settings buttons size", "type": "size", "part": "bottom", "selector": ".bottom", "default": "m" },
       { "key": "bottom.show", "label": "Log and Settings buttons", "type": "show", "part": "bottom", "selector": ".bottom", "default": true },
       { "key": "headings.size", "label": "Headings size", "type": "size", "part": "headings", "selector": ".h1, .lab", "default": "m" },
-      { "key": "headings.colour", "label": "Headings colour", "type": "colour", "part": "headings", "selector": ".h1, .lab", "css": "color", "default": "#24343A" },
+      { "key": "headings.colour", "label": "Headings colour", "type": "colour", "part": "headings", "selector": ".h1, .lab", "css": "color", "default": "#24343A", "role": "text", "darkDefault": "#E3EEEF", "follows": "allText.colour" },
       { "key": "dates.format", "label": "Date format", "type": "dateFormat", "part": "dates", "default": "auto" }
     ]
   }

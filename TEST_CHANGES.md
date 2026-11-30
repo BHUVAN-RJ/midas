@@ -7,6 +7,30 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: Hydration, repair-fixes-2026-11-28.test.ts, the colour repair undone whole (ACCEPTED)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"): scope "current settings engine and catalogue" for every Sidekick in build 47 plus Sounds; answer (2)
+  "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like
+  Reminders (a `hidden:` record)"; To-Do, Voice Notes and Split keep their bins; answer (3) "To-Do keeps one Font
+  option". This branch's `docs/PRODUCT.md`: 2026-11-26 (b) "a background change keeps text readable; one 'all text
+  colour' setting", (d) "Font family and bold are settings"; 2026-11-28 (e) "Delete means hide", (f) "Bold reaches
+  every text, including the title".
+- Before: the two (d) undo tests failed: undo returns ['page.colour', 'allText.colour', 'presets.textColour'] where
+  ['page.colour'] was expected; hydration's catalogue now has roles, so the background repair also makes the text
+  readable (2026-11-26 (b)) and undo takes that whole repair back.
+- Change (`backend/test/repair-fixes-2026-11-28.test.ts` ~:186-197 and ~:232): the colour repair's reply is kept;
+  new helper `colourRepairKeys` asserts its keys start with "page.colour" and contain no size key; the undo's keys
+  toEqual exactly those keys (not merely contain them), and after the undo every one of those keys is gone from the
+  settings. First undo still exactly ["amount.size"]; "nothing more" and size-still-xl checks unchanged.
+- Proof (src/repair-sort.ts, copy saved): (a) `kindFits` forced true, so "undo the colour change" takes back the
+  newest (size) repair: FAIL ("expected [ 'amount.size' ] to deeply equal [ 'page.colour', …(2) ]"); (b) the undo
+  picker keeps already-undone rows: FAIL ("expected 'not_a_request' to be 'undo'"). Restored, `git diff` empty.
+- Full suite: not run by test-guardian; the lead asked to run only the named files and runs `scripts/test-all.sh`
+  itself afterwards. Named files plus test/hydration, test/care, test/todo, test/alarm, test/voice-notes,
+  test/split-bills, test/money, test/record-types after all six entries: 37 files, 634/634 pass.
+
 ## 2026-11-30: money-settings.test.ts and money-tools.test.ts, Money catalogue cap and delete hides (ACCEPTED x3)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
