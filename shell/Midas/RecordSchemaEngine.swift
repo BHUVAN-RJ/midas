@@ -105,55 +105,41 @@ final class RecordSchemaEngine {
     /// Why the value cannot be stored under the key, or nil. `types` is a manifest's `types`
     /// block; nil means the Sidekick has no schemas yet and nothing is checked.
     func checkRecord(types: JSONValue?, key: String, value: JSONValue) -> String? {
-        let result = call("midasCheckRecord", arguments: [encoded(types), key, encoded(value)])
+        let result = context.callGlobalFunction("midasCheckRecord", arguments: [encoded(types), key, encoded(value)])
         return messageOrNil(result)
     }
 
     /// The value with `$type` set from its key's type (unchanged when the key has no type).
     func stampType(types: JSONValue?, key: String, value: JSONValue) -> JSONValue {
-        let result = call("midasStampType", arguments: [encoded(types), key, encoded(value)])
-        return decoded(result) ?? value
+        let result = context.callGlobalFunction("midasStampType", arguments: [encoded(types), key, encoded(value)])
+        return JSONValue.fromScriptResult(result) ?? value
     }
 
     /// The `$type` the key maps to, or nil.
     func typeName(types: JSONValue?, key: String) -> String? {
-        let result = call("midasTypeName", arguments: [encoded(types), key])
+        let result = context.callGlobalFunction("midasTypeName", arguments: [encoded(types), key])
         return messageOrNil(result)
     }
 
     /// JSON Merge Patch (RFC 7396).
     func mergePatch(target: JSONValue?, patch: JSONValue) -> JSONValue {
-        let result = call("midasMergePatch", arguments: [encoded(target), encoded(patch)])
-        return decoded(result) ?? patch
+        let result = context.callGlobalFunction("midasMergePatch", arguments: [encoded(target), encoded(patch)])
+        return JSONValue.fromScriptResult(result) ?? patch
     }
 
     /// The first problem with a value against one schema, or nil.
     func validate(schema: JSONValue, value: JSONValue, typeName: String) -> String? {
-        let result = call("midasValidate", arguments: [encoded(schema), encoded(value), typeName])
+        let result = context.callGlobalFunction("midasValidate", arguments: [encoded(schema), encoded(value), typeName])
         return messageOrNil(result)
     }
 
     // MARK: Crossing into JavaScript
-
-    private func call(_ functionName: String, arguments: [Any]) -> JSValue? {
-        guard let function = context.objectForKeyedSubscript(functionName) else {
-            return nil
-        }
-        return function.call(withArguments: arguments)
-    }
 
     private func encoded(_ value: JSONValue?) -> Any {
         guard let value, let data = try? JSONEncoder().encode(value), let text = String(data: data, encoding: .utf8) else {
             return NSNull()
         }
         return text
-    }
-
-    private func decoded(_ result: JSValue?) -> JSONValue? {
-        guard let result, !result.isNull, !result.isUndefined, let text = result.toString(), let data = text.data(using: .utf8) else {
-            return nil
-        }
-        return try? JSONDecoder().decode(JSONValue.self, from: data)
     }
 
     private func messageOrNil(_ result: JSValue?) -> String? {

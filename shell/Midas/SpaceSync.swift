@@ -416,16 +416,8 @@ struct RemoteSpaceSyncAPI: SpaceSyncAPI {
             let role: String
             let name: String?
         }
-        struct Op: Decodable {
-            let seq: Int
-            let opId: String
-            let sidekickId: String
-            let key: String
-            let value: JSONValue?
-            let deleted: Bool
-        }
         let spaces: [Space]
-        let ops: [Op]
+        let ops: [PulledOpReply]
         let cursors: [String: Int]
         let more: Bool
     }
@@ -444,8 +436,7 @@ struct RemoteSpaceSyncAPI: SpaceSyncAPI {
             guard SpaceMembership.spaceId(inRecordKey: replyOp.key) != nil, replyOp.key.hasPrefix("~") else {
                 continue
             }
-            let value: JSONValue? = replyOp.deleted ? nil : (replyOp.value ?? .null)
-            ops.append(RemoteOp(seq: replyOp.seq, opId: replyOp.opId, sidekickId: replyOp.sidekickId, key: replyOp.key, value: value, deleted: replyOp.deleted))
+            ops.append(replyOp.remoteOp)
         }
         return SpacePullPage(spaces: spaces, ops: ops, cursors: reply.cursors, more: reply.more)
     }

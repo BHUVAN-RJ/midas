@@ -397,15 +397,7 @@ struct RemoteRecordSyncAPI: RecordSyncAPI {
     }
 
     private struct PullReply: Decodable {
-        struct Op: Decodable {
-            let seq: Int
-            let opId: String
-            let sidekickId: String
-            let key: String
-            let value: JSONValue?
-            let deleted: Bool
-        }
-        let ops: [Op]
+        let ops: [PulledOpReply]
         let lastSeq: Int
         let more: Bool
     }
@@ -416,10 +408,25 @@ struct RemoteRecordSyncAPI: RecordSyncAPI {
         }
         var ops: [RemoteOp] = []
         for replyOp in reply.ops {
-            // A write whose value is JSON null decodes as nil here; it is still a write of null.
-            let value: JSONValue? = replyOp.deleted ? nil : (replyOp.value ?? .null)
-            ops.append(RemoteOp(seq: replyOp.seq, opId: replyOp.opId, sidekickId: replyOp.sidekickId, key: replyOp.key, value: value, deleted: replyOp.deleted))
+            ops.append(replyOp.remoteOp)
         }
         return PullPage(ops: ops, lastSeq: reply.lastSeq, more: reply.more)
+    }
+}
+
+/// One op as the server's pull routes send it (`/sync/pull` and the space pull).
+struct PulledOpReply: Decodable, Sendable {
+    let seq: Int
+    let opId: String
+    let sidekickId: String
+    let key: String
+    let value: JSONValue?
+    let deleted: Bool
+
+    /// The op as the store applies it.
+    var remoteOp: RemoteOp {
+        // A write whose value is JSON null decodes as nil here; it is still a write of null.
+        let storedValue: JSONValue? = deleted ? nil : (value ?? .null)
+        return RemoteOp(seq: seq, opId: opId, sidekickId: sidekickId, key: key, value: storedValue, deleted: deleted)
     }
 }

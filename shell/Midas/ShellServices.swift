@@ -415,17 +415,19 @@ final class ShellServices {
         func timeZone() -> TimeZone {
             TimeZone.current
         }
-        func app() -> VoiceParseApp {
-            let device = RepairDeviceInfo.current()
-            return VoiceParseApp(version: device.appVersion, build: device.appBuild, ios: device.iosVersion, device: device.device)
-        }
         func refreshDirectory() async {
             await directory.refresh()
         }
         func directoryVersion(sidekickId: String) -> String? {
             directory.version(forSidekickId: sidekickId)
         }
-        return JessRouterDependencies(sidekicks: sidekicks, engine: engine, records: records, apply: apply, api: api, now: now, timeZone: timeZone, app: app, refreshDirectory: refreshDirectory, directoryVersion: directoryVersion)
+        return JessRouterDependencies(sidekicks: sidekicks, engine: engine, records: records, apply: apply, api: api, now: now, timeZone: timeZone, app: currentVoiceParseApp, refreshDirectory: refreshDirectory, directoryVersion: directoryVersion)
+    }
+
+    /// The app and device the jess and voice routes are told about.
+    private static func currentVoiceParseApp() -> VoiceParseApp {
+        let device = RepairDeviceInfo.current()
+        return VoiceParseApp(version: device.appVersion, build: device.appBuild, ios: device.iosVersion, device: device.device)
     }
 
     /// The real pieces behind voice reminders: the shared on-device transcriber, the user's
@@ -450,11 +452,7 @@ final class ShellServices {
         func timeZone() -> TimeZone {
             TimeZone.current
         }
-        func app() -> VoiceParseApp {
-            let device = RepairDeviceInfo.current()
-            return VoiceParseApp(version: device.appVersion, build: device.appBuild, ios: device.iosVersion, device: device.device)
-        }
-        return VoiceReminderDependencies(isSignedIn: isSignedIn, lists: lists, makeTranscriber: makeTranscriber, api: api, save: save, now: now, timeZone: timeZone, app: app)
+        return VoiceReminderDependencies(isSignedIn: isSignedIn, lists: lists, makeTranscriber: makeTranscriber, api: api, save: save, now: now, timeZone: timeZone, app: currentVoiceParseApp)
     }
 }
 

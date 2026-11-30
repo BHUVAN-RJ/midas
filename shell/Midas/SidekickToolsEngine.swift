@@ -92,7 +92,8 @@ final class SidekickToolsEngine {
 
     /// The verbs tools.js has handlers for, sorted.
     func handlerNames() -> [String] {
-        guard let reply = decoded(call("midasHandlerNames", arguments: [])), case .array(let names) = reply else {
+        let result = context.callGlobalFunction("midasHandlerNames", arguments: [])
+        guard let reply = JSONValue.fromScriptResult(result), case .array(let names) = reply else {
             return []
         }
         var verbs: [String] = []
@@ -106,8 +107,10 @@ final class SidekickToolsEngine {
 
     /// The small summary of the records the router's model sees (lists, item titles and times).
     func context(records: [LocalRecord], now: Date) throws -> JSONValue {
-        let reply = decoded(call("midasContext", arguments: [encodedRecords(records), ReminderRecord.formatDate(now)]))
-        guard let reply else {
+        let arguments: [Any] = [encodedRecords(records), ReminderRecord.formatDate(now)]
+        // self.context: the JavaScript context, not this method
+        let result = self.context.callGlobalFunction("midasContext", arguments: arguments)
+        guard let reply = JSONValue.fromScriptResult(result) else {
             throw SidekickToolsError.badResult("context gave no JSON")
         }
         if case .string(let message)? = reply["midasError"] {
@@ -119,7 +122,8 @@ final class SidekickToolsEngine {
     /// Runs the handler for `verb` (the part of the tool name after "<sidekickId>.").
     func run(verb: String, input: JSONValue, records: [LocalRecord], now: Date) throws -> SidekickToolResult {
         let arguments: [Any] = [verb, encoded(input), encodedRecords(records), ReminderRecord.formatDate(now)]
-        guard let reply = decoded(call("midasRunHandler", arguments: arguments)) else {
+        let result = context.callGlobalFunction("midasRunHandler", arguments: arguments)
+        guard let reply = JSONValue.fromScriptResult(result) else {
             throw SidekickToolsError.badResult("\(verb) gave no JSON")
         }
         if case .string(let missingVerb)? = reply["midasNoHandler"] {
@@ -178,13 +182,6 @@ final class SidekickToolsEngine {
 
     // MARK: Crossing into JavaScript
 
-    private func call(_ functionName: String, arguments: [Any]) -> JSValue? {
-        guard let function = context.objectForKeyedSubscript(functionName) else {
-            return nil
-        }
-        return function.call(withArguments: arguments)
-    }
-
     private func encoded(_ value: JSONValue) -> String {
         guard let data = try? JSONEncoder().encode(value), let text = String(data: data, encoding: .utf8) else {
             return "null"
@@ -199,12 +196,5 @@ final class SidekickToolsEngine {
             entries.append(.object(["key": .string(record.key), "value": record.value]))
         }
         return encoded(.array(entries))
-    }
-
-    private func decoded(_ result: JSValue?) -> JSONValue? {
-        guard let result, !result.isNull, !result.isUndefined, let text = result.toString(), let data = text.data(using: .utf8) else {
-            return nil
-        }
-        return try? JSONDecoder().decode(JSONValue.self, from: data)
     }
 }
