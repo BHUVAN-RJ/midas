@@ -44,6 +44,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   recipes: "recipes",
   // Founder, 2026-11-28: Groceries (classic Sidekicks round, docs/primitives/grocery/).
   grocery: "grocery",
+  // Founder, 2026-11-28: Timer (study timer) is built basic; the rest is added through repair.
+  timer: "timer",
 };
 
 export function templateNameForSidekick(sidekickId) {
