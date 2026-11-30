@@ -15,7 +15,7 @@ import { findEngineBlock } from "../scripts/settings-engine-tools.mjs";
 
 const html = readFileSync(new URL("../../sidekicks/alarm/index.html", import.meta.url), "utf8");
 const storeHelper = readFileSync(new URL("../../shell/sdk/midas-store.js", import.meta.url), "utf8");
-const settingsEngine = readFileSync(new URL("../../shell/sdk/midas-settings.js", import.meta.url), "utf8");
+const toolsText = readFileSync(new URL("../../sidekicks/alarm/tools.js", import.meta.url), "utf8");
 const manifest = JSON.parse(readFileSync(new URL("../../sidekicks/alarm/manifest.json", import.meta.url), "utf8"));
 
 function alarmLogicSource(pageHtml: string) {
@@ -318,7 +318,9 @@ describe("alarm: the page's own rules", () => {
     expect(html.match(/<script>/g)?.length).toBe(1);
     expect(findForbiddenPrimitives(html)).toEqual([]);
     expect(html).toContain(storeHelper.trim());
-    expect(html).toContain(settingsEngine.trim());
+    // The page carries the same engine as tools.js; that it is the sdk's is pinned in the platform
+    // test settings-engine-every-sidekick (G7, founder 2026-11-29), so this test can travel into a copy.
+    expect(findEngineBlock(html)!.engineText).toBe(findEngineBlock(toolsText)!.engineText);
     expect(findEngineBlock(html)?.catalogue).toEqual(manifest.settings);
   });
 

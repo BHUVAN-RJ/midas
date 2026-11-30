@@ -183,7 +183,9 @@ describe("Money settings: the catalogue", () => {
   it("is the same in the page, in tools.js and in manifest.json", () => {
     expect(findEngineBlock(html)!.catalogue).toEqual(catalogue);
     expect(findEngineBlock(toolsText)!.catalogue).toEqual(catalogue);
-    expect(findEngineBlock(html)!.engineText).toBe(readFileSync(new URL("../../shell/sdk/midas-settings.js", import.meta.url), "utf8").trim());
+    // The page and tools.js carry one engine; that it is the sdk's is pinned in the platform test
+    // settings-engine-every-sidekick (G7, founder 2026-11-29), so this test can travel into a copy.
+    expect(findEngineBlock(html)!.engineText).toBe(findEngineBlock(toolsText)!.engineText);
   });
 
   it("gives each setting its schema in settings:self", () => {

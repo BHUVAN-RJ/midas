@@ -7,6 +7,35 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: G7, engine pins move to settings-engine-every-sidekick (money, reminder-test, soundboard, alarm) (ACCEPTED)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decision: midas `docs/PRODUCT.md` on origin/main (fe8a30e), "Every Sidekick moves to the new repair line, staging
+  first (founder, 2026-11-29)", founder answers 2026-11-29: "Tests that pin the engine copy inside Sidekick copies move
+  to a platform test (a copy's own tests must not block a repair, 2026-11-23)". Also `docs/PRODUCT.md` "A copy's own
+  broken tests do not block an unrelated repair (founder, 2026-11-23)". Tests named `<sidekickId>-*` travel into a
+  person's copy; a pin "page engine === shell/sdk/midas-settings.js" fails every repair of an old copy once the sdk
+  engine moves on.
+- Before: all 5 files pass (295 tests).
+- Change: removed only the engine-equals-sdk assertion; everything else stays (catalogue equality, schemas, store
+  helper pin in alarm). Replaced with page engine === tools.js engine, which travels safely:
+  - `backend/test/money-settings.test.ts` ~:186, `reminder-test-settings.test.ts` ~:195, `soundboard-settings.test.ts`
+    ~:179: `expect(findEngineBlock(html)!.engineText).toBe(findEngineBlock(toolsText)!.engineText);`
+  - `backend/test/alarm-logic.test.ts` ~:323: `expect(html).toContain(settingsEngine.trim())` ->
+    `expect(findEngineBlock(html)!.engineText).toBe(findEngineBlock(toolsText)!.engineText);`; the unused
+    `settingsEngine` const (:18) replaced by `toolsText` (sidekicks/alarm/tools.js).
+  - The sdk pin for all ten Sidekicks (page and tools.js engine === `currentSettingsEngine()`) lives in the new
+    platform test `backend/test/settings-engine-every-sidekick.test.ts`.
+- Proof 1 (pins still fail on a changed engine copy): changed one character in a comment line inside the engine block
+  of `sidekicks/{money,reminder-test,soundboard,alarm}/index.html` (copies saved): settings-engine-every-sidekick FAIL
+  "the page and tools.js carry the sdk engine..." for alarm, money, reminder-test, soundboard; each of the four tests
+  FAIL on the new page === tools.js line (money/reminder-test/soundboard "is the same in the page, in tools.js and in
+  manifest.json"; alarm "is one inline script ... pasted unchanged"); 11 failed | 284 passed. Restored, `cmp`
+  identical.
+- Proof 2 (the point of G7): appended a comment line to `shell/sdk/midas-settings.js` (copy saved): the four copy tests
+  pass; only settings-engine-every-sidekick fails, all 10 Sidekicks (10 failed | 285 passed). Restored, `cmp` identical.
+- After: the 5 files pass, 295 tests. scripts/test-all.sh not run here at the lead's request (the lead runs it next).
+
 ## 2026-11-30: Split, split-bills-tools.test.ts, two copied blocks (ACCEPTED)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
