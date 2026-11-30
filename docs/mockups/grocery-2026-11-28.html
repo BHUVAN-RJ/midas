@@ -1,0 +1,2069 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Groceries: prototype</title>
+<!--
+  Grocery list primitive, clickable prototype (2026-11-28).
+  Every pattern tagged core in docs/primitives/grocery/blocks is live here, and the on-request ones
+  that change the page (looks, grouping, several lists, sharing) can be switched on from the picks.
+  Each pick is a field of settings:self (docs/primitives/grocery/records.md section 6).
+  Data uses the real record shapes (item:, known:, list:, taken:, settings:self, and the recipes
+  hand-off grocery-add:) through a stand-in store kept in this browser. The Sidekick swaps in
+  shell/sdk/midas-store.js and store.read for the recipes records.
+  Sized for iPhone 16 Pro (402 x 874 pt).
+-->
+<style>
+:root { --fs: 17px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { background: #E9E9EE; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #1C1C1E; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+
+/* ---------- Stage ---------- */
+.stage { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; gap: 28px; padding: 20px; }
+.device { position: relative; width: 402px; height: min(874px, calc(100vh - 40px)); border-radius: 54px; overflow: hidden;
+  box-shadow: 0 0 0 11px #111, 0 0 0 12px #3a3a3c, 0 30px 80px rgba(0,0,0,.35); flex: none; position: sticky; top: 20px;
+  background: var(--bg); color: var(--ink); font-size: var(--fs); }
+@media (max-width: 860px) {
+  .stage { flex-direction: column; align-items: center; padding: 0; gap: 0; }
+  .device { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; position: relative; top: 0; }
+}
+
+/* ---------- Theme tokens (GR-LOOK) ---------- */
+.device { --bg: #FFFFFF; --bg-raised: #F2F2F7; --card: #FFFFFF; --ink: #1C1C1E; --ink-2: #6E6E73; --ink-3: #AEAEB2;
+  --line: rgba(60,60,67,.18); --accent: #30A46C; --danger: #E5484D; --font-name: inherit; }
+.device.dark { --bg: #000000; --bg-raised: #1C1C1E; --card: #1C1C1E; --ink: #F5F5F7; --ink-2: #98989F; --ink-3: #5A5A5F; --line: rgba(84,84,88,.6); }
+.device.look-paper { --bg: #FBF8F1; --bg-raised: #F1EBDD; --card: #FBF8F1; --font-name: "New York", "Iowan Old Style", Georgia, serif; }
+.device.look-paper.dark { --bg: #1B1913; --bg-raised: #2A261D; --card: #1B1913; }
+.device.look-cards { --bg: #F2F2F7; --card: #FFFFFF; }
+.device.look-cards.dark { --bg: #000000; --card: #1C1C1E; }
+
+.statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 30; display: flex; align-items: center;
+  justify-content: space-between; padding: 14px 34px 0 46px; font: 600 16px -apple-system, system-ui, sans-serif; pointer-events: none; }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 31; }
+
+/* ---------- Header ---------- */
+.head { position: absolute; top: 54px; left: 0; right: 0; padding: 8px 20px 6px; z-index: 5; background: var(--bg); }
+.head-row { display: flex; align-items: center; justify-content: space-between; }
+.title { font-size: 32px; font-weight: 700; letter-spacing: -.4px; display: flex; align-items: center; gap: 6px; }
+.title .caret { font-size: 18px; color: var(--ink-2); }
+.sub { color: var(--ink-2); font-size: 15px; margin-top: 2px; min-height: 18px; }
+.more-btn { width: 34px; height: 34px; border-radius: 17px; background: var(--bg-raised); color: var(--ink-2); font-size: 20px; line-height: 30px; text-align: center; }
+
+/* ---------- List ---------- */
+.scroll { position: absolute; top: 140px; bottom: 0; left: 0; right: 0; overflow-y: auto; padding-bottom: 180px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.sec { margin: 6px 0 4px; }
+.look-cards .sec { margin: 10px 14px; background: var(--card); border-radius: 14px; overflow: hidden; }
+.sec-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.look-cards .sec-h { padding-top: 10px; }
+.sec-h .clear { color: var(--accent); font-size: 15px; font-weight: 600; }
+.row { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.row-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; color: #fff; font-weight: 600; font-size: 15px; }
+.row-in { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 20px; background: var(--card); transition: transform .2s ease; }
+.look-clean .row-in, .look-paper .row-in { background: var(--bg); }
+.row + .row .row-in::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; border-top: .5px solid var(--line); }
+.look-paper .row-in::before { border-top: 1px solid rgba(160,130,80,.22) !important; left: 0 !important; }
+.tick { width: 24px; height: 24px; border-radius: 12px; border: 2px solid var(--ink-3); flex: none; display: flex; align-items: center; justify-content: center; }
+.tick.on { background: var(--accent); border-color: var(--accent); }
+.tick.on::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.txt { flex: 1; min-width: 0; }
+.name { font-family: var(--font-name); line-height: 1.25; overflow-wrap: anywhere; }
+.name b { font-weight: 650; }
+.meta { font-size: 13px; color: var(--ink-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta .src { color: var(--accent); }
+.done .name { color: var(--ink-3); text-decoration: line-through; }
+.who { width: 22px; height: 22px; border-radius: 11px; background: #8E7CC3; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+.flash .row-in { animation: flash 1s ease; }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 28%, var(--card)); } 100% { } }
+.empty { text-align: center; padding: 90px 30px 20px; color: var(--ink-2); }
+.empty h2 { color: var(--ink); font-size: 22px; margin: 12px 0 6px; }
+.empty .ico { font-size: 44px; }
+
+/* ---------- Add bar / FAB (GR-ADD) ---------- */
+.addwrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--bg); border-top: .5px solid var(--line); padding: 8px 12px 30px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 0 4px 8px; scrollbar-width: none; }
+.chips:empty { display: none; }
+.chips-label { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 0 6px 6px; }
+.chip { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--bg-raised); font-size: 15px; white-space: nowrap; }
+.chip.amount { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 600; }
+.bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-radius: 22px; background: var(--bg-raised); }
+.bar input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 17px; min-width: 0; }
+.bar input::placeholder { color: var(--ink-3); }
+.plus { width: 32px; height: 32px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 22px; line-height: 30px; opacity: .35; }
+.plus.ready { opacity: 1; }
+.fab { position: absolute; right: 20px; bottom: 40px; width: 56px; height: 56px; border-radius: 28px; background: var(--accent); color: #fff; font-size: 30px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.22); z-index: 11; }
+.addwrap { transition: transform .2s ease; }
+.addwrap.hidden { transform: translateY(110%); }
+
+/* ---------- Toast ---------- */
+.toast { position: absolute; left: 16px; right: 16px; bottom: 120px; z-index: 40; background: #1C1C1E; color: #fff; border-radius: 14px; padding: 12px 16px;
+  display: flex; justify-content: space-between; align-items: center; font-size: 15px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
+.dark .toast { background: #3A3A3C; }
+.toast.show { opacity: 1; transform: none; pointer-events: auto; }
+.toast button { color: #7EE2A8; font-weight: 600; }
+
+/* ---------- Sheets ---------- */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 50; display: none; }
+.scrim.show { display: block; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 51; background: var(--bg); border-radius: 18px 18px 0 0; padding: 10px 20px 34px;
+  transform: translateY(105%); transition: transform .25s ease; max-height: 82%; overflow-y: auto; }
+.sheet.show { transform: none; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink-3); margin: 0 auto 12px; }
+.sheet h3 { margin: 4px 0 14px; font-size: 20px; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; font-weight: 600; }
+.field input[type=text], .field select { width: 100%; height: 44px; border-radius: 10px; border: 0; background: var(--bg-raised); padding: 0 12px; font-size: 17px; }
+.amt { display: flex; gap: 8px; align-items: center; }
+.amt .step { width: 44px; height: 44px; border-radius: 10px; background: var(--bg-raised); font-size: 22px; }
+.amt .val { min-width: 60px; text-align: center; font-size: 20px; font-weight: 600; }
+.amt select { flex: 1; }
+.also { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.aisles { display: flex; flex-wrap: wrap; gap: 8px; }
+.aisles .chip.on { background: var(--accent); color: #fff; }
+.srcrow { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: .5px solid var(--line); }
+.srcrow button { color: var(--danger); font-weight: 600; }
+.danger { width: 100%; height: 48px; border-radius: 12px; background: var(--bg-raised); color: var(--danger); font-weight: 600; margin-top: 8px; }
+.menu-item { display: flex; justify-content: space-between; width: 100%; padding: 14px 4px; border-bottom: .5px solid var(--line); font-size: 17px; text-align: left; }
+.menu-item.red { color: var(--danger); }
+.ord { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: .5px solid var(--line); }
+.ord span { flex: 1; }
+.ord button { width: 34px; height: 30px; border-radius: 8px; background: var(--bg-raised); }
+.pop { position: absolute; right: 16px; top: 100px; z-index: 52; width: 230px; background: var(--bg-raised); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); display: none; overflow: hidden; }
+.pop.show { display: block; }
+.pop button { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: .5px solid var(--line); font-size: 16px; }
+.pop button:last-child { border-bottom: 0; }
+
+/* ---------- Picks panel ---------- */
+.panel { width: 520px; max-width: 100%; background: #fff; border-radius: 18px; padding: 18px 20px 30px; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+.panel h1 { font-size: 22px; margin: 0 0 4px; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: #8E8E93; margin: 22px 0 6px; }
+.panel .lede { color: #6E6E73; font-size: 14px; margin: 0 0 6px; }
+.pick { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: start; padding: 9px 0; border-bottom: 1px solid #EFEFF4; }
+.pick .lbl { font-size: 14px; font-weight: 600; padding-top: 6px; }
+.pick .lbl small { display: block; font-weight: 500; color: #8E8E93; font-size: 11px; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { padding: 6px 11px; border-radius: 9px; background: #F2F2F7; font-size: 14px; }
+.opt.on { background: #1C1C1E; color: #fff; }
+.opt .tag { font-size: 10px; opacity: .6; margin-left: 4px; }
+.try { display: flex; flex-wrap: wrap; gap: 8px; }
+.try button { padding: 8px 12px; border-radius: 10px; background: #EAF7F0; color: #1E7A4C; font-size: 14px; font-weight: 600; }
+.try button.plain { background: #F2F2F7; color: #1C1C1E; }
+.flashpanel { animation: fp 1.2s ease; }
+@keyframes fp { 0% { box-shadow: 0 0 0 4px #30A46C; } 100% { } }
+
+/* ---------- Widget previews (GR-OUT-01) ---------- */
+.widgets { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+.wg { border-radius: 22px; padding: 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); font-family: -apple-system, system-ui; color: #1C1C1E; }
+.wg.dark { background: #1C1C1E; color: #F5F5F7; }
+.wg.s { width: 158px; height: 158px; }
+.wg.m { width: 338px; height: 158px; }
+.wg .wt { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.wg .wt .c { color: #30A46C; }
+.wg.dark .wt .c { color: #3DD68C; }
+.wg .wl { font-size: 13px; margin-top: 6px; line-height: 1.35; }
+.wg .wl div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; font-size: 13px; }
+.wg .wi { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+.wg .wi button { width: 16px; height: 16px; border-radius: 8px; border: 1.5px solid #AEAEB2; flex: none; }
+.wg .none { color: #8E8E93; font-size: 13px; margin-top: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<noscript><p style="padding:20px;font:17px system-ui">This prototype needs JavaScript. Open it in Safari or Chrome.</p></noscript>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="island"></div>
+    <div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>
+    <div class="head">
+      <div class="head-row">
+        <button class="title" id="title" type="button"><span id="titleText">Groceries</span><span class="caret" id="caret" hidden>▾</span></button>
+        <button class="more-btn" id="moreBtn" type="button" aria-label="More">…</button>
+      </div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="scroll" id="scroll"><div id="list"></div></div>
+    <div class="addwrap" id="addwrap">
+      <div class="chips-label" id="chipsLabel"></div>
+      <div class="chips" id="chips"></div>
+      <form class="bar" id="addForm" autocomplete="off">
+        <input id="addInput" type="text" placeholder="Add Item" enterkeyhint="done">
+        <button class="plus" id="plusBtn" type="submit" aria-label="Add">+</button>
+      </form>
+    </div>
+    <button class="fab" id="fab" type="button" aria-label="Add" hidden>+</button>
+    <div class="toast" id="toast"><span id="toastText"></span><button id="toastUndo" type="button">Undo</button></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="pop" id="pop"></div>
+    <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+  </div>
+
+  <div class="panel" id="panel">
+    <h1>Groceries: pick</h1>
+    <p class="lede">Every row is live on the phone. Black = picked. Basic = the first option.</p>
+    <div id="picks"></div>
+    <h2>Try</h2>
+    <div class="try" id="tryRow"></div>
+    <h2>Widget</h2>
+    <div class="widgets" id="widgets"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   Stand-in store: the same calls as shell/sdk/midas-store.js (get, set, query, delete),
+   kept in this browser so the prototype survives a reload. Mockup only: a real Sidekick never
+   uses localStorage.
+   ===================================================================== */
+const STORE_KEY = 'grocery-proto-2026-11-28';
+const RECIPES_KEY = 'grocery-proto-recipes-2026-11-28';
+
+// Browser storage can be blocked (sandboxed viewers, private modes). Then the prototype keeps its
+// data in memory only, so every button still works; data resets on reload.
+const memoryStorage = {};
+const safeStorage = {
+  getItem: function safeGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (error) {
+      return memoryStorage[key] || null;
+    }
+  },
+  setItem: function safeSet(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (error) {
+      memoryStorage[key] = value;
+    }
+  },
+  clear: function safeClear() {
+    try {
+      window.localStorage.removeItem(STORE_KEY);
+      window.localStorage.removeItem(RECIPES_KEY);
+    } catch (error) {
+      delete memoryStorage[STORE_KEY];
+      delete memoryStorage[RECIPES_KEY];
+    }
+  }
+};
+
+function loadBucket(key) {
+  const raw = safeStorage.getItem(key);
+  if (!raw) {
+    return {};
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    return {};
+  }
+}
+
+const db = loadBucket(STORE_KEY);
+const recipesDb = loadBucket(RECIPES_KEY);
+
+function saveAll() {
+  safeStorage.setItem(STORE_KEY, JSON.stringify(db));
+  safeStorage.setItem(RECIPES_KEY, JSON.stringify(recipesDb));
+}
+
+const store = {
+  get: function storeGet(key) { return db[key]; },
+  set: function storeSet(key, value) { db[key] = value; saveAll(); },
+  delete: function storeDelete(key) { delete db[key]; saveAll(); },
+  query: function storeQuery(prefix) {
+    const found = [];
+    for (const key of Object.keys(db)) {
+      if (key.startsWith(prefix)) {
+        found.push({ key: key, value: db[key] });
+      }
+    }
+    return found;
+  },
+  // store.read(type): the read-only cross-Sidekick call from the shared brief
+  // (daily-progress/shell/cross-sidekick-read.md). Here it reads the stand-in recipes bucket.
+  read: function storeRead(prefix) {
+    const found = [];
+    for (const key of Object.keys(recipesDb)) {
+      if (key.startsWith(prefix)) {
+        found.push({ key: key, value: recipesDb[key] });
+      }
+    }
+    return found;
+  }
+};
+
+function newId() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+/* =====================================================================
+   Settings (records.md section 6)
+   ===================================================================== */
+const AISLES = [
+  { id: 'produce', name: 'Produce', emoji: '🥬' },
+  { id: 'bakery', name: 'Bakery', emoji: '🥖' },
+  { id: 'meat', name: 'Meat & Fish', emoji: '🍗' },
+  { id: 'dairy', name: 'Dairy & Eggs', emoji: '🥛' },
+  { id: 'frozen', name: 'Frozen', emoji: '🧊' },
+  { id: 'pantry', name: 'Pantry', emoji: '🥫' },
+  { id: 'snacks', name: 'Snacks', emoji: '🍪' },
+  { id: 'drinks', name: 'Drinks', emoji: '🧃' },
+  { id: 'household', name: 'Household', emoji: '🧻' },
+  { id: 'personal', name: 'Personal Care', emoji: '🧴' },
+  { id: 'other', name: 'Other', emoji: '🛒' }
+];
+
+function defaultAisleOrder() {
+  const ids = [];
+  for (const aisle of AISLES) {
+    ids.push(aisle.id);
+  }
+  return ids;
+}
+
+const BASIC = {
+  look: 'clean', theme: 'auto', accent: '#30A46C', textSize: 'm', group: 'aisle',
+  aisleOrder: defaultAisleOrder(), qtyStyle: 'before', showSources: true, doneGoes: 'cart',
+  clearCart: 'manual', tickSound: 'off', add: 'bar', suggest: true, swipeRight: 'cart',
+  swipeLeft: 'delete', lists: 'one', shared: false, preset: 'basic'
+};
+
+const PRESETS = {
+  basic: {},
+  paper: { look: 'paper', qtyStyle: 'after', tickSound: 'pop' },
+  store: { textSize: 'xl', doneGoes: 'strike', clearCart: 'trip', swipeLeft: 'none' },
+  cook: { group: 'recipe', showSources: true, qtyStyle: 'before' }
+};
+
+// Each pick row: field, label, tag (core / on request), options [value, label, optional tag].
+const PICKS = [
+  { field: 'preset', label: 'Preset', tag: 'core', options: [['basic', 'Basic'], ['paper', 'Paper'], ['store', 'Store'], ['cook', 'Cook']] },
+  { field: 'look', label: 'Look', tag: 'GR-LOOK-01', options: [['clean', 'Clean'], ['paper', 'Paper', 'on request'], ['cards', 'Cards', 'on request']] },
+  { field: 'theme', label: 'Light / dark', tag: 'GR-LOOK-02', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
+  { field: 'accent', label: 'Accent', tag: 'GR-LOOK-03', options: [['#30A46C', 'Green'], ['#2F6FEB', 'Blue'], ['#E5484D', 'Red'], ['#F76B15', 'Orange'], ['#8E4EC6', 'Purple']] },
+  { field: 'textSize', label: 'Text size', tag: 'GR-LOOK-04', options: [['m', 'M'], ['s', 'S'], ['l', 'L'], ['xl', 'XL']] },
+  { field: 'group', label: 'Group by', tag: 'GR-LIST-01', options: [['aisle', 'Aisle'], ['added', 'Order Added', 'on request'], ['az', 'A–Z', 'on request'], ['recipe', 'Recipe', 'on request']] },
+  { field: 'qtyStyle', label: 'Amount', tag: 'GR-ROW-01', options: [['before', '2 Eggs'], ['after', 'Eggs · 2']] },
+  { field: 'showSources', label: 'Recipe tag', tag: 'GR-ROW-02', options: [[true, 'for Lasagna'], [false, 'Off']] },
+  { field: 'doneGoes', label: 'Ticked items', tag: 'GR-CART-01', options: [['cart', 'In Cart'], ['strike', 'Struck in Place'], ['hide', 'Hide', 'on request']] },
+  { field: 'clearCart', label: 'Clear cart', tag: 'GR-CART-03', options: [['manual', 'By Hand'], ['trip', '2 h After Shop'], ['day', 'Next Day']] },
+  { field: 'tickSound', label: 'Tick sound', tag: 'GR-CART-04', options: [['off', 'Off'], ['pop', 'Pop', 'on request'], ['ding', 'Ding', 'on request']] },
+  { field: 'add', label: 'Adding', tag: 'GR-ADD-01', options: [['bar', 'Bar'], ['fab', 'Floating +']] },
+  { field: 'suggest', label: 'Suggestions', tag: 'GR-ADD-03', options: [[true, 'On'], [false, 'Off']] },
+  { field: 'swipeRight', label: 'Swipe right', tag: 'GR-GEST-01', options: [['cart', 'In Cart'], ['none', 'Nothing']] },
+  { field: 'swipeLeft', label: 'Swipe left', tag: 'GR-GEST-01', options: [['delete', 'Delete'], ['none', 'Nothing']] },
+  { field: 'lists', label: 'Lists', tag: 'GR-LISTS-01', options: [['one', 'One'], ['several', 'Several', 'on request']] },
+  { field: 'shared', label: 'Shared', tag: 'GR-SHARE-01 core', options: [[false, 'Just Me'], [true, 'With Sam', 'sharing protocol']] }
+];
+
+function readSettings() {
+  const saved = store.get('settings:self') || {};
+  return Object.assign({}, BASIC, saved);
+}
+
+let settings = readSettings();
+let currentList = 'main';
+let simulatedBehind = false;
+
+function writeSetting(field, value) {
+  if (field === 'preset') {
+    const fresh = Object.assign({}, BASIC, PRESETS[value]);
+    fresh.preset = value;
+    fresh.aisleOrder = settings.aisleOrder;
+    settings = fresh;
+  } else {
+    settings[field] = value;
+    settings.preset = 'custom';
+  }
+  store.set('settings:self', Object.assign({ $type: 'grocery.settings' }, settings));
+  renderAll();
+}
+
+/* =====================================================================
+   Words → amount (GR-ADD-02)
+   ===================================================================== */
+const UNIT_ALIASES = {
+  g: 'g', gr: 'g', gram: 'g', grams: 'g', kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg',
+  ml: 'ml', l: 'l', litre: 'l', liter: 'l', litres: 'l', liters: 'l',
+  tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp', tbsp: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp',
+  cup: 'cup', cups: 'cup', oz: 'oz', lb: 'lb', lbs: 'lb', pound: 'lb', pounds: 'lb',
+  pack: 'pack', packs: 'pack', can: 'can', cans: 'can', tin: 'can', tins: 'can', bunch: 'bunch', bunches: 'bunch',
+  bottle: 'bottle', bottles: 'bottle', bag: 'bag', bags: 'bag', clove: 'clove', cloves: 'clove'
+};
+
+const FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 0.333, '⅔': 0.667 };
+
+function readNumber(text) {
+  if (FRACTIONS[text] !== undefined) {
+    return FRACTIONS[text];
+  }
+  if (text.indexOf('/') > 0) {
+    const parts = text.split('/');
+    return Number(parts[0]) / Number(parts[1]);
+  }
+  return Number(text.replace(',', '.'));
+}
+
+function capitalise(text) {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+function parseEntry(raw) {
+  const text = raw.trim().replace(/\s+/g, ' ');
+  // Leading amount: "2 milk", "200g flour", "1.5 kg rice", "2 cans tomatoes", "½ lemon".
+  // A number glued to letters that are not a unit ("7up") or followed by "%" ("2% milk") is a name.
+  const lead = text.match(/^(\d+(?:[.,]\d+)?|\d+\/\d+|[½¼¾⅓⅔])\s*([a-zA-Z]+)?\s+(.+)$/);
+  if (lead) {
+    const unitWord = lead[2] ? lead[2].toLowerCase() : '';
+    const glued = lead[2] && text.charAt(lead[1].length) !== ' ';
+    if (!unitWord) {
+      return { name: capitalise(lead[3]), qty: readNumber(lead[1]) };
+    }
+    if (UNIT_ALIASES[unitWord]) {
+      return { name: capitalise(lead[3].replace(/^of\s+/i, '')), qty: readNumber(lead[1]), unit: UNIT_ALIASES[unitWord] };
+    }
+    if (!glued) {
+      return { name: capitalise(lead[2] + ' ' + lead[3]), qty: readNumber(lead[1]) };
+    }
+  }
+  // Trailing amount: "milk x2", "eggs ×12", "eggs 12".
+  const tail = text.match(/^(.+?)\s+(?:x|×)?\s*(\d+(?:[.,]\d+)?)$/i);
+  if (tail) {
+    return { name: capitalise(tail[1]), qty: readNumber(tail[2]) };
+  }
+  return { name: capitalise(text) };
+}
+
+/* =====================================================================
+   Names, aisles, units, merge (records.md section 1)
+   ===================================================================== */
+function slugOf(name) {
+  let slug = name.toLowerCase().trim().replace(/\s+/g, ' ');
+  // Simple singular so "Eggs" and "egg" are the same item.
+  if (slug.endsWith('ies')) {
+    slug = slug.slice(0, -3) + 'y';
+  } else if (slug.endsWith('oes')) {
+    slug = slug.slice(0, -2);
+  } else if (slug.endsWith('s') && !slug.endsWith('ss')) {
+    slug = slug.slice(0, -1);
+  }
+  return slug;
+}
+
+const AISLE_WORDS = {
+  produce: 'apple banana spinach lettuce tomato onion garlic potato carrot lemon lime avocado cucumber pepper broccoli berry strawberry blueberry grape orange basil cilantro parsley ginger mushroom zucchini kale celery pear mango herb salad',
+  bakery: 'bread sourdough bagel bun roll croissant tortilla pita baguette muffin',
+  meat: 'chicken beef pork mince steak bacon sausage salmon fish shrimp turkey lamb ham tuna thigh',
+  dairy: 'milk egg butter cheese cheddar mozzarella yogurt yoghurt cream parmesan feta oat milk',
+  frozen: 'frozen ice cream pea pizza',
+  pantry: 'rice pasta flour sugar salt oil olive vinegar sauce bean lentil cereal oat honey spice tomatoes can stock lasagne sheet noodle peanut jam coffee tea',
+  snacks: 'chip crisp cookie chocolate cracker nut popcorn candy',
+  drinks: 'water juice soda beer wine sparkling kombucha',
+  household: 'paper towel toilet detergent soap dish sponge trash bag foil wrap bleach',
+  personal: 'toothpaste shampoo conditioner deodorant razor floss lotion'
+};
+
+function guessAisle(name, unit) {
+  const known = store.get('known:' + slugOf(name));
+  if (known && known.aisle) {
+    return known.aisle;
+  }
+  // Tins and cans live in the pantry whatever is in them ("2 cans chopped tomatoes").
+  if (unit === 'can') {
+    return 'pantry';
+  }
+  const words = slugOf(name).split(' ');
+  // First aisle whose word list holds any word of the name. A wrong pick is fixed with one move,
+  // which known: then remembers (GR-LIST-02).
+  for (const aisleId of Object.keys(AISLE_WORDS)) {
+    const list = AISLE_WORDS[aisleId].split(' ');
+    for (const word of words) {
+      if (list.indexOf(word) >= 0) {
+        return aisleId;
+      }
+    }
+  }
+  return 'other';
+}
+
+const UNIT_FAMILY = {
+  g: ['mass', 1], kg: ['mass', 1000], ml: ['vol', 1], l: ['vol', 1000],
+  tsp: ['spoon', 1], tbsp: ['spoon', 3], cup: ['spoon', 48], oz: ['imp', 1], lb: ['imp', 16]
+};
+
+function familyOf(unit) {
+  if (!unit) {
+    return 'count';
+  }
+  if (UNIT_FAMILY[unit]) {
+    return UNIT_FAMILY[unit][0];
+  }
+  return 'u:' + unit;
+}
+
+function toBase(qty, unit) {
+  if (unit && UNIT_FAMILY[unit]) {
+    return qty * UNIT_FAMILY[unit][1];
+  }
+  return qty;
+}
+
+// After summing in base units, show the larger unit once it reaches 1 (1,200 g → 1.2 kg).
+function fromBase(total, family, preferredUnit) {
+  const big = { mass: 'kg', vol: 'l', imp: 'lb' };
+  if (big[family] && total >= UNIT_FAMILY[big[family]][1]) {
+    return { qty: total / UNIT_FAMILY[big[family]][1], unit: big[family] };
+  }
+  const small = { mass: 'g', vol: 'ml', imp: 'oz' };
+  if (small[family]) {
+    return { qty: total, unit: small[family] };
+  }
+  return { qty: total / (UNIT_FAMILY[preferredUnit] ? UNIT_FAMILY[preferredUnit][1] : 1), unit: preferredUnit };
+}
+
+function roundQty(qty) {
+  return Math.round(qty * 100) / 100;
+}
+
+// Adds an amount (qty, unit) to an item's qty/unit or to the matching entry in also[].
+function addAmount(item, qty, unit) {
+  if (qty === undefined) {
+    return;
+  }
+  if (item.qty === undefined) {
+    item.qty = qty;
+    if (unit) {
+      item.unit = unit;
+    } else {
+      delete item.unit;
+    }
+    return;
+  }
+  const family = familyOf(unit);
+  if (familyOf(item.unit) === family) {
+    const total = toBase(item.qty, item.unit) + toBase(qty, unit);
+    const shown = fromBase(total, family, item.unit);
+    item.qty = roundQty(shown.qty);
+    if (shown.unit) {
+      item.unit = shown.unit;
+    }
+    return;
+  }
+  item.also = item.also || [];
+  for (const part of item.also) {
+    if (familyOf(part.unit) === family) {
+      const total = toBase(part.qty, part.unit) + toBase(qty, unit);
+      const shown = fromBase(total, family, part.unit);
+      part.qty = roundQty(shown.qty);
+      part.unit = shown.unit;
+      return;
+    }
+  }
+  const extra = { qty: qty };
+  if (unit) {
+    extra.unit = unit;
+  }
+  item.also.push(extra);
+}
+
+// Takes an amount back off (a recipe's share removed). Amounts at or under 0 are dropped.
+function subtractAmount(item, qty, unit) {
+  if (qty === undefined) {
+    return;
+  }
+  const family = familyOf(unit);
+  if (item.qty !== undefined && familyOf(item.unit) === family) {
+    const left = toBase(item.qty, item.unit) - toBase(qty, unit);
+    if (left <= 0.0001) {
+      delete item.qty;
+      delete item.unit;
+      promoteAlso(item);
+    } else {
+      const shown = fromBase(left, family, item.unit);
+      item.qty = roundQty(shown.qty);
+      if (shown.unit) {
+        item.unit = shown.unit;
+      }
+    }
+    return;
+  }
+  if (!item.also) {
+    return;
+  }
+  const kept = [];
+  for (const part of item.also) {
+    if (familyOf(part.unit) === family) {
+      const left = toBase(part.qty, part.unit) - toBase(qty, unit);
+      if (left > 0.0001) {
+        const shown = fromBase(left, family, part.unit);
+        kept.push({ qty: roundQty(shown.qty), unit: shown.unit });
+      }
+    } else {
+      kept.push(part);
+    }
+  }
+  item.also = kept;
+  if (!item.also.length) {
+    delete item.also;
+  }
+}
+
+function promoteAlso(item) {
+  if (item.also && item.also.length) {
+    const first = item.also.shift();
+    item.qty = first.qty;
+    if (first.unit) {
+      item.unit = first.unit;
+    }
+    if (!item.also.length) {
+      delete item.also;
+    }
+  }
+}
+
+function formatOne(qty, unit) {
+  const n = roundQty(qty).toLocaleString('en-US');
+  if (!unit) {
+    return n;
+  }
+  const plural = ['can', 'pack', 'bunch', 'bottle', 'bag', 'clove', 'cup'];
+  if (plural.indexOf(unit) >= 0 && qty > 1) {
+    return n + ' ' + (unit === 'bunch' ? 'bunches' : unit + 's');
+  }
+  return n + ' ' + unit;
+}
+
+function formatAmount(item) {
+  const parts = [];
+  if (item.qty !== undefined) {
+    parts.push(formatOne(item.qty, item.unit));
+  }
+  if (item.also) {
+    for (const part of item.also) {
+      parts.push(formatOne(part.qty, part.unit));
+    }
+  }
+  return parts.join(' + ');
+}
+
+function allItems() {
+  const rows = store.query('item:');
+  const items = [];
+  for (const row of rows) {
+    const item = Object.assign({ key: row.key }, row.value);
+    items.push(item);
+  }
+  return items;
+}
+
+function findMatch(slug, list) {
+  const items = allItems();
+  let doneMatch = null;
+  for (const item of items) {
+    if (slugOf(item.name) !== slug || (item.list || 'main') !== list) {
+      continue;
+    }
+    if (!item.done) {
+      return item;
+    }
+    doneMatch = item;
+  }
+  return doneMatch;
+}
+
+function rememberKnown(item) {
+  const slug = slugOf(item.name);
+  const known = store.get('known:' + slug) || { $type: 'grocery.known', name: item.name, count: 0 };
+  known.name = item.name;
+  known.aisle = item.aisle;
+  if (item.unit) {
+    known.unit = item.unit;
+  }
+  known.count = (known.count || 0) + 1;
+  known.lastAt = nowIso();
+  store.set('known:' + slug, known);
+}
+
+function saveItem(item) {
+  const key = item.key;
+  const value = Object.assign({}, item);
+  delete value.key;
+  value.$type = 'grocery.item';
+  store.set(key, value);
+}
+
+/*
+  The one add path (page, jess tool, recipes hand-off). input: { name, qty?, unit?, note?, aisle? }.
+  source: { kind, id, title } or null for the person's own add. Returns { item, merged, revived }.
+*/
+function addItem(input, source, list) {
+  const target = list || currentList;
+  const slug = slugOf(input.name);
+  const match = findMatch(slug, target);
+  let item;
+  let merged = false;
+  let revived = false;
+  if (match) {
+    item = match;
+    merged = true;
+    if (item.done) {
+      // Bought before and still in the cart: back on the list with the new amount only.
+      revived = true;
+      item.done = false;
+      delete item.doneAt;
+      delete item.qty;
+      delete item.unit;
+      delete item.also;
+    }
+    addAmount(item, input.qty, input.unit);
+  } else {
+    item = { key: 'item:' + newId(), name: input.name, list: target, done: false, createdAt: nowIso(), order: Date.now() };
+    item.aisle = input.aisle || guessAisle(input.name, input.unit);
+    addAmount(item, input.qty, input.unit);
+  }
+  if (input.note) {
+    item.note = input.note;
+  }
+  if (source) {
+    item.from = item.from || [];
+    let entry = null;
+    for (const existing of item.from) {
+      if (existing.id === source.id) {
+        entry = existing;
+      }
+    }
+    if (!entry) {
+      entry = { kind: source.kind, id: source.id, title: source.title };
+      item.from.push(entry);
+    }
+    if (input.qty !== undefined) {
+      entry.qty = (entry.qty || 0) + input.qty;
+      if (input.unit) {
+        entry.unit = input.unit;
+      }
+    }
+  } else {
+    item.mine = true;
+  }
+  if (input.addedBy) {
+    item.addedBy = input.addedBy;
+  }
+  saveItem(item);
+  rememberKnown(item);
+  return { item: item, merged: merged, revived: revived };
+}
+
+/* =====================================================================
+   Undo and toast (GR-CART-02)
+   ===================================================================== */
+let undoAction = null;
+let toastTimer = null;
+
+function showToast(text, undoFn) {
+  document.getElementById('toastText').textContent = text;
+  undoAction = undoFn || null;
+  document.getElementById('toastUndo').hidden = !undoFn;
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 4000);
+}
+
+function hideToast() {
+  document.getElementById('toast').classList.remove('show');
+  undoAction = null;
+}
+
+function onUndo() {
+  if (undoAction) {
+    undoAction();
+  }
+  hideToast();
+  renderAll();
+}
+
+// Snapshot of records so Undo puts back exactly what was there (same ids, same fields).
+function snapshot(keys) {
+  const saved = {};
+  for (const key of keys) {
+    saved[key] = db[key] ? JSON.parse(JSON.stringify(db[key])) : undefined;
+  }
+  return function restoreSnapshot() {
+    for (const key of Object.keys(saved)) {
+      if (saved[key] === undefined) {
+        store.delete(key);
+      } else {
+        store.set(key, saved[key]);
+      }
+    }
+  };
+}
+
+/* =====================================================================
+   Actions (each is also an agent tool, recipe.md section 5)
+   ===================================================================== */
+let flashKey = null;
+
+function playTick() {
+  if (settings.tickSound === 'off') {
+    return;
+  }
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = settings.tickSound === 'pop' ? 520 : 1320;
+  osc.type = settings.tickSound === 'pop' ? 'triangle' : 'sine';
+  gain.gain.setValueAtTime(0.18, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (settings.tickSound === 'pop' ? 0.09 : 0.35));
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.4);
+}
+
+function toggleDone(key) {
+  const restore = snapshot([key]);
+  const item = Object.assign({ key: key }, store.get(key));
+  item.done = !item.done;
+  if (item.done) {
+    item.doneAt = nowIso();
+    playTick();
+    rememberKnown(item);
+  } else {
+    delete item.doneAt;
+  }
+  saveItem(item);
+  const words = item.done ? item.name + ' in Cart' : item.name + ' Back on List';
+  showToast(words, restore);
+  renderAll();
+}
+
+function deleteItem(key) {
+  const item = store.get(key);
+  const restore = snapshot([key]);
+  store.delete(key);
+  closeSheet();
+  showToast('Deleted ' + item.name, restore);
+  renderAll();
+}
+
+function clearCart() {
+  const keys = [];
+  for (const item of allItems()) {
+    if (item.done && (item.list || 'main') === currentList) {
+      keys.push(item.key);
+    }
+  }
+  if (!keys.length) {
+    return;
+  }
+  const restore = snapshot(keys);
+  for (const key of keys) {
+    store.delete(key);
+  }
+  closeSheet();
+  showToast('Cleared ' + keys.length, restore);
+  renderAll();
+}
+
+// GR-CART-03: pretend time passed and apply the clear setting.
+function pretendHoursPassed(hours) {
+  if (settings.clearCart === 'manual') {
+    showToast('Clear Cart is By Hand');
+    return;
+  }
+  const keys = [];
+  for (const item of allItems()) {
+    if (item.done) {
+      keys.push(item.key);
+    }
+  }
+  const restore = snapshot(keys);
+  for (const key of keys) {
+    store.delete(key);
+  }
+  showToast(hours + ' h later: Cleared ' + keys.length, restore);
+  renderAll();
+}
+
+function removeRecipe(recipeId) {
+  const touched = [];
+  for (const item of allItems()) {
+    if (!item.from) {
+      continue;
+    }
+    for (const entry of item.from) {
+      if (entry.id === recipeId) {
+        touched.push(item);
+      }
+    }
+  }
+  const keys = [];
+  for (const item of touched) {
+    keys.push(item.key);
+  }
+  const restore = snapshot(keys);
+  let title = '';
+  for (const item of touched) {
+    const kept = [];
+    for (const entry of item.from) {
+      if (entry.id === recipeId) {
+        title = entry.title;
+        subtractAmount(item, entry.qty, entry.unit);
+      } else {
+        kept.push(entry);
+      }
+    }
+    item.from = kept;
+    if (!item.from.length) {
+      delete item.from;
+    }
+    // Nothing left that the person or another recipe asked for: the item goes.
+    if (!item.from && !item.mine) {
+      store.delete(item.key);
+    } else {
+      saveItem(item);
+    }
+  }
+  closeSheet();
+  showToast('Removed ' + title + ' · ' + touched.length, restore);
+  renderAll();
+}
+
+function submitAdd(event) {
+  event.preventDefault();
+  const input = document.getElementById('addInput');
+  const raw = input.value.trim();
+  if (!raw) {
+    return;
+  }
+  // GR-ADD-04: commas or new lines add several at once.
+  const pieces = raw.split(/\s*[,\n]\s*/);
+  const undoAdd = makeAddUndo();
+  let lastResult = null;
+  let count = 0;
+  for (const piece of pieces) {
+    if (!piece) {
+      continue;
+    }
+    const parsed = parseEntry(piece);
+    lastResult = addItem(parsed, null, currentList);
+    count += 1;
+  }
+  input.value = '';
+  updateAddUi();
+  const restore = undoAdd;
+  if (count > 1) {
+    showToast('Added ' + count, restore);
+  } else if (lastResult.revived) {
+    showToast(lastResult.item.name + ' Back on List', restore);
+  } else if (lastResult.merged) {
+    showToast(lastResult.item.name + ' → ' + formatAmount(lastResult.item), restore);
+  } else {
+    hideToast();
+  }
+  flashKey = lastResult.item.key;
+  renderAll();
+  input.focus();
+}
+
+// Undo for an add, made before the add: removes new items and puts merged ones back as they were.
+function itemKeys() {
+  const keys = [];
+  for (const key of Object.keys(db)) {
+    if (key.startsWith('item:')) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+function makeAddUndo() {
+  const before = itemKeys();
+  const restoreBefore = snapshot(before);
+  return function undoAdd() {
+    for (const key of itemKeys()) {
+      if (before.indexOf(key) < 0) {
+        store.delete(key);
+      }
+    }
+    restoreBefore();
+  };
+}
+
+/* =====================================================================
+   Recipes hand-off (GR-RCP-01): read new grocery-add: records, take them, write taken:.
+   ===================================================================== */
+const SAMPLE_RECIPES = {
+  pancakes: {
+    source: { kind: 'recipe', id: 'recipe:7f3a', title: 'Lemon pancakes' },
+    items: [
+      { name: 'Eggs', qty: 3, line: '3 large eggs' },
+      { name: 'Flour', qty: 200, unit: 'g', line: '200 g plain flour' },
+      { name: 'Milk', qty: 300, unit: 'ml', line: '300 ml milk' },
+      { name: 'Lemon', qty: 1, note: 'zest only', line: 'zest of 1 lemon', aisle: 'produce' },
+      { name: 'Butter', qty: 30, unit: 'g', line: '30 g butter, melted' },
+      { name: 'Sugar', qty: 2, unit: 'tbsp', line: '2 tbsp sugar' }
+    ]
+  },
+  lasagna: {
+    source: { kind: 'recipe', id: 'recipe:b21c', title: 'Lasagna' },
+    items: [
+      { name: 'Onion', qty: 1, line: '1 onion, chopped' },
+      { name: 'Garlic', qty: 3, unit: 'clove', line: '2-3 cloves garlic' },
+      { name: 'Beef mince', qty: 500, unit: 'g', line: '500 g beef mince' },
+      { name: 'Chopped tomatoes', qty: 2, unit: 'can', line: '2 cans chopped tomatoes' },
+      { name: 'Lasagne sheets', qty: 1, unit: 'pack', line: '1 pack lasagne sheets' },
+      { name: 'Mozzarella', qty: 250, unit: 'g', line: '250 g mozzarella' },
+      { name: 'Milk', qty: 500, unit: 'ml', line: '500 ml milk' },
+      { name: 'Flour', qty: 1, unit: 'kg', line: 'flour for the sauce' }
+    ]
+  }
+};
+
+function sendFromRecipes(which) {
+  const sample = SAMPLE_RECIPES[which];
+  const id = 'grocery-add:' + newId();
+  recipesDb[id] = { $type: 'recipes.groceryAdd', items: sample.items, source: sample.source, createdAt: nowIso() };
+  saveAll();
+  takeHandoffs();
+}
+
+let pendingHandoff = null;
+
+function takeHandoffs() {
+  const sends = store.read('grocery-add:');
+  for (const send of sends) {
+    const takenKey = 'taken:' + send.key.slice('grocery-add:'.length);
+    if (store.get(takenKey)) {
+      continue;
+    }
+    // GR-RCP-02: with several lists, ask once which list.
+    if (settings.lists === 'several' && listsAll().length > 1) {
+      pendingHandoff = send;
+      openListChoice(send);
+      return;
+    }
+    applyHandoff(send, 'main');
+  }
+}
+
+function applyHandoff(send, list) {
+  let added = 0;
+  let merged = 0;
+  for (const input of send.value.items) {
+    const result = addItem(input, send.value.source, list);
+    if (result.merged) {
+      merged += 1;
+    } else {
+      added += 1;
+    }
+  }
+  const takenKey = 'taken:' + send.key.slice('grocery-add:'.length);
+  store.set(takenKey, { $type: 'grocery.taken', at: nowIso(), added: added, merged: merged, list: list });
+  currentList = list;
+  pendingHandoff = null;
+  const title = send.value.source.title;
+  const words = merged ? 'Added ' + added + ', Updated ' + merged + ' for ' + title : 'Added ' + added + ' for ' + title;
+  showToast(words, function undoHandoff() { removeRecipe(send.value.source.id); });
+  renderAll();
+}
+
+/* =====================================================================
+   Lists (GR-LISTS-01, on request)
+   ===================================================================== */
+function listsAll() {
+  const lists = [{ id: 'main', name: 'Groceries' }];
+  for (const row of store.query('list:')) {
+    lists.push({ id: row.key.slice(5), name: row.value.name });
+  }
+  return lists;
+}
+
+function listName(id) {
+  for (const list of listsAll()) {
+    if (list.id === id) {
+      return list.name;
+    }
+  }
+  return 'Groceries';
+}
+
+/* =====================================================================
+   Sharing (GR-SHARE, on request, build 2): simulated partner
+   ===================================================================== */
+function partnerAdds() {
+  if (!settings.shared) {
+    writeSetting('shared', true);
+  }
+  const result = addItem({ name: 'Oat milk', qty: 2, addedBy: 'Sam' }, null, 'main');
+  delete result.item.mine;
+  result.item.addedBy = 'Sam';
+  saveItem(result.item);
+  flashKey = result.item.key;
+  showToast('Sam Added Oat milk');
+  renderAll();
+}
+
+function partnerTicks() {
+  if (!settings.shared) {
+    writeSetting('shared', true);
+  }
+  for (const item of allItems()) {
+    if (!item.done && (item.list || 'main') === 'main') {
+      item.done = true;
+      item.doneAt = nowIso();
+      item.doneBy = 'Sam';
+      saveItem(item);
+      showToast('Sam Got ' + item.name);
+      renderAll();
+      return;
+    }
+  }
+}
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+// Escapes text for HTML content and for attribute values (quotes included, so a JSON value such
+// as "dark" survives inside data-value="...").
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+function escapeChar(char) {
+  return ESCAPES[char];
+}
+
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, escapeChar);
+}
+
+function aisleById(id) {
+  for (const aisle of AISLES) {
+    if (aisle.id === id) {
+      return aisle;
+    }
+  }
+  return AISLES[AISLES.length - 1];
+}
+
+function aisleIndex(id) {
+  const index = settings.aisleOrder.indexOf(id);
+  return index < 0 ? 999 : index;
+}
+
+function compareByOrder(a, b) {
+  return (a.order || 0) - (b.order || 0);
+}
+
+function compareByName(a, b) {
+  return a.name.localeCompare(b.name);
+}
+
+function compareByDoneAt(a, b) {
+  return (b.doneAt || '').localeCompare(a.doneAt || '');
+}
+
+function compareGroups(a, b) {
+  return a.rank - b.rank;
+}
+
+function rowHtml(item) {
+  const amount = formatAmount(item);
+  let nameHtml = esc(item.name);
+  if (amount && settings.qtyStyle === 'before') {
+    nameHtml = '<b>' + esc(amount) + '</b> ' + nameHtml;
+  } else if (amount) {
+    nameHtml = nameHtml + ' <span style="color:var(--ink-2)">· ' + esc(amount) + '</span>';
+  }
+  const metaParts = [];
+  if (item.note) {
+    metaParts.push(esc(item.note));
+  }
+  if (settings.showSources && item.from && item.from.length) {
+    const titles = [];
+    for (const entry of item.from) {
+      titles.push(entry.title);
+    }
+    metaParts.push('<span class="src">for ' + esc(titles.join(', ')) + '</span>');
+  }
+  if (settings.shared && item.doneBy && item.done) {
+    metaParts.push('Got by ' + esc(item.doneBy));
+  }
+  const meta = metaParts.length ? '<div class="meta">' + metaParts.join(' · ') + '</div>' : '';
+  const who = settings.shared && item.addedBy ? '<span class="who" title="Added by ' + esc(item.addedBy) + '">' + esc(item.addedBy.charAt(0)) + '</span>' : '';
+  const rightBg = settings.swipeRight === 'cart' ? '<span>' + (item.done ? 'Back' : 'In Cart') + '</span>' : '<span></span>';
+  const leftBg = settings.swipeLeft === 'delete' ? '<span>Delete</span>' : '<span></span>';
+  const cls = 'row' + (item.done ? ' done' : '') + (item.key === flashKey ? ' flash' : '');
+  return '<div class="' + cls + '" data-key="' + esc(item.key) + '">' +
+    '<div class="row-bg">' + rightBg + leftBg + '</div>' +
+    '<div class="row-in"><button class="tick' + (item.done ? ' on' : '') + '" data-act="tick" aria-label="Tick"></button>' +
+    '<div class="txt"><div class="name">' + nameHtml + '</div>' + meta + '</div>' + who + '</div></div>';
+}
+
+function buildGroups(openItems) {
+  const groups = {};
+  for (const item of openItems) {
+    let key;
+    let title;
+    let rank;
+    if (settings.group === 'aisle') {
+      const aisle = aisleById(item.aisle);
+      key = aisle.id;
+      title = aisle.emoji + '  ' + aisle.name;
+      rank = aisleIndex(aisle.id);
+    } else if (settings.group === 'recipe') {
+      const first = item.from && item.from.length ? item.from[0] : null;
+      key = first ? first.id : 'mine';
+      title = first ? first.title : 'Other';
+      rank = first ? 0 : 1;
+    } else {
+      key = 'all';
+      title = '';
+      rank = 0;
+    }
+    if (!groups[key]) {
+      groups[key] = { title: title, rank: rank, items: [] };
+    }
+    groups[key].items.push(item);
+  }
+  const list = [];
+  for (const key of Object.keys(groups)) {
+    list.push(groups[key]);
+  }
+  list.sort(compareGroups);
+  for (const group of list) {
+    if (settings.group === 'az') {
+      group.items.sort(compareByName);
+    } else {
+      group.items.sort(compareByOrder);
+    }
+  }
+  return list;
+}
+
+function renderList() {
+  const items = [];
+  for (const item of allItems()) {
+    if ((item.list || 'main') === currentList) {
+      items.push(item);
+    }
+  }
+  const open = [];
+  const done = [];
+  for (const item of items) {
+    if (item.done && settings.doneGoes !== 'strike') {
+      done.push(item);
+    } else {
+      open.push(item);
+    }
+  }
+  const container = document.getElementById('list');
+  const openCount = open.length - countDone(open);
+  const sub = document.getElementById('sub');
+  let subText = openCount ? openCount + ' to Buy' : '';
+  if (settings.shared) {
+    subText += (subText ? ' · ' : '') + (simulatedBehind ? 'Updated 5 min ago' : 'Shared with Sam');
+  }
+  sub.textContent = subText;
+  if (!items.length) {
+    container.innerHTML = '<div class="empty"><div class="ico">🛒</div><h2>Nothing to Buy</h2></div>';
+    return;
+  }
+  let html = '';
+  if (!openCount && done.length) {
+    html += '<div class="empty" style="padding-top:50px"><div class="ico">✓</div><h2>All in Cart</h2></div>';
+  }
+  const groups = buildGroups(open);
+  for (const group of groups) {
+    html += '<section class="sec">';
+    if (group.title) {
+      const left = group.items.length - countDone(group.items);
+      html += '<div class="sec-h"><span>' + esc(group.title) + '</span><span>' + (left || '') + '</span></div>';
+    }
+    for (const item of group.items) {
+      html += rowHtml(item);
+    }
+    html += '</section>';
+  }
+  if (done.length && settings.doneGoes === 'cart') {
+    done.sort(compareByDoneAt);
+    html += '<section class="sec"><div class="sec-h"><span>In Cart · ' + done.length + '</span><button class="clear" data-act="clear">Clear</button></div>';
+    for (const item of done) {
+      html += rowHtml(item);
+    }
+    html += '</section>';
+  }
+  container.innerHTML = html;
+  flashKey = null;
+}
+
+function countDone(items) {
+  let count = 0;
+  for (const item of items) {
+    if (item.done) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function onListNames() {
+  const names = {};
+  for (const item of allItems()) {
+    if ((item.list || 'main') === currentList) {
+      names[slugOf(item.name)] = true;
+    }
+  }
+  return names;
+}
+
+function compareKnown(a, b) {
+  return (b.count || 0) - (a.count || 0);
+}
+
+function knownSorted() {
+  const rows = store.query('known:');
+  const known = [];
+  for (const row of rows) {
+    known.push(row.value);
+  }
+  known.sort(compareKnown);
+  return known;
+}
+
+// GR-ADD-02 chip and GR-ADD-03 suggestions / Buy Again.
+function updateAddUi() {
+  const input = document.getElementById('addInput');
+  const text = input.value.trim();
+  document.getElementById('plusBtn').classList.toggle('ready', !!text);
+  const chips = document.getElementById('chips');
+  const label = document.getElementById('chipsLabel');
+  let html = '';
+  let labelText = '';
+  if (text && text.indexOf(',') < 0) {
+    const parsed = parseEntry(text);
+    if (parsed.qty !== undefined) {
+      html += '<button class="chip amount" type="button" data-act="keepwords">' + esc(formatOne(parsed.qty, parsed.unit)) + ' · ' + esc(parsed.name) + '</button>';
+    }
+  }
+  if (settings.suggest) {
+    const onList = onListNames();
+    const known = knownSorted();
+    let shown = 0;
+    const needle = text ? slugOf(parseEntry(text).name) : '';
+    for (const entry of known) {
+      if (shown >= (text ? 4 : 8)) {
+        break;
+      }
+      const slug = slugOf(entry.name);
+      if (onList[slug]) {
+        continue;
+      }
+      if (needle && slug.indexOf(needle) !== 0) {
+        continue;
+      }
+      if (needle && slug === needle) {
+        continue;
+      }
+      html += '<button class="chip" type="button" data-act="suggest" data-name="' + esc(entry.name) + '">' + esc(entry.name) + '</button>';
+      shown += 1;
+    }
+    if (!text && shown) {
+      labelText = 'Buy Again';
+    }
+  }
+  chips.innerHTML = html;
+  label.textContent = labelText;
+  label.hidden = !labelText;
+}
+
+function applyTheme() {
+  const device = document.getElementById('device');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark);
+  device.classList.toggle('dark', dark);
+  device.classList.remove('look-clean', 'look-paper', 'look-cards');
+  device.classList.add('look-' + settings.look);
+  device.style.setProperty('--accent', settings.accent);
+  const sizes = { s: '15px', m: '17px', l: '20px', xl: '24px' };
+  device.style.setProperty('--fs', sizes[settings.textSize]);
+  const fab = document.getElementById('fab');
+  const addwrap = document.getElementById('addwrap');
+  fab.hidden = settings.add !== 'fab';
+  addwrap.classList.toggle('hidden', settings.add === 'fab' && !addOpen);
+  document.getElementById('caret').hidden = settings.lists !== 'several';
+  document.getElementById('titleText').textContent = listName(currentList);
+}
+
+function renderPicks() {
+  let html = '';
+  for (const pick of PICKS) {
+    html += '<div class="pick"><div class="lbl">' + esc(pick.label) + '<small>' + esc(pick.tag) + '</small></div><div class="opts">';
+    for (const option of pick.options) {
+      const on = settings[pick.field] === option[0];
+      const tag = option[2] ? '<span class="tag">' + esc(option[2]) + '</span>' : '';
+      html += '<button class="opt' + (on ? ' on' : '') + '" data-field="' + pick.field + '" data-value="' + esc(JSON.stringify(option[0])) + '">' + esc(option[1]) + tag + '</button>';
+    }
+    html += '</div></div>';
+  }
+  document.getElementById('picks').innerHTML = html;
+}
+
+const TRIES = [
+  ['recipePancakes', 'Recipes Sends Lemon pancakes'],
+  ['recipeLasagna', 'Recipes Sends Lasagna'],
+  ['partnerAdds', 'Sam Adds Oat milk'],
+  ['partnerTicks', 'Sam Ticks One'],
+  ['behind', 'Phone 5 min Behind'],
+  ['later', 'Pretend 2 h Passed'],
+  ['reset', 'Reset Data']
+];
+
+function renderTries() {
+  let html = '';
+  for (const entry of TRIES) {
+    const plain = entry[0] === 'reset' || entry[0] === 'later' || entry[0] === 'behind';
+    html += '<button class="' + (plain ? 'plain' : '') + '" data-try="' + entry[0] + '">' + esc(entry[1]) + '</button>';
+  }
+  document.getElementById('tryRow').innerHTML = html;
+}
+
+function renderWidgets() {
+  const open = [];
+  for (const item of allItems()) {
+    if (!item.done && (item.list || 'main') === 'main') {
+      open.push(item);
+    }
+  }
+  // Widget order = aisle walk order (needs shell/widget-sort.md; shown here as intended).
+  open.sort(compareByRank);
+  let html = '';
+  const modes = ['light', 'dark'];
+  for (const mode of modes) {
+    const cls = mode === 'dark' ? ' dark' : '';
+    let small = '<div class="wg s' + cls + '"><div class="wt"><span class="c">🛒</span>';
+    if (!open.length) {
+      small += '</div><div class="none">Nothing to Buy</div></div>';
+    } else {
+      small += open.length + ' to Buy</div><div class="wl">';
+      for (let i = 0; i < Math.min(4, open.length); i++) {
+        small += '<div>' + esc(open[i].name) + '</div>';
+      }
+      small += '</div></div>';
+    }
+    let medium = '<div class="wg m' + cls + '"><div class="wt"><span class="c">🛒</span>Groceries · ' + open.length + '</div>';
+    if (!open.length) {
+      medium += '<div class="none">Nothing to Buy</div>';
+    } else {
+      medium += '<div class="grid2">';
+      for (let i = 0; i < Math.min(6, open.length); i++) {
+        medium += '<div class="wi"><button data-wtick="' + esc(open[i].key) + '" aria-label="Tick"></button>' + esc(open[i].name) + '</div>';
+      }
+      medium += '</div>';
+    }
+    medium += '</div>';
+    html += small + medium;
+  }
+  document.getElementById('widgets').innerHTML = html;
+}
+
+function rankOf(item) {
+  return aisleIndex(item.aisle) * 1e13 + (item.order || 0);
+}
+
+function compareByRank(a, b) {
+  return rankOf(a) - rankOf(b);
+}
+
+function renderAll() {
+  applyTheme();
+  renderList();
+  renderPicks();
+  renderWidgets();
+  updateAddUi();
+}
+
+/* =====================================================================
+   Sheets: item card, menu, aisles, list choice
+   ===================================================================== */
+let sheetKey = null;
+
+function openSheet(html) {
+  document.getElementById('sheetBody').innerHTML = html;
+  document.getElementById('sheet').classList.add('show');
+  document.getElementById('scrim').classList.add('show');
+}
+
+function closeSheet() {
+  document.getElementById('sheet').classList.remove('show');
+  document.getElementById('scrim').classList.remove('show');
+  document.getElementById('pop').classList.remove('show');
+  sheetKey = null;
+}
+
+const UNITS = ['', 'g', 'kg', 'ml', 'l', 'pack', 'can', 'bunch', 'bottle', 'bag', 'clove', 'tsp', 'tbsp', 'cup', 'oz', 'lb'];
+
+function openItemCard(key) {
+  const item = store.get(key);
+  sheetKey = key;
+  let unitOptions = '';
+  for (const unit of UNITS) {
+    unitOptions += '<option value="' + unit + '"' + ((item.unit || '') === unit ? ' selected' : '') + '>' + (unit || 'none') + '</option>';
+  }
+  let aisleChips = '';
+  for (const id of settings.aisleOrder) {
+    const aisle = aisleById(id);
+    aisleChips += '<button class="chip' + (item.aisle === id ? ' on' : '') + '" data-aisle="' + id + '">' + aisle.emoji + ' ' + esc(aisle.name) + '</button>';
+  }
+  let sources = '';
+  if (item.from && item.from.length) {
+    sources += '<div class="field"><label>From</label>';
+    for (const entry of item.from) {
+      const amount = entry.qty !== undefined ? ' · ' + esc(formatOne(entry.qty, entry.unit)) : '';
+      sources += '<div class="srcrow"><span>' + esc(entry.title) + amount + '</span><button data-remove-recipe="' + esc(entry.id) + '">Remove</button></div>';
+    }
+    sources += '</div>';
+  }
+  const also = item.also ? '<div class="also">Also ' + esc(formatAmount({ also: item.also })) + '</div>' : '';
+  const qtyText = item.qty !== undefined ? roundQty(item.qty).toLocaleString('en-US') : '–';
+  openSheet(
+    '<h3>' + esc(item.name) + '</h3>' +
+    '<div class="field"><label>Name</label><input type="text" id="cardName" value="' + esc(item.name) + '"></div>' +
+    '<div class="field"><label>Amount</label><div class="amt"><button class="step" data-step="-1">−</button><span class="val" id="cardQty">' + qtyText + '</span><button class="step" data-step="1">+</button><select id="cardUnit">' + unitOptions + '</select></div>' + also + '</div>' +
+    '<div class="field"><label>Note</label><input type="text" id="cardNote" value="' + esc(item.note || '') + '"></div>' +
+    '<div class="field"><label>Aisle</label><div class="aisles">' + aisleChips + '</div></div>' +
+    sources +
+    '<button class="danger" data-delete="' + esc(key) + '">Delete Item</button>'
+  );
+}
+
+function stepFor(unit) {
+  const steps = { g: 50, ml: 100, kg: 0.5, l: 0.5, oz: 4, lb: 0.5 };
+  return steps[unit] || 1;
+}
+
+function cardStep(direction) {
+  const item = Object.assign({ key: sheetKey }, store.get(sheetKey));
+  const step = stepFor(item.unit);
+  const next = roundQty((item.qty || 0) + direction * step);
+  if (next <= 0) {
+    delete item.qty;
+  } else {
+    item.qty = next;
+  }
+  saveItem(item);
+  document.getElementById('cardQty').textContent = item.qty !== undefined ? item.qty.toLocaleString('en-US') : '–';
+  renderAll();
+}
+
+function cardField(field, value) {
+  const item = Object.assign({ key: sheetKey }, store.get(sheetKey));
+  if (value) {
+    item[field] = value;
+  } else if (field !== 'name') {
+    delete item[field];
+  }
+  saveItem(item);
+  renderAll();
+}
+
+// GR-LIST-02: moving an item teaches known: so the next add lands in the same aisle.
+function moveAisle(key, aisleId) {
+  const item = Object.assign({ key: key }, store.get(key));
+  item.aisle = aisleId;
+  saveItem(item);
+  const slug = slugOf(item.name);
+  const known = store.get('known:' + slug) || { $type: 'grocery.known', name: item.name, count: 1 };
+  known.aisle = aisleId;
+  store.set('known:' + slug, known);
+  showToast(item.name + ' → ' + aisleById(aisleId).name);
+  renderAll();
+}
+
+function openMenu() {
+  const pop = document.getElementById('pop');
+  pop.innerHTML =
+    '<button data-menu="yours">Make It Yours</button>' +
+    '<button data-menu="aisles">Edit Aisles</button>' +
+    '<button data-menu="clear">Clear Cart</button>' +
+    '<button data-menu="widget">Add Widget</button>' +
+    '<button data-menu="how">How Groceries Works</button>';
+  pop.classList.add('show');
+  document.getElementById('scrim').classList.add('show');
+}
+
+function openLongPress(key) {
+  const item = store.get(key);
+  sheetKey = key;
+  openSheet(
+    '<h3>' + esc(item.name) + '</h3>' +
+    '<button class="menu-item" data-lp="edit">Edit <span>›</span></button>' +
+    '<button class="menu-item" data-lp="move">Move to… <span>›</span></button>' +
+    '<button class="menu-item red" data-lp="delete">Delete</button>'
+  );
+}
+
+function openMoveSheet(key) {
+  const item = store.get(key);
+  sheetKey = key;
+  let chips = '';
+  for (const id of settings.aisleOrder) {
+    const aisle = aisleById(id);
+    chips += '<button class="chip' + (item.aisle === id ? ' on' : '') + '" data-aisle="' + id + '">' + aisle.emoji + ' ' + esc(aisle.name) + '</button>';
+  }
+  openSheet('<h3>Move ' + esc(item.name) + '</h3><div class="aisles">' + chips + '</div>');
+}
+
+function openAislesSheet() {
+  let rows = '';
+  for (let i = 0; i < settings.aisleOrder.length; i++) {
+    const aisle = aisleById(settings.aisleOrder[i]);
+    rows += '<div class="ord"><span>' + aisle.emoji + '  ' + esc(aisle.name) + '</span>' +
+      '<button data-ord="' + i + '" data-dir="-1" aria-label="Up">↑</button><button data-ord="' + i + '" data-dir="1" aria-label="Down">↓</button></div>';
+  }
+  openSheet('<h3>Edit Aisles</h3>' + rows);
+}
+
+function moveAisleOrder(index, direction) {
+  const order = settings.aisleOrder.slice();
+  const target = index + direction;
+  if (target < 0 || target >= order.length) {
+    return;
+  }
+  const held = order[index];
+  order[index] = order[target];
+  order[target] = held;
+  writeSetting('aisleOrder', order);
+  openAislesSheet();
+}
+
+function openListChoice(send) {
+  let rows = '';
+  for (const list of listsAll()) {
+    rows += '<button class="menu-item" data-pick-list="' + esc(list.id) + '">' + esc(list.name) + ' <span>›</span></button>';
+  }
+  const count = send.value.items.length;
+  openSheet('<h3>Add ' + count + ' for ' + esc(send.value.source.title) + '</h3>' + rows);
+}
+
+function openListSwitcher() {
+  if (settings.lists !== 'several') {
+    return;
+  }
+  let rows = '';
+  for (const list of listsAll()) {
+    const mark = list.id === currentList ? '✓' : '';
+    rows += '<button class="menu-item" data-switch-list="' + esc(list.id) + '">' + esc(list.name) + ' <span>' + mark + '</span></button>';
+  }
+  rows += '<button class="menu-item" data-new-list="1" style="color:var(--accent)">New List</button>';
+  openSheet('<h3>Lists</h3>' + rows);
+}
+
+function createList() {
+  const name = prompt('List Name', 'Costco');
+  if (!name) {
+    return;
+  }
+  const id = newId();
+  store.set('list:' + id, { $type: 'grocery.list', name: name, order: Date.now() });
+  currentList = id;
+  closeSheet();
+  renderAll();
+}
+
+/* =====================================================================
+   Gestures (GR-GEST): swipe with Undo, long press. Ignores touches near the left edge.
+   ===================================================================== */
+let drag = null;
+let longPressTimer = null;
+
+function onPointerDown(event) {
+  const row = event.target.closest('.row');
+  if (!row || event.target.closest('[data-act]')) {
+    return;
+  }
+  const device = document.getElementById('device');
+  const edgeX = event.clientX - device.getBoundingClientRect().left;
+  // The shell owns swipes that start within 20 pt of the left edge (back to the home grid).
+  if (edgeX < 20) {
+    return;
+  }
+  drag = { row: row, inner: row.querySelector('.row-in'), x: event.clientX, y: event.clientY, dx: 0, moved: false };
+  longPressTimer = setTimeout(fireLongPress, 500);
+}
+
+function fireLongPress() {
+  if (drag && !drag.moved) {
+    const key = drag.row.dataset.key;
+    drag = null;
+    openLongPress(key);
+  }
+}
+
+function onPointerMove(event) {
+  if (!drag) {
+    return;
+  }
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  if (!drag.moved && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+    clearTimeout(longPressTimer);
+    drag = null;
+    return;
+  }
+  if (Math.abs(dx) > 6) {
+    drag.moved = true;
+    clearTimeout(longPressTimer);
+  }
+  const allowed = (dx > 0 && settings.swipeRight !== 'none') || (dx < 0 && settings.swipeLeft !== 'none');
+  if (!allowed) {
+    return;
+  }
+  drag.dx = dx;
+  drag.inner.style.transition = 'none';
+  drag.inner.style.transform = 'translateX(' + dx + 'px)';
+  const bg = drag.row.querySelector('.row-bg');
+  bg.style.background = dx > 0 ? 'var(--accent)' : 'var(--danger)';
+}
+
+function onPointerUp() {
+  clearTimeout(longPressTimer);
+  if (!drag) {
+    return;
+  }
+  const current = drag;
+  drag = null;
+  current.inner.style.transition = '';
+  current.inner.style.transform = '';
+  const key = current.row.dataset.key;
+  if (current.dx > 80) {
+    toggleDone(key);
+    return;
+  }
+  if (current.dx < -80) {
+    deleteItem(key);
+    return;
+  }
+  if (!current.moved) {
+    openItemCard(key);
+  }
+}
+
+/* =====================================================================
+   Event wiring
+   ===================================================================== */
+function onListClick(event) {
+  const actEl = event.target.closest('[data-act]');
+  if (!actEl) {
+    return;
+  }
+  if (actEl.dataset.act === 'tick') {
+    const row = actEl.closest('.row');
+    toggleDone(row.dataset.key);
+  } else if (actEl.dataset.act === 'clear') {
+    clearCart();
+  }
+}
+
+function onChipsClick(event) {
+  const chip = event.target.closest('.chip');
+  if (!chip) {
+    return;
+  }
+  const input = document.getElementById('addInput');
+  if (chip.dataset.act === 'suggest') {
+    const undoAdd = makeAddUndo();
+    const parsed = parseEntry(input.value || '');
+    const result = addItem({ name: chip.dataset.name, qty: parsed.qty, unit: parsed.unit }, null, currentList);
+    input.value = '';
+    flashKey = result.item.key;
+    showToast('Added ' + result.item.name, undoAdd);
+    renderAll();
+    input.focus();
+  } else if (chip.dataset.act === 'keepwords') {
+    // Keep the words as typed: add as a name with no amount.
+    const undoAdd = makeAddUndo();
+    const result = addItem({ name: capitalise(input.value) }, null, currentList);
+    input.value = '';
+    flashKey = result.item.key;
+    showToast('Added ' + result.item.name, undoAdd);
+    renderAll();
+  }
+}
+
+function onSheetClick(event) {
+  const target = event.target;
+  const step = target.closest('[data-step]');
+  const aisle = target.closest('[data-aisle]');
+  const del = target.closest('[data-delete]');
+  const rr = target.closest('[data-remove-recipe]');
+  const lp = target.closest('[data-lp]');
+  const ord = target.closest('[data-ord]');
+  const pickList = target.closest('[data-pick-list]');
+  const switchList = target.closest('[data-switch-list]');
+  const newList = target.closest('[data-new-list]');
+  if (step) {
+    cardStep(Number(step.dataset.step));
+  } else if (aisle) {
+    moveAisle(sheetKey, aisle.dataset.aisle);
+    closeSheet();
+  } else if (del) {
+    deleteItem(del.dataset.delete);
+  } else if (rr) {
+    removeRecipe(rr.dataset.removeRecipe);
+  } else if (lp) {
+    onLongPressChoice(lp.dataset.lp);
+  } else if (ord) {
+    moveAisleOrder(Number(ord.dataset.ord), Number(ord.dataset.dir));
+  } else if (pickList) {
+    const send = pendingHandoff;
+    closeSheet();
+    applyHandoff(send, pickList.dataset.pickList);
+  } else if (switchList) {
+    currentList = switchList.dataset.switchList;
+    closeSheet();
+    renderAll();
+  } else if (newList) {
+    createList();
+  }
+}
+
+function onLongPressChoice(choice) {
+  const key = sheetKey;
+  if (choice === 'edit') {
+    openItemCard(key);
+  } else if (choice === 'move') {
+    openMoveSheet(key);
+  } else if (choice === 'delete') {
+    deleteItem(key);
+  }
+}
+
+function onSheetInput(event) {
+  if (event.target.id === 'cardName' && event.target.value.trim()) {
+    cardField('name', event.target.value.trim());
+  } else if (event.target.id === 'cardNote') {
+    cardField('note', event.target.value.trim());
+  }
+}
+
+function onSheetChange(event) {
+  if (event.target.id === 'cardUnit') {
+    cardField('unit', event.target.value);
+  }
+}
+
+function onMenuClick(event) {
+  const button = event.target.closest('[data-menu]');
+  if (!button) {
+    return;
+  }
+  const choice = button.dataset.menu;
+  document.getElementById('pop').classList.remove('show');
+  document.getElementById('scrim').classList.remove('show');
+  if (choice === 'yours') {
+    const panel = document.getElementById('panel');
+    panel.classList.remove('flashpanel');
+    void panel.offsetWidth;
+    panel.classList.add('flashpanel');
+    panel.scrollIntoView({ behavior: 'smooth' });
+  } else if (choice === 'aisles') {
+    openAislesSheet();
+  } else if (choice === 'clear') {
+    clearCart();
+  } else if (choice === 'widget') {
+    document.getElementById('widgets').scrollIntoView({ behavior: 'smooth' });
+    showToast('Add Widget: touch and hold the Home Screen');
+  } else if (choice === 'how') {
+    openSheet('<h3>How Groceries Works</h3>' +
+      '<div class="menu-item">Type “2 milk”, “200g flour” or “eggs, bread”</div>' +
+      '<div class="menu-item">Tap the circle when it is in the cart</div>' +
+      '<div class="menu-item">Swipe left to delete</div>' +
+      '<div class="menu-item">Hold an item to move it to another aisle</div>');
+  }
+}
+
+function onPicksClick(event) {
+  const button = event.target.closest('[data-field]');
+  if (!button) {
+    return;
+  }
+  writeSetting(button.dataset.field, JSON.parse(button.dataset.value));
+}
+
+function onTryClick(event) {
+  const button = event.target.closest('[data-try]');
+  if (!button) {
+    return;
+  }
+  const what = button.dataset.try;
+  if (what === 'recipePancakes') {
+    sendFromRecipes('pancakes');
+  } else if (what === 'recipeLasagna') {
+    sendFromRecipes('lasagna');
+  } else if (what === 'partnerAdds') {
+    partnerAdds();
+  } else if (what === 'partnerTicks') {
+    partnerTicks();
+  } else if (what === 'behind') {
+    if (!settings.shared) {
+      writeSetting('shared', true);
+    }
+    simulatedBehind = true;
+    renderAll();
+  } else if (what === 'later') {
+    pretendHoursPassed(2);
+  } else if (what === 'reset') {
+    resetData();
+  }
+}
+
+function onWidgetClick(event) {
+  const button = event.target.closest('[data-wtick]');
+  if (!button) {
+    return;
+  }
+  // A widget tick writes only done: true (docs/WIDGETS.md "Taps"); the page fills doneAt on open.
+  const key = button.dataset.wtick;
+  const item = Object.assign({ key: key }, store.get(key));
+  item.done = true;
+  saveItem(item);
+  fillMissingDoneAt();
+  showToast(item.name + ' in Cart (from widget)');
+  renderAll();
+}
+
+function fillMissingDoneAt() {
+  for (const item of allItems()) {
+    if (item.done && !item.doneAt) {
+      item.doneAt = nowIso();
+      saveItem(item);
+    }
+  }
+}
+
+let addOpen = false;
+
+function onFab() {
+  addOpen = true;
+  applyTheme();
+  document.getElementById('addInput').focus();
+}
+
+function onAddBlur() {
+  if (settings.add === 'fab' && !document.getElementById('addInput').value) {
+    setTimeout(closeFabBar, 150);
+  }
+}
+
+function closeFabBar() {
+  addOpen = false;
+  applyTheme();
+}
+
+function onScrimClick() {
+  closeSheet();
+}
+
+/* =====================================================================
+   Seed data and start
+   ===================================================================== */
+function seed() {
+  const items = [
+    ['Bananas', 6, null, 'produce'], ['Spinach', null, null, 'produce'], ['Sourdough', null, null, 'bakery'],
+    ['Chicken thighs', 1, 'kg', 'meat'], ['Milk', 2, null, 'dairy'], ['Greek yogurt', null, null, 'dairy', 'plain, big tub'],
+    ['Frozen peas', null, null, 'frozen'], ['Olive oil', null, null, 'pantry'], ['Paper towels', null, null, 'household']
+  ];
+  let order = 1;
+  for (const entry of items) {
+    const item = { $type: 'grocery.item', name: entry[0], list: 'main', aisle: entry[3], done: false, mine: true, createdAt: nowIso(), order: order };
+    if (entry[1] !== null) {
+      item.qty = entry[1];
+    }
+    if (entry[2]) {
+      item.unit = entry[2];
+    }
+    if (entry[4]) {
+      item.note = entry[4];
+    }
+    store.set('item:' + newId(), item);
+    order += 1;
+  }
+  const known = [['Eggs', 'dairy', 9], ['Coffee', 'pantry', 7], ['Butter', 'dairy', 6], ['Apples', 'produce', 5],
+    ['Rice', 'pantry', 4], ['Toothpaste', 'personal', 3], ['Tomatoes', 'produce', 5], ['Cheddar', 'dairy', 4],
+    ['Bananas', 'produce', 8], ['Milk', 'dairy', 10], ['Oat milk', 'dairy', 2]];
+  for (const entry of known) {
+    store.set('known:' + slugOf(entry[0]), { $type: 'grocery.known', name: entry[0], aisle: entry[1], count: entry[2], lastAt: nowIso() });
+  }
+}
+
+function resetData() {
+  for (const key of Object.keys(db)) {
+    delete db[key];
+  }
+  for (const key of Object.keys(recipesDb)) {
+    delete recipesDb[key];
+  }
+  saveAll();
+  settings = readSettings();
+  currentList = 'main';
+  simulatedBehind = false;
+  seed();
+  hideToast();
+  renderAll();
+}
+
+function start() {
+  if (!Object.keys(db).length) {
+    seed();
+  }
+  fillMissingDoneAt();
+  document.getElementById('addForm').addEventListener('submit', submitAdd);
+  document.getElementById('addInput').addEventListener('input', updateAddUi);
+  document.getElementById('addInput').addEventListener('blur', onAddBlur);
+  document.getElementById('chips').addEventListener('click', onChipsClick);
+  document.getElementById('list').addEventListener('click', onListClick);
+  document.getElementById('list').addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  document.getElementById('toastUndo').addEventListener('click', onUndo);
+  document.getElementById('sheetBody').addEventListener('click', onSheetClick);
+  document.getElementById('sheetBody').addEventListener('input', onSheetInput);
+  document.getElementById('sheetBody').addEventListener('change', onSheetChange);
+  document.getElementById('scrim').addEventListener('click', onScrimClick);
+  document.getElementById('moreBtn').addEventListener('click', openMenu);
+  document.getElementById('pop').addEventListener('click', onMenuClick);
+  document.getElementById('title').addEventListener('click', openListSwitcher);
+  document.getElementById('picks').addEventListener('click', onPicksClick);
+  document.getElementById('tryRow').addEventListener('click', onTryClick);
+  document.getElementById('widgets').addEventListener('click', onWidgetClick);
+  document.getElementById('fab').addEventListener('click', onFab);
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  if (darkQuery.addEventListener) {
+    darkQuery.addEventListener('change', renderAll);
+  }
+  renderTries();
+  takeHandoffs();
+  renderAll();
+}
+
+start();
+</script>
+</body>
+</html>

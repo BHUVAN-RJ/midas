@@ -42,6 +42,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   "voice-notes": "voice-notes",
   // Founder, 2026-11-28: Recipes is built basic and "we can repair and finalize it later".
   recipes: "recipes",
+  // Founder, 2026-11-28: Groceries (classic Sidekicks round, docs/primitives/grocery/).
+  grocery: "grocery",
 };
 
 export function templateNameForSidekick(sidekickId) {
