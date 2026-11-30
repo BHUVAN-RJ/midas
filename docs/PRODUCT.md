@@ -975,6 +975,40 @@ of it, drawn by the shell like Water's Glass (`SidekickArtwork.moneyWallet`,
 - **Build 24** (`CURRENT_PROJECT_VERSION` 24). Tests: `MoneyIconTests` (shell),
   `money-icon.test.ts` (backend).
 
+### Plan additions, 2026-11-07: Sounds, a personal soundboard Sidekick (founder)
+
+The founder's own Sidekick (`sidekicks/soundboard/`, shown as "Sounds"; brief
+`docs/briefs/soundboard-sidekick.md`): meme sound clips, each with its GIF as the tile picture,
+three across, tap to play, search by name and tags. Page-only, no shell change.
+
+- **Build and go live (founder, 2026-11-07):** "is it built - directly put it to my live - add fahh,
+  bruh, and boom and also there is this audio of rahul gandhi - 'khatam, good bye tata' ... if they
+  have gifs just add the gif frames as the main icon for that sound". Starters: Fahh, Bruh, Vine
+  Boom, Khatam Tata Bye Bye, each with its GIF. Deployed to staging and live and assigned to R J.
+- **No adding from the phone (founder, 2026-11-07):** about the "+" Add Sound flow (pick an audio
+  file and a GIF): "remove that completely". The page has no add button, no add sheet and no file
+  pickers; sounds are added by Midas as starters in the page. Edit (name, tags) and Delete stay.
+- **Fifth starter (founder, 2026-11-07):** "add why are you gay to the sound board as well". Key
+  `gay`, "Why Are You Gay", after Khatam. Phones already seeded with the first four copy in only
+  this one.
+- **Sixth starter (founder, 2026-11-08):** "just add the fkn sounds - hindhi one 'oh bhai maro
+  mujhe maro'". Key `maro`, "Bhai Maro Mujhe Maro", tags bhai, maro, mujhe, pakistan, cricket,
+  after Why Are You Gay: the 2019 World Cup Pakistan fan clip (4.5 s, checked by a Hindi
+  transcript: "मारो मुझे मारो"), with the fan's GIF. Phones already seeded with the first five copy in
+  only this one. More starters will come the same way ("we will add more later").
+- **Seventh starter (founder, 2026-11-08):** "add the happy happy happy cat thing". Key `cat`,
+  "Happy Happy Happy", tags happy, cat, dance, after Bhai Maro Mujhe Maro: the jumping kitten
+  clip (4.9 s, transcript "Happy, Happy, Happy!") with the kitten's GIF.
+- **Eighth starter (founder, 2026-11-08):** "add hindi 'Kuch Bhi' sound effect". Key `kuch`,
+  "Kuch Bhi", tags kuch, bhi, arnab, whatever, after Happy Happy Happy: Arnab Goswami's "कुछ भी! कुछ
+  भी!" (2.6 s, checked by a Hindi transcript) with his GIF.
+- **Icon: A8 Bruh bubble (founder, 2026-11-08):** "lets go with a8 now". A white speech bubble
+  saying BRUH on Teal, drawn by the shell (`SoundsBubbleArtwork` in `shell/Shared/SidekickIcon.swift`),
+  so it ships in **build 24** (`CURRENT_PROJECT_VERSION` 24). The manifest tile moves to Teal
+  `#30D5C8` / `#22958C` with `bubble.left.fill`, the fallback on builds before 24.
+- Waiting on the founder: the old man "what the fuck is going on here" clip (source not
+  identified).
+
 ### Plan additions, 2026-10-15: complaint first (founder)
 
 Midas starts from the person's problem, not from an app request. The first thing Midas asks a

@@ -7,6 +7,18 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: merge conflict in TEST_CHANGES.md only, merge of runner/lanes-on-1a55606 into agent/rollout-all, rollout-all worktree (ACCEPTED, G0; log only, no test edited; kept every entry from both sides, newest first)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.
+- Reason: midas docs/PRODUCT.md (fe8a30e), "Every Sidekick moves to the new repair line, staging first
+  (founder, 2026-11-29)": "build 47 and the runner line made one". Both sides' entries are already-logged changes.
+- Change: two conflict blocks; each kept HEAD's entries (build 47 line, 2026-11-29 / 2026-11-28) followed by the
+  runner line's entries (2026-11-28 / 2026-11-26), which keeps newest first. Only the six marker lines were
+  removed; no entry dropped or reworded.
+- Proof: no test changed, so no test to break. File with markers stripped is identical to the result; 0 marker
+  lines remain. Full suite: not run by this request; the merge is still in progress, the lead runs
+  `scripts/test-all.sh` after it.
+
 ## 2026-11-29: repair tag timer-cycle tests rewritten for the real runner stage (ACCEPTED, A-B)
 
 - Asked by: the tag-stages agent (worktree `tag-stages`, branch `agent/tag-stages`), 2026-11-29.
@@ -300,6 +312,53 @@ the test can still fail for the reason it exists.
 - After: `npx vitest run test/repair-setting-fixes-2026-11-26.test.ts test/reminders-font.test.ts`:
   2 files, 36 tests passed. Full suite: not run by this request; the merge is still in progress
   (other files unmerged), the lead runs `scripts/test-all.sh` after it.
+## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/fix2-all (500c2e4) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first; backend/src/repair-sort-model.ts took fix2-all's version, the only difference was sentence order)
+
+## 2026-11-28: Sounds starter tests stop pinning which starters, how many and in what order (ACCEPTED)
+
+- Asked by: the lead session for the runner line (worktree `runner-gate`, branch runner/lanes-on-1a55606),
+  2026-11-28.
+- Reason: midas docs/PRODUCT.md on origin/main (line 1061), "Tests that pin taste are removed (founder,
+  2026-11-28)": "A test must check behaviour, not a count or list the person can change (Sounds starters 8 vs
+  14). test-guardian goes through the suites and removes or loosens redundant tests and tests that pin
+  user-changeable content." Also midas-intel 995e69e. The page now carries 14 starters; before this change
+  `soundboard-starter.test.ts` "holds Fahh, Bruh, ... Kuch Bhi, in that order" failed, and the shell tests
+  pinned 8.
+- Changes:
+  - `backend/test/soundboard-starter.test.ts`: "holds Fahh, Bruh, ... in that order, with their tags" replaced
+    by "gives every starter its own key, a name and tags, and the page copies in every one" (keys unique, name
+    and tags non-empty, the page's own `SoundsLogic.unseededStarters` accepts every starter in the block).
+  - `backend/test/soundboard-fifth-starter.test.ts`: the four "fifth starter (gay)" checks replaced by checks
+    over every starter in the page's block: for any split, a phone that copied the first N copies exactly the
+    rest in page order; a deleted starter stays deleted (its key stays in seeded); every starter's record
+    carries its name, tags, starter key, order, clip and GIF; search finds every starter by name and each tag
+    in any case and not by a word it lacks; every GIF is a real GIF over 10 KB. "No adding from the phone"
+    block unchanged.
+  - `backend/test/soundboard-sixth-starter.test.ts`, `soundboard-seventh-starter.test.ts`,
+    `soundboard-eighth-starter.test.ts`: deleted as redundant (each checked the same behaviour for one named
+    starter; the every-starter checks above cover them). Lost: the 10 KB audio floor for maro, cat and kuch;
+    every clip is still held to an MP3 over 2000 bytes by soundboard-starter.test.ts (bruh's clip is 7148
+    bytes, so 10 KB cannot apply to every starter).
+  - `shell/MidasTests/SoundboardSidekickTests.swift`: new helper `pageStarters()` reads the page's starter
+    block. `testFirstOpenCopiesInTheEightStartersWithTheirClipsAndGIFs` renamed
+    `testFirstOpenCopiesInEveryStarterWithItsClipAndGIF`; keys, names, seeded list, tile names and count all
+    come from the block. `testOpeningAgainCopiesNothingAndADeletedStarterStaysDeleted` deletes the block's
+    second starter (was `sound:bruh`) and expects the rest. `testSearchFiltersByNameAndTagAnyCase`: the tag
+    search uses a tag only one starter has (was "RAHUL" -> Khatam), adds a by-name search for the last
+    starter, and "all" is the block's count (was "8"). Class comment updated.
+  - Not changed: `testAStarterClipDecodesFromTheFilesEndpointUnderTheContentSecurityPolicy` still names
+    `sound:khatam` (needs a clip over 1 second; not in this request).
+- Proof it can still fail (breaks made in copies of the repo under /tmp, never in the worktree; copies
+  restored and `cmp` identical):
+  - Backend, each break run against the two changed files: duplicate key -> "own key" and "any split" fail;
+    a starter with no tags -> "own key" and "record" fail; isStarter key limit 5 -> "own key", "any split",
+    "deleted stays deleted" fail; unseededStarters ignoring seeded -> "any split", "deleted stays deleted" fail;
+    starterSoundRecord dropping tags -> "record" and "search" fail; case-sensitive search -> "search" fails;
+    a 106-byte GIF -> "GIF is a real one" fails. Clean copy: 16/16 pass.
+  - Shell (Midas Sim 1, SoundboardSidekickTests only): clean copy 9/9 pass. unseededStarters ignoring seeded
+    plus case-sensitive search -> OpeningAgain fails ("a deleted starter came back", files 30 vs 28) and
+    Search fails ("" vs "Fahh"). seedStarters copying only the first 8 -> FirstOpen fails (8 keys vs 14,
+    `sound:twss` missing), OpeningAgain fails (files 28 vs 16), Search fails ("8" vs "14").
 
 ## 2026-11-28: merge conflict in TEST_CHANGES.md only, merge of agent/tests-prune (f4749dc) into agent/fix2-all (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
@@ -588,6 +647,29 @@ the test can still fail for the reason it exists.
 - Test guard: 42 tests OK. Backend (after the builder's `oldIntroSeenKey` rename): 2020 passed
   / 0 failed, typecheck clean. Shell (worktree, leased simulator): 1295 tests, 0 failures, TEST
   SUCCEEDED. midas-intel: 31 tests OK.
+## 2026-11-26: Reminder Test settings, vague-word keys near the top of the catalogue (ACCEPTED)
+
+- Asked by: the agent bringing Reminder Test forward to the Reminders catalogue (worktree `runner-gate`,
+  branch runner/lanes-on-1a55606), 2026-11-26.
+- Test: `backend/test/reminder-test-settings.test.ts`, "Reminder Test settings: the catalogue" > "has a clear
+  background, main colour and text size for vague words, first in the list".
+- Change: `keys.slice(0, 6)` became `keys.slice(0, 7)` (page.colour, accent.colour, text.colour, page.size must
+  be among the first 7 keys), with a one-line comment naming why. Label assertions unchanged. Asked for 8; 7
+  is the smallest window that holds page.size (index 6) and keeps page.theme (index 7) out of it.
+- Reason: midas docs/PRODUCT.md, commit e9e4029 (branch merge/fixes-1126, not yet in this worktree's
+  PRODUCT.md), "Repair fixes from build 46 testing (founder, 2026-11-26, Reminders first)": "(b) ... one "all
+  text colour" setting" and "(d) Font family and bold are settings (seconds, with Undo), not code." fb70e08
+  put allText.colour, font.family and text.weight ahead of accent.colour and page.size in
+  sidekicks/reminders/manifest.json. The sibling test "is the Reminders catalogue under its own tool names,
+  plus light or dark" pins Reminder Test to that exact order, so page.size is at index 6 and a first-6 window
+  could not pass alongside it.
+- Proof it can still fail: moved the page.size entry to the end of `sidekicks/reminder-test/manifest.json`
+  (copy saved first); the edited test failed (`ArrayContaining [... "page.size"]` not in the first 7 keys).
+  File restored from the copy (`cmp` identical); the file's 66 tests pass.
+
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (8c3f9f4) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first; backend/src/repair-sort-model.ts conflict was one identical sentence at two positions, kept this branch's position)
+
+## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/fix-all-1126 (c661543) into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-26: merge conflict in TEST_CHANGES.md only, merge of agent/repair-unclear-ask (63be4db) into agent/fix-all-1126 (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
@@ -837,6 +919,10 @@ the test can still fail for the reason it exists.
 - Evidence that would settle it: dated founder lines in docs/PRODUCT.md (and the midas-intel
   design doc) for the three routing changes, or LANES reverted to only the decided changes.
 
+## 2026-11-23: TEST_CHANGES.md merge conflict, merge of agent/repair-unclear-ask 63be4db into runner/lanes-on-1a55606, runner-gate worktree (ACCEPTED; log only, no tests changed)
+
+- Asked by: the lead session (decision `docs/PRODUCT.md` c98eebe, 2026-11-23). Test: none; only this log conflicted. Change: union of both sides ordered by commit time (incoming 878f6a6 ACCEPTED, HEAD e1cdecf merge entry, incoming 444532d NEEDS-EVIDENCE); no markers, no duplicates. Proof: not applicable.
+
 ## 2026-11-23: sort-golden.json concrete-01 moved to vague-18, expected ask_back (ACCEPTED)
 
 - Asked by: the coordinator for worktree `repair-unclear-ask` (branch `agent/repair-unclear-ask`),
@@ -863,6 +949,10 @@ the test can still fail for the reason it exists.
   passed; shell 1366 passed; midas-intel 31 passed. The backend failure stays until the rule
   in `backend/src/repair-sort-model.ts` names "add a few emojis on the screen" (an app code change,
   not the guardian's).
+
+## 2026-11-23: TEST_CHANGES.md merge conflict, runner line merge of agent/repair-unclear-ask, runner-gate worktree (ACCEPTED; log only, no tests changed)
+
+- Asked by: the lead session, merging `origin/agent/repair-unclear-ask` (6509e6a + 668ca4b; decision `docs/PRODUCT.md` 130a76a, 2026-11-23 "Unclear code requests become a question") into `runner/lanes-on-1a55606` (f7476bd). Test: none; only this log conflicted. Change: union of both sides, newest first, incoming 2026-11-23 cherry-pick entry on top, HEAD's settings-engine and runner-merge entries kept; `diff` of each side against the result removes no line; no markers, no duplicates. Reason: a log merge, not a test change. Proof: not applicable.
 
 ## 2026-11-23: sort-golden.json concrete-01 to vague-15, add vague-16 and vague-17 (NEEDS-EVIDENCE; nothing edited)
 
@@ -903,6 +993,14 @@ the test can still fail for the reason it exists.
   on this branch, so it was not brought in. No markers, no duplicates.
 - Proof it can still fail: not applicable; no test assertion changed.
 
+## 2026-11-22: TEST_CHANGES.md merge conflict, runner line merge of agent/repair-cancel-x, runner-gate worktree (ACCEPTED; log only, no tests changed)
+
+- Asked by: the lead session, merging `origin/agent/repair-cancel-x` (2bbb83d) into `runner/lanes-on-1a55606` in worktree `runner-gate`. Test: none; only this log conflicted. Change: union of both sides, HEAD 4 entries (runner-gate merge, runner-one-agent-sort-answer, settings engine, runner-merge merge) above incoming 5 (askback-vague merge, EditDeeperLookWordsTests ACCEPTED and NEEDS-EVIDENCE, ask-back card options, Send closes at once); none dropped or duplicated, no markers. Reason: a log merge, not a test change. Proof: not applicable.
+
+## 2026-11-22: TEST_CHANGES.md merge conflict, runner-gate worktree (ACCEPTED)
+
+- Asked by: the lead session, merging `origin/agent/settings-everywhere` (d0c45de) into `runner/lanes-on-1a55606` (45ee2e5) in worktree `runner-gate`. Test: none; only this log conflicted. Change: union of both entries, newest first (runner-one-agent-sort-answer, 45ee2e5 20:06, above settings engine, ac72ba5 20:03); `diff` of each side against the result shows only added lines. Reason: a log merge, not a test change.
+
 ## 2026-11-22: runner-one-agent-sort-answer: the picked-answer rule follows the answer line (ACCEPTED)
 
 - Asked by: the lead session, worktree `runner-gate` (branch `runner/lanes-on-1a55606`).
@@ -923,6 +1021,69 @@ the test can still fail for the reason it exists.
   (0) omit the rule, (1) put the rule before the answer line, (2) repeat the answer line, (3) drop
   the answer line, (4) put the answer line before the person's words. Each time both tests failed
   (2 failed | 3 passed). The file was restored from a copy; its shasum matched the original.
+
+## 2026-11-22: settings engine in Money, Reminder Test and Sounds: five checks (ACCEPTED)
+
+- Asked by: the settings-everywhere builder (worktree `settings-everywhere`, branch
+  `agent/settings-everywhere`), through the lead session.
+- Decision: `docs/PRODUCT.md`, "Plan additions, 2026-11-13: repair lanes (founder)", D1: "The
+  settings engine and `set_setting` are core in every Sidekick: the panel can be hidden, the
+  engine cannot be removed." Founder 2026-11-22: extend it to Money, Reminder Test and Sounds,
+  which had no catalogue. Same kind of change as W5 (commit 11141ef) for Reminders, Care, Water
+  and To-Do. The Sidekicks' manifest.json, index.html and tools.js now carry a `settings`
+  catalogue, the settings engine block and `<id>.set_setting`.
+- Tests and changes:
+  1. `backend/test/soundboard-tools.test.ts`, "has the six tools ... and no play or add tool":
+     expected verbs gain `set_setting`; title now "the six tools ... plus set_setting ...". Still
+     an exact list, so a play or add tool still fails it.
+  2. `backend/test/soundboard-tools.test.ts`, "carries the page's SoundsLogic character for
+     character": expects 2 copied blocks; blocks[0] must still equal the page's SoundsLogic;
+     blocks[1] must start with "// Midas settings engine for Sidekicks", hold
+     "var SETTINGS_CATALOGUE = " and appear in index.html character for character.
+  3. `backend/test/reminder-test-tools.test.ts`, "has a handler for every tool and a tool for
+     every handler": expected verbs gain `set_setting`.
+  4. `backend/test/repair-settings-shield.test.ts`: ENGINE_SIDEKICKS gains `money`,
+     `reminder-test` and `soundboard`. "holds Money only to never losing it, since its base has no
+     catalogue" became "holds a Sidekick with no base catalogue only to never losing it, and
+     Money now has one": `no-such-sidekick` stays false, and `money` is now expected true (it was
+     false). Header comment updated.
+  5. `shell/MidasTests/SoundboardSidekickTests.swift`,
+     `testToolsLoadInJavaScriptCoreWithAHandlerForEveryTool`: expected verbs gain `set_setting`.
+- Proof: copied `sidekicks/soundboard`, `sidekicks/reminder-test` and `sidekicks/money`
+  aside, then removed `soundboard.set_setting` from the Sounds manifest, added one space after
+  `var SETTINGS_CATALOGUE =` in Sounds' tools.js only, removed `reminder-test.set_setting` from
+  the Reminder Test manifest, and deleted `settings` from Money's manifest. Results: (1) verbs
+  "to deeply equal" failed (soundboard); (2) `expected false to be true` (engine block not in
+  index.html); (3) verbs "to deeply equal" failed (reminder-test); (4) "money: expected false to
+  be true" in the ENGINE_SIDEKICKS check and `expected false to be true` in the Money check.
+  Swift: with `soundboard.set_setting` removed from the Sounds manifest, that one test on Midas
+  Sim 2 gave "Executed 1 test, with 2 failures", TEST FAILED. All three folders were restored from
+  the copies (manifest `cmp` identical), and the three backend files then passed 55/55.
+- Full suite after (`scripts/test-all.sh`): test guard 42 OK. Backend 2288 passed, 1 failed:
+  `soundboard-starter.test.ts` starter list (expects 8, the page has 14; known, not touched).
+  test-all skipped the typecheck because of that failure; run alone, `npm run typecheck` exits 0.
+  Shell: 1319 tests, 6 failures (0 unexpected), TEST FAILED. All 6 are in
+  SoundboardSidekickTests and all come from the same 14-vs-8 starter count:
+  testFirstOpenCopiesInTheEightStartersWithTheirClipsAndGIFs (lines 168, 185, 204),
+  testOpeningAgainCopiesNothingAndADeletedStarterStaysDeleted (216, 219) and
+  testSearchFiltersByNameAndTagAnyCase (240, "14" is not "8"). This change does not touch the
+  starter block. testToolsLoadInJavaScriptCoreWithAHandlerForEveryTool passes. midas-intel 31 OK.
+
+## 2026-11-22: TEST_CHANGES.md merge conflict, runner-merge worktree (ACCEPTED)
+
+- Asked by: the lead session, resolving the merge of `agent/runner-staging-switch` (c96ac6a)
+  into `runner/lanes-on-1a55606` (1a55606) in worktree `runner-merge`.
+- Test: none. Only this log file conflicted; no test file was touched.
+- Change: union of both sides' entries, no entry lost or duplicated, newest first. The six
+  2026-11-13 entries from `agent/runner-staging-switch` sit above the six 2026-11-07/08 entries
+  from HEAD (Sounds soundboard). `diff` of each side's version against the result shows only
+  added lines.
+- Reason: founder 2026-11-22, "runner update to main must keep the runner clone's
+  Sounds/Money/Reminder Test commits". A log merge, not a test change.
+- Proof it can still fail: not applicable; no test assertion changed.
+- Full suite in the worktree (mid-merge): test guard 42 OK; backend NOT RUN (`vitest: command
+  not found`, no node_modules in this worktree); shell 1319 tests, 6 expected failures, 0
+  unexpected, but xcodebuild reported `** TEST FAILED **`; midas-intel 31 OK.
 
 ## 2026-11-22: merge conflict in TEST_CHANGES.md only, agent/repair-askback-vague into agent/repair-cancel-x (ACCEPTED; log only, no test edited)
 
@@ -1282,6 +1443,215 @@ the test can still fail for the reason it exists.
 - Full suite after: test guard 42 OK; backend 1856/1856 passed; midas-intel 31 OK; shell FAILED
   to compile, in the new untracked `shell/MidasTests/RepairSettingLaneTests.swift:47` (raw
   string `#"..."#` containing `"#1E6FD9"` ends early), not in any changed test.
+
+## 2026-11-08: Sounds (soundboard) tests, eighth starter Kuch Bhi (ACCEPTED)
+
+- Asked by the lead for `agent/soundboard` (head `7c3e48d`), 2026-11-08.
+- Reason: `docs/PRODUCT.md` (commit `7c3e48d`, Sounds section, bullet "**Eighth starter (founder,
+  2026-11-08):**"): "add hindi 'Kuch Bhi' sound effect". Key `kuch`, "Kuch Bhi", tags kuch, bhi,
+  arnab, whatever, after Happy Happy Happy."
+- Checked against code at `7c3e48d`: `starter/starters.json` and the block in `index.html` hold
+  `kuch` eighth with that name and tags. New test `soundboard-eighth-starter.test.ts` covers it.
+- Baseline before change: `npx vitest run test/soundboard` 1 failed / 77 passed (the exact-list
+  test below, received an extra `kuch` row).
+- Changes:
+  1. `backend/test/soundboard-starter.test.ts` "holds ... Happy Happy Happy and Kuch Bhi, in that
+     order, with their tags": row `["kuch", "Kuch Bhi", ["kuch", "bhi", "arnab", "whatever"]]`
+     added after cat; title names it. Stays an exact list.
+  2. `shell/MidasTests/SoundboardSidekickTests.swift`: `sound:kuch` added to `starterKeys`,
+     expected names (`"Kuch Bhi"`), `seeded` (`"kuch"`), keys after deleting Bruh; tile wait 7 -> 8;
+     tiles "...|Happy Happy Happy|Kuch Bhi 8"; names after delete add "Kuch Bhi"; search-all count
+     "8"; header comment "eight"; renamed `testFirstOpenCopiesInTheSevenStarters...` ->
+     `testFirstOpenCopiesInTheEightStarters...`. Stays exact. Widget fixtures unchanged.
+- Proof it can still fail: in `sidekicks/soundboard/index.html` dropped `"whatever"` from kuch's
+  tags -> FAIL "holds ... Kuch Bhi ...": diff `- "whatever"` at the kuch row (the generator test
+  also failed). Restored by hand; `git status` shows only the two test files changed. The Swift
+  tests are exact lists/strings/counts compared to the page's real output, so a missing, extra or
+  renamed starter fails them; not run here (the lead runs the Swift suite).
+- After: `npx vitest run test/soundboard` 78/78 passed; `npx vitest run --root backend` 156 files,
+  1667 tests passed. `scripts/test-all.sh` and the shell suite not run in this session. Note: a
+  bare `npx vitest run` from the worktree root also picks up `copies/reminders/boomi/tests/` and
+  3 of those files fail on missing paths (`copies/reminders/sidekicks/reminders/index.html`,
+  `../../shell/sdk/record-schema.js`); unrelated to this change, not part of the backend suite.
+
+## 2026-11-08: Sounds (soundboard) manifest icon, A8 Bruh bubble on Teal (ACCEPTED)
+
+- Asked by the lead for `agent/soundboard` (head `7e77e28`), 2026-11-08.
+- Reason: `docs/PRODUCT.md` (commit `7e77e28`, Sounds section, bullet "**Icon: A8 Bruh bubble
+  (founder, 2026-11-08):**"): "lets go with a8 now" ... "The manifest tile moves to Teal
+  `#30D5C8` / `#22958C` with `bubble.left.fill`, the fallback on builds before 24."
+- Checked against code at `7e77e28`: `sidekicks/soundboard/manifest.json` icon is
+  `{ symbol "bubble.left.fill", background "#30D5C8", backgroundDark "#22958C" }`.
+- Baseline before change: `npx vitest run test/soundboard` 1 failed / 74 passed (this test:
+  expected `#FFE600`, received `#30D5C8`).
+- Change: `backend/test/soundboard-records.test.ts` "is Sounds on Lemon with a speaker, ..." ->
+  "is Sounds on Teal with a speech bubble, ...": background `#FFE600` -> `#30D5C8`; added exact
+  checks for symbol `bubble.left.fill` and backgroundDark `#22958C`. Name, manifest validation and
+  type namespace checks unchanged. Widget Lemon tests not touched (not part of the decision).
+- Proof it can still fail: (1) manifest backgroundDark set to `#1C1C1E` -> FAIL, expected
+  `#22958C` received `#1C1C1E`; (2) manifest background set back to `#FFE600` -> FAIL, expected
+  `#30D5C8` received `#FFE600`. manifest.json restored; `git status` shows only the test file
+  changed.
+- After: `npx vitest run test/soundboard` 75/75 passed; full backend `npx vitest run` 155 files,
+  1664 tests passed. `scripts/test-all.sh` not run (needs approval in this session), so the shell
+  suite was not run.
+
+## 2026-11-08: Sounds (soundboard) tests, seventh starter Happy Happy Happy (ACCEPTED)
+
+- Asked by the lead for `agent/soundboard` (head `6dd1149`), 2026-11-08.
+- Reason: `docs/PRODUCT.md` (commit `6dd1149`, Sounds section, bullet "**Seventh starter (founder,
+  2026-11-08):**"): "add the happy happy happy cat thing". Key `cat`, "Happy Happy Happy", tags
+  happy, cat, dance, after Bhai Maro Mujhe Maro."
+- Checked against code at `6dd1149`: `starter/starters.json` and the block in `index.html` hold
+  `cat` seventh with that name and tags. New test `soundboard-seventh-starter.test.ts` covers it.
+- Baseline before change: `npx vitest run test/soundboard` 2 failed / 73 passed (the two backend
+  tests below).
+- Changes:
+  1. `backend/test/soundboard-starter.test.ts` "holds ...": row `["cat", "Happy Happy Happy",
+     ["happy", "cat", "dance"]]` added after maro; title names it. Stays an exact list.
+  2. `backend/test/soundboard-sixth-starter.test.ts` "a phone that already copied in the first five
+     copies in only sound:maro" -> "... copies in sound:maro and nothing it already had": waiting
+     must equal the page's keys after the first five, in order (computed from the page, same
+     pattern as the fifth-starter test), and waiting[0] is `sound:maro`. The maro-after-gay,
+     name, tags, clip and GIF checks are unchanged.
+  3. `shell/MidasTests/SoundboardSidekickTests.swift`: `sound:cat` added to `starterKeys`, expected
+     names, `seeded`, keys after deleting Bruh; tile wait 6 -> 7; tiles "...|Bhai Maro Mujhe
+     Maro|Happy Happy Happy 7"; names after delete add "Happy Happy Happy"; search-all count "7";
+     header comment "seven"; renamed `testFirstOpenCopiesInTheSixStarters...` ->
+     `testFirstOpenCopiesInTheSevenStarters...`. Stays exact. Widget fixtures unchanged.
+- Not done (lead offered it, guardian's call): reading the expected list from
+  `starter/starters.json` in the exact-list test and the Swift test. Declined: the generator test
+  already checks page == starters.json, so that would make the exact-list tests a second copy of
+  it, and a starter dropped or added in both files without a founder decision would then pass.
+  Repair sandboxes also lack `starter/`, so the backend test would have to skip there. One row per
+  founder-approved starter is the intended cost.
+- Proof it can still fail (each in `sidekicks/soundboard/index.html`, undone after; `git status`
+  shows index.html unchanged):
+  - `unseededStarters` returned `waiting.slice(0, 1)`: sixth-starter test failed `expected [ 'maro' ]
+    to deeply equal [ 'maro', 'cat' ]`.
+  - `unseededStarters` ignored `seeded`: sixth-starter test failed `expected [ 'fahh', 'bruh',
+    'boom', …(4) ] to deeply equal [ 'maro', 'cat' ]`.
+  - Cat tag `dance` -> `danse` in the block: starter "holds ..." failed (`- "dance", + "danse"`),
+    plus the generator test.
+  - Swift: not run by the guardian (`scripts/test-all.sh` needs approval this session could not get).
+    Its assertions are exact equalities on keys, names, seeded list, tile string and counts.
+- After: `npx vitest run test/soundboard` 75 passed / 75.
+
+## 2026-11-08: Sounds (soundboard) tests, sixth starter Bhai Maro Mujhe Maro (ACCEPTED)
+
+- Asked by the lead for `agent/soundboard` (head `d4066cb`), 2026-11-08.
+- Reason: `docs/PRODUCT.md` (commit `d4066cb`, "Plan additions, 2026-11-07: Sounds ...", bullet
+  "**Sixth starter (founder, 2026-11-08):**"): "just add the fkn sounds - hindhi one 'oh bhai maro
+  mujhe maro'". Key `maro`, "Bhai Maro Mujhe Maro", tags bhai, maro, mujhe, pakistan, cricket,
+  after Why Are You Gay ... More starters will come the same way ("we will add more later")."
+- Checked against code at `d4066cb`: `starter/starters.json` and the block in `index.html` hold
+  `maro` sixth with those name and tags. New test `soundboard-sixth-starter.test.ts` covers it.
+- Baseline before change: `npx vitest run test/soundboard` 4 failed / 68 passed (the four tests
+  below, pinning exactly five starters).
+- Changes:
+  1. `backend/test/soundboard-starter.test.ts` "holds ...": row `["maro", "Bhai Maro Mujhe Maro",
+     ["bhai", "maro", "mujhe", "pakistan", "cricket"]]` added after gay; title names it. Stays an
+     exact list.
+  2. `backend/test/soundboard-fifth-starter.test.ts` (purpose: gay arrives after khatam on old
+     phones; made robust to later starters per "we will add more later"):
+     - "the page carries Why Are You Gay after Khatam": keys `.slice(0, 5)` equal the five (was the
+       whole list). Gay still read at index 4 with name, tags, MP3 and GIF checks.
+     - "a phone that already copied in the first four copies in only sound:gay" -> "... copies in
+       sound:gay and nothing it already had": waiting must equal the page's keys after the first
+       four, in order (computed from the page, not widened), and waiting[0] is `sound:gay`.
+     - "a starter the person deleted stays deleted": fresh phone's keys `.slice(0, 5)` equal the five
+       AND equal the page's full key list; `not.toContain("bruh")` kept. Comment updated.
+  3. `shell/MidasTests/SoundboardSidekickTests.swift`: `sound:maro` added to `starterKeys`,
+     expected names, `seeded`, keys after deleting Bruh; tile wait 5 -> 6; tiles "...|Why Are You
+     Gay|Bhai Maro Mujhe Maro 6"; names after delete add "Bhai Maro Mujhe Maro"; search-all count
+     "6"; header comment "six"; renamed `testFirstOpenCopiesInTheFiveStarters...` ->
+     `testFirstOpenCopiesInTheSixStarters...`. Stays exact. Widget fixtures unchanged.
+- Proof it can still fail (each in `sidekicks/soundboard/index.html`, undone after; `git status`
+  shows index.html unchanged):
+  - `unseededStarters` returned `waiting.slice(0, 1)` (one starter per open): "first four" test
+    failed `expected [ 'gay' ] to deeply equal [ 'gay', 'maro' ]`; "deleted stays deleted" failed
+    `expected [ 'fahh' ] to deeply equal [ 'fahh', 'bruh', 'boom', …(2) ]`.
+  - `unseededStarters` ignored `seeded`: "first four" failed `expected [ 'fahh', 'bruh', 'boom',
+    …(3) ] to deeply equal [ 'gay', 'maro' ]`; "deleted stays deleted" failed `... to not include
+    'bruh'`.
+  - Block key `gay` -> `gayx`: all four fifth-starter tests failed (keys slice, `sound:gayx`,
+    fresh-phone slice, `starter` 'gayx').
+  - Maro tag `cricket` -> `crikit` alone: starter "holds ..." failed (plus the generator test).
+  - Swift: not run by the guardian (lead runs the full suite incl. Swift). Its assertions are
+    exact equalities on keys, names, seeded list, tile string and counts.
+- After: `npx vitest run test/soundboard` 72 passed / 72.
+
+## 2026-11-07: Sounds (soundboard) tests, no add sheet and fifth starter (ACCEPTED, after NEEDS-EVIDENCE)
+
+- Second answer: ACCEPTED. Asked again by the lead for `agent/soundboard`, 2026-11-07, quoting
+  commit `c3e1ebd`.
+- Reason: `docs/PRODUCT.md` (commit `c3e1ebd`, "Plan additions, 2026-11-07: Sounds, a personal
+  soundboard Sidekick (founder)"): "**No adding from the phone (founder, 2026-11-07):** about the
+  "+" Add Sound flow (pick an audio file and a GIF): "remove that completely". The page has no add
+  button, no add sheet and no file pickers ... Edit (name, tags) and Delete stay." and "**Fifth
+  starter (founder, 2026-11-07):** "add why are you gay to the sound board as well". Key `gay`,
+  "Why Are You Gay", after Khatam."
+- Checked against code at `409f257`: `nameFromFileName` is gone; `sheetProblems(name)` checks only
+  the name (cleaned); the starter block in `index.html` and `starter/starters.json` hold `gay`,
+  "Why Are You Gay", tags why/gay/interview/uganda, fifth.
+- Changes:
+  1. `backend/test/soundboard-logic.test.ts`: deleted "guesses a name from a picked file name"
+     (function removed by the decision). "will not save a sheet without a name or a sound" ->
+     "will not save the edit sheet without a name": `""` and `"  "` -> `["name"]`, `"Fahh"` ->
+     `[]`. The whitespace-only case keeps the check that the name is cleaned.
+  2. `backend/test/soundboard-starter.test.ts`: row `["gay", "Why Are You Gay", ["why", "gay",
+     "interview", "uganda"]]` added after khatam; title names it.
+  3. `shell/MidasTests/SoundboardSidekickTests.swift`: `sound:gay` added to `starterKeys`,
+     expected names, `seeded`, keys after deleting Bruh; tile wait 4 -> 5; tiles
+     "Fahh|Bruh|Vine Boom|Khatam Tata Bye Bye|Why Are You Gay 5"; names after delete add
+     "Why Are You Gay"; search-all count "5"; header comment "five"; renamed
+     `testFirstOpenCopiesInTheFourStarters...` -> `testFirstOpenCopiesInTheFiveStarters...`.
+     Widget tests (fixed four-name fixtures, not the starters) unchanged.
+  4. `soundboard-records.test.ts` not changed (optional retitle declined; it still passes and
+     `soundRecord` is still used by Edit).
+- Baseline before change: `npx vitest run test/soundboard` 3 failed / 66 passed (the three tests
+  above, failing on the shipped code).
+- Proof it can still fail: in `sidekicks/soundboard/index.html` changed `sheetProblems` to
+  `if (name === '')` (no cleaning) and dropped `"uganda"` from the `gay` starter's tags. Run:
+  "will not save the edit sheet without a name" failed (`"  "` expected `["name"]`, received
+  `[]`); "holds Fahh, Bruh, Vine Boom, Khatam Tata Bye Bye and Why Are You Gay ..." failed
+  (missing `"uganda"`); 6 failed / 62 passed in all. Restored with the reverse edits; `git
+  status` shows `index.html` unmodified. Swift tests not run here (lead runs xcodebuild); their
+  new values are the shipped starter list, so a page missing `gay` fails them.
+- After: `npx vitest run test/soundboard` 68 passed; full backend `npx vitest run` 153 files,
+  1657 tests passed. `scripts/test-all.sh` (shell suites) not run in this session.
+
+## 2026-11-07: Sounds (soundboard) tests, no add sheet and fifth starter (NEEDS-EVIDENCE)
+
+- Asked by: the lead for worktree `midas-worktrees/soundboard` (branch `agent/soundboard`,
+  head `409f257`), 2026-11-07.
+- Change asked for:
+  1. `backend/test/soundboard-logic.test.ts`: delete "guesses a name from a picked file name";
+     change "will not save a sheet without a name or a sound" to `sheetProblems(name)` only
+     ("" and "  " -> ["name"], "Fahh" -> []), retitled.
+  2. `backend/test/soundboard-starter.test.ts`: add row `["gay", "Why Are You Gay",
+     ["why","gay","interview","uganda"]]`, retitle.
+  3. `shell/MidasTests/SoundboardSidekickTests.swift`: `sound:gay` added to starter keys,
+     expected names, `seeded`, expected keys; image wait 4 -> 5; tile text and count 4 -> 5;
+     rename `testFirstOpenCopiesInTheFourStarters...` to five.
+  4. Optional: retitle `soundboard-records.test.ts` "a sound added on the page".
+- Checked against code at `409f257`: matches the request. `nameFromFileName` is gone from
+  `sidekicks/soundboard/index.html` and `tools.js`; `sheetProblems(name)` takes one argument;
+  `starter/starters.json` line 6 and the starter template hold `gay`, "Why Are You Gay", tags
+  why/gay/interview/uganda.
+- Reason not accepted yet: every change reverses behaviour the tests were written to hold (adding
+  a sound from the phone; four starters). The decisions given (founder, 2026-11-07: "remove that
+  completely"; fifth starter `gay`) are written only in `docs/briefs/soundboard-sidekick.md`
+  "As built (2026-11-07)" in the worktree. `docs/PRODUCT.md` in the worktree has no Sounds /
+  soundboard entry at all. midas-intel `docs/designs/jess-personal-assistant-shell.md` and main's
+  `docs/PRODUCT.md` could not be read from this session (permission prompts in a non-interactive
+  run), so no record there was found. A brief written in the requesting worktree is not a dated
+  decision record (same answer as build22-feedback, 2026-11-02).
+- Evidence that would change the answer: both decisions, dated 2026-11-07 and in the founder's
+  words, written in midas-intel `docs/designs/jess-personal-assistant-shell.md` or in midas
+  `docs/PRODUCT.md` on main and merged into this worktree. Then ask again quoting the commit(s).
+- Baseline: not run. `scripts/test-all.sh` and `npx vitest run test/soundboard` both needed
+  approval this session and were refused by the permission layer. No test file changed.
 
 ## 2026-11-02: AIConsentTests.testWordsOnTheScreen and WorkdeskDeleteStaysTests (ACCEPTED, after NEEDS-EVIDENCE)
 
