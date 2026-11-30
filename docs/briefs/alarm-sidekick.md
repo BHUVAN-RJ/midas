@@ -48,3 +48,25 @@ iOS always shows Stop on an AlarmKit alarm, so a puzzle cannot block Stop. Page-
 
 The type `alarm.followup` is declared in the manifest from the start, and the Sidekick's tests
 never assume an alarm has exactly one `reminder:` record, so a repair adding this passes.
+(As built: the manifest allows one type per key prefix, so follow-ups are `alarm.item` with
+`role: "followup"`, `of`, `after`; real alarms carry `role: "alarm"`.)
+
+## 5. Status and open items (handoff, 2026-11-29)
+
+**Built** on `agent/alarm`, tip `54b471a`, based on origin/main `c2030b0`. Not merged, not
+deployed. Full suite on the branch 2026-11-28: all suites passed (backend 2070/2070, shell 1342
+tests 0 failures, midas-intel 31 OK). Reported to the lead (midas-5d).
+
+| # | Open item | State | Who / when |
+|---|---|---|---|
+| 1 | Deploy: Sidekick bundle, runner template `alarm`, new app build (sounds, snooze, permission) | Waits for the founder's go; `docs/DEPLOY.md` | Lead, on founder go |
+| 2 | Phone check: AlarmKit plays a bundled CAF and an imported `Library/Sounds` file; whether `.named("x.caf")` wants the extension | Not run (`shell/Midas/AlarmSounds.swift`) | First Midas Test build |
+| 3 | Phone check: skip next (page moves `at`; engine books one-by-one until the skipped day passes) | Read in `ReminderPlanner`, not run | First Midas Test build |
+| 4 | Founder hears the 8 sounds (`/tmp/alarm-sound-preview/*.m4a`, or regenerate with `scripts/make-alarm-sounds.py`) and keeps or replaces any | Not heard yet | Founder |
+| 5 | PRODUCT.md: follow-ups are `role: "followup"`, not a separate type; tool is `alarm.set_setting`; 12/24 h field is `clock` | Lead told 2026-11-28 | Lead |
+| 6 | `docs/primitives/alarm/recipe.md` is stale against the build: still lists `quick`, `oneTimeAfter`, `clock24`, `alarm_settings`, quick row in build order | Not updated | Next alarm session |
+| 7 | `HomeScreenWidgetSheetTests.testThePageCanAskWhetherThisBuildHasTheSheet` pins the exact `requests` list; alarm kinds are added only when alarm requests are wired (always in the live app). Changing that test needs test-guardian | Left as is | Lead decides |
+| 8 | Merge order: voice-notes and cross-sidekick also edit `SidekickStoreChannel.swift`, `HomeScreenWidgetSheet.swift`, `ShellServices.swift`; placements agreed by message so hunks don't touch (alarm: after `widgetPlacement`, after `remindersImport` + first in `handleRequestWritten`, before `requestObserver =`) | Agreed | Lead, at merge |
+| 9 | Flake seen once: `repair-shield-runner.test.ts` "passes an unchanged To-Do copy in real WebKit" timed out (page not open in 8 s) under load; passed alone and in the later full run. Move to `docs/CONCERNS.md` | Not in CONCERNS | Lead |
+| 10 | Prototype picks were saved only in the founder's browser storage; next prototypes need a "Copy My Picks" button (process notes) | In `docs/process-notes/alarm.md` | create-sidekick skill |
+| 11 | Later, on request: wake puzzle (section 4), voice note as ring (AL-VOICE, voice-notes owns recording), widget on/off (shell gap 5), ring history (gap 4) | In primitive and `runner/agents/alarm.md` | On request |
