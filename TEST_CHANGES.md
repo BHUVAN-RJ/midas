@@ -45,7 +45,10 @@ the test can still fail for the reason it exists.
     `Error: offline`.
   - Both files restored from copies after each break and checked identical with `cmp`.
 - Suite after: `npx vitest run grocery-` 64 passed; backend `npm test` 187 files, 2065 passed,
-  typecheck clean. Shell and midas-intel: see the guardian's report for this request.
+  typecheck clean. `scripts/test-all.sh` (backend stage ran 18:27, after these edits): test guard
+  OK; backend 187 files, 2065 passed; shell 1306 tests, "2 failures (0 unexpected)", TEST FAILED
+  (no shell file changed in this worktree; failing cases not named in the output); midas-intel
+  31 OK. Result line: `FAILED: shell`.
 
 ## 2026-11-13: runner-repair-data-job "records do not fit the new schema": no copy tests run (ACCEPTED)
 
