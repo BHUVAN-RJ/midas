@@ -1,7 +1,7 @@
 {
   "id": "recipes",
   "name": "Recipes",
-  "icon": { "symbol": "fork.knife", "background": "#E8553D" },
+  "icon": { "symbol": "fork.knife", "background": "#E8553D", "backgroundDark": "#A23C2B" },
   "reads": [],
   "types": {
     "recipe:": {
