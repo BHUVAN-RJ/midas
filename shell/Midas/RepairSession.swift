@@ -661,9 +661,4 @@ struct RepairPillText: Equatable, Sendable {
     var hasSpoken: Bool {
         !settled.isEmpty || !pending.isEmpty
     }
-
-    /// Lines the spoken words may take: fewer when the field is under them.
-    var spokenLineLimit: Int {
-        showsField ? Self.maxSpokenLines - 1 : Self.maxSpokenLines
-    }
 }

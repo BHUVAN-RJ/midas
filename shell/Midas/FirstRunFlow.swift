@@ -236,18 +236,6 @@ enum FirstRunFontChip: String, CaseIterable, Identifiable, Sendable {
             return "Make the font a typewriter"
         }
     }
-
-    /// The Reminders font setting this asks for (sidekicks/reminders/manifest.json "font.family").
-    var settingValue: String {
-        switch self {
-        case .handwritten:
-            return "handwriting"
-        case .rounded:
-            return "rounded"
-        case .typewriter:
-            return "typewriter"
-        }
-    }
 }
 
 /// Every word of the first run (docs/WRITING.md; the mockup's words, founder 2026-11-28). The word

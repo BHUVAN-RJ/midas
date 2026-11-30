@@ -161,7 +161,6 @@ extension JessOrbColor {
 /// the words dim but stay readable: 60% in light (about 4.9:1 on white), 50% in dark (about 5:1
 /// on the dark frost). Build 14's off grey #5C5C5C on #111111 was 2.8:1.
 enum RepairMiniPillStyle {
-    static let usesMaterial = true
     static let offOpacityLight = 0.6
     static let offOpacityDark = 0.5
 

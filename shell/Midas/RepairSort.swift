@@ -258,11 +258,8 @@ enum RepairAskBackCopy {
 
 /// Times for the three lanes.
 enum RepairAskBackSpec {
-    /// The sort answers in about 3 s; the Worker's worst case is about 12 s (Jev 6 s, then Haiku
-    /// 6 s; W2 hand-back, 2026-11-13). Past this the phone stops waiting and closes as an edit (up
-    /// a lane). The upload goes on by itself.
-    static let sortWaitSeconds: Double = 15
-    /// The upload and the answer's own network time-out, above the phone's wait.
+    /// The upload's and the answer's network time-out, above the sort's worst case (about 12 s:
+    /// Jev 6 s, then Haiku 6 s; W2 hand-back, 2026-11-13).
     static let requestTimeoutSeconds: Double = 30
     /// At most three guesses on the card.
     static let maxOptions = 3

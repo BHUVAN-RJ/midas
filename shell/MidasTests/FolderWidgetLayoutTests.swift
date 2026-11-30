@@ -10,7 +10,6 @@ final class FolderWidgetLayoutTests: XCTestCase {
     func testTheWidgetUsesOnlyTheFourApprovedPhrases() {
         XCTAssertEqual(FolderWidgetCopy.displayName, "Sidekicks")
         XCTAssertEqual(FolderWidgetCopy.description, "Sidekicks on your Home Screen.")
-        XCTAssertEqual(FolderWidgetCopy.sidekicksParameterTitle, "Sidekicks")
         XCTAssertEqual(FolderWidgetCopy.empty, "Open Midas")
     }
 
@@ -24,11 +23,8 @@ final class FolderWidgetLayoutTests: XCTestCase {
 
     func testGridsAreTwoByTwoFourByTwoFourByFour() {
         XCTAssertEqual(FolderWidgetFamily.small.columnCount, 2)
-        XCTAssertEqual(FolderWidgetFamily.small.rowCount, 2)
         XCTAssertEqual(FolderWidgetFamily.medium.columnCount, 4)
-        XCTAssertEqual(FolderWidgetFamily.medium.rowCount, 2)
         XCTAssertEqual(FolderWidgetFamily.large.columnCount, 4)
-        XCTAssertEqual(FolderWidgetFamily.large.rowCount, 4)
     }
 
     func testMoreTilesThanTheFamilyHoldsAreCutAtTheLimit() {

@@ -106,15 +106,6 @@ export function presentSidekickFiles(jobFolder) {
   return fileNames;
 }
 
-// The Sidekick files as text, keyed by file name, for diffs and restores.
-export function readSidekickFiles(jobFolder) {
-  const files = {};
-  for (const fileName of presentSidekickFiles(jobFolder)) {
-    files[fileName] = readFileSync(join(jobFolder, "sidekick", fileName), "utf8");
-  }
-  return files;
-}
-
 // A unified diff between two snapshots of the Sidekick files, via git (no index needed).
 // Empty string when nothing changed.
 export function diffSidekickFiles(beforeFolder, afterFolder) {

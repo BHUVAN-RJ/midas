@@ -313,7 +313,6 @@ final class FirstRunStepTests: XCTestCase {
 
     func testChipsAskForTheThreeFonts() {
         XCTAssertEqual(FirstRunFontChip.allCases.map(\.label), ["Handwritten", "Rounded", "Typewriter"])
-        XCTAssertEqual(FirstRunFontChip.allCases.map(\.settingValue), ["handwriting", "rounded", "typewriter"])
         XCTAssertEqual(FirstRunFontChip.handwritten.words, "Make the font handwritten")
     }
 

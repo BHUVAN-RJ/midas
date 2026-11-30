@@ -192,12 +192,6 @@ final class VoiceReminderFlow {
         }
     }
 
-    /// The words are in and jess finishes in the background (router only): the screen's button
-    /// closes it instead of cancelling.
-    var finishesInBackground: Bool {
-        phase == .sending && dependencies.route != nil
-    }
-
     /// The Workdesk's button: Cancel while nothing has been said, Done once words are in
     /// (founder, 2026-10-22).
     var buttonTitle: String {

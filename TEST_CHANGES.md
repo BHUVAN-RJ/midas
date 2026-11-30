@@ -7,6 +7,47 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: assertions pinning test-only production members removed, build 47 clean-up item I (ACCEPTED, I1-I9)
+
+- Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item I, 2026-11-29.
+- Decision: midas `docs/PRODUCT.md` (origin/main eea5ace, line 1071), "**Redundant code removed from build 47
+  (founder, 2026-11-29):** ... (I) production code used only by tests, keeping deliberate test seams
+  (resetApnsTokenCache, EXPECTED_ORIGIN) ... Tests that only pin removed code are removed or changed with it,
+  through test-guardian." Same in midas-intel design doc (fdddc00).
+- Checked: after the production change, a grep of the worktree (swift, mjs, ts, js, py, sh; docs excluded) finds
+  each removed member only in the test lines below; no app, widget, runner or backend caller.
+- Changes:
+  - I1 `FirstRunTests.swift` `testChipsAskForTheThreeFonts`: deleted the `settingValue` assertion
+    (`FirstRunFontChip.settingValue` removed). Label and words assertions kept.
+  - I2 `RepairFeatureRequestTests.swift`: deleted `contractKinds.contains(report.kind)` (the next line,
+    `report.kind == "unknown"`, is stricter) and the whole test `testContractKindsAreTheThreePlusUnknown`
+    (`RepairReport.contractKinds` removed; the shell only ever sends `unknownKind`).
+  - I3 `RepairLiveWordsTests.swift`: deleted the two `spokenLineLimit` assertions (`RepairPillText.spokenLineLimit`
+    removed; PillBar uses `maxSpokenLines` directly). Field/hasSpoken/settled/pending assertions kept.
+  - I4 `RepairAskBackW2Tests.swift` `testThePhoneWaitsLongerThanTheSortsWorstCase`: the two assertions on
+    `sortWaitSeconds` (removed, nothing waited on it) become `XCTAssertGreaterThan(requestTimeoutSeconds, 12)`;
+    the real network time-out stays above the sort's ~12 s worst case. Comment and `timeoutInterval` check kept.
+  - I5 `RepairRimGlowPlusTests.swift`: deleted `XCTAssertTrue(RepairMiniPillStyle.usesMaterial)` (a constant
+    `true` nothing read); the `.regularMaterial` source check on RepairCanvasView stays.
+  - I6 `JessBackgroundTests.swift`: deleted the two `finishesInBackground` assertions
+    (`VoiceReminderFlow.finishesInBackground` removed); phase, Close copy and background-time assertions kept.
+  - I7 `FolderWidgetLayoutTests.swift`: deleted the `sidekicksParameterTitle` assertion (constant removed; the
+    widget uses the `@Parameter(title: "Sidekicks")` literal, which the macro needs).
+  - I8 Same file `testGridsAreTwoByTwoFourByTwoFourByFour`: deleted the three `rowCount` assertions
+    (`FolderWidgetFamily.rowCount` removed); `columnCount` and `tileLimit` stay pinned.
+  - I9 `backend/test/sidekick-tools-travel.test.ts`: deleted the `readSidekickFiles` assertion and import
+    (removed from runner/lib/job-folder.mjs); the file text is still checked with `readFileSync`; title now
+    "writes tools.js into the job folder, allows it there and snapshots it".
+- Proof: (a) I4: set `RepairAskBackSpec.requestTimeoutSeconds` to 10 in shell/Midas/RepairSort.swift; only-testing
+  `RepairW2ContractTests/testThePhoneWaitsLongerThanTheSortsWorstCase` failed (1 test, 1 failure). Restored from a
+  copy. (b) I9: made runner/lib/job-folder.mjs line 74 write `bundle.toolsText + "//broken"`; the renamed test failed
+  at line 222 (the kept `readFileSync` check). Restored from a copy; file 14/14 passed. Both diffs checked back to
+  the caller's production change only. The other items delete assertions on removed members only; their kept
+  neighbours are unchanged.
+- Full suite after: test guard 42 OK, backend 217 files / 2484 tests passed, shell 1607 tests 0 failures (one
+  fewer: `testContractKindsAreTheThreePlusUnknown`), midas-intel 31 OK. No baseline before the edit: with the
+  production change in place the old tests did not compile.
+
 ## 2026-11-29: first run's settingChanged parameter removed from its tests (ACCEPTED)
 
 - Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item E, 2026-11-29.

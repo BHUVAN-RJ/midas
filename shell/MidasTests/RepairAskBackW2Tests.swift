@@ -108,8 +108,7 @@ final class RepairW2ContractTests: XCTestCase {
 
     func testThePhoneWaitsLongerThanTheSortsWorstCase() throws {
         // W2: Jev 6 s, then Haiku 6 s, about 12 s at worst
-        XCTAssertGreaterThan(RepairAskBackSpec.sortWaitSeconds, 12)
-        XCTAssertGreaterThan(RepairAskBackSpec.requestTimeoutSeconds, RepairAskBackSpec.sortWaitSeconds)
+        XCTAssertGreaterThan(RepairAskBackSpec.requestTimeoutSeconds, 12)
         let request = try RemoteRepairUploadAPI.answerRequest(platformOrigin: URL(string: "https://example.invalid")!, repairId: "r1", answer: .text("a glass"), token: "tok")
         XCTAssertEqual(request.timeoutInterval, RepairAskBackSpec.requestTimeoutSeconds)
     }

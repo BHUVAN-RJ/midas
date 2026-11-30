@@ -4,12 +4,13 @@ import Foundation
 // (brief docs/briefs/widget-extension.md, founder plan 2026-10-11). The views live in
 // shell/MidasWidgets/.
 
-/// The words the Folder widget shows. Only these four; docs/WRITING.md rules.
+/// The words the Folder widget shows. Only four; docs/WRITING.md rules. The fourth is the
+/// `@Parameter(title: "Sidekicks")` literal in MidasWidgets/FolderWidget.swift (the macro needs a
+/// literal).
 enum FolderWidgetCopy {
     /// Not "Folder" (founder, 2026-10-11): no name that borrows an Apple Home Screen feature.
     static let displayName = "Sidekicks"
     static let description = "Sidekicks on your Home Screen."
-    static let sidekicksParameterTitle = "Sidekicks"
     static let empty = "Open Midas"
 }
 
@@ -38,10 +39,6 @@ enum FolderWidgetFamily: CaseIterable, Sendable {
         case .medium, .large:
             return 4
         }
-    }
-
-    var rowCount: Int {
-        return tileLimit / columnCount
     }
 }
 

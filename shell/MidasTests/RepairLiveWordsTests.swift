@@ -126,7 +126,6 @@ final class RepairPillWordsTests: XCTestCase {
         let typing = session.pillText(isTyping: true)
         XCTAssertTrue(typing.showsField)
         XCTAssertTrue(typing.hasSpoken, "the spoken words stay while typing")
-        XCTAssertEqual(typing.spokenLineLimit, RepairPillText.maxSpokenLines - 1)
         session.typedText = "on the right"
         let afterTyping = session.pillText(isTyping: false)
         XCTAssertTrue(afterTyping.showsField, "typed words stay visible after the keyboard goes")
@@ -141,7 +140,6 @@ final class RepairPillWordsTests: XCTestCase {
         let text = RepairPillText(spoken: "make it bigger", typed: "", isListening: false, isTyping: false)
         XCTAssertEqual(text.settled, "make it bigger")
         XCTAssertEqual(text.pending, "")
-        XCTAssertEqual(text.spokenLineLimit, RepairPillText.maxSpokenLines)
     }
 
     func testWhatToFixOnlyWhenThereIsNeitherSpokenNorTyped() {

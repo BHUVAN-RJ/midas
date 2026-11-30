@@ -45,9 +45,9 @@ struct RepairReport: Equatable, Sendable {
     /// read from the page at Send. Nil when the page could not be read.
     var pageContext: RepairPageContext? = nil
 
-    /// Kinds the contract accepts (founder, 2026-10-13: bug, change, feature). The shell sends
-    /// `unknown`: the kind is a hint and the agent decides from the transcript.
-    static let contractKinds = ["bug", "change", "feature", "unknown"]
+    /// The kind the shell sends. The contract accepts bug, change, feature and unknown (founder,
+    /// 2026-10-13); the shell sends `unknown`: the kind is a hint and the agent decides from the
+    /// transcript.
     static let unknownKind = "unknown"
 }
 
