@@ -26,7 +26,7 @@ import {
   isGuestName,
 } from "./guest-accounts";
 import type { DeletionBindings } from "./account-deletion";
-import { boundStatement } from "./shared-helpers";
+import { boundStatement, readJsonBody } from "./shared-helpers";
 
 // Passkeys are bound to this domain. Changing it invalidates every passkey already created.
 // The live Worker uses this default; the staging Worker sets RP_ID to its own domain, so a
@@ -139,18 +139,6 @@ function cleanName(rawName: unknown): string | null {
     return null;
   }
   return trimmedName;
-}
-
-async function readJsonBody(c: AuthContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (typeof body === "object" && body !== null) {
-      return body as Record<string, unknown>;
-    }
-    return {};
-  } catch {
-    return {};
-  }
 }
 
 async function storeChallenge(

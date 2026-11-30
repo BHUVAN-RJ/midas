@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { requireRunner, sweepBeforeClaim } from "./repairs";
 import type { RepairEnv } from "./repairs";
+import { readJsonBody } from "./shared-helpers";
 
 // Publish first (founder, 2026-11-13; docs/briefs/repair-lanes.md W7). The runner publishes a
 // repaired copy through the Worker instead of one `wrangler r2` process per file (about 1.5-3 s
@@ -75,15 +76,6 @@ function userPrefix(target: ReportTarget): string {
 
 function basePrefix(target: ReportTarget): string {
   return `sidekicks/${target.sidekickId}`;
-}
-
-async function readJsonBody(c: PublishContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
 }
 
 async function readJsonObject(bucket: R2Bucket, key: string): Promise<Record<string, unknown> | null> {

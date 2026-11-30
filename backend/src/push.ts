@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { requireSession } from "./auth";
 import { apnsConfigFromEnv, sendApnsPush } from "./apns";
 import type { ApnsDevice, ApnsEnvironment, ApnsOutcome, FetchLike } from "./apns";
-import { boundStatement } from "./shared-helpers";
+import { boundStatement, readJsonBody } from "./shared-helpers";
 
 // Push for Make (founder, 2026-10-24; docs/briefs/make-contract.md section 4).
 // POST /push/register: the shell sends its APNs device token on every launch.
@@ -51,18 +51,6 @@ type DeviceRow = {
   env: ApnsEnvironment;
   bundle_id: string;
 };
-
-async function readJsonBody(c: PushContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (typeof body === "object" && body !== null) {
-      return body as Record<string, unknown>;
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
 
 // POST /push/register {token, env, bundleId} -> {ok:true}. A token seen before moves to this user
 // and is live again (a phone signed in as someone else, or a token APNs gave back).

@@ -6,7 +6,7 @@ import type { ApnsDevice, ApnsEnvironment } from "./apns";
 import { pushFetchFromEnv } from "./push";
 import { makeRecordChecker, recordSchema } from "./record-types";
 import type { CleanOp, RejectedOp } from "./sync";
-import { boundStatement, isPlainObject } from "./shared-helpers";
+import { boundStatement, isPlainObject, readJsonObjectBody } from "./shared-helpers";
 
 // Sharing (founder, 2026-11-28; docs/SHARING.md). A shared record is a key "~<spaceId>/<key>".
 // The shell pushes it through /sync/push like any record; this module routes it into the space's
@@ -465,15 +465,6 @@ function serverPersonOpStatement(db: D1Database, spaceId: string, personId: stri
 // ---------------------------------------------------------------------------------------------
 // Routes for signed-in users: /spaces/*
 
-async function readJsonBody(c: Context): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    return isPlainObject(body) ? body : {};
-  } catch {
-    return {};
-  }
-}
-
 type SpaceOpRow = { seq: number; op_id: string; key: string; value: string | null; deleted: number; person_id: string; client_time: string | null };
 
 type MySpaceRow = { id: string; sidekick_id: string; person_id: string; role: string };
@@ -481,7 +472,7 @@ type MySpaceRow = { id: string; sidekick_id: string; person_id: string; role: st
 // POST /spaces/pull {cursors: {spaceId: seq}} -> {spaces, ops, cursors, more}. Each op's key has
 // its "~<spaceId>/" part back, so the shell stores it as the page wrote it.
 async function handleSpacesPull(c: SpaceContext) {
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const cursors = isPlainObject(body.cursors) ? body.cursors : {};
   const userId = c.get("userId");
   const spacesStatement = boundStatement(
@@ -552,7 +543,7 @@ async function handleCreateInvite(c: SpaceContext) {
   if (me === null) {
     return c.json({ error: "not in this space" }, 404);
   }
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const personId = typeof body.personId === "string" ? body.personId : "";
   const target = await personRow(c.env.DB, spaceId, personId);
   if (target === null || target.removed_at !== null) {
@@ -598,7 +589,7 @@ async function liveInvite(db: D1Database, token: string): Promise<InviteRow | nu
 
 // POST /invites/claim {token}: a Midas user becomes the invited person. Assigns the Sidekick.
 async function handleClaimInvite(c: SpaceContext) {
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const token = typeof body.token === "string" ? body.token : "";
   const invite = await liveInvite(c.env.DB, token);
   if (invite === null) {
@@ -681,7 +672,7 @@ async function handleReport(c: SpaceContext) {
   if (me === null) {
     return c.json({ error: "not in this space" }, 404);
   }
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const reason = typeof body.reason === "string" ? body.reason.slice(0, MAX_REASON_LENGTH) : "";
   const insert = boundStatement(c.env.DB, "INSERT INTO space_reports (id, space_id, reporter_user_id, reason, created_at) VALUES (?, ?, ?, ?, ?)", randomOpId("rep"), spaceId, c.get("userId"), reason, new Date().toISOString());
   await insert.run();
@@ -959,7 +950,7 @@ async function handleGuestStore(c: Context<{ Bindings: SpaceBindings }>) {
   if (guest === null) {
     return c.json({ ok: false, error: "invite expired" }, 401);
   }
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const op = body.op;
   const key = typeof body.key === "string" ? body.key : "";
   if (op === "shell") {

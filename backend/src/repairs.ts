@@ -14,7 +14,7 @@ import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
-import { boundStatement } from "./shared-helpers";
+import { boundStatement, readJsonBody } from "./shared-helpers";
 
 // Repair (founder, 2026-10-13; docs/briefs/repair-contract.md). A user scribbles in a Sidekick,
 // draws on the frozen screen and speaks; the shell posts the report here. Text and metadata go
@@ -892,15 +892,6 @@ async function handleListReportRecords(c: RepairContext) {
 }
 
 // ---- runner: claim and status --------------------------------------------------------------
-
-async function readJsonBody(c: RepairContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 // A running job whose lease ran out MAX_ATTEMPTS times is failed, and the founder hears of it:
 // his event, an edit thread in his inbox and a push (edit-failed.ts).
