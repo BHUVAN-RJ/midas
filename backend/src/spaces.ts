@@ -6,7 +6,7 @@ import type { ApnsDevice, ApnsEnvironment } from "./apns";
 import { pushFetchFromEnv } from "./push";
 import { makeRecordChecker, recordSchema } from "./record-types";
 import type { CleanOp, RejectedOp } from "./sync";
-import { boundStatement, isPlainObject, readJsonObjectBody } from "./shared-helpers";
+import { boundStatement, isPlainObject, readJsonObjectBody, runAfterResponse } from "./shared-helpers";
 
 // Sharing (founder, 2026-11-28; docs/SHARING.md). A shared record is a key "~<spaceId>/<key>".
 // The shell pushes it through /sync/push like any record; this module routes it into the space's
@@ -427,17 +427,7 @@ export async function sendSpaceNoticesAfterResponse(c: Context, notices: SpaceNo
   }
   const env = c.env as SpaceBindings;
   const sending = sendSpaceNotices(env.DB, env, notices, Date.now());
-  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
-  try {
-    executionContext = c.executionCtx;
-  } catch {
-    executionContext = null;
-  }
-  if (executionContext === null) {
-    await sending;
-    return;
-  }
-  executionContext.waitUntil(sending);
+  await runAfterResponse(c, sending);
 }
 
 // ---------------------------------------------------------------------------------------------

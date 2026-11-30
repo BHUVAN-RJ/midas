@@ -3,9 +3,9 @@ import type { Context } from "hono";
 import { hashToken, requireSession } from "./auth";
 import { isDeliveredAlert } from "./account-deletion";
 import { makeFounderUserId } from "./make-sidekick";
-import { pushFetchFromEnv, runAfterResponse, sendToUserDevices } from "./push";
+import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
-import { boundStatement } from "./shared-helpers";
+import { boundStatement, runAfterResponse } from "./shared-helpers";
 
 // Settings (founder, 2026-10-31; docs/briefs/build-22-2026-10-31.md, "Settings and delete").
 // POST /account/sign-out        ends this phone's session; the next request with it is a 401.

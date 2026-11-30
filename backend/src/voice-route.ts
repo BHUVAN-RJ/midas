@@ -7,7 +7,7 @@ import {
   resolveReply,
 } from "./voice";
 import type { VoiceContext, VoiceList, VoiceOutcome } from "./voice";
-import { isPlainObject } from "./shared-helpers";
+import { isPlainObject, runAfterResponse } from "./shared-helpers";
 
 // POST /voice/reminder/parse (midas-intel docs/plans/2026-10-15-voice-action-button-brief.md, item
 // 4): the phone sends the transcript, its clock, time zone and the user's list names; the model
@@ -271,21 +271,6 @@ async function writeVoiceLogSafely(db: D1Database, entry: LogEntry): Promise<voi
   }
 }
 
-// After the reply when the runtime allows it (waitUntil); otherwise before it, still never failing
-async function scheduleAfterReply(c: VoiceContextHono, work: Promise<void>): Promise<void> {
-  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
-  try {
-    executionContext = c.executionCtx;
-  } catch {
-    executionContext = null;
-  }
-  if (executionContext !== null) {
-    executionContext.waitUntil(work);
-    return;
-  }
-  await work;
-}
-
 /* ---------- The route ---------- */
 
 async function handleParse(c: VoiceContextHono) {
@@ -304,7 +289,7 @@ async function handleParse(c: VoiceContextHono) {
   const run = await runParse(parsed.context, c.env.OPENROUTER_API_KEY);
   const entry: LogEntry = { userId: c.get("userId"), createdAt, parsed, run, totalMs: Date.now() - startedAt };
   const response = c.json(run.outcome);
-  await scheduleAfterReply(c, writeVoiceLogSafely(c.env.DB, entry));
+  await runAfterResponse(c, writeVoiceLogSafely(c.env.DB, entry));
   return response;
 }
 

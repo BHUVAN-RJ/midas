@@ -41,3 +41,24 @@ export async function readJsonObjectBody(c: Context): Promise<Record<string, unk
     return {};
   }
 }
+
+// Global fetch, looked up at call time, so a passed reference is never detached from the Worker.
+export function workerFetch(url: string, init: RequestInit): Promise<Response> {
+  return fetch(url, init);
+}
+
+// Runs work after the response, in waitUntil; without an execution context (a test that passes
+// none) it runs before the response instead.
+export async function runAfterResponse(c: Context, work: Promise<unknown>): Promise<void> {
+  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
+  try {
+    executionContext = c.executionCtx;
+  } catch {
+    executionContext = null;
+  }
+  if (executionContext === null) {
+    await work;
+    return;
+  }
+  executionContext.waitUntil(work);
+}

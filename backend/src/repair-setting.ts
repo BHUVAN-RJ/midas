@@ -8,7 +8,7 @@ import { mapSetting } from "./repair-setting-model";
 import type { FetchLike, SettingChange, SettingLastChange, SettingMapping, SizeLimit } from "./repair-setting-model";
 import { makeRecordChecker } from "./record-types";
 import { cleanOp } from "./sync";
-import { boundStatement, isPlainObject } from "./shared-helpers";
+import { boundStatement, isPlainObject, workerFetch } from "./shared-helpers";
 
 // The setting lane (repair lanes W5, founder 2026-11-13): a request the sort put in lane `setting`
 // is done in the Worker, without a runner job and without a publish. Haiku maps the words to
@@ -40,10 +40,6 @@ export type SettingOutcome =
   | { applied: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
 
 type CopyManifest = { version: string; manifest: Record<string, unknown> };
-
-function workerFetch(url: string, init: RequestInit): Promise<Response> {
-  return fetch(url, init);
-}
 
 /* ---------- What the person runs now ---------- */
 

@@ -13,7 +13,7 @@ import { queueVoiceRepair } from "./repairs";
 import { guestRepairRefusal } from "./guest-accounts";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing } from "./sidekicks";
 import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, openRouterErrorText } from "./voice-route";
-import { isPlainObject } from "./shared-helpers";
+import { isPlainObject, runAfterResponse } from "./shared-helpers";
 
 // jess's prompt carries every Sidekick's tools, so DeepSeek takes longer than for a reminder alone:
 // 4 s per attempt timed out on staging (2026-10-22). 8 s per attempt, two attempts.
@@ -340,20 +340,6 @@ export async function writeJessLogSafely(db: D1Database, entry: JessLogEntry): P
   }
 }
 
-async function scheduleAfterReply(c: JessHonoContext, work: Promise<void>): Promise<void> {
-  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
-  try {
-    executionContext = c.executionCtx;
-  } catch {
-    executionContext = null;
-  }
-  if (executionContext !== null) {
-    executionContext.waitUntil(work);
-    return;
-  }
-  await work;
-}
-
 /* ---------- The routes ---------- */
 
 function versionOf(sidekicks: JessSidekick[], sidekickId: string): string | null {
@@ -530,7 +516,7 @@ async function handleJess(c: JessHonoContext) {
   }
   const entry: JessLogEntry = { logId, userId, createdAt, parsed, run, reportId, pendingId, totalMs: Date.now() - startedAt };
   const response = c.json(reply);
-  await scheduleAfterReply(c, writeJessLogSafely(c.env.DB, entry));
+  await runAfterResponse(c, writeJessLogSafely(c.env.DB, entry));
   return response;
 }
 

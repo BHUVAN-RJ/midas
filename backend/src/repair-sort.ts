@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { askedText } from "./edit-failed";
 import { makeFounderUserId } from "./make-sidekick";
-import { pushFetchFromEnv, runAfterResponse, sendToUserDevices } from "./push";
+import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
 import { FALLBACK_LANE, describeStrokes, isConcreteLabel, sortRequest } from "./repair-sort-model";
 import { CHANGED_TEXT, UNDONE_TEXT, prefetchSettingInputs, runSettingLane, settingReply, startSettingMapping, storedChanges, takeBackSettingWrite, undoSettingReport } from "./repair-setting";
@@ -11,7 +11,7 @@ import type { SettingChange, SettingLastChange } from "./repair-setting-model";
 import { startRepairClock } from "./repair-timing";
 import type { RepairClock } from "./repair-timing";
 import type { BaseLane, CardChoice, CircledPart, GuessId, LastRepair, Lane, SortInput, SortResult } from "./repair-sort-model";
-import { boundStatement } from "./shared-helpers";
+import { boundStatement, runAfterResponse, workerFetch } from "./shared-helpers";
 
 // Repair lanes, the sort step (founder, 2026-11-13; docs/briefs/repair-lanes.md W2). A repair
 // report is sorted before any runner can claim it: sort_status 'sorting', then the lane decides
@@ -125,10 +125,6 @@ type SortRow = SortableReport & {
   sort_asked_at: string | null;
   cancelled_at?: string | null;
 };
-
-function workerFetch(url: string, init: RequestInit): Promise<Response> {
-  return fetch(url, init);
-}
 
 /* ---------- The card ---------- */
 
