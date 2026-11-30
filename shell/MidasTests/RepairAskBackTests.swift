@@ -243,17 +243,6 @@ final class RepairSortRulesTests: XCTestCase {
         XCTAssertEqual(RepairAskBackCopy.notARequest, "Say or draw what to change.")
         XCTAssertEqual(RepairAskBackCopy.sentToMidas, "Sent to Midas.")
     }
-
-    func testAGuessPictureIsASymbolAShortTextOrAPlainMark() {
-        func onlyPhoto(_ name: String) -> Bool {
-            name == "photo"
-        }
-        XCTAssertEqual(RepairOptionPicture.forIcon("photo", symbolExists: onlyPhoto), .symbol("photo"))
-        XCTAssertEqual(RepairOptionPicture.forIcon("∅", symbolExists: onlyPhoto), .text("∅"))
-        XCTAssertEqual(RepairOptionPicture.forIcon("not.a.real.symbol", symbolExists: onlyPhoto), .blank)
-        XCTAssertEqual(RepairOptionPicture.forIcon(nil, symbolExists: onlyPhoto), .blank)
-        XCTAssertEqual(RepairOptionPicture.forIcon("photo"), .symbol("photo"), "iOS has the photo symbol")
-    }
 }
 
 // MARK: - The session against the W2 stub

@@ -7,6 +7,34 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: question card picture tests removed with the picture code (ACCEPTED, 3 items)
+
+- Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item H, 2026-11-29.
+- Decision: midas `docs/PRODUCT.md` (origin/main eea5ace, line 1071), "**Redundant code removed from build 47
+  (founder, 2026-11-29):** ... (H) the question card's picture/icon code that never draws (cards are text only,
+  2026-11-26) and the unused CARD_ICONS; ... Tests that only pin removed code are removed or changed with it, through
+  test-guardian." Same in midas-intel design doc (fdddc00). Text only: `docs/PRODUCT.md` line 1104, founder
+  2026-11-26, "(i) Question card options are text only, no pictures, same layout."
+- Production change (same commit): `shell/Midas/RepairQuestionCard.swift` loses `RepairOptionPicture`,
+  `RepairQuestionCard.picture(for:)` (always returned nil), the private picture view and the picture spec constants;
+  `backend/src/repair-sort.ts` loses `CARD_ICONS` (no backend test referenced it). `RepairQuestionOption.icon` stays.
+- Changes:
+  1. `shell/MidasTests/RepairAskBackTests.swift`: deleted `testAGuessPictureIsASymbolAShortTextOrAPlainMark`
+     (tested only `RepairOptionPicture.forIcon`, which is removed and has drawn nothing since 2026-11-26).
+  2. `shell/MidasTests/RepairAskBackW2Tests.swift`: deleted `testEveryW2GuessIconIsAnSFSymbolOnThisPhone`
+     (checked only `RepairOptionPicture.forIcon` on the old CARD_ICONS names).
+  3. `shell/MidasTests/RepairTagPhoneFixesTests.swift`, `RepairLaneContractTests/testQuestionCardsAreTextOnlyWhateverTheIcon`:
+     removed the options array and the `RepairQuestionCard.picture(for:)` loop (the function no longer exists; text
+     only is now structural, the option button is the Text alone). Kept the decode check: a missing `icon` decodes as
+     nil and the label is kept. The card is still rendered in `RepairAskBackTests` (line ~504).
+- Proof (item 3): temporarily added `enum CodingKeys: String, CodingKey { case id, label = "title", icon }` to
+  `RepairQuestionOption` in `shell/Midas/RepairSort.swift`; the kept test failed at RepairTagPhoneFixesTests.swift:924,
+  `XCTAssertEqual failed: ("nil") is not equal to ("Optional("Red")")`. Restored the file from a copy (no diff); the
+  test passed again. Items 1 and 2 delete tests whose only subject no longer exists; after them `grep` finds no
+  `RepairOptionPicture`, `picture(for` or `CARD_ICONS` in shell, backend, runner, tests or scripts.
+- Full suite after: test guard 42 OK, backend 217 files / 2484 tests passed, shell 1608 tests 0 failures (1610 after
+  item G, minus these 2), midas-intel 31 OK.
+
 ## 2026-11-29: MetalDebugInfoConfigTests deleted with the Metal build setting (ACCEPTED)
 
 - Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item G, 2026-11-29.

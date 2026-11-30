@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 // The ask-back card and the shell-can't sheet over the repair pill (founder, 2026-11-13, D4 = A;
 // docs/mockups/repair-ask-back-2026-11-08.html, columns "A · Cards" and "Shell can't"). Both sit
@@ -10,7 +9,7 @@ import UIKit
 // it takes the B3 pill's own surface (solid paper, the pill's 30 pt corner, the rule hairline, the
 // pill's shadow) and the pill's type (SF Pro 17 semibold), not a sheet's 19 pt bold. The guesses
 // are the shell's raised surface (`paper-2`, no border, as DESIGN.md 2.1 has it for "a raised or
-// pressed surface"), a small ink symbol over SF Pro 15 semibold; the picked one is selection in
+// pressed surface"), words only in SF Pro 15 semibold; the picked one is selection in
 // ink (DESIGN.md 2.1 "Toggles and selection: ink"): ink fill, paper words. No Volt: Volt stays the
 // rim, the tag and the pen (DESIGN.md 2.2). Same in dark mode through the dark tokens (2.4).
 
@@ -27,9 +26,6 @@ enum RepairQuestionCardSpec {
     static let optionVerticalPadding: CGFloat = 12
     static let optionHorizontalPadding: CGFloat = 8
     static let optionLabelSize: CGFloat = 15
-    static let pictureHeight: CGFloat = 22
-    static let pictureGap: CGFloat = 6
-    static let pictureSymbolSize: CGFloat = 20
     /// Solid paper, as the pill.
     static let backgroundOpacity = 1.0
     /// The pill's shadow (`PillBar`: radius 15, y 10).
@@ -51,36 +47,6 @@ enum RepairQuestionCardSpec {
             return (tokens.ink, tokens.paper)
         }
         return (tokens.paper2, tokens.ink)
-    }
-}
-
-/// How a guess's picture is drawn.
-enum RepairOptionPicture: Equatable {
-    case symbol(String)
-    case text(String)
-    case blank
-
-    /// An SF Symbol when iOS has one by that name; a short text (an emoji, "∅") as text;
-    /// otherwise a plain mark, never a broken image.
-    static func forIcon(_ icon: String?, symbolExists: (String) -> Bool = RepairOptionPicture.systemSymbolExists) -> RepairOptionPicture {
-        guard let icon else {
-            return .blank
-        }
-        let trimmed = icon.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return .blank
-        }
-        if symbolExists(trimmed) {
-            return .symbol(trimmed)
-        }
-        if trimmed.count <= 2 {
-            return .text(trimmed)
-        }
-        return .blank
-    }
-
-    static func systemSymbolExists(_ name: String) -> Bool {
-        UIImage(systemName: name) != nil
     }
 }
 
@@ -135,32 +101,21 @@ struct RepairQuestionCard: View {
         RoundedRectangle(cornerRadius: RepairQuestionCardSpec.optionCornerRadius)
     }
 
-    /// The picture a guess shows: none, for every guess.
-    static func picture(for option: RepairQuestionOption) -> RepairOptionPicture? {
-        nil
-    }
-
     private func optionButton(_ option: RepairQuestionOption) -> some View {
         let isPicked = option.id == pickedOptionId
         let colors = RepairQuestionCardSpec.optionColors(picked: isPicked, tokens: tokens)
         return Button(action: picker(for: option)) {
-            VStack(spacing: RepairQuestionCardSpec.pictureGap) {
-                if let shown = Self.picture(for: option) {
-                    picture(shown, color: colors.words)
-                        .frame(height: RepairQuestionCardSpec.pictureHeight)
-                }
-                Text(option.label)
-                    .font(.system(size: RepairQuestionCardSpec.optionLabelSize, weight: .semibold))
-                    .foregroundStyle(colors.words.color)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.vertical, RepairQuestionCardSpec.optionVerticalPadding)
-            .padding(.horizontal, RepairQuestionCardSpec.optionHorizontalPadding)
-            .frame(maxWidth: .infinity)
-            .background(colors.fill.color, in: optionShape)
-            .contentShape(optionShape)
+            Text(option.label)
+                .font(.system(size: RepairQuestionCardSpec.optionLabelSize, weight: .semibold))
+                .foregroundStyle(colors.words.color)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.8)
+                .padding(.vertical, RepairQuestionCardSpec.optionVerticalPadding)
+                .padding(.horizontal, RepairQuestionCardSpec.optionHorizontalPadding)
+                .frame(maxWidth: .infinity)
+                .background(colors.fill.color, in: optionShape)
+                .contentShape(optionShape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(option.label)
@@ -172,27 +127,6 @@ struct RepairQuestionCard: View {
             onPick(option)
         }
         return pickThisOption
-    }
-
-    @ViewBuilder
-    private func picture(_ picture: RepairOptionPicture, color: JessOrbColor) -> some View {
-        switch picture {
-        case .symbol(let name):
-            Image(systemName: name)
-                .font(.system(size: RepairQuestionCardSpec.pictureSymbolSize, weight: .medium))
-                .foregroundStyle(color.color)
-                .accessibilityHidden(true)
-        case .text(let text):
-            Text(text)
-                .font(.system(size: RepairQuestionCardSpec.pictureSymbolSize))
-                .foregroundStyle(color.color)
-                .accessibilityHidden(true)
-        case .blank:
-            Circle()
-                .strokeBorder(color.color.opacity(0.5), lineWidth: 1.5)
-                .frame(width: RepairQuestionCardSpec.pictureSymbolSize, height: RepairQuestionCardSpec.pictureSymbolSize)
-                .accessibilityHidden(true)
-        }
     }
 }
 

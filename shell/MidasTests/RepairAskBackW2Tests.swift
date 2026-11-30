@@ -93,13 +93,6 @@ final class RepairW2ContractTests: XCTestCase {
         XCTAssertEqual(reply?.question?.options.map(\.id), ["other_icon", "smaller", "remove"])
     }
 
-    func testEveryW2GuessIconIsAnSFSymbolOnThisPhone() {
-        let icons = ["photo", "arrow.down.right.and.arrow.up.left", "arrow.up.left.and.arrow.down.right", "paintpalette", "eye.slash", "arrow.up.and.down.and.arrow.left.and.right", "textformat", "square.grid.2x2"]
-        for icon in icons {
-            XCTAssertEqual(RepairOptionPicture.forIcon(icon), .symbol(icon), icon)
-        }
-    }
-
     func testAnswerRoute410IsADroppedCard() {
         XCTAssertEqual(RemoteRepairUploadAPI.answerOutcome(statusCode: 410, body: Data()), .dropped)
         XCTAssertEqual(RemoteRepairUploadAPI.answerOutcome(statusCode: 409, body: Data()), .failed)

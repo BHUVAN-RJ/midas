@@ -49,19 +49,9 @@ const RUNNER_LANES = new Set<Lane>(["code", "look"]);
 const LANES_NOT_AFTER_ANSWER = new Set<Lane>(["ask_back", "not_a_request"]);
 const MAX_OPTIONS = 3;
 
-// The card's picture for each kind of guess (SF Symbol names). No longer sent: options are text only,
-// same layout (founder, 2026-11-26, decision i); every option's icon is NO_ICON.
+// Card options are text only, same layout (founder, 2026-11-26, decision i): every option's icon is
+// NO_ICON. The field stays because the phone's decoder reads it.
 export const NO_ICON = "";
-export const CARD_ICONS: Record<GuessId, string> = {
-  other_icon: "photo",
-  smaller: "arrow.down.right.and.arrow.up.left",
-  bigger: "arrow.up.left.and.arrow.down.right",
-  other_colour: "paintpalette",
-  remove: "eye.slash",
-  move: "arrow.up.and.down.and.arrow.left.and.right",
-  other_words: "textformat",
-  other_layout: "square.grid.2x2",
-};
 // The fixed options when Haiku wrote too few: concrete changes only, never categories like "Other
 // layout" (founder, 2026-11-22, after job d82c7640). Their ids stay the guess ids.
 export const FALLBACK_OPTIONS: Partial<Record<GuessId, string>> = {

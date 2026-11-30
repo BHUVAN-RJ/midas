@@ -918,15 +918,6 @@ final class RepairLaneContractTests: XCTestCase {
     }
 
     func testQuestionCardsAreTextOnlyWhateverTheIcon() {
-        let options = [
-            RepairQuestionOption(id: "a", label: "Other icon", icon: "photo"),
-            RepairQuestionOption(id: "b", label: "Smaller", icon: "😀"),
-            RepairQuestionOption(id: "c", label: "Remove", icon: ""),
-            RepairQuestionOption(id: "d", label: "Bigger", icon: nil)
-        ]
-        for option in options {
-            XCTAssertNil(RepairQuestionCard.picture(for: option), option.label)
-        }
         let missing = #"{"text":"What should it be?","options":[{"id":"a","label":"Red"}]}"#
         let decoded = try? JSONDecoder().decode(RepairQuestion.self, from: Data(missing.utf8))
         XCTAssertNil(decoded?.options.first?.icon)
