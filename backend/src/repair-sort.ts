@@ -8,6 +8,7 @@ import { CHANGED_TEXT, UNDONE_TEXT, prefetchSettingInputs, runSettingLane, setti
 import type { SettingLaneInput, SettingOutcome, SettingPrefetch, SettingReply, SpeculativeMapping, UndoRow } from "./repair-setting";
 import { lookFromFields } from "./repair-setting-look";
 import type { SettingChange, SettingLastChange } from "./repair-setting-model";
+import { stageForLane } from "./repair-stage";
 import { startRepairClock } from "./repair-timing";
 import type { RepairClock } from "./repair-timing";
 import type { BaseLane, CardChoice, CircledPart, GuessId, LastRepair, Lane, SortInput, SortResult } from "./repair-sort-model";
@@ -1057,6 +1058,10 @@ type LaneRow = StoredSortFields & {
   user_id: string;
   status: string;
   updated_at: string;
+  attempts: number;
+  // Migration 0020; absent on a database without it (the lane then says reading)
+  stage?: string | null;
+  stage_attempt?: number | null;
 };
 
 const CLIENT_REPORT_ID_PATTERN = /^[A-Za-z0-9-]{1,80}$/;
@@ -1075,9 +1080,10 @@ async function readLaneRow(db: D1Database, userId: string, clientReportId: strin
 }
 
 // GET /repairs/lanes/:clientReportId -> where the phone's report went, found by the phone's own id:
-//   { id, status, sortStatus, lane, question?, message?, setting? }
+//   { id, status, sortStatus, lane, question?, message?, setting?, stage }
 // sortStatus 'sorting': not yet (lane null); 'asking': the card waits (question); 'dropped': the
-// card was not answered in 2 minutes; 'sorted': the lane is final. 404 when the caller has no such
+// card was not answered in 2 minutes; 'sorted': the lane is final. stage: what the job is doing
+// (reading, editing, checking, finishing; null when it is not running or done; repair-stage.ts). 404 when the caller has no such
 // report (not uploaded yet, or someone else's).
 export async function handleGetLane(c: Context) {
   const sortContext = c as unknown as SortContext;
@@ -1100,7 +1106,10 @@ export async function handleGetLane(c: Context) {
       return c.json({ error: "no such report" }, 404);
     }
   }
-  return c.json({ id: row.id, status: row.status, sortStatus: row.sort_status, ...replyFromStored(row) });
+  // stage is always present (null when there is none): that is how the phone tells this Worker
+  // from one before the repair tag followed the real stage (founder, 2026-11-29)
+  const stage = stageForLane(row);
+  return c.json({ id: row.id, status: row.status, sortStatus: row.sort_status, ...replyFromStored(row), stage });
 }
 
 /* ---------- Dropping unanswered cards ---------- */

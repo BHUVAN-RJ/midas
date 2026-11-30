@@ -10,6 +10,7 @@ import { handleUndoSetting } from "./repair-setting";
 import { startRepairClock } from "./repair-timing";
 import type { RepairClock } from "./repair-timing";
 import { handleCancelRepair } from "./repair-cancel";
+import { handleSetStage } from "./repair-stage";
 import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
@@ -131,6 +132,10 @@ type ReportRow = {
   sort_message: string | null;
   // The person tapped X on the tag (migration 0017); null otherwise.
   cancelled_at?: string | null;
+  // What the running job is doing (migration 0020; founder, 2026-11-29); null otherwise.
+  stage?: string | null;
+  stage_at?: string | null;
+  stage_attempt?: number | null;
 };
 
 type EventRow = {
@@ -1203,6 +1208,8 @@ repairRoutes.get("/:id", requireRunnerOrSession, handleGetReport);
 repairRoutes.get("/:id/assets/:name", requireRunnerOrSession, handleGetAsset);
 repairRoutes.get("/:id/records", requireRunner, handleListReportRecords);
 repairRoutes.post("/:id/status", requireRunner, handleSetStatus);
+// The repair tag follows the real stage (founder, 2026-11-29): editing, checking, finishing
+repairRoutes.post("/:id/stage", requireRunner, handleSetStage);
 repairRoutes.post("/:id/answer", requireSession, handleAnswer);
 repairRoutes.post("/:id/ask", requireRunner, handleAgentAsk);
 repairRoutes.post("/:id/undo", requireSession, handleUndoSetting);
