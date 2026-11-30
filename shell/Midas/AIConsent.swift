@@ -6,7 +6,7 @@ import SwiftUI
 // before anything goes to a third-party AI the person is told where it goes and taps Allow.
 // jess sends what was said (as text) and a summary of the Sidekicks through OpenRouter; Edit sends
 // the request, a screenshot and the Sidekick's data to Anthropic.
-// A1: asked once in onboarding, after the four teaching cards, before Home; someone signed in
+// A1: asked once in onboarding, after the first run, before Home; someone signed in
 // before this build sees it once on first open. D1: after Not Now, the same screen comes up at
 // each jess or Edit use until Allow. The AI switch in Settings turns it off or on again.
 
@@ -47,7 +47,7 @@ struct AIConsentMemory: Sendable {
 
 enum AIConsentRules {
     /// The full-screen ask replaces Home until it is answered once (A1). Home is where a new user
-    /// lands after the teaching cards and where anyone signed in before this build lands.
+    /// lands after the first run and where anyone signed in before this build lands.
     static func showsOnboardingScreen(stage: OnboardingStage, answer: AIConsentAnswer) -> Bool {
         stage == .home && answer == .notAsked
     }

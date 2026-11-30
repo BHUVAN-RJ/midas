@@ -7,6 +7,30 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: retired widget clean-up and pre-sync store reader tests removed, build 47 clean-up item J (ACCEPTED, J1-J2)
+
+- Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item J, 2026-11-29.
+- Decision: midas `docs/PRODUCT.md` (origin/main eea5ace, line 1071), "**Redundant code removed from build 47
+  (founder, 2026-11-29):** ... (J) the retired Reminders widget clean-up (RetiredRemindersWidgetFiles) and the
+  pre-sync store-file reader ... Tests that only pin removed code are removed or changed with it, through
+  test-guardian." Same in midas-intel design doc (fdddc00). Founder approved the one behaviour change: a store
+  file from before sync (before about 2026-10-12) now starts empty; live data was converted.
+- Production change (by the clean-up agent): `RetiredRemindersWidgetFiles.swift` deleted and its launch call
+  removed from `ShellServices.swift`; `LocalRecordStore.loadState` no longer decodes the bare-dictionary file,
+  `uploadOps(for:)` deleted.
+- Changes:
+  - J1 `shell/MidasTests/RemindersSidekickWidgetTests.swift`: deleted `testTheOldWidgetsFilesAreRemovedAtLaunch`
+    and the blank line before it. Every assertion in it was on `RetiredRemindersWidgetFiles` (file names,
+    `remove(container:)`, the launch call in ShellServices). `testTheGalleryHasNoSeparateRemindersWidget` kept.
+  - J2 `shell/MidasTests/RecordSyncTests.swift`: deleted `testAFileFromBeforeSyncKeepsItsRecordsAndQueuesThemForUpload`
+    and one adjacent blank line. It pinned only the removed bare-dictionary reader and `uploadOps(for:)`.
+- Coverage left: "a missing or unreadable file starts an empty store" stays checked by
+  `LocalRecordStoreTests.testCorruptFileStartsAnEmptyStore` (unchanged); no new test added.
+- Proof: no test was rewritten, so there is no weakened check to prove. Before the change the shell suite did
+  not compile (`RemindersSidekickWidgetTests.swift:250: cannot find 'RetiredRemindersWidgetFiles' in scope`),
+  showing J1 depended only on the deleted type. After: test guard 42 OK, backend 2484/2484 (217 files),
+  shell 1605 tests 0 failures, midas-intel 31 OK.
+
 ## 2026-11-29: assertions pinning test-only production members removed, build 47 clean-up item I (ACCEPTED, I1-I9)
 
 - Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item I, 2026-11-29.

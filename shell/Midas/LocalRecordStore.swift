@@ -522,7 +522,7 @@ final class LocalRecordStore {
 
     // MARK: File
 
-    /// The file since 2026-10-13. Before that the file was the bare records dictionary.
+    /// The file since 2026-10-13.
     /// `refusals` was added 2026-10-15; a file without it reads as no refusals.
     /// `ownerUserId` was added 2026-10-31; a file without it has no owner yet.
     private struct SavedState: Codable {
@@ -547,9 +547,7 @@ final class LocalRecordStore {
         try encodedState.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    // A missing or unreadable file starts an empty store rather than crashing the shell. A file
-    // in the old format keeps its records and queues every one of them for upload, so records
-    // written before sync existed are backed up too.
+    // A missing or unreadable file starts an empty store rather than crashing the shell.
     private static func loadState(from fileURL: URL) -> SavedState {
         let emptyState = SavedState(records: [:], outbox: [], lastPulledSeq: 0, hasCompletedInitialPull: false)
         guard let fileData = try? Data(contentsOf: fileURL) else {
@@ -559,22 +557,6 @@ final class LocalRecordStore {
         if let savedState = try? decoder.decode(SavedState.self, from: fileData) {
             return savedState
         }
-        guard let oldRecords = try? decoder.decode([String: [String: JSONValue]].self, from: fileData) else {
-            return emptyState
-        }
-        return SavedState(records: oldRecords, outbox: uploadOps(for: oldRecords), lastPulledSeq: 0, hasCompletedInitialPull: false)
-    }
-
-    private static func uploadOps(for records: [String: [String: JSONValue]]) -> [PendingOp] {
-        var ops: [PendingOp] = []
-        let sortedSidekickIds = records.keys.sorted()
-        for sidekickId in sortedSidekickIds {
-            let sidekickRecords = records[sidekickId] ?? [:]
-            let sortedKeys = sidekickRecords.keys.sorted()
-            for key in sortedKeys {
-                ops.append(newPendingOp(sidekickId: sidekickId, key: key, value: sidekickRecords[key]))
-            }
-        }
-        return ops
+        return emptyState
     }
 }

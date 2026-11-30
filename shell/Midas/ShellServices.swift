@@ -168,8 +168,6 @@ final class ShellServices {
         let voiceNoteInterruptions = VoiceNoteInterruptionWatch()
         self.voiceNoteInterruptions = voiceNoteInterruptions
         voiceNoteInterruptions.start(recorder: voiceNotes)
-        // The Reminders widget was retired for the Sidekick widget (founder, 2026-10-26): its files go.
-        RetiredRemindersWidgetFiles.remove()
         // Repair reports: queued on disk first, sent now or on a later launch.
         let repairAPI = RemoteRepairUploadAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let repairOutbox = RepairOutbox(directoryURL: RepairOutbox.defaultDirectoryURL())

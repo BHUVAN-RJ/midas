@@ -176,7 +176,7 @@ struct RootView: View {
                     .transition(.opacity)
             case .home:
                 if AIConsentRules.showsOnboardingScreen(stage: .home, answer: ShellServices.shared.aiConsent.answer) {
-                    // "Allow AI?" once, after the four cards (A1, founder 2026-11-02)
+                    // "Allow AI?" once, after the first run (A1, founder 2026-11-02)
                     AIConsentView(onAllow: allowAI, onNotNow: declineAI)
                         .transition(.opacity)
                 } else {
