@@ -646,7 +646,18 @@ var store = (function createMidasStore() {
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
 //
 // Every value lives in one record, settings:self, next to anything else the page keeps there.
 // The page:
@@ -668,12 +679,34 @@ var MidasSettings = (function createMidasSettings() {
   'use strict';
 
   var RECORD_KEY = 'settings:self';
-  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice'];
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
   var SIZES = ['s', 'm', 'l', 'xl'];
   // How much each size scales a part; m is the page as drawn
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
   var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
   var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
   var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
@@ -730,6 +763,29 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'choice') {
       return Array.isArray(entry.values) ? entry.values : [];
     }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
     return null;
   }
 
@@ -774,9 +830,9 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.values !== undefined) {
       var listFits = Array.isArray(entry.values) && entry.values.length > 0;
       if (!listFits || entry.type === 'colour' || entry.type === 'show') {
-        problems.push(where + '.values must be a list, for size, dateFormat and choice only');
-      } else if (entry.type === 'size' || entry.type === 'dateFormat') {
-        var known = entry.type === 'size' ? SIZES : DATE_FORMATS;
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
         for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
           if (known.indexOf(entry.values[valueIndex]) === -1) {
             problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
@@ -791,11 +847,29 @@ var MidasSettings = (function createMidasSettings() {
     if (!defaultFits) {
       problems.push(where + '.default must be one of its values');
     }
+    problems = problems.concat(contrastFieldProblems(entry, where));
     if (entry.tools !== undefined) {
       var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
       if (!toolsFit) {
         problems.push(where + '.tools is a list, for show only');
       }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
     }
     return problems;
   }
@@ -958,7 +1032,30 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'show') {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
     }
+    if (entry.type === 'font') {
+      return fontRuleFor(entry.selector, value);
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
+    }
     return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
   }
 
   // The style sheet for the stored settings. A setting left at its default draws nothing, so the
@@ -1207,8 +1304,15 @@ var MidasSettings = (function createMidasSettings() {
     RECORD_KEY: RECORD_KEY,
     TYPES: TYPES,
     SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
     catalogueProblems: catalogueProblems,
     entryFor: entryFor,
     allowedValues: allowedValues,
@@ -1229,7 +1333,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"look","label":"Look (Paper, Notebook, Soft, Wallpaper, Heat)","type":"choice","part":"page","values":["paper","notebook","soft","wallpaper","heat"],"default":"notebook"},{"key":"theme","label":"Appearance (light or dark)","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"accent","label":"Accent colour (buttons, ticks, Today)","type":"colour","part":"accent","default":"#2F6FEB"},{"key":"textSize","label":"Text size","type":"choice","part":"text","values":["s","m","l","xl"],"default":"m"},{"key":"density","label":"Spacing between to-dos","type":"choice","part":"rows","values":["comfy","compact"],"default":"comfy"},{"key":"font","label":"Font","type":"choice","part":"text","values":["system","serif","rounded","mono"],"default":"system"},{"key":"checkbox","label":"Checkbox shape and place","type":"choice","part":"checkbox","values":["circle","square","end","none"],"default":"end"},{"key":"showMeta","label":"Details line under each to-do","type":"choice","part":"details","values":[true,false],"default":true},{"key":"dateColors","label":"Date colours (late in red, today in green)","type":"choice","part":"details","values":[true,false],"default":true},{"key":"tickSound","label":"Tick sound","type":"choice","part":"sound","values":["ding","chimes","pop","off"],"default":"chimes"},{"key":"haptic","label":"Vibration on tick","type":"choice","part":"sound","values":[true,false],"default":true},{"key":"celebrate","label":"Celebrate (all done or every tick)","type":"choice","part":"celebrate","values":["allDone","confetti","off"],"default":"allDone"},{"key":"doneGoes","label":"Where done to-dos go","type":"choice","part":"rows","values":["stay","sink","hide","logbook"],"default":"stay"},{"key":"add","label":"How to add a to-do (button, drag, bar, new row)","type":"choice","part":"add","values":["fab","dragFab","bar","row"],"default":"row"},{"key":"parse","label":"Read dates from typed words","type":"choice","part":"add","values":[true,false],"default":true},{"key":"swipeRight","label":"Swipe right does","type":"choice","part":"gestures","values":["complete","tomorrow","delete","none"],"default":"complete"},{"key":"swipeLeft","label":"Swipe left does","type":"choice","part":"gestures","values":["delete","tomorrow","complete","none"],"default":"delete"},{"key":"home","label":"Home style (list, tiles, tabs)","type":"choice","part":"home","values":["list","tiles","tabs"],"default":"tabs"},{"key":"todayModel","label":"Unfinished to-dos (carry over, overdue, fresh start, start dates)","type":"choice","part":"today","values":["carry","stay","fresh","gated"],"default":"carry"},{"key":"dayParts","label":"Morning, afternoon and evening in Today","type":"choice","part":"today","values":[false,true],"default":false},{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":".screen","css":["--bg","--surface"],"default":"#FCFBF7"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":".screen","css":"--ink","default":"#191919"},{"key":"fadedText.colour","label":"Grey text colour (dates, counts)","type":"colour","part":"faded-text","selector":".screen","css":"--ink-2","default":"#8D8A82"},{"key":"lines.colour","label":"Divider lines colour","type":"colour","part":"lines","selector":".screen","css":"--line","default":"#E7E3D8"},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".big-title","css":"color","default":"#191919"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".big-title","default":"m"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".title-wrap","default":true},{"key":"subtitle.colour","label":"Date under Today colour","type":"colour","part":"subtitle","selector":".subtitle","css":"color","default":"#8D8A82"},{"key":"subtitle.show","label":"Date under Today","type":"show","part":"subtitle","selector":".subtitle","default":true},{"key":"headings.colour","label":"Section headings colour","type":"colour","part":"headings","selector":".sec-h","css":"color","default":"#191919"},{"key":"headings.size","label":"Section headings size","type":"size","part":"headings","selector":".sec-h","default":"m"},{"key":"rows.colour","label":"To-do rows background colour","type":"colour","part":"rows","selector":".row-inner","css":"background-color","default":"#FCFBF7"},{"key":"rows.textColour","label":"To-do text colour","type":"colour","part":"rows","selector":".row-title","css":"color","default":"#191919"},{"key":"rows.size","label":"To-do text size","type":"size","part":"rows","selector":".row-title","default":"m"},{"key":"details.colour","label":"Details line colour","type":"colour","part":"details","selector":".row-meta","css":"color","default":"#8D8A82"},{"key":"details.size","label":"Details line size","type":"size","part":"details","selector":".row-meta","default":"m"},{"key":"checkbox.colour","label":"Checkbox ring colour","type":"colour","part":"checkbox","selector":".check","css":"--ring","default":"#CFCBC0"},{"key":"checkbox.size","label":"Checkbox size","type":"size","part":"checkbox","selector":".check","default":"m"},{"key":"addRow.colour","label":"New To-Do row colour","type":"colour","part":"add-row","selector":".add-row","css":"color","default":"#8D8A82"},{"key":"addButton.colour","label":"Round add (+) button colour","type":"colour","part":"add-button","selector":".fab","css":"background-color","default":"#2F6FEB"},{"key":"addButton.size","label":"Round add (+) button size","type":"size","part":"add-button","selector":".fab","default":"m"},{"key":"topButtons.size","label":"Top buttons size","type":"size","part":"top-buttons","selector":".topbar .glass","default":"m"},{"key":"makeItYours.show","label":"Make It Yours (gear) button","type":"show","part":"make-it-yours","selector":".topbar [data-action=\"panel\"]","default":true},{"key":"help.show","label":"Help (?) button","type":"show","part":"help","selector":".help-q","default":true},{"key":"search.show","label":"Search (tab, button and box)","type":"show","part":"search","selector":"[data-action=\"go-search\"], .tab[data-view=\"search\"]","default":true,"tools":["todo.search"]},{"key":"tabs.show","label":"Tab bar at the bottom","type":"show","part":"tabs","selector":".tabbar","default":true},{"key":"tabs.size","label":"Tab bar size","type":"size","part":"tabs","selector":".tabbar","default":"m"},{"key":"tabs.colour","label":"Tab labels colour","type":"colour","part":"tabs","selector":".tab","css":"color","default":"#8D8A82"},{"key":"upcomingDays.colour","label":"Upcoming day numbers colour","type":"colour","part":"upcoming-days","selector":".day-num","css":"color","default":"#191919"},{"key":"suggestions.show","label":"Add to Today suggestions","type":"show","part":"suggestions","selector":".suggest","default":true},{"key":"trash.show","label":"Trash","type":"show","part":"trash","selector":".nav-row[data-view=\"trash\"]","default":true,"tools":["todo.restore"]},{"key":"toast.colour","label":"Undo message colour","type":"colour","part":"toast","selector":".toast","css":"background-color","default":"#1C1C1E"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}],"alsoSet":{"preset":"custom"}};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"look","label":"Look (Paper, Notebook, Soft, Wallpaper, Heat)","type":"choice","part":"page","values":["paper","notebook","soft","wallpaper","heat"],"default":"notebook"},{"key":"theme","label":"Appearance (light or dark)","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"accent","label":"Accent colour (buttons, ticks, Today)","type":"colour","part":"accent","default":"#2F6FEB"},{"key":"textSize","label":"Text size","type":"choice","part":"text","values":["s","m","l","xl"],"default":"m"},{"key":"density","label":"Spacing between to-dos","type":"choice","part":"rows","values":["comfy","compact"],"default":"comfy"},{"key":"font","label":"Font","type":"choice","part":"text","values":["system","serif","rounded","mono","typewriter","handwriting","marker","chalkboard"],"default":"system"},{"key":"checkbox","label":"Checkbox shape and place","type":"choice","part":"checkbox","values":["circle","square","end","none"],"default":"end"},{"key":"showMeta","label":"Details line under each to-do","type":"choice","part":"details","values":[true,false],"default":true},{"key":"dateColors","label":"Date colours (late in red, today in green)","type":"choice","part":"details","values":[true,false],"default":true},{"key":"tickSound","label":"Tick sound","type":"choice","part":"sound","values":["ding","chimes","pop","off"],"default":"chimes"},{"key":"haptic","label":"Vibration on tick","type":"choice","part":"sound","values":[true,false],"default":true},{"key":"celebrate","label":"Celebrate (all done or every tick)","type":"choice","part":"celebrate","values":["allDone","confetti","off"],"default":"allDone"},{"key":"doneGoes","label":"Where done to-dos go","type":"choice","part":"rows","values":["stay","sink","hide","logbook"],"default":"stay"},{"key":"add","label":"How to add a to-do (button, drag, bar, new row)","type":"choice","part":"add","values":["fab","dragFab","bar","row"],"default":"row"},{"key":"parse","label":"Read dates from typed words","type":"choice","part":"add","values":[true,false],"default":true},{"key":"swipeRight","label":"Swipe right does","type":"choice","part":"gestures","values":["complete","tomorrow","delete","none"],"default":"complete"},{"key":"swipeLeft","label":"Swipe left does","type":"choice","part":"gestures","values":["delete","tomorrow","complete","none"],"default":"delete"},{"key":"home","label":"Home style (list, tiles, tabs)","type":"choice","part":"home","values":["list","tiles","tabs"],"default":"tabs"},{"key":"todayModel","label":"Unfinished to-dos (carry over, overdue, fresh start, start dates)","type":"choice","part":"today","values":["carry","stay","fresh","gated"],"default":"carry"},{"key":"dayParts","label":"Morning, afternoon and evening in Today","type":"choice","part":"today","values":[false,true],"default":false},{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":".screen","css":["--bg","--surface"],"default":"#FCFBF7","role":"background","darkDefault":"#141414"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":".screen","css":"--ink","default":"#191919","role":"text","darkDefault":"#F0EFEA","follows":"allText.colour"},{"key":"fadedText.colour","label":"Grey text colour (dates, counts)","type":"colour","part":"faded-text","selector":".screen","css":"--ink-2","default":"#8D8A82","role":"text","darkDefault":"#8E8C86","follows":"allText.colour"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":".screen","css":["--ink","--ink-2"],"default":"#191919","darkDefault":"#F0EFEA","role":"text"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":".screen, .screen *","default":"auto"},{"key":"lines.colour","label":"Divider lines colour","type":"colour","part":"lines","selector":".screen","css":"--line","default":"#E7E3D8"},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".big-title","css":"color","default":"#191919","role":"text","darkDefault":"#F0EFEA","follows":"allText.colour"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".big-title","default":"m"},{"key":"title.weight","label":"Big title weight (bold)","type":"weight","part":"title","selector":".big-title","default":"auto"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".title-wrap","default":true},{"key":"subtitle.colour","label":"Date under Today colour","type":"colour","part":"subtitle","selector":".subtitle","css":"color","default":"#8D8A82","role":"text","darkDefault":"#8E8C86","follows":"allText.colour"},{"key":"subtitle.show","label":"Date under Today","type":"show","part":"subtitle","selector":".subtitle","default":true},{"key":"headings.colour","label":"Section headings colour","type":"colour","part":"headings","selector":".sec-h","css":"color","default":"#191919","role":"text","darkDefault":"#F0EFEA","follows":"allText.colour"},{"key":"headings.size","label":"Section headings size","type":"size","part":"headings","selector":".sec-h","default":"m"},{"key":"rows.colour","label":"To-do rows background colour","type":"colour","part":"rows","selector":".row-inner","css":"background-color","default":"#FCFBF7"},{"key":"rows.textColour","label":"To-do text colour","type":"colour","part":"rows","selector":".row-title","css":"color","default":"#191919","role":"text","darkDefault":"#F0EFEA","follows":"allText.colour"},{"key":"rows.size","label":"To-do text size","type":"size","part":"rows","selector":".row-title","default":"m"},{"key":"details.colour","label":"Details line colour","type":"colour","part":"details","selector":".row-meta","css":"color","default":"#8D8A82","role":"text","darkDefault":"#8E8C86","follows":"allText.colour"},{"key":"details.size","label":"Details line size","type":"size","part":"details","selector":".row-meta","default":"m"},{"key":"checkbox.colour","label":"Checkbox ring colour","type":"colour","part":"checkbox","selector":".check","css":"--ring","default":"#CFCBC0"},{"key":"checkbox.size","label":"Checkbox size","type":"size","part":"checkbox","selector":".check","default":"m"},{"key":"addRow.colour","label":"New To-Do row colour","type":"colour","part":"add-row","selector":".add-row","css":"color","default":"#8D8A82"},{"key":"addButton.colour","label":"Round add (+) button colour","type":"colour","part":"add-button","selector":".fab","css":"background-color","default":"#2F6FEB"},{"key":"addButton.size","label":"Round add (+) button size","type":"size","part":"add-button","selector":".fab","default":"m"},{"key":"topButtons.size","label":"Top buttons size","type":"size","part":"top-buttons","selector":".topbar .glass","default":"m"},{"key":"makeItYours.show","label":"Make It Yours (gear) button","type":"show","part":"make-it-yours","selector":".topbar [data-action=\"panel\"]","default":true},{"key":"help.show","label":"Help (?) button","type":"show","part":"help","selector":".help-q","default":true},{"key":"search.show","label":"Search (tab, button and box)","type":"show","part":"search","selector":"[data-action=\"go-search\"], .tab[data-view=\"search\"]","default":true,"tools":["todo.search"]},{"key":"tabs.show","label":"Tab bar at the bottom","type":"show","part":"tabs","selector":".tabbar","default":true},{"key":"tabs.size","label":"Tab bar size","type":"size","part":"tabs","selector":".tabbar","default":"m"},{"key":"tabs.colour","label":"Tab labels colour","type":"colour","part":"tabs","selector":".tab","css":"color","default":"#8D8A82"},{"key":"upcomingDays.colour","label":"Upcoming day numbers colour","type":"colour","part":"upcoming-days","selector":".day-num","css":"color","default":"#191919","role":"text","darkDefault":"#F0EFEA","follows":"allText.colour"},{"key":"suggestions.show","label":"Add to Today suggestions","type":"show","part":"suggestions","selector":".suggest","default":true},{"key":"trash.show","label":"Trash","type":"show","part":"trash","selector":".nav-row[data-view=\"trash\"]","default":true,"tools":["todo.restore"]},{"key":"toast.colour","label":"Undo message colour","type":"colour","part":"toast","selector":".toast","css":"background-color","default":"#1C1C1E"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}],"alsoSet":{"preset":"custom"}};
 /* ======================================================================
    TodoLogic: dates, repeats, settings, records, what each view shows, natural language, every
    change a person makes, and the Apple Reminders import. No screen, no store, no clock of its
@@ -1292,7 +1396,7 @@ var TodoLogic = (function createTodoLogic() {
       ['accent', 'Colour', 'accent'],
       ['textSize', 'Text Size', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']]],
       ['density', 'Spacing', [['comfy', 'Roomy'], ['compact', 'Compact']]],
-      ['font', 'Font', [['system', 'System'], ['serif', 'Serif'], ['rounded', 'Rounded'], ['mono', 'Mono']]]
+      ['font', 'Font', [['system', 'System'], ['serif', 'Serif'], ['rounded', 'Rounded'], ['mono', 'Mono'], ['typewriter', 'Typewriter'], ['handwriting', 'Handwriting'], ['marker', 'Marker'], ['chalkboard', 'Chalkboard']]]
     ]],
     ['Rows', [
       ['checkbox', 'Checkbox', [['circle', 'Circle'], ['square', 'Square'], ['end', 'At End'], ['none', 'None']]],
@@ -4192,8 +4296,26 @@ var FONTS = {
   system: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif',
   serif: '-apple-system, BlinkMacSystemFont, system-ui, sans-serif',
   rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
-  mono: 'ui-monospace, "SF Mono", Menlo, monospace'
+  mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+  // The settings engine's own fonts (founder, 2026-11-29: one Font option, with the extra fonts)
+  typewriter: MidasSettings.FONT_STACKS.typewriter,
+  handwriting: MidasSettings.FONT_STACKS.handwriting,
+  marker: MidasSettings.FONT_STACKS.marker,
+  chalkboard: MidasSettings.FONT_STACKS.chalkboard
 };
+var HAND_FONT_STYLE_ID = 'todo-midas-hand';
+
+// The Midas hand is a file the shell serves on the page's own origin; its @font-face is added the
+// first time the handwriting font is picked
+function loadHandFontWhenPicked(font) {
+  if (font !== 'handwriting' || document.getElementById(HAND_FONT_STYLE_ID) !== null) {
+    return;
+  }
+  var style = document.createElement('style');
+  style.id = HAND_FONT_STYLE_ID;
+  style.textContent = '@font-face { font-family: "MidasHand"; src: url("' + MidasSettings.MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
+  document.head.appendChild(style);
+}
 var TEXT_SIZES = { s: 15, m: 17, l: 19, xl: 22 };
 
 function applyLook() {
@@ -4207,6 +4329,7 @@ function applyLook() {
   screen.classList.toggle('date-colors', settings.dateColors);
   screen.style.setProperty('--accent', settings.accent);
   screen.style.setProperty('--fs', TEXT_SIZES[settings.textSize] + 'px');
+  loadHandFontWhenPicked(settings.font);
   screen.style.setProperty('--font', FONTS[settings.font]);
   screen.style.setProperty('--font-head', settings.font === 'serif' ? '"New York", ui-serif, Georgia, serif' : FONTS[settings.font]);
   var wall = 'linear-gradient(165deg, ' + settings.accent + ' 0%, color-mix(in srgb, ' + settings.accent + ' 55%, #000) 100%)';

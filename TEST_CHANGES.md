@@ -7,6 +7,28 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: To-Do, todo-settings.test.ts, weight settings (ACCEPTED)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"): scope "current settings engine and catalogue" for every Sidekick in build 47 plus Sounds; answer (2)
+  "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like
+  Reminders (a `hidden:` record)"; To-Do, Voice Notes and Split keep their bins; answer (3) "To-Do keeps one Font
+  option". This branch's `docs/PRODUCT.md`: 2026-11-26 (b) "a background change keeps text readable; one 'all text
+  colour' setting", (d) "Font family and bold are settings"; 2026-11-28 (e) "Delete means hide", (f) "Bold reaches
+  every text, including the title".
+- Before: "has colour, size and show settings for the page's parts and a date format" failed: engine types now include
+  "weight" (text.weight, title.weight) in the uncommitted To-Do change.
+- Change (`backend/test/todo-settings.test.ts` ~:165-167): title -> "has colour, size, show and weight settings for
+  the page's parts and a date format"; types toEqual ["colour", "dateFormat", "show", "size", "weight"]; added
+  `entryFor(catalogue, "text.weight")` and `"title.weight"` toMatchObject `{ type: "weight", default: "auto" }`.
+  dates.format and makeItYours.show checks unchanged.
+- Proof: removed the title.weight entry from `sidekicks/todo/manifest.json` (copy saved): FAIL ("expected null to
+  match object { type: 'weight', default: 'auto' }"). Restored, `cmp` identical.
+- Full suite: not run by test-guardian; the lead asked to run only the named files and runs `scripts/test-all.sh`
+  itself afterwards. Named files plus test/hydration, test/care, test/todo, test/alarm, test/voice-notes,
+  test/split-bills, test/money, test/record-types after all six entries: 37 files, 634/634 pass.
+
 ## 2026-11-30: Care Reminders, care-reminders-settings, care-reminders-tools, record-types-manifests (ACCEPTED x3)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.

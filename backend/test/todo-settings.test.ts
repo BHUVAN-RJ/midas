@@ -162,9 +162,12 @@ describe("todo settings: the catalogue", () => {
     }
   });
 
-  it("has colour, size and show settings for the page's parts and a date format", () => {
+  it("has colour, size, show and weight settings for the page's parts and a date format", () => {
     const types = new Set(engineEntries.map((entry) => entry.type));
-    expect([...types].sort()).toEqual(["colour", "dateFormat", "show", "size"]);
+    // Bold is a setting for all text and the title (founder, 2026-11-26 (d), 2026-11-28 (f); 2026-11-29 answer (3))
+    expect([...types].sort()).toEqual(["colour", "dateFormat", "show", "size", "weight"]);
+    expect(MidasSettings.entryFor(catalogue, "text.weight")).toMatchObject({ type: "weight", default: "auto" });
+    expect(MidasSettings.entryFor(catalogue, "title.weight")).toMatchObject({ type: "weight", default: "auto" });
     expect(MidasSettings.entryFor(catalogue, "dates.format")).toMatchObject({ type: "dateFormat", default: "auto" });
     expect(MidasSettings.entryFor(catalogue, "makeItYours.show")).toMatchObject({ type: "show", default: true });
   });
