@@ -40,6 +40,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   "split-bills": "split-bills",
   // Founder, 2026-11-28: Voice Notes (build approved; the Midas app records, the page shows it).
   "voice-notes": "voice-notes",
+  // Founder, 2026-11-28: Recipes is built basic and "we can repair and finalize it later".
+  recipes: "recipes",
 };
 
 export function templateNameForSidekick(sidekickId) {

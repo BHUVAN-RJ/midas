@@ -1,0 +1,1804 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Recipes</title>
+<style>
+/* Recipes Sidekick, basic version (founder, 2026-11-28: "keep it basic, and if the user wants, he's
+   going to change anyway"): white page, text rows, no photos, no tags, no Cook Soon. Steps are
+   cards one after the other, each with its own timer. Every other pattern is in
+   docs/primitives/recipes/ for repair to add on request. */
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF; --bg2: #F2F2F4; --card: #F7F7F8; --ink: #1C1C1E; --ink2: #6E6E73; --ink3: #B4B4B8;
+  --rule: rgba(0, 0, 0, .09); --accent: #E8553D; --accent-ink: #FFFFFF; --accent-soft: rgba(232, 85, 61, .12);
+  --toast: #1C1C1E; --toast-ink: #FFFFFF; --scrim: rgba(0, 0, 0, .32); --danger: #FF3B30;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000000; --bg2: #1C1C1E; --card: #1C1C1E; --ink: #F5F5F7; --ink2: #98989F; --ink3: #48484A;
+    --rule: rgba(255, 255, 255, .12); --accent: #FF6B52; --accent-ink: #000000; --accent-soft: rgba(255, 107, 82, .16);
+    --toast: #F5F5F7; --toast-ink: #000000; --scrim: rgba(0, 0, 0, .5); --danger: #FF453A;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px); -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px 0 22px; }
+.bar .side { display: flex; align-items: center; gap: 14px; min-width: 60px; }
+.bar .side.end { justify-content: flex-end; }
+.link { color: var(--accent); font-size: 17px; }
+.link.strong { font-weight: 600; }
+.round { width: 32px; height: 32px; border-radius: 16px; background: var(--bg2); color: var(--ink2); display: grid; place-items: center; font-size: 18px; line-height: 1; }
+.title { font: 700 34px/1.1 -apple-system, "SF Pro Display", system-ui, sans-serif; margin: 4px 22px 12px; letter-spacing: -.4px; }
+.search { margin: 0 20px 8px; display: flex; align-items: center; gap: 8px; background: var(--bg2); border-radius: 11px; padding: 8px 12px; color: var(--ink2); }
+.search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 17px; min-width: 0; }
+.rows .row { display: block; width: 100%; text-align: left; padding: 12px 22px 0; }
+.rows .row .t { font-weight: 600; }
+.rows .row .m { color: var(--ink2); font-size: 14px; margin-top: 2px; padding-bottom: 12px; border-bottom: .5px solid var(--rule); }
+.empty { text-align: center; padding: 120px 40px 0; }
+.empty h2 { font-size: 22px; margin: 0 0 18px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; padding: 0 22px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.soft { background: var(--bg2); color: var(--ink); }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .4; }
+.r-title { font: 700 28px/1.15 -apple-system, "SF Pro Display", system-ui, sans-serif; margin: 6px 22px 4px; }
+.r-meta { margin: 0 22px 14px; color: var(--ink2); font-size: 15px; }
+.stepper { display: inline-flex; align-items: center; background: var(--bg2); border-radius: 10px; margin: 0 22px 4px; }
+.stepper button { width: 40px; height: 34px; font-size: 20px; color: var(--accent); }
+.stepper span { min-width: 104px; text-align: center; font-weight: 600; font-size: 15px; }
+.h2 { font-size: 20px; font-weight: 700; margin: 20px 22px 6px; }
+.sub { font-size: 13px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .3px; margin: 12px 22px 2px; }
+.ing { display: flex; gap: 12px; width: 100%; text-align: left; padding: 8px 22px; align-items: baseline; }
+.ing .q { font-weight: 600; min-width: 66px; flex: none; }
+.ing.off, .card.off .text { opacity: .38; text-decoration: line-through; }
+.cards { padding: 4px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.card { background: var(--card); border-radius: 16px; padding: 14px 16px; }
+.card .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.card .num { font-size: 13px; font-weight: 700; color: var(--ink2); text-transform: uppercase; letter-spacing: .3px; }
+.card .text { width: 100%; text-align: left; line-height: 1.45; display: block; }
+.card .timers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.timer { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.timer.run { background: var(--accent); color: var(--accent-ink); }
+.timer.over { background: var(--ink); color: var(--bg); }
+.notes { margin: 4px 22px; padding: 12px 14px; background: var(--bg2); border-radius: 12px; white-space: pre-wrap; }
+.after { padding: 20px 22px 0; display: flex; flex-direction: column; gap: 10px; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, var(--bg) 30%); }
+.spacer { height: 96px; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 20; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 90vh; background: var(--bg); border-radius: 14px 14px 0 0; z-index: 21; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink3); margin: 6px auto 0; }
+.sheet .sbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; }
+.sheet .sbar h3 { margin: 0; font-size: 17px; }
+.sheet .sbody { overflow-y: auto; padding-bottom: 8px; }
+.sheet .sfoot { padding: 10px 16px 14px; }
+.field { margin: 8px 18px; background: var(--bg2); border-radius: 12px; padding: 12px 14px; display: flex; gap: 8px; align-items: center; }
+.field input, .field textarea { flex: 1; border: 0; outline: 0; background: transparent; font-size: 17px; resize: none; min-width: 0; }
+.field textarea { min-height: 220px; }
+.opt { display: flex; align-items: center; width: calc(100% - 36px); margin: 8px 18px; padding: 14px; background: var(--bg2); border-radius: 12px; text-align: left; font-weight: 600; }
+.gi { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 10px 18px; }
+.tick { width: 24px; height: 24px; border-radius: 12px; border: 2px solid var(--ink3); flex: none; display: grid; place-items: center; color: var(--accent-ink); font-size: 14px; }
+.tick.on { background: var(--accent); border-color: var(--accent); }
+.gi .am { color: var(--ink2); }
+.note-line { margin: -2px 18px 8px; color: var(--ink2); font-size: 14px; }
+.menu-catch { position: fixed; inset: 0; z-index: 20; }
+.menu { position: fixed; top: calc(env(safe-area-inset-top) + 48px); right: 14px; z-index: 21; min-width: 210px; background: var(--bg); border-radius: 13px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); overflow: hidden; }
+.menu button { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: .5px solid var(--rule); font-size: 16px; }
+.menu button:last-child { border-bottom: 0; }
+.menu .red { color: var(--danger); }
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 86px); z-index: 30; background: var(--toast); color: var(--toast-ink); border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.toast button { color: var(--accent); font-weight: 600; }
+.alert { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--scrim); }
+.alert .box { width: 270px; background: var(--bg); border-radius: 14px; text-align: center; overflow: hidden; }
+.alert h4 { margin: 18px 16px 14px; font-size: 17px; }
+.alert .acts { display: flex; border-top: .5px solid var(--rule); }
+.alert .acts button { flex: 1; padding: 12px; color: var(--accent); }
+.alert .acts button + button { border-left: .5px solid var(--rule); font-weight: 600; }
+.lbl { font-size: 13px; color: var(--ink2); font-weight: 600; margin: 16px 22px 4px; text-transform: uppercase; letter-spacing: .3px; }
+.erow { margin: 6px 18px; }
+.erow input, .erow textarea { width: 100%; border: 0; outline: 0; background: var(--bg2); border-radius: 10px; padding: 10px 12px; font-size: 16px; resize: vertical; }
+.addline { margin: 4px 18px; color: var(--accent); font-weight: 600; font-size: 15px; padding: 6px 4px; }
+.how { margin: 0 22px; }
+.how p { margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<div id="main"></div>
+<script>
+// Midas local store for Sidekicks. Paste this into the Sidekick bundle's inline script (its
+// hash goes into the deploy like any other script). It talks to the Midas shell on the phone
+// through plain fetch to the Sidekick's own origin: no bridge, works without a connection.
+//
+//   await store.set('reminder:42', { at: new Date(2026, 9, 9, 9, 0).toISOString(),
+//                                    title: 'Call mom', repeat: { every: 'week' },
+//                                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+//   const reminder = await store.get('reminder:42');     // null if absent
+//   const all = await store.query('reminder:');          // [{ key, value }], sorted by key
+//   await store.update('reminder:42', { done: true, snoozedUntil: null });  // merge, RFC 7396
+//   await store.delete('reminder:42');
+//   var ref = await store.putFile(blob);                 // "file:<id>", put it in a record
+//   img.src = await store.fileUrl(ref);                  // a blob: URL for the file's bytes
+//
+// Every record has a type: the Sidekick's manifest.json declares one JSON Schema per key prefix
+// under "types", and the shell stamps "$type" and checks the value on every set and update. A
+// record that does not fit is rejected at write time: the promise rejects with the reason and
+// nothing is written. `update` merges a patch into the stored record: a field set to null is
+// removed, an object field is merged, every other field is replaced.
+//
+// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
+// shell keeps the file, sends it to the server before the record that points to it, and gives it
+// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+var store = (function createMidasStore() {
+  var storeURL = window.location.origin + '/_midas/store';
+  var filesURL = window.location.origin + '/_midas/files';
+
+  async function sendToShell(request) {
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    };
+    var response = await fetch(storeURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
+  async function setRecord(key, value) {
+    await sendToShell({ op: 'set', key: key, value: value });
+  }
+
+  async function getRecord(key) {
+    var reply = await sendToShell({ op: 'get', key: key });
+    return reply.value;
+  }
+
+  async function updateRecord(key, patch) {
+    var reply = await sendToShell({ op: 'update', key: key, patch: patch });
+    return reply.value;
+  }
+
+  async function deleteRecord(key) {
+    await sendToShell({ op: 'delete', key: key });
+  }
+
+  async function queryRecords(prefix) {
+    var reply = await sendToShell({ op: 'query', prefix: prefix || '' });
+    return reply.records;
+  }
+
+  async function putFile(blob) {
+    // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
+    var bytes = await new Response(blob).arrayBuffer();
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+      body: bytes,
+    };
+    var response = await fetch(filesURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply.ref;
+  }
+
+  async function fileUrl(reference) {
+    var fileId = String(reference).replace(/^file:/, '');
+    var response = await fetch(filesURL + '/' + encodeURIComponent(fileId));
+    if (!response.ok) {
+      throw new Error('no such file');
+    }
+    var blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  return { set: setRecord, get: getRecord, update: updateRecord, delete: deleteRecord, query: queryRecords, putFile: putFile, fileUrl: fileUrl };
+})();
+
+/* copied from index.html: begin */
+var RecipesLogic = (function createRecipesLogic() {
+  'use strict';
+
+  // Record keys (docs/primitives/recipes/records.md)
+  const RECIPE_PREFIX = 'recipe:';
+  const GROCERY_PREFIX = 'grocery-add:';
+  const TIMER_PREFIX = 'reminder:timer-';
+  const RECENT_KEY = 'recent:main';
+  const WIDGET_KEY = 'widget:main';
+  const WIDGET_VERSION = 1;
+  const TRASH_DAYS = 30;
+  const DAY_MS = 86400000;
+  const MINUTE_MS = 60000;
+  // A finished timer stays visible for an hour, then the page removes its record
+  const TIMER_KEEP_MS = 3600000;
+  const RECENT_LIMIT = 3;
+  const NOTES_LIMIT = 120;
+  // Agreed with the grocery agent, 2026-11-28 (grocery primitive records.md section 5)
+  const GROCERY_UNITS = ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'oz', 'lb', 'pack', 'can', 'bunch'];
+  const GROCERY_ITEM_LIMIT = 200;
+  // Unticked when Add to Groceries opens (RC-GROC-02); salt-and-pepper lines count as staples
+  const STAPLES = ['salt', 'pepper', 'black pepper', 'olive oil', 'oil', 'water'];
+  const FRACTIONS = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875, '⅕': 0.2 };
+  const FRACTION_CHARS = '½⅓⅔¼¾⅛⅜⅝⅞⅕';
+  const NICE_FRACTIONS = [[0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾']];
+  const UNIT_ALIASES = {
+    cup: 'cup', cups: 'cup', c: 'cup',
+    tablespoon: 'tbsp', tablespoons: 'tbsp', tbsp: 'tbsp', tbs: 'tbsp', tbl: 'tbsp',
+    teaspoon: 'tsp', teaspoons: 'tsp', tsp: 'tsp',
+    g: 'g', gram: 'g', grams: 'g', kg: 'kg', kilogram: 'kg', kilograms: 'kg',
+    ml: 'ml', milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml',
+    l: 'l', liter: 'l', liters: 'l', litre: 'l', litres: 'l',
+    oz: 'oz', ounce: 'oz', ounces: 'oz', lb: 'lb', lbs: 'lb', pound: 'lb', pounds: 'lb',
+    clove: 'clove', cloves: 'clove', can: 'can', cans: 'can', pinch: 'pinch', dash: 'dash',
+    bunch: 'bunch', bunches: 'bunch', slice: 'slice', slices: 'slice', stick: 'stick', sticks: 'stick',
+    pack: 'pack', packs: 'pack', packet: 'pack', packets: 'pack', sprig: 'sprig', sprigs: 'sprig'
+  };
+  // Counted things round to the nearest half when scaled ("1.33 eggs" is never shown)
+  const COUNT_UNITS = ['', 'clove', 'can', 'slice', 'stick', 'bunch', 'pack', 'sprig'];
+  const PLURAL_UNITS = ['cup', 'clove', 'can', 'slice', 'stick', 'pack', 'sprig', 'bunch'];
+  const NEVER_SCALE_PATTERN = /\b(to taste|pinch|dash|for serving|for the pan|for greasing|as needed|for dusting|for garnish)\b/i;
+  const TRAILING_NOTE_PATTERN = /\s+(to taste|for serving|for the pan|for greasing|for dusting|for garnish|as needed)\b/i;
+  const NUMBER_SOURCE = '(\\d+\\s+\\d+\\/\\d+|\\d*\\s*[' + FRACTION_CHARS + ']|\\d+\\/\\d+|\\d+(?:\\.\\d+)?)';
+  const LINE_PATTERN = new RegExp('^\\s*' + NUMBER_SOURCE + '(?:\\s*(?:-|–|to)\\s*' + NUMBER_SOURCE + ')?\\s*(.*)$', 'i');
+  const STARTS_WITH_NUMBER = new RegExp('^' + NUMBER_SOURCE);
+  // "bake 25-30 minutes", "1 hour", "45 sec": the lower end of a range is the timer
+  const TIME_PATTERN = /(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?)\b/gi;
+  const INGREDIENT_HEADERS = /^(ingredients?)\s*:?$/i;
+  const STEP_HEADERS = /^(method|directions|instructions|steps|preparation)\s*:?$/i;
+  const WIDGET_TINT = '#E8553D';
+
+  /* ---------- Small helpers ---------- */
+
+  function copyJson(value) {
+    if (value === null || value === undefined) {
+      return value;
+    }
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function normalise(text) {
+    const lower = String(text || '').toLowerCase();
+    const decomposed = lower.normalize('NFD');
+    return decomposed.replace(/[̀-ͯ]/g, '').trim();
+  }
+
+  function capitalise(text) {
+    const value = String(text || '').trim();
+    return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+  }
+
+  function cleanLines(lines) {
+    const kept = [];
+    for (const line of Array.isArray(lines) ? lines : []) {
+      const text = String(line === null || line === undefined ? '' : line).trim();
+      if (text) {
+        kept.push(text);
+      }
+    }
+    return kept;
+  }
+
+  /* ---------- Ingredient lines (TECH.md 4) ---------- */
+
+  function parseNumber(token) {
+    const clean = String(token).trim();
+    const mixed = clean.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+    if (mixed) {
+      return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+    }
+    const unicode = clean.match(/^(\d*)\s*([½⅓⅔¼¾⅛⅜⅝⅞⅕])$/);
+    if (unicode) {
+      const whole = unicode[1] ? Number(unicode[1]) : 0;
+      return whole + FRACTIONS[unicode[2]];
+    }
+    const fraction = clean.match(/^(\d+)\/(\d+)$/);
+    if (fraction) {
+      return Number(fraction[1]) / Number(fraction[2]);
+    }
+    const plain = Number(clean);
+    return isNaN(plain) ? null : plain;
+  }
+
+  // "2-3 cloves garlic, minced" -> { line, qty: 2, qtyMax: 3, unit: 'clove', name: 'garlic', note: 'minced' }
+  function parseIngredient(line) {
+    const text = String(line || '').trim();
+    const result = { line: text };
+    if (NEVER_SCALE_PATTERN.test(text)) {
+      result.scale = false;
+    }
+    let rest = text;
+    const numbered = text.match(LINE_PATTERN);
+    if (numbered) {
+      const qty = parseNumber(numbered[1]);
+      if (qty !== null && qty > 0) {
+        result.qty = qty;
+      }
+      if (numbered[2]) {
+        const qtyMax = parseNumber(numbered[2]);
+        if (qtyMax !== null && qtyMax > (result.qty || 0)) {
+          result.qtyMax = qtyMax;
+        }
+      }
+      rest = numbered[3];
+      // "1 (14 oz) can tomatoes": the size in brackets is a note, the can is the unit
+      const sized = rest.match(/^\(([^)]+)\)\s*(.*)$/);
+      if (sized) {
+        result.note = sized[1].trim();
+        rest = sized[2];
+      }
+      const withUnit = rest.match(/^([A-Za-z]+)\.?\s+(.*)$/);
+      if (withUnit && UNIT_ALIASES[withUnit[1].toLowerCase()]) {
+        result.unit = UNIT_ALIASES[withUnit[1].toLowerCase()];
+        rest = withUnit[2];
+      }
+      rest = rest.replace(/^of\s+/i, '');
+    } else {
+      // "Pinch of salt": the unit comes first, with no number
+      const leading = rest.match(/^(pinch|dash)\s+of\s+(.*)$/i);
+      if (leading) {
+        result.unit = leading[1].toLowerCase();
+        rest = leading[2];
+      }
+    }
+    const commaAt = rest.indexOf(',');
+    let name = commaAt >= 0 ? rest.slice(0, commaAt) : rest;
+    let note = commaAt >= 0 ? rest.slice(commaAt + 1).trim() : '';
+    const trailingAt = name.search(TRAILING_NOTE_PATTERN);
+    if (trailingAt > 0) {
+      const trailing = name.slice(trailingAt).trim();
+      note = note ? trailing + ', ' + note : trailing;
+      name = name.slice(0, trailingAt);
+    }
+    name = name.trim();
+    if (name) {
+      result.name = name;
+    }
+    if (note) {
+      result.note = result.note ? result.note + ', ' + note : note;
+    }
+    return result;
+  }
+
+  function formatNumber(value) {
+    const whole = Math.floor(value + 1e-9);
+    const part = value - whole;
+    if (part < 0.04) {
+      return String(whole);
+    }
+    if (part > 0.96) {
+      return String(whole + 1);
+    }
+    for (const nice of NICE_FRACTIONS) {
+      if (Math.abs(part - nice[0]) < 0.04) {
+        return (whole ? String(whole) : '') + nice[1];
+      }
+    }
+    return String(Math.round(value * 10) / 10);
+  }
+
+  function roundCount(value) {
+    const halves = Math.round(value * 2) / 2;
+    return halves < 0.5 ? 0.5 : halves;
+  }
+
+  function unitLabel(unit, qty) {
+    if (!unit) {
+      return '';
+    }
+    const plural = qty > 1 && PLURAL_UNITS.indexOf(unit) !== -1;
+    if (!plural) {
+      return unit;
+    }
+    return unit === 'bunch' ? 'bunches' : unit + 's';
+  }
+
+  // The amount and the rest of the line at a scale factor. Units stay as written (founder,
+  // 2026-11-28: metric and US conversion is a repair on request, blocks/recipe.md RC-REC-03).
+  function shownIngredient(ingredient, factor) {
+    const restText = ingredient.name ? ingredient.name + (ingredient.note ? ', ' + ingredient.note : '') : ingredient.line;
+    if (typeof ingredient.qty !== 'number') {
+      if (ingredient.unit === 'pinch' || ingredient.unit === 'dash') {
+        return { amount: ingredient.unit, text: restText };
+      }
+      return { amount: '', text: ingredient.line };
+    }
+    const useFactor = ingredient.scale === false ? 1 : factor;
+    const unit = ingredient.unit || '';
+    let qty = ingredient.qty * useFactor;
+    let qtyMax = typeof ingredient.qtyMax === 'number' ? ingredient.qtyMax * useFactor : null;
+    if (useFactor !== 1 && COUNT_UNITS.indexOf(unit) !== -1) {
+      qty = roundCount(qty);
+      qtyMax = qtyMax === null ? null : roundCount(qtyMax);
+    }
+    const range = qtyMax === null ? formatNumber(qty) : formatNumber(qty) + '–' + formatNumber(qtyMax);
+    const label = unitLabel(unit, qtyMax === null ? qty : qtyMax);
+    return { amount: label ? range + ' ' + label : range, text: restText, qty: qty, qtyMax: qtyMax, unit: unit };
+  }
+
+  /* ---------- Step timers (RC-COOK-03) ---------- */
+
+  function minutesFrom(value, unitWord) {
+    const word = unitWord.toLowerCase();
+    if (word.charAt(0) === 'h') {
+      return value * 60;
+    }
+    if (word.charAt(0) === 's') {
+      return Math.max(1, Math.round(value / 60));
+    }
+    return value;
+  }
+
+  // Every time said in a step: [{ minutes, said }]
+  function stepTimes(text) {
+    const times = [];
+    const pattern = new RegExp(TIME_PATTERN.source, 'gi');
+    let found = pattern.exec(String(text || ''));
+    while (found !== null) {
+      const minutes = minutesFrom(Number(found[1]), found[2]);
+      if (minutes > 0 && minutes <= 24 * 60) {
+        times.push({ minutes: minutes, said: found[0] });
+      }
+      found = pattern.exec(String(text || ''));
+    }
+    return times;
+  }
+
+  function timerLabel(minutes) {
+    if (minutes < 60) {
+      return minutes + ' min';
+    }
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return hours + ' h' + (rest ? ' ' + rest + ' min' : '');
+  }
+
+  // The first word of the step, as the alarm's title: "Bake: Banana Bread"
+  function timerTitle(recipeTitle, stepText) {
+    const firstWord = String(stepText || '').trim().split(/[\s,;.]+/)[0] || 'Timer';
+    return capitalise(firstWord.toLowerCase()) + ': ' + recipeTitle;
+  }
+
+  // The engine's reminder: record for a step timer (docs/NOTIFICATIONS.md 4.2). An alarm rings
+  // through Silent and Focus (reminderType "alarm"; a Time Sensitive notification without AlarmKit).
+  function timerRecord(recipeKey, recipe, stepIndex, minutes, nowMs, timeZone) {
+    const step = recipe.steps[stepIndex];
+    const notes = String(step.text).slice(0, NOTES_LIMIT);
+    return {
+      at: new Date(nowMs + minutes * MINUTE_MS).toISOString(),
+      title: timerTitle(recipe.title, step.text).slice(0, 200),
+      notes: notes,
+      timeZone: timeZone,
+      reminderType: 'alarm',
+      recipe: recipeKey,
+      step: step.id,
+      minutes: minutes,
+      createdAt: new Date(nowMs).toISOString()
+    };
+  }
+
+  function timerKeyFor(recipeKey, stepId) {
+    const recipeId = recipeKey.slice(RECIPE_PREFIX.length);
+    return TIMER_PREFIX + recipeId + '-' + stepId;
+  }
+
+  // Timers done ringing more than an hour ago, and stopped ones, go
+  function staleTimerKeys(timerRecords, nowMs) {
+    const stale = [];
+    for (const record of timerRecords) {
+      const atMs = Date.parse(record.value.at);
+      if (record.value.done === true || isNaN(atMs) || atMs + TIMER_KEEP_MS < nowMs) {
+        stale.push(record.key);
+      }
+    }
+    return stale;
+  }
+
+  /* ---------- Recipes ---------- */
+
+  function makeId(nowMs, salt) {
+    const random = Math.floor(Math.random() * 1e9).toString(36);
+    return nowMs.toString(36) + (salt || '') + random;
+  }
+
+  function ingredientsFrom(lines, nowMs) {
+    const ingredients = [];
+    let section = null;
+    let index = 0;
+    for (const raw of cleanLines(lines)) {
+      // A line ending in ":" ("For the sauce:") heads the lines under it
+      if (/:$/.test(raw) && !STARTS_WITH_NUMBER.test(raw)) {
+        section = raw.slice(0, -1).trim();
+        continue;
+      }
+      const parsed = parseIngredient(raw);
+      parsed.id = 'i' + makeId(nowMs, String(index));
+      if (section) {
+        parsed.section = section;
+      }
+      ingredients.push(parsed);
+      index += 1;
+    }
+    return ingredients;
+  }
+
+  function stepsFrom(lines, nowMs) {
+    const steps = [];
+    let index = 0;
+    for (const raw of cleanLines(lines)) {
+      const text = raw.replace(/^\d+[.)]\s*/, '');
+      steps.push({ id: 's' + makeId(nowMs, String(index)), text: text });
+      index += 1;
+    }
+    return steps;
+  }
+
+  // A new recipe record from its parts; empty parts are left out (schemas refuse null)
+  function newRecipe(parts, nowMs) {
+    const nowIso = new Date(nowMs).toISOString();
+    const recipe = {
+      title: capitalise(parts.title) || 'Untitled',
+      ingredients: ingredientsFrom(parts.ingredients, nowMs),
+      steps: stepsFrom(parts.steps, nowMs),
+      cookedCount: 0,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+    if (typeof parts.servings === 'number' && parts.servings >= 1) {
+      recipe.servings = Math.round(parts.servings);
+    }
+    if (parts.notes && String(parts.notes).trim()) {
+      recipe.notes = String(parts.notes).trim();
+    }
+    if (parts.source && parts.source.url) {
+      recipe.source = { url: parts.source.url, site: parts.source.site || hostOf(parts.source.url) };
+    }
+    if (typeof parts.totalMin === 'number' && parts.totalMin > 0) {
+      recipe.totalMin = Math.round(parts.totalMin);
+    }
+    recipe.importedFrom = parts.importedFrom || 'typed';
+    return recipe;
+  }
+
+  function hostOf(url) {
+    const withoutScheme = String(url).replace(/^https?:\/\//, '');
+    return withoutScheme.split('/')[0].replace(/^www\./, '');
+  }
+
+  // Pasted text: the first line is the title; "Ingredients" and "Method" headers split the rest.
+  // Without headers, a short line starting with a number or fraction is an ingredient.
+  function splitPastedText(text) {
+    const parts = { title: '', ingredients: [], steps: [], servings: null };
+    let mode = null;
+    for (const raw of String(text || '').split('\n')) {
+      const line = raw.trim();
+      if (!line) {
+        continue;
+      }
+      if (!parts.title) {
+        parts.title = line;
+        continue;
+      }
+      if (INGREDIENT_HEADERS.test(line)) {
+        mode = 'ingredients';
+        continue;
+      }
+      if (STEP_HEADERS.test(line)) {
+        mode = 'steps';
+        continue;
+      }
+      const servingsLine = line.match(/^(serves|servings|makes)\s*:?\s*(\d+)/i);
+      if (servingsLine && parts.servings === null) {
+        parts.servings = Number(servingsLine[2]);
+        continue;
+      }
+      const looksLikeIngredient = STARTS_WITH_NUMBER.test(line) && line.length < 70 && !/^\d+[.)]\s/.test(line);
+      if (mode === 'ingredients' || (mode === null && looksLikeIngredient)) {
+        parts.ingredients.push(line);
+      } else {
+        parts.steps.push(line);
+      }
+    }
+    return parts;
+  }
+
+  function isLive(recipe) {
+    return recipe && !recipe.deletedAt;
+  }
+
+  // Every recipe not in the Trash, cooked lately first, then newest first (RC-LIB-02)
+  function liveRecipes(recipeRecords) {
+    const live = [];
+    for (const record of recipeRecords) {
+      if (isLive(record.value)) {
+        live.push(record);
+      }
+    }
+    live.sort(compareCookedLately);
+    return live;
+  }
+
+  function compareCookedLately(left, right) {
+    const leftCooked = Date.parse(left.value.lastCookedAt || '') || 0;
+    const rightCooked = Date.parse(right.value.lastCookedAt || '') || 0;
+    if (leftCooked !== rightCooked) {
+      return rightCooked - leftCooked;
+    }
+    const leftMade = Date.parse(left.value.createdAt || '') || 0;
+    const rightMade = Date.parse(right.value.createdAt || '') || 0;
+    return rightMade - leftMade;
+  }
+
+  function trashedRecipes(recipeRecords) {
+    const trashed = [];
+    for (const record of recipeRecords) {
+      if (record.value && record.value.deletedAt) {
+        trashed.push(record);
+      }
+    }
+    return trashed;
+  }
+
+  // In the Trash for more than 30 days: removed when the page opens
+  function expiredTrashKeys(recipeRecords, nowMs) {
+    const expired = [];
+    for (const record of trashedRecipes(recipeRecords)) {
+      const deletedMs = Date.parse(record.value.deletedAt);
+      if (!isNaN(deletedMs) && deletedMs + TRASH_DAYS * DAY_MS < nowMs) {
+        expired.push(record.key);
+      }
+    }
+    return expired;
+  }
+
+  // Search over title, site, notes and every ingredient line (RC-LIB-03)
+  function matchesSearch(recipe, query) {
+    const wanted = normalise(query);
+    if (!wanted) {
+      return true;
+    }
+    const haystack = [recipe.title, recipe.source ? recipe.source.site : '', recipe.notes || ''];
+    for (const ingredient of recipe.ingredients || []) {
+      haystack.push(ingredient.line);
+    }
+    return normalise(haystack.join(' ')).indexOf(wanted) !== -1;
+  }
+
+  function searchRecipes(recipeRecords, query) {
+    const found = [];
+    for (const record of liveRecipes(recipeRecords)) {
+      if (matchesSearch(record.value, query)) {
+        found.push(record);
+      }
+    }
+    return found;
+  }
+
+  // The one recipe a title names: an exact title first, else the only title containing it
+  function recipeNamed(recipeRecords, title) {
+    const wanted = normalise(title);
+    if (!wanted) {
+      return { problem: 'no-title' };
+    }
+    const containing = [];
+    for (const record of recipeRecords) {
+      const have = normalise(record.value.title);
+      if (have === wanted) {
+        return { record: record };
+      }
+      if (have.indexOf(wanted) !== -1) {
+        containing.push(record);
+      }
+    }
+    if (containing.length === 1) {
+      return { record: containing[0] };
+    }
+    return { problem: containing.length === 0 ? 'not-found' : 'ambiguous', matches: containing };
+  }
+
+  function sameSource(left, right) {
+    return Boolean(left.source && right.source && left.source.url && left.source.url === right.source.url);
+  }
+
+  // A saved recipe with the same link or title (RC-ADD-08)
+  function duplicateOf(recipeRecords, recipe) {
+    for (const record of liveRecipes(recipeRecords)) {
+      if (sameSource(record.value, recipe) || normalise(record.value.title) === normalise(recipe.title)) {
+        return record;
+      }
+    }
+    return null;
+  }
+
+  function scaleFactor(recipe, servingsShown) {
+    if (typeof recipe.servings !== 'number' || recipe.servings < 1 || typeof servingsShown !== 'number') {
+      return 1;
+    }
+    return servingsShown / recipe.servings;
+  }
+
+  function servingsLabel(recipe, count) {
+    if (recipe.yieldText) {
+      return count + ' ' + recipe.yieldText;
+    }
+    return count === 1 ? '1 serving' : count + ' servings';
+  }
+
+  function afterCooked(recipe, nowIso) {
+    const updated = copyJson(recipe);
+    updated.cookedCount = (typeof recipe.cookedCount === 'number' ? recipe.cookedCount : 0) + 1;
+    updated.lastCookedAt = nowIso;
+    updated.updatedAt = nowIso;
+    return updated;
+  }
+
+  function afterDelete(recipe, nowIso) {
+    const updated = copyJson(recipe);
+    updated.deletedAt = nowIso;
+    return updated;
+  }
+
+  function afterRestore(recipe, nowIso) {
+    const updated = copyJson(recipe);
+    delete updated.deletedAt;
+    updated.updatedAt = nowIso;
+    return updated;
+  }
+
+  function metaText(recipe) {
+    const parts = [];
+    if (recipe.source && recipe.source.site) {
+      parts.push(recipe.source.site);
+    }
+    if (typeof recipe.totalMin === 'number') {
+      parts.push(timerLabel(recipe.totalMin));
+    }
+    if (recipe.cookedCount) {
+      parts.push(recipe.cookedCount === 1 ? 'Cooked once' : 'Cooked ' + recipe.cookedCount + ' times');
+    }
+    return parts.join(' · ');
+  }
+
+  /* ---------- Add to Groceries (RC-GROC) ---------- */
+
+  function singular(word) {
+    return word.replace(/(es|s)$/i, '');
+  }
+
+  function isStaple(ingredient) {
+    const name = normalise(ingredient.name || ingredient.line);
+    const parts = name.split(/\s+and\s+|\s*&\s*/);
+    for (const part of parts) {
+      let matched = false;
+      for (const staple of STAPLES) {
+        if (part === staple || singular(part) === singular(staple)) {
+          matched = true;
+        }
+      }
+      if (!matched) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Canned and jarred tomato things are pantry, not produce: checked first
+  const AISLES = [
+    ['pantry', /\b(crushed tomatoes|diced tomatoes|canned tomatoes|tomato sauce|tomato paste|tinned|canned)\b/i],
+    ['produce', /\b(onions?|garlic|lemons?|limes?|tomato(es)?|basil|bananas?|cilantro|parsley|ginger|spinach|potato(es)?|peppers?|cabbage|apples?|carrots?|celery|herbs?|avocados?|lettuce|cucumbers?|mushrooms?|scallions?|shallots?)\b/i],
+    ['dairy', /\b(milk|butter|cheese|ricotta|eggs?|cream|yogurt|yoghurt|parmesan|mozzarella|ghee|cheddar|feta)\b/i],
+    ['meat', /\b(chicken|beef|pork|sausages?|bacon|fish|salmon|turkey|lamb|shrimp|prawns?|tuna)\b/i],
+    ['bakery', /\b(bread|tortillas?|buns?|pita|baguette)\b/i],
+    ['frozen', /\bfrozen\b/i],
+    ['pantry', /\b(flour|sugar|salt|oil|rice|pasta|spaghetti|noodles|oats|raisins|vanilla|baking|cumin|paprika|oregano|masala|chili|flakes|powder|stock|broth|vinegar|honey|beans|lentils|soy sauce|crushed tomatoes|tomato sauce|tomato paste|nuts?|seeds?)\b/i]
+  ];
+
+  function aisleFor(name) {
+    for (const aisle of AISLES) {
+      if (aisle[1].test(name)) {
+        return aisle[0];
+      }
+    }
+    return 'other';
+  }
+
+  // One grocery item as agreed: name first, the amount scaled, ranges as their upper bound,
+  // the original line kept
+  function groceryItem(ingredient, factor) {
+    const shown = shownIngredient(ingredient, factor);
+    const item = { name: capitalise(ingredient.name || ingredient.line).slice(0, 200) };
+    if (typeof shown.qty === 'number') {
+      const qty = shown.qtyMax === null || shown.qtyMax === undefined ? shown.qty : shown.qtyMax;
+      item.qty = Math.round(qty * 100) / 100;
+      if (shown.unit) {
+        item.unit = GROCERY_UNITS.indexOf(shown.unit) !== -1 ? shown.unit : shown.unit.slice(0, 20);
+      }
+    } else if (ingredient.unit === 'pinch' || ingredient.unit === 'dash') {
+      item.unit = ingredient.unit;
+    }
+    if (ingredient.note) {
+      item.note = String(ingredient.note).slice(0, 500);
+    }
+    item.line = ingredient.line;
+    item.aisle = aisleFor(ingredient.name || ingredient.line);
+    return item;
+  }
+
+  // Which ingredients start ticked: all but the staples
+  function startingTicks(recipe) {
+    const ticks = {};
+    for (const ingredient of recipe.ingredients || []) {
+      ticks[ingredient.id] = !isStaple(ingredient);
+    }
+    return ticks;
+  }
+
+  // The hand-off record Grocery reads (records.md 2), or null when nothing is ticked
+  function groceryAddRecord(recipeKey, recipe, ticks, factor, nowIso) {
+    const items = [];
+    for (const ingredient of recipe.ingredients || []) {
+      if (ticks[ingredient.id] && items.length < GROCERY_ITEM_LIMIT) {
+        items.push(groceryItem(ingredient, factor));
+      }
+    }
+    if (items.length === 0) {
+      return null;
+    }
+    return {
+      items: items,
+      source: { kind: 'recipe', id: recipeKey, title: recipe.title },
+      createdAt: nowIso
+    };
+  }
+
+  // Ticks for a tool call: everything except the names said to skip and the staples
+  function ticksSkipping(recipe, skipNames) {
+    const ticks = startingTicks(recipe);
+    const skips = [];
+    for (const name of Array.isArray(skipNames) ? skipNames : []) {
+      skips.push(singular(normalise(name)));
+    }
+    for (const ingredient of recipe.ingredients || []) {
+      const have = singular(normalise(ingredient.name || ingredient.line));
+      for (const skip of skips) {
+        if (skip && (have === skip || have.indexOf(skip) !== -1)) {
+          ticks[ingredient.id] = false;
+        }
+      }
+    }
+    return ticks;
+  }
+
+  /* ---------- Widget (recipe.md 5) ---------- */
+
+  // Up to three recipes cooked lately, for the widget's resting look
+  function recentRecord(recipeRecords) {
+    const items = [];
+    for (const record of liveRecipes(recipeRecords)) {
+      if (items.length >= RECENT_LIMIT) {
+        break;
+      }
+      items.push({ title: record.value.title });
+    }
+    return { items: items };
+  }
+
+  // One glance: "how long is left on my timer?", else the recipes cooked lately
+  function widgetRecord() {
+    const header = function headerFor(symbol, words) {
+      return { hstack: [{ symbol: symbol, color: 'accent', size: 13 }, { text: words, style: 'caption', color: 'secondary' }], spacing: 4 };
+    };
+    const timerLook = function timerLookFor(lines) {
+      return {
+        vstack: [header('timer', 'Timer'), { timer: '$timers.next.at', style: 'countdown', font: 'number' }, { text: '$timers.next.title', style: 'caption', lines: lines }],
+        align: 'leading', spacing: 4, if: '$timers.next'
+      };
+    };
+    const restingLook = function restingLookFor(limit) {
+      return {
+        vstack: [header('fork.knife', 'Recipes'), { list: '$recent.items', limit: limit, row: { text: '$item.title', style: 'body', lines: 1 }, empty: 'No Recipes' }],
+        align: 'leading', spacing: 6, unless: '$timers.next'
+      };
+    };
+    return {
+      version: WIDGET_VERSION,
+      name: 'Recipes',
+      tint: WIDGET_TINT,
+      sources: {
+        timers: { records: 'reminder:', when: 'today', where: { $type: 'recipes.timer' } },
+        recent: { record: RECENT_KEY }
+      },
+      small: { vstack: [timerLook(2), restingLook(3)], align: 'leading' },
+      medium: { vstack: [timerLook(1), restingLook(3)], align: 'leading' }
+    };
+  }
+
+  function sameWidget(existing, wanted) {
+    return Boolean(existing) && existing.version === wanted.version;
+  }
+
+  return {
+    RECIPE_PREFIX: RECIPE_PREFIX,
+    GROCERY_PREFIX: GROCERY_PREFIX,
+    TIMER_PREFIX: TIMER_PREFIX,
+    RECENT_KEY: RECENT_KEY,
+    WIDGET_KEY: WIDGET_KEY,
+    STAPLES: STAPLES,
+    copyJson: copyJson,
+    normalise: normalise,
+    parseIngredient: parseIngredient,
+    formatNumber: formatNumber,
+    shownIngredient: shownIngredient,
+    stepTimes: stepTimes,
+    timerLabel: timerLabel,
+    timerRecord: timerRecord,
+    timerKeyFor: timerKeyFor,
+    staleTimerKeys: staleTimerKeys,
+    makeId: makeId,
+    newRecipe: newRecipe,
+    ingredientsFrom: ingredientsFrom,
+    stepsFrom: stepsFrom,
+    splitPastedText: splitPastedText,
+    liveRecipes: liveRecipes,
+    trashedRecipes: trashedRecipes,
+    expiredTrashKeys: expiredTrashKeys,
+    searchRecipes: searchRecipes,
+    recipeNamed: recipeNamed,
+    duplicateOf: duplicateOf,
+    scaleFactor: scaleFactor,
+    servingsLabel: servingsLabel,
+    afterCooked: afterCooked,
+    afterDelete: afterDelete,
+    afterRestore: afterRestore,
+    metaText: metaText,
+    isStaple: isStaple,
+    aisleFor: aisleFor,
+    groceryItem: groceryItem,
+    startingTicks: startingTicks,
+    groceryAddRecord: groceryAddRecord,
+    ticksSkipping: ticksSkipping,
+    recentRecord: recentRecord,
+    widgetRecord: widgetRecord,
+    sameWidget: sameWidget
+  };
+})();
+/* copied from index.html: end */
+
+// RecipesApp: the page, with a small handle the tests drive (as Water's WaterApp)
+var RecipesApp = (function runRecipesPage() {
+  'use strict';
+
+  const Logic = RecipesLogic;
+  const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  const TOAST_MS = 5000;
+  const TICK_MS = 1000;
+
+  const state = {
+    recipes: [],        // [{ key, value }] every recipe: record, Trash included
+    timers: [],         // [{ key, value }] this Sidekick's reminder:timer- records
+    stack: [{ view: 'home' }],
+    sheet: null,        // 'add' | 'paste' | 'groceries'
+    menu: null,         // 'help' | 'recipe'
+    search: '',
+    pasteText: '',
+    crossed: {},        // ingredient or step id -> true, for this visit only (records.md 1)
+    servings: {},       // recipe key -> servings shown
+    ticks: {},          // ingredient id -> ticked, while Add to Groceries is open
+    sentAt: {},         // recipe key -> when its ingredients last went to Groceries
+    draft: null,        // { key|null, value } being added or edited
+    toast: null,
+    alert: null,
+    homeScreen: false
+  };
+
+  /* ---------- Small helpers ---------- */
+
+  function escapeHtml(text) {
+    const value = text === null || text === undefined ? '' : String(text);
+    return value.replace(/[&<>"']/g, function escapeCharacter(character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
+    });
+  }
+
+  function deviceTimeZone() {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    return options.timeZone || 'UTC';
+  }
+
+  function current() {
+    return state.stack[state.stack.length - 1];
+  }
+
+  function recipeRecord(key) {
+    for (const record of state.recipes) {
+      if (record.key === key) {
+        return record;
+      }
+    }
+    return null;
+  }
+
+  function timerFor(recipeKey, stepId) {
+    const key = Logic.timerKeyFor(recipeKey, stepId);
+    for (const record of state.timers) {
+      if (record.key === key) {
+        return record;
+      }
+    }
+    return null;
+  }
+
+  function servingsShown(record) {
+    if (typeof state.servings[record.key] === 'number') {
+      return state.servings[record.key];
+    }
+    return record.value.servings;
+  }
+
+  function factorOf(record) {
+    return Logic.scaleFactor(record.value, servingsShown(record));
+  }
+
+  function remainingText(atIso) {
+    const leftMs = Date.parse(atIso) - Date.now();
+    if (leftMs <= 0) {
+      return 'Done';
+    }
+    const totalSeconds = Math.ceil(leftMs / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const secondsText = seconds < 10 ? '0' + seconds : String(seconds);
+    if (hours > 0) {
+      const minutesText = minutes < 10 ? '0' + minutes : String(minutes);
+      return hours + ':' + minutesText + ':' + secondsText;
+    }
+    return minutes + ':' + secondsText;
+  }
+
+  /* ---------- Home ---------- */
+
+  function homeHtml() {
+    let html = '<div class="bar"><div class="side"></div><div class="side end">' +
+      '<button class="round" data-action="open-add" aria-label="Add Recipe">+</button>' +
+      '<button class="round" data-action="toggle-help" aria-label="Help">?</button></div></div>';
+    html += '<h1 class="title">Recipes</h1>';
+    const live = Logic.liveRecipes(state.recipes);
+    if (live.length === 0) {
+      return html + '<div class="empty"><h2>No Recipes</h2><button class="btn" data-action="open-add">Add Recipe</button></div>';
+    }
+    html += '<div class="search">⌕<input id="search" type="search" placeholder="Search" data-action="search" value="' + escapeHtml(state.search) + '" autocomplete="off"></div>';
+    const found = Logic.searchRecipes(state.recipes, state.search);
+    if (found.length === 0) {
+      return html + '<div class="empty" style="padding-top:60px"><h2>No Matches</h2><button class="btn soft" data-action="clear-search">Clear</button></div>';
+    }
+    html += '<div class="rows">';
+    for (const record of found) {
+      const meta = Logic.metaText(record.value);
+      html += '<button class="row" data-action="open-recipe" data-key="' + escapeHtml(record.key) + '"><div class="t">' + escapeHtml(record.value.title) +
+        '</div><div class="m">' + (meta ? escapeHtml(meta) : '&nbsp;') + '</div></button>';
+    }
+    return html + '</div>';
+  }
+
+  /* ---------- A recipe (RC-REC, RC-COOK) ---------- */
+
+  function ingredientsHtml(record, factor) {
+    let html = '';
+    let section = null;
+    for (const ingredient of record.value.ingredients || []) {
+      if (ingredient.section && ingredient.section !== section) {
+        section = ingredient.section;
+        html += '<div class="sub">' + escapeHtml(section) + '</div>';
+      }
+      const shown = Logic.shownIngredient(ingredient, factor);
+      const off = state.crossed[ingredient.id] ? ' off' : '';
+      html += '<button class="ing' + off + '" data-action="cross" data-id="' + escapeHtml(ingredient.id) + '"><span class="q">' + escapeHtml(shown.amount) +
+        '</span><span>' + escapeHtml(shown.text) + '</span></button>';
+    }
+    return html;
+  }
+
+  // Steps are cards one after the other, each with its timers right there (founder, 2026-11-28)
+  function stepCardsHtml(record, isDraft) {
+    let html = '<div class="cards">';
+    const steps = record.value.steps || [];
+    for (let index = 0; index < steps.length; index += 1) {
+      const step = steps[index];
+      const off = state.crossed[step.id] ? ' off' : '';
+      html += '<div class="card' + off + '"><div class="head"><span class="num">Step ' + (index + 1) + '</span></div>';
+      html += '<button class="text" data-action="cross" data-id="' + escapeHtml(step.id) + '">' + escapeHtml(step.text) + '</button>';
+      const times = Logic.stepTimes(step.text);
+      if (times.length > 0 && !isDraft) {
+        html += '<div class="timers">' + timerButtonHtml(record, index, times[0].minutes) + '</div>';
+      }
+      html += '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function timerButtonHtml(record, stepIndex, minutes) {
+    const step = record.value.steps[stepIndex];
+    const running = timerFor(record.key, step.id);
+    if (running) {
+      const over = Date.parse(running.value.at) <= Date.now();
+      return '<button class="timer ' + (over ? 'over' : 'run') + '" data-action="stop-timer" data-key="' + escapeHtml(record.key) + '" data-step="' + stepIndex +
+        '">⏱ <span data-timer-at="' + escapeHtml(running.value.at) + '">' + escapeHtml(remainingText(running.value.at)) + '</span></button>';
+    }
+    return '<button class="timer" data-action="start-timer" data-key="' + escapeHtml(record.key) + '" data-step="' + stepIndex + '" data-minutes="' + minutes +
+      '">⏱ ' + escapeHtml(Logic.timerLabel(minutes)) + '</button>';
+  }
+
+  function recipeHtml(record, isDraft) {
+    const recipe = record.value;
+    const factor = factorOf(record);
+    let html = '<div class="bar">';
+    if (isDraft) {
+      html += '<div class="side"><button class="link" data-action="cancel-draft">Cancel</button></div><div class="side end"><button class="link strong" data-action="save-draft">Save</button></div></div>';
+    } else {
+      html += '<div class="side"><button class="link" data-action="back">‹ Recipes</button></div><div class="side end"><button class="round" data-action="toggle-recipe-menu" aria-label="More">…</button></div></div>';
+    }
+    html += '<div class="r-title">' + escapeHtml(recipe.title) + '</div>';
+    const meta = Logic.metaText(recipe);
+    html += '<div class="r-meta">' + (meta ? escapeHtml(meta) : '') + '</div>';
+    if (typeof recipe.servings === 'number') {
+      const count = servingsShown(record);
+      html += '<div class="stepper"><button data-action="servings-down" aria-label="Fewer">−</button><span>' + escapeHtml(Logic.servingsLabel(recipe, count)) +
+        '</span><button data-action="servings-up" aria-label="More">+</button></div>';
+    }
+    if ((recipe.ingredients || []).length > 0) {
+      html += '<div class="h2">Ingredients</div>' + ingredientsHtml(record, factor);
+    }
+    if ((recipe.steps || []).length > 0) {
+      html += '<div class="h2">Steps</div>' + stepCardsHtml(record, isDraft);
+    }
+    if (recipe.notes) {
+      html += '<div class="h2">Notes</div><div class="notes">' + escapeHtml(recipe.notes) + '</div>';
+    }
+    if (!isDraft) {
+      html += '<div class="after"><button class="btn soft wide" data-action="mark-cooked">Cooked</button></div>';
+      html += '<div class="spacer"></div><div class="foot"><button class="btn wide" data-action="open-groceries">Add to Groceries</button></div>';
+    }
+    return html;
+  }
+
+  /* ---------- Edit (RC-REC-05) ---------- */
+
+  function editHtml() {
+    const recipe = state.draft.value;
+    let html = '<div class="bar"><div class="side"><button class="link" data-action="cancel-edit">Cancel</button></div><div class="side end"><button class="link strong" data-action="save-edit">Save</button></div></div>';
+    html += '<div class="lbl">Title</div><div class="erow"><input data-field="title" value="' + escapeHtml(recipe.title) + '" placeholder="Title"></div>';
+    html += '<div class="lbl">Servings</div><div class="erow"><input data-field="servings" inputmode="numeric" value="' + escapeHtml(recipe.servings || '') + '"></div>';
+    html += '<div class="lbl">Ingredients</div>';
+    const ingredients = recipe.ingredients || [];
+    for (let index = 0; index < ingredients.length; index += 1) {
+      html += '<div class="erow"><input data-ingredient="' + index + '" value="' + escapeHtml(ingredients[index].line) + '"></div>';
+    }
+    html += '<button class="addline" data-action="add-ingredient-line">+ Ingredient</button>';
+    html += '<div class="lbl">Steps</div>';
+    const steps = recipe.steps || [];
+    for (let index = 0; index < steps.length; index += 1) {
+      html += '<div class="erow"><textarea rows="3" data-step="' + index + '">' + escapeHtml(steps[index].text) + '</textarea></div>';
+    }
+    html += '<button class="addline" data-action="add-step-line">+ Step</button>';
+    html += '<div class="lbl">Notes</div><div class="erow"><textarea rows="3" data-field="notes" placeholder="Notes">' + escapeHtml(recipe.notes || '') + '</textarea></div>';
+    return html + '<div class="spacer"></div>';
+  }
+
+  // Reads the edit fields back into the draft; ids of rows kept stay, so cross-off and timers hold
+  function readEditFields() {
+    const recipe = state.draft.value;
+    const nowMs = Date.now();
+    const titleField = document.querySelector('[data-field="title"]');
+    const servingsField = document.querySelector('[data-field="servings"]');
+    const notesField = document.querySelector('[data-field="notes"]');
+    recipe.title = titleField.value.trim() || 'Untitled';
+    const servings = parseInt(servingsField.value, 10);
+    if (servings >= 1) {
+      recipe.servings = servings;
+    } else {
+      delete recipe.servings;
+    }
+    const notes = notesField.value.trim();
+    if (notes) {
+      recipe.notes = notes;
+    } else {
+      delete recipe.notes;
+    }
+    const ingredients = [];
+    for (const input of document.querySelectorAll('[data-ingredient]')) {
+      const line = input.value.trim();
+      if (!line) {
+        continue;
+      }
+      const before = recipe.ingredients[Number(input.getAttribute('data-ingredient'))];
+      const parsed = Logic.parseIngredient(line);
+      parsed.id = before && before.id ? before.id : 'i' + Logic.makeId(nowMs, String(ingredients.length));
+      if (before && before.section) {
+        parsed.section = before.section;
+      }
+      ingredients.push(parsed);
+    }
+    recipe.ingredients = ingredients;
+    const steps = [];
+    for (const input of document.querySelectorAll('[data-step]')) {
+      const text = input.value.trim();
+      if (!text) {
+        continue;
+      }
+      const before = recipe.steps[Number(input.getAttribute('data-step'))];
+      steps.push({ id: before && before.id ? before.id : 's' + Logic.makeId(nowMs, String(steps.length)), text: text });
+    }
+    recipe.steps = steps;
+  }
+
+  /* ---------- Sheets, menus, Trash, help ---------- */
+
+  function addSheetHtml() {
+    let html = '<div class="scrim" data-action="close-sheet"></div><div class="sheet"><div class="grab"></div><div class="sbar"><button class="link" data-action="close-sheet">Cancel</button><h3>Add Recipe</h3><span style="width:50px"></span></div><div class="sbody">';
+    html += '<button class="opt" data-action="open-paste">Paste Text</button>';
+    html += '<button class="opt" data-action="type-recipe">Type It</button>';
+    return html + '</div></div>';
+  }
+
+  function pasteSheetHtml() {
+    let html = '<div class="scrim" data-action="close-sheet"></div><div class="sheet"><div class="grab"></div><div class="sbar"><button class="link" data-action="close-sheet">Cancel</button><h3>Paste Text</h3><span style="width:50px"></span></div><div class="sbody">';
+    html += '<div class="field"><textarea id="paste" data-action="paste-input" placeholder="Paste Text">' + escapeHtml(state.pasteText) + '</textarea></div></div>';
+    html += '<div class="sfoot"><button class="btn wide" data-action="read-paste"' + (state.pasteText.trim() ? '' : ' disabled') + '>Continue</button></div></div>';
+    return html;
+  }
+
+  function groceriesSheetHtml(record) {
+    const factor = factorOf(record);
+    let count = 0;
+    let html = '<div class="scrim" data-action="close-sheet"></div><div class="sheet"><div class="grab"></div><div class="sbar"><button class="link" data-action="close-sheet">Cancel</button><h3>Add to Groceries</h3><span style="width:50px"></span></div>';
+    if (state.sentAt[record.key]) {
+      html += '<div class="note-line">Added ' + escapeHtml(dayWord(state.sentAt[record.key])) + '</div>';
+    }
+    html += '<div class="sbody">';
+    let section = null;
+    for (const ingredient of record.value.ingredients || []) {
+      if (ingredient.section && ingredient.section !== section) {
+        section = ingredient.section;
+        html += '<div class="sub" style="margin-left:18px">' + escapeHtml(section) + '</div>';
+      }
+      const on = state.ticks[ingredient.id] === true;
+      if (on) {
+        count += 1;
+      }
+      const shown = Logic.shownIngredient(ingredient, factor);
+      const name = ingredient.name ? ingredient.name.charAt(0).toUpperCase() + ingredient.name.slice(1) : ingredient.line;
+      html += '<button class="gi" data-action="tick-grocery" data-id="' + escapeHtml(ingredient.id) + '"><span class="tick' + (on ? ' on' : '') + '">' + (on ? '✓' : '') +
+        '</span><span>' + escapeHtml(name) + (shown.amount ? ' <span class="am">· ' + escapeHtml(shown.amount) + '</span>' : '') + '</span></button>';
+    }
+    html += '</div><div class="sfoot"><button class="btn wide" data-action="send-groceries"' + (count ? '' : ' disabled') + '>' + (count ? 'Add ' + count : 'Add') + '</button></div></div>';
+    return html;
+  }
+
+  function dayWord(timeMs) {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    if (timeMs >= startOfToday.getTime()) {
+      return 'Today';
+    }
+    if (timeMs >= startOfToday.getTime() - 86400000) {
+      return 'Yesterday';
+    }
+    return new Date(timeMs).toLocaleDateString(undefined, { weekday: 'long' });
+  }
+
+  function helpMenuHtml() {
+    let html = '<div class="menu-catch" data-action="close-menu"></div><div class="menu" role="menu">';
+    if (state.homeScreen) {
+      html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+    }
+    html += '<button role="menuitem" data-action="show-trash">Trash</button>';
+    html += '<button role="menuitem" data-action="show-how">How Recipes Works</button>';
+    return html + '</div>';
+  }
+
+  function recipeMenuHtml() {
+    return '<div class="menu-catch" data-action="close-menu"></div><div class="menu" role="menu">' +
+      '<button role="menuitem" data-action="edit-recipe">Edit</button>' +
+      '<button role="menuitem" class="red" data-action="delete-recipe">Delete</button></div>';
+  }
+
+  function trashHtml() {
+    let html = '<div class="bar"><div class="side"><button class="link" data-action="back">‹ Recipes</button></div><div class="side end"></div></div><h1 class="title">Trash</h1>';
+    const trashed = Logic.trashedRecipes(state.recipes);
+    if (trashed.length === 0) {
+      return html + '<div class="empty" style="padding-top:60px"><h2>Trash Is Empty</h2></div>';
+    }
+    html += '<div class="rows">';
+    for (const record of trashed) {
+      html += '<div class="row" style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:.5px solid var(--rule)"><span class="t">' + escapeHtml(record.value.title) +
+        '</span><button class="link strong" data-action="restore-recipe" data-key="' + escapeHtml(record.key) + '">Restore</button></div>';
+    }
+    return html + '</div>';
+  }
+
+  function howHtml() {
+    const lines = [
+      'Tap + to add a recipe: paste it or type it.',
+      'Tap a time on a step to start a timer. It rings with Recipes closed.',
+      'Add to Groceries sends the ingredients to your grocery list. Salt, pepper, oil and water start unticked.',
+      'Deleted recipes stay in the Trash for 30 days.'
+    ];
+    let html = '<div class="bar"><div class="side"><button class="link" data-action="back">‹ Recipes</button></div><div class="side end"></div></div><h1 class="title">How Recipes Works</h1><div class="how">';
+    for (const line of lines) {
+      html += '<p>' + escapeHtml(line) + '</p>';
+    }
+    return html + '</div>';
+  }
+
+  /* ---------- Render ---------- */
+
+  function render() {
+    const view = current();
+    let html = '';
+    if (view.view === 'home') {
+      html = homeHtml();
+    } else if (view.view === 'recipe') {
+      const record = recipeRecord(view.key);
+      html = record ? recipeHtml(record, false) : homeHtml();
+    } else if (view.view === 'draft') {
+      html = recipeHtml(state.draft, true);
+    } else if (view.view === 'edit') {
+      html = editHtml();
+    } else if (view.view === 'trash') {
+      html = trashHtml();
+    } else if (view.view === 'how') {
+      html = howHtml();
+    }
+    if (state.menu === 'help') {
+      html += helpMenuHtml();
+    } else if (state.menu === 'recipe') {
+      html += recipeMenuHtml();
+    }
+    if (state.sheet === 'add') {
+      html += addSheetHtml();
+    } else if (state.sheet === 'paste') {
+      html += pasteSheetHtml();
+    } else if (state.sheet === 'groceries' && view.key) {
+      html += groceriesSheetHtml(recipeRecord(view.key));
+    }
+    if (state.toast) {
+      html += '<div class="toast"><span>' + escapeHtml(state.toast.text) + '</span>' + (state.toast.undo ? '<button data-action="undo">Undo</button>' : '') + '</div>';
+    }
+    if (state.alert) {
+      html += '<div class="alert"><div class="box"><h4>' + escapeHtml(state.alert.title) + '</h4><div class="acts">';
+      for (const choice of state.alert.choices) {
+        html += '<button data-action="' + choice.action + '"' + (choice.key ? ' data-key="' + escapeHtml(choice.key) + '"' : '') + '>' + escapeHtml(choice.label) + '</button>';
+      }
+      html += '</div></div></div>';
+    }
+    const focusedId = document.activeElement ? document.activeElement.id : '';
+    const main = document.getElementById('main');
+    main.innerHTML = html;
+    if (focusedId) {
+      const again = document.getElementById(focusedId);
+      if (again) {
+        again.focus();
+        const end = again.value ? again.value.length : 0;
+        again.setSelectionRange(end, end);
+      }
+    }
+  }
+
+  function showToast(text, undo) {
+    const toast = { text: text, undo: undo || null };
+    state.toast = toast;
+    setTimeout(function hideToast() {
+      if (state.toast === toast) {
+        state.toast = null;
+        render();
+      }
+    }, TOAST_MS);
+  }
+
+  function showAlert(title, choices) {
+    state.alert = { title: title, choices: choices || [{ label: 'OK', action: 'close-alert' }] };
+  }
+
+  // Keeps the countdowns moving without redrawing the page
+  function tickTimers() {
+    for (const element of document.querySelectorAll('[data-timer-at]')) {
+      element.textContent = remainingText(element.getAttribute('data-timer-at'));
+    }
+  }
+
+  /* ---------- Reading ---------- */
+
+  async function readAll() {
+    state.recipes = await store.query(Logic.RECIPE_PREFIX);
+    const reminders = await store.query(Logic.TIMER_PREFIX);
+    state.timers = reminders;
+  }
+
+  // Trash older than 30 days and finished timers go; the widget and its list are kept current
+  async function tidyOnOpen() {
+    const nowMs = Date.now();
+    for (const key of Logic.expiredTrashKeys(state.recipes, nowMs)) {
+      await store.delete(key);
+    }
+    for (const key of Logic.staleTimerKeys(state.timers, nowMs)) {
+      await store.delete(key);
+    }
+    await readAll();
+    await publishRecent();
+    await publishWidget();
+  }
+
+  async function publishRecent() {
+    const wanted = Logic.recentRecord(state.recipes);
+    const existing = await store.get(Logic.RECENT_KEY);
+    if (existing && JSON.stringify(existing.items) === JSON.stringify(wanted.items)) {
+      return;
+    }
+    try {
+      await store.set(Logic.RECENT_KEY, wanted);
+    } catch (error) {
+      console.warn('Recipes: recent list refused', error);
+    }
+  }
+
+  async function publishWidget() {
+    const wanted = Logic.widgetRecord();
+    const existing = await store.get(Logic.WIDGET_KEY);
+    if (Logic.sameWidget(existing, wanted)) {
+      return;
+    }
+    try {
+      await store.set(Logic.WIDGET_KEY, wanted);
+    } catch (error) {
+      console.warn('Recipes: widget refused', error);
+    }
+  }
+
+  // Asks the shell what it can do: Add Widget shows only on a build with the Add to Home Screen steps
+  async function shellShowsHomeScreenSteps() {
+    try {
+      const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'shell' }) };
+      const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      const reply = await response.json();
+      const kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      return kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /* ---------- Writing (each page action is also a tool in tools.js) ---------- */
+
+  async function saveRecipe(key, value) {
+    try {
+      await store.set(key, value);
+      return true;
+    } catch (error) {
+      console.warn('Recipes: save refused', key, error);
+      showAlert('Can’t Save');
+      return false;
+    }
+  }
+
+  async function saveDraft(allowDuplicate) {
+    const draft = state.draft;
+    if (!allowDuplicate) {
+      const existing = Logic.duplicateOf(state.recipes, draft.value);
+      if (existing) {
+        showAlert('Already Saved', [{ label: 'Open It', action: 'open-duplicate', key: existing.key }, { label: 'Save Copy', action: 'save-copy' }]);
+        return;
+      }
+    }
+    const key = Logic.RECIPE_PREFIX + Logic.makeId(Date.now(), '');
+    if (!(await saveRecipe(key, draft.value))) {
+      return;
+    }
+    state.draft = null;
+    state.stack = [{ view: 'home' }, { view: 'recipe', key: key }];
+    await readAll();
+    await publishRecent();
+    showToast('Saved ' + draft.value.title);
+  }
+
+  async function saveEdit() {
+    readEditFields();
+    const draft = state.draft;
+    draft.value.updatedAt = new Date().toISOString();
+    if (draft.key === null) {
+      // Type It: the filled form becomes a draft to save
+      state.stack.pop();
+      state.stack.push({ view: 'draft' });
+      return;
+    }
+    if (!(await saveRecipe(draft.key, draft.value))) {
+      return;
+    }
+    state.draft = null;
+    state.stack.pop();
+    await readAll();
+    await publishRecent();
+  }
+
+  async function markCooked(key) {
+    const record = recipeRecord(key);
+    const before = Logic.copyJson(record.value);
+    const value = Logic.afterCooked(record.value, new Date().toISOString());
+    if (!(await saveRecipe(key, value))) {
+      return;
+    }
+    await readAll();
+    await publishRecent();
+    showToast('Cooked ' + value.title, { kind: 'restore-value', key: key, value: before });
+  }
+
+  async function deleteRecipe(key) {
+    const record = recipeRecord(key);
+    const before = Logic.copyJson(record.value);
+    const value = Logic.afterDelete(record.value, new Date().toISOString());
+    if (!(await saveRecipe(key, value))) {
+      return;
+    }
+    state.menu = null;
+    state.stack = [{ view: 'home' }];
+    await readAll();
+    await publishRecent();
+    showToast('Deleted ' + value.title, { kind: 'restore-value', key: key, value: before });
+  }
+
+  async function restoreRecipe(key) {
+    const record = recipeRecord(key);
+    if (!(await saveRecipe(key, Logic.afterRestore(record.value, new Date().toISOString())))) {
+      return;
+    }
+    await readAll();
+    await publishRecent();
+  }
+
+  async function sendGroceries(key) {
+    const record = recipeRecord(key);
+    const nowMs = Date.now();
+    const value = Logic.groceryAddRecord(key, record.value, state.ticks, factorOf(record), new Date(nowMs).toISOString());
+    state.sheet = null;
+    if (value === null) {
+      return;
+    }
+    const groceryKey = Logic.GROCERY_PREFIX + Logic.makeId(nowMs, '');
+    try {
+      await store.set(groceryKey, value);
+    } catch (error) {
+      console.warn('Recipes: grocery hand-off refused', error);
+      showAlert('Can’t Add to Groceries');
+      return;
+    }
+    state.sentAt[key] = nowMs;
+    showToast('Added ' + value.items.length + ' to Groceries', { kind: 'delete-key', key: groceryKey });
+  }
+
+  async function startTimer(key, stepIndex, minutes) {
+    const record = recipeRecord(key);
+    const value = Logic.timerRecord(key, record.value, stepIndex, minutes, Date.now(), deviceTimeZone());
+    const timerKey = Logic.timerKeyFor(key, record.value.steps[stepIndex].id);
+    try {
+      await store.set(timerKey, value);
+    } catch (error) {
+      console.warn('Recipes: timer refused', error);
+      showAlert('Can’t Start Timer');
+      return;
+    }
+    await readAll();
+  }
+
+  async function stopTimer(key, stepIndex) {
+    const record = recipeRecord(key);
+    await store.delete(Logic.timerKeyFor(key, record.value.steps[stepIndex].id));
+    state.alert = null;
+    await readAll();
+  }
+
+  async function undoLast() {
+    const undo = state.toast ? state.toast.undo : null;
+    state.toast = null;
+    if (!undo) {
+      return;
+    }
+    if (undo.kind === 'restore-value') {
+      await saveRecipe(undo.key, undo.value);
+    } else if (undo.kind === 'delete-key') {
+      await store.delete(undo.key);
+    }
+    await readAll();
+    await publishRecent();
+  }
+
+  async function requestHomeScreen() {
+    const requestKey = 'request:h' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    await store.set(requestKey, { kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick', status: 'pending', createdAt: new Date().toISOString() });
+    const request = await store.get(requestKey);
+    if (request && request.status !== 'pending') {
+      await store.delete(requestKey);
+    }
+  }
+
+  /* ---------- Taps ---------- */
+
+  function draftFrom(parts) {
+    return { key: null, value: Logic.newRecipe(parts, Date.now()) };
+  }
+
+  async function handleAction(action, element) {
+    const key = element.getAttribute('data-key');
+    const view = current();
+    if (action === 'open-add') {
+      state.sheet = 'add';
+    } else if (action === 'close-sheet') {
+      state.sheet = null;
+    } else if (action === 'toggle-help') {
+      state.menu = state.menu === 'help' ? null : 'help';
+    } else if (action === 'toggle-recipe-menu') {
+      state.menu = state.menu === 'recipe' ? null : 'recipe';
+    } else if (action === 'close-menu') {
+      state.menu = null;
+    } else if (action === 'close-alert') {
+      state.alert = null;
+    } else if (action === 'clear-search') {
+      state.search = '';
+    } else if (action === 'open-recipe') {
+      state.stack.push({ view: 'recipe', key: key });
+      window.scrollTo(0, 0);
+    } else if (action === 'back') {
+      state.stack.pop();
+      if (state.stack.length === 0) {
+        state.stack = [{ view: 'home' }];
+      }
+    } else if (action === 'open-paste') {
+      state.sheet = 'paste';
+    } else if (action === 'read-paste') {
+      state.draft = draftFrom(Object.assign(Logic.splitPastedText(state.pasteText), { importedFrom: 'text' }));
+      state.pasteText = '';
+      state.sheet = null;
+      state.stack.push({ view: 'draft' });
+      window.scrollTo(0, 0);
+    } else if (action === 'type-recipe') {
+      state.draft = draftFrom({ title: '', ingredients: [], steps: [], importedFrom: 'typed' });
+      state.draft.value.title = '';
+      state.draft.value.ingredients = [{ id: 'i' + Logic.makeId(Date.now(), '0'), line: '' }];
+      state.draft.value.steps = [{ id: 's' + Logic.makeId(Date.now(), '0'), text: '' }];
+      state.sheet = null;
+      state.stack.push({ view: 'edit' });
+    } else if (action === 'cancel-draft' || action === 'cancel-edit') {
+      state.draft = null;
+      state.stack.pop();
+    } else if (action === 'save-draft') {
+      await saveDraft(false);
+    } else if (action === 'save-copy') {
+      state.alert = null;
+      await saveDraft(true);
+    } else if (action === 'open-duplicate') {
+      state.alert = null;
+      state.draft = null;
+      state.stack = [{ view: 'home' }, { view: 'recipe', key: key }];
+    } else if (action === 'edit-recipe') {
+      state.menu = null;
+      const record = recipeRecord(view.key);
+      state.draft = { key: record.key, value: Logic.copyJson(record.value) };
+      state.stack.push({ view: 'edit', key: record.key });
+    } else if (action === 'save-edit') {
+      await saveEdit();
+    } else if (action === 'add-ingredient-line') {
+      readEditFields();
+      state.draft.value.ingredients.push({ id: 'i' + Logic.makeId(Date.now(), 'n'), line: '' });
+    } else if (action === 'add-step-line') {
+      readEditFields();
+      state.draft.value.steps.push({ id: 's' + Logic.makeId(Date.now(), 'n'), text: '' });
+    } else if (action === 'delete-recipe') {
+      await deleteRecipe(view.key);
+    } else if (action === 'restore-recipe') {
+      await restoreRecipe(key);
+    } else if (action === 'show-trash') {
+      state.menu = null;
+      state.stack.push({ view: 'trash' });
+    } else if (action === 'show-how') {
+      state.menu = null;
+      state.stack.push({ view: 'how' });
+    } else if (action === 'add-home-screen') {
+      state.menu = null;
+      await requestHomeScreen();
+    } else if (action === 'cross') {
+      const id = element.getAttribute('data-id');
+      state.crossed[id] = !state.crossed[id];
+    } else if (action === 'servings-down' || action === 'servings-up') {
+      const record = view.view === 'draft' ? state.draft : recipeRecord(view.key);
+      const next = (servingsShown(record) || 1) + (action === 'servings-up' ? 1 : -1);
+      state.servings[record.key] = Math.max(1, next);
+    } else if (action === 'mark-cooked') {
+      await markCooked(view.key);
+    } else if (action === 'open-groceries') {
+      state.ticks = Logic.startingTicks(recipeRecord(view.key).value);
+      state.sheet = 'groceries';
+    } else if (action === 'tick-grocery') {
+      const id = element.getAttribute('data-id');
+      state.ticks[id] = !state.ticks[id];
+    } else if (action === 'send-groceries') {
+      await sendGroceries(view.key);
+    } else if (action === 'start-timer') {
+      await startTimer(key, Number(element.getAttribute('data-step')), Number(element.getAttribute('data-minutes')));
+    } else if (action === 'stop-timer') {
+      state.alert = { title: 'Stop Timer?', choices: [{ label: 'Cancel', action: 'close-alert' }, { label: 'Stop', action: 'confirm-stop-timer', key: key + '|' + element.getAttribute('data-step') }] };
+    } else if (action === 'confirm-stop-timer') {
+      const parts = key.split('|');
+      await stopTimer(parts[0], Number(parts[1]));
+    } else if (action === 'undo') {
+      await undoLast();
+    } else {
+      return;
+    }
+    render();
+  }
+
+  function onClick(event) {
+    const element = event.target.closest('[data-action]');
+    if (!element || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+      return;
+    }
+    handleAction(element.getAttribute('data-action'), element);
+  }
+
+  function onInput(event) {
+    const action = event.target.getAttribute('data-action');
+    if (action === 'search') {
+      state.search = event.target.value;
+      render();
+    } else if (action === 'paste-input') {
+      state.pasteText = event.target.value;
+      const go = document.querySelector('[data-action="read-paste"]');
+      if (go) {
+        go.disabled = !state.pasteText.trim();
+      }
+    }
+  }
+
+  // Back on screen: a timer may have rung, a voice action may have changed a recipe
+  async function onVisible() {
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+    await readAll();
+    render();
+  }
+
+  async function start() {
+    document.addEventListener('click', onClick);
+    document.addEventListener('input', onInput);
+    document.addEventListener('visibilitychange', onVisible);
+    setInterval(tickTimers, TICK_MS);
+    await readAll();
+    render();
+    await tidyOnOpen();
+    state.homeScreen = await shellShowsHomeScreenSteps();
+    render();
+  }
+
+  const ready = start();
+
+  function whenReady() {
+    return ready;
+  }
+
+  function currentState() {
+    return state;
+  }
+
+  return { whenReady: whenReady, state: currentState, act: handleAction, render: render };
+})();
+</script>
+</body>
+</html>

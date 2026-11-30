@@ -7,6 +7,19 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: merge conflict in TEST_CHANGES.md only, merge of agent/recipes (f77cee1) into agent/rollout-classic, rollout-classic worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
+
+- Asked by: the merge agent for the classic Sidekicks rollout (worktree `rollout-classic`, branch agent/rollout-classic), 2026-11-30.
+- Reason: midas docs/PRODUCT.md (origin/main afe8470), "Recipes, Grocery, Daily Progress and Timer join the new
+  repair line (founder, 2026-11-30)": "The four built classic Sidekicks (agent/recipes, agent/grocery,
+  agent/daily-progress, agent/study-timer) merge into the rollout line". Both sides' entries are already-logged changes.
+- Change: one conflict block. HEAD's entries (2026-11-30 down to 2026-11-28) kept first, then agent/recipes' two
+  2026-11-28 entries (Recipes repair-prompt tests; Recipes tools tests), then HEAD's 2026-11-26 and older entries.
+  Only the three marker lines were removed; no entry dropped or reworded.
+- Proof: no test changed, so no test to break. File with markers stripped and blocks reordered contains every line
+  of both sides; 0 marker lines remain. Full suite: not run by this request; the merge is still in progress, the
+  merge agent runs `scripts/test-all.sh` after it.
+
 ## 2026-11-30: G7, engine pins move to settings-engine-every-sidekick (money, reminder-test, soundboard, alarm) (ACCEPTED)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
@@ -935,6 +948,57 @@ the test can still fail for the reason it exists.
 - Test guard: 42 tests OK. Backend (after the builder's `oldIntroSeenKey` rename): 2020 passed
   / 0 failed, typecheck clean. Shell (worktree, leased simulator): 1295 tests, 0 failures, TEST
   SUCCEEDED. midas-intel: 31 tests OK.
+
+## 2026-11-28: Recipes repair-prompt tests check the template and skip record fields (ACCEPTED; test bugs)
+
+- Asked by: the recipes agent (worktree `midas-worktrees/recipes`, branch `agent/recipes`), 2026-11-28.
+  The file is new in that session (untracked, never committed, never passed). Build go: founder,
+  2026-11-28, Recipes Sidekick.
+- Test file: `backend/test/runner-recipes-prompt.test.ts`, describe "Recipes' repair agent".
+- "the prompt is Recipes', with its records, the grocery contract and the notification contract":
+  `expect(prompt).not.toMatch(/hydration|Water/)` replaced by the same check on
+  `runner/agents/recipes.md`. Bug: the built prompt embeds the shared widgets doc, which names Water
+  legitimately (all nine matches came from it; the template and the manifest have none). The
+  check is meant to catch Water leftovers in the Recipes template. Every other prompt assertion is
+  unchanged.
+- "names in the repair map only page functions that exist in the page": names that are fields of
+  the manifest's `recipe:` schema (`deletedAt`, `createdAt`, …) are skipped. Bug: the base-as-built
+  section names record fields too, and these are not page functions. 43 names are still checked
+  after the change; the `> 30` floor is unchanged.
+- Proof: added a line containing `fooBar` (in backticks) under "## The base as built" in
+  `docs/primitives/recipes/repair.md` and a "Water leftover" line to `runner/agents/recipes.md`.
+  The tests failed with "fooBar: expected '<!doctype html>…' to match /function fooBar\(/" and
+  "expected '# You repair one user's copy of the …' not to match /hydration|Water/". Restored both
+  files from copies; `cmp` identical.
+- Suite after: `npm test` in `backend/`, first run 2 failed by 5 s timeout
+  (`runner-deploy.test.ts` "an unreadable pointer after a clean deploy…", `runner-job.test.ts`
+  "a failing Sidekick test ends the job as failed…"; both untouched, both passed alone and in the
+  earlier full run); second run 111 files / 1241 tests passed.
+
+## 2026-11-28: Recipes tools tests read copied blocks and page actions the way the gate does (ACCEPTED; test bugs)
+
+- Asked by: the recipes agent (worktree `midas-worktrees/recipes`, branch `agent/recipes`), 2026-11-28.
+  The file is new in that session (untracked, never committed, never passed); the guard hook
+  blocked the author's own fixes. Build go: founder, 2026-11-28, Recipes Sidekick.
+- Test file: `backend/test/recipes-tools.test.ts`, describe "recipes: the files agree".
+- "tools.js carries the page's RecipesLogic block, character for character": `blocks[0]` replaced
+  by `blocks[0].text` in both assertions. Bug: `copiedBlocks` (`backend/scripts/bundle-tools.mjs`)
+  returns `{ text }` objects, so the test compared an object and could never pass.
+- "has a tool for every verb and a handler for every tool, page actions named in the page":
+  `expect(html, action).toContain('"' + action + '"')` replaced by
+  `expect(pageOffersAction(html, action), action).toBe(true)`, importing `pageOffersAction` from
+  `../scripts/bundle-tools.mjs`. Bug: the test required the name in double quotes; the deploy
+  gate's rule (`data-action="x"`, `action === 'x'`, `function x(`) is what the test mirrors, and
+  the page offers `confirm-stop-timer` as `action === 'confirm-stop-timer'`. The gate's rule is also
+  stricter than "the quoted name appears anywhere". Nothing else in the file changed.
+- Proof: in `sidekicks/recipes/index.html` inserted a comment line inside the RecipesLogic block
+  and renamed the handler to `action === 'confirm-stop-timerX'`. The copied-block test failed
+  ("expected '<!doctype html>…' to contain 'var RecipesLogic = …'") and the page-actions test failed
+  ("confirm-stop-timer: expected false to be true"). Restored from a copy; `cmp` identical.
+- Full suite after: test guard OK (42), backend 110 files / 1236 tests passed, midas-intel OK (31);
+  shell FAILED before and after on an environment error (xcodebuild found no matching simulator
+  destination), not a test failure.
+
 ## 2026-11-26: Reminder Test settings, vague-word keys near the top of the catalogue (ACCEPTED)
 
 - Asked by: the agent bringing Reminder Test forward to the Reminders catalogue (worktree `runner-gate`,

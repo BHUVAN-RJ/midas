@@ -1,0 +1,323 @@
+{
+  "id": "recipes",
+  "name": "Recipes",
+  "icon": { "symbol": "fork.knife", "background": "#E8553D" },
+  "reads": [],
+  "types": {
+    "recipe:": {
+      "$type": "recipes.recipe",
+      "schema": {
+        "type": "object",
+        "required": ["title", "ingredients", "steps", "createdAt"],
+        "$defs": {
+          "instant": { "type": "string", "format": "date-time" }
+        },
+        "properties": {
+          "$type": { "type": "string" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "source": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {
+              "url": { "type": "string", "maxLength": 2000 },
+              "site": { "type": "string", "maxLength": 200 }
+            }
+          },
+          "servings": { "type": "integer", "minimum": 1, "maximum": 1000 },
+          "yieldText": { "type": "string", "maxLength": 60 },
+          "prepMin": { "type": "integer", "minimum": 0, "maximum": 10080 },
+          "cookMin": { "type": "integer", "minimum": 0, "maximum": 10080 },
+          "totalMin": { "type": "integer", "minimum": 0, "maximum": 10080 },
+          "ingredients": {
+            "type": "array",
+            "maxItems": 300,
+            "items": {
+              "type": "object",
+              "required": ["id", "line"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "line": { "type": "string", "maxLength": 500 },
+                "qty": { "type": "number", "exclusiveMinimum": 0 },
+                "qtyMax": { "type": "number", "exclusiveMinimum": 0 },
+                "unit": { "type": "string", "maxLength": 20 },
+                "name": { "type": "string", "maxLength": 200 },
+                "note": { "type": "string", "maxLength": 500 },
+                "section": { "type": "string", "maxLength": 100 },
+                "scale": { "type": "boolean" }
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": ["id", "text"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "text": { "type": "string", "maxLength": 4000 },
+                "section": { "type": "string", "maxLength": 100 }
+              }
+            }
+          },
+          "notes": { "type": "string", "maxLength": 8000 },
+          "cookedCount": { "type": "integer", "minimum": 0 },
+          "lastCookedAt": { "$ref": "#/$defs/instant" },
+          "importedFrom": { "type": "string", "enum": ["typed", "text", "url", "photo", "agent"] },
+          "createdAt": { "$ref": "#/$defs/instant" },
+          "updatedAt": { "$ref": "#/$defs/instant" },
+          "deletedAt": { "$ref": "#/$defs/instant" }
+        }
+      }
+    },
+    "grocery-add:": {
+      "$type": "recipes.groceryAdd",
+      "schema": {
+        "type": "object",
+        "required": ["items", "source", "createdAt"],
+        "properties": {
+          "$type": { "type": "string" },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": ["name"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "qty": { "type": "number", "exclusiveMinimum": 0 },
+                "unit": { "type": "string", "maxLength": 20 },
+                "note": { "type": "string", "maxLength": 500 },
+                "line": { "type": "string", "maxLength": 500 },
+                "aisle": { "type": "string", "enum": ["produce", "bakery", "meat", "dairy", "frozen", "pantry", "snacks", "drinks", "household", "personal", "other"] }
+              }
+            }
+          },
+          "source": {
+            "type": "object",
+            "required": ["kind", "id", "title"],
+            "properties": {
+              "kind": { "type": "string", "const": "recipe" },
+              "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 }
+            }
+          },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "reminder:": {
+      "$type": "recipes.timer",
+      "schema": {
+        "type": "object",
+        "required": ["title", "at", "timeZone"],
+        "properties": {
+          "$type": { "type": "string" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "notes": { "type": "string", "maxLength": 500 },
+          "at": { "type": "string", "format": "date-time" },
+          "timeZone": { "type": "string", "format": "time-zone" },
+          "reminderType": { "type": "string", "enum": ["alarm", "timeSensitive"] },
+          "done": { "type": "boolean" },
+          "recipe": { "type": "string", "maxLength": 200 },
+          "step": { "type": "string", "maxLength": 60 },
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "recent:": {
+      "$type": "recipes.recent",
+      "schema": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "$type": { "type": "string" },
+          "items": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": ["title"],
+              "properties": { "title": { "type": "string", "maxLength": 200 } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "description": "The user's own recipe book: save a recipe, find one, read its ingredients and steps, scale servings, start a timer for a step, mark it cooked, and send its ingredients to the grocery list.",
+    "rules": [
+      "A recipe is named by its title; a part of the title is enough when only one recipe has it.",
+      "Deleted recipes stay in the Trash for 30 days and can be restored.",
+      "Add to Groceries leaves out salt, pepper, oil and water unless they are asked for, and anything the user says they have.",
+      "A step timer rings as an alarm, also with Recipes closed. One timer per step."
+    ],
+    "notFor": [
+      "Inventing or suggesting recipes the user has not saved.",
+      "Nutrition, calories or diet advice.",
+      "The grocery list itself: adding single items, ticking them off."
+    ],
+    "examples": [
+      "Save this recipe: pancakes, 2 eggs, 1 cup flour, 1 cup milk; mix and fry 2 minutes a side",
+      "Find my lasagna",
+      "What's in the banana bread?",
+      "Add the chili ingredients to my groceries for 6, I have onions",
+      "Start the timer for step 3 of the banana bread",
+      "Stop the banana bread timer",
+      "I cooked the lasagna",
+      "Delete the pancake recipe",
+      "Bring back the pancake recipe",
+      "Rename pancakes to Sunday pancakes"
+    ],
+    "tools": [
+      {
+        "name": "recipes.add",
+        "description": "Save a new recipe from what the user said or pasted.",
+        "_meta": { "midas/page-actions": ["read-paste", "type-recipe", "save-draft"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "ingredients", "steps", "servings", "notes"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's name." },
+            "ingredients": { "type": "array", "items": { "type": "string" }, "description": "One ingredient line each, amount first as said, e.g. \"2 cups flour\"." },
+            "steps": { "type": "array", "items": { "type": "string" }, "description": "One step each, in order." },
+            "servings": { "type": ["integer", "null"], "description": "How many it serves, or null when not said." },
+            "notes": { "type": ["string", "null"], "description": "Notes to keep with it, or null." }
+          }
+        }
+      },
+      {
+        "name": "recipes.find",
+        "description": "Search saved recipes by title, ingredient or note.",
+        "_meta": { "midas/page-actions": ["search"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string", "description": "Words to look for; empty lists every recipe." }
+          }
+        }
+      },
+      {
+        "name": "recipes.show",
+        "description": "Read one recipe: ingredients scaled to a number of servings, and its steps.",
+        "_meta": { "midas/page-actions": ["open-recipe", "servings-up", "servings-down"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "servings"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's title or part of it." },
+            "servings": { "type": ["integer", "null"], "description": "Servings to scale to, or null for as written." }
+          }
+        }
+      },
+      {
+        "name": "recipes.edit",
+        "description": "Change a recipe's title, servings, notes, ingredients or steps.",
+        "_meta": { "midas/page-actions": ["save-edit"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "newTitle", "servings", "notes", "ingredients", "steps"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's current title or part of it." },
+            "newTitle": { "type": ["string", "null"], "description": "The new title, or null to keep it." },
+            "servings": { "type": ["integer", "null"], "description": "The new servings, or null to keep them." },
+            "notes": { "type": ["string", "null"], "description": "The new notes in full, or null to keep them." },
+            "ingredients": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Every ingredient line, replacing the old ones, or null to keep them." },
+            "steps": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Every step, replacing the old ones, or null to keep them." }
+          }
+        }
+      },
+      {
+        "name": "recipes.delete",
+        "description": "Move a recipe to the Trash.",
+        "_meta": { "midas/page-actions": ["delete-recipe"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's title or part of it." }
+          }
+        }
+      },
+      {
+        "name": "recipes.restore",
+        "description": "Bring a recipe back from the Trash.",
+        "_meta": { "midas/page-actions": ["restore-recipe"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title"],
+          "properties": {
+            "title": { "type": "string", "description": "The deleted recipe's title or part of it." }
+          }
+        }
+      },
+      {
+        "name": "recipes.mark_cooked",
+        "description": "Note that the user cooked a recipe today.",
+        "_meta": { "midas/page-actions": ["mark-cooked"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's title or part of it." }
+          }
+        }
+      },
+      {
+        "name": "recipes.add_to_groceries",
+        "description": "Send a recipe's ingredients to the grocery list, scaled to servings.",
+        "_meta": { "midas/page-actions": ["send-groceries"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "servings", "skip"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's title or part of it." },
+            "servings": { "type": ["integer", "null"], "description": "Servings to buy for, or null for as written." },
+            "skip": { "type": "array", "items": { "type": "string" }, "description": "Ingredients the user already has; empty when none said." }
+          }
+        }
+      },
+      {
+        "name": "recipes.start_timer",
+        "description": "Start the timer for one step of a recipe.",
+        "_meta": { "midas/page-actions": ["start-timer"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "step", "minutes"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's title or part of it." },
+            "step": { "type": "integer", "description": "The step number, counting from 1." },
+            "minutes": { "type": ["integer", "null"], "description": "Minutes when said, or null for the time written in the step." }
+          }
+        }
+      },
+      {
+        "name": "recipes.stop_timer",
+        "description": "Stop a running step timer.",
+        "_meta": { "midas/page-actions": ["confirm-stop-timer"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "step"],
+          "properties": {
+            "title": { "type": "string", "description": "The recipe's title or part of it." },
+            "step": { "type": ["integer", "null"], "description": "The step number, or null for every timer of that recipe." }
+          }
+        }
+      }
+    ]
+  }
+}
