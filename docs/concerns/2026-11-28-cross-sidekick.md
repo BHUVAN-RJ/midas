@@ -20,3 +20,12 @@ Out of the brief or found while building `agent/cross-sidekick`. Contract: `docs
 7. **Timer tile colour** `#E8590C` is not one of the eight tile colours (DESIGN.md 2.3).
 8. **Visual check on a phone** of the sheet and the Settings rows (light, dark, long names) is
    still to do; the mockup was checked with a WKWebView snapshot only.
+9. **Not merged (2026-11-29).** `agent/cross-sidekick` at `0d0210c` passed every suite in the lead's
+   run (backend 2001/2001, tsc clean; shell 1335, 0 failures). Lead said "no merge" this round; the
+   lead merges when the founder says.
+10. **Consumers add `reads` after the merge.** study-timer, daily-progress and grocery add
+   `"reads": ["todo.item"]` (or their types) to their manifests only once this branch is on main;
+   the deploy gate on main still refuses `$type` entries until then.
+11. **Flaky backend test under load (out of brief).** `test/repair-shield-runner.test.ts` > "runs the
+   shield when the runner gives the before copy and the records, and prints what failed" failed once
+   in a full run on 2026-11-28 and passed alone and in the lead's run. Not touched by this branch.
