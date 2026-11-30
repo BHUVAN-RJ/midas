@@ -10,21 +10,12 @@
 //   cd ~/Desktop/Midas/midas/backend && node scripts/setting-bench.mjs --only todo
 // Results are printed, never written into the repo.
 
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { mapSetting, settingCallSettings } from "../src/repair-setting-model.ts";
 import { luminance, lookFromFields, valuesShown } from "../src/repair-setting-look.ts";
+import { readOpenRouterKey } from "./eval-tools.mjs";
 
 const GOLDEN_URL = new URL("./setting-golden.json", import.meta.url);
-
-function readApiKey() {
-  if (process.env.OPENROUTER_API_KEY) {
-    return process.env.OPENROUTER_API_KEY;
-  }
-  const keyPath = join(homedir(), ".openrouter-key");
-  return existsSync(keyPath) ? readFileSync(keyPath, "utf8").trim() : "";
-}
 
 function catalogueOf(sidekickId) {
   const manifestUrl = new URL(`../../sidekicks/${sidekickId}/manifest.json`, import.meta.url);
@@ -87,7 +78,7 @@ async function runCase(goldenCase, apiKey) {
 }
 
 async function main() {
-  const apiKey = readApiKey();
+  const apiKey = readOpenRouterKey();
   if (apiKey.length === 0) {
     console.error("No key: set OPENROUTER_API_KEY or write it to ~/.openrouter-key");
     process.exit(1);

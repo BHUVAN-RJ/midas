@@ -23,19 +23,12 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { CHAT_URL, GUESSES, HAIKU_MODEL, LANES, buildHaikuRequest, isConcreteLabel, readHaikuAnswer, readHaikuOptions, sortRequest } from "../src/repair-sort-model.ts";
+import { readOpenRouterKey } from "./eval-tools.mjs";
 
 const JOBS_FOLDER = join(homedir(), "Library/Application Support/midas-runner/jobs");
 const OUT_FOLDER = join(tmpdir(), "midas-sort-bench");
 const GOLDEN_URL = new URL("./sort-golden.json", import.meta.url);
-// The key comes from the environment, or from ~/.openrouter-key (one line, nothing else).
-function readApiKey() {
-  if (process.env.OPENROUTER_API_KEY) {
-    return process.env.OPENROUTER_API_KEY;
-  }
-  const keyPath = join(homedir(), ".openrouter-key");
-  return existsSync(keyPath) ? readFileSync(keyPath, "utf8").trim() : "";
-}
-const API_KEY = readApiKey();
+const API_KEY = readOpenRouterKey();
 
 const DEFAULT_MODELS = [
   "typesafe/jev-1.14",
