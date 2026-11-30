@@ -335,7 +335,7 @@
       },
       {
         "name": "alarm.delete",
-        "description": "Delete an alarm.",
+        "description": "Delete an alarm (it is hidden from the person; the data is kept).",
         "_meta": {
           "midas/page-actions": [
             "delete-alarm",
@@ -358,7 +358,7 @@
       },
       {
         "name": "alarm.set_setting",
-        "description": "Change how Alarm looks: Plain, Night or Big, light or dark, the accent colour, the 12 or 24 hour clock, the Skip button, a part's size or colour.",
+        "description": "Change how Alarm looks: Plain, Night or Big, light or dark, the accent colour, the 12 or 24 hour clock, the Skip button, a part's size or colour, the background, all text colour, the font, bold text.",
         "_meta": {
           "midas/page-actions": [
             "drawSettings"
@@ -379,10 +379,19 @@
                 "theme",
                 "accent",
                 "clock",
+                "page.colour",
+                "text.colour",
+                "allText.colour",
+                "font.family",
+                "text.weight",
+                "page.size",
                 "skip.show",
                 "nextCard.size",
                 "nextCard.colour",
                 "rows.size",
+                "title.colour",
+                "title.size",
+                "title.weight",
                 "title.show",
                 "help.show",
                 "toast.colour"
@@ -391,7 +400,7 @@
             },
             "value": {
               "type": "string",
-              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a font: system, rounded, serif, mono, typewriter, handwriting, marker or chalkboard; a text weight: auto, regular, medium, semibold, bold or heavy; else one of the setting's choices."
             }
           }
         }
@@ -531,6 +540,19 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "alarm.hidden",
+      "schema": {
+        "type": "object",
+        "required": ["hiddenAt", "key", "value"],
+        "properties": {
+          "$type": { "type": "string" },
+          "hiddenAt": { "type": "string", "format": "date-time" },
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "object" }
+        }
+      }
+    },
     "settings:": {
       "$type": "alarm.settings",
       "schema": {
@@ -601,7 +623,16 @@
           "toast.colour": {
             "type": "string",
             "pattern": "^#[0-9A-Fa-f]{6}$"
-          }
+          },
+          "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "text.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "page.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] }
         }
       }
     }
@@ -612,115 +643,32 @@
       "A one-time alarm (no `repeat`) is deleted on open once its `at` has passed and no `snoozedUntil` is still ahead (D2, founder 2026-11-28); only repeating alarms stay in the list.",
       "Skip moves `at` to the first ring after the skipped day and keeps the old `at` in `baseAt` and the day in `skip`; Undo puts `baseAt` back; both are cleared on open after that day. Never skip with `doneThrough`: AlarmKit's own repeat ignores it.",
       "Follow-up records (`role: \"followup\"`, `of: <alarm id>`, `after` minutes) are never shown as alarms, and every change to an alarm (edit, skip, on/off, delete) is made to its follow-ups too (`AlarmLogic.alarmOps`).",
-      "`snoozeMinutes` (0 = no Snooze, absent = 9) and `sound` (a bundled name or `file:<id>`, `soundName` its name) are read by the shell; keep their names and meaning."
+      "`snoozeMinutes` (0 = no Snooze, absent = 9) and `sound` (a bundled name or `file:<id>`, `soundName` its name) are read by the shell; keep their names and meaning.",
+      "Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a deleted alarm and its follow-ups move to `hidden:reminder-<id>` records (`Logic.alarmOps` with null, `Logic.hiddenRecord`) before they leave `reminder:`; Undo removes those copies. A one-time alarm that rang still deletes itself (`tidyOps`, D2)."
     ]
   },
   "settings": {
     "entries": [
-      {
-        "key": "look",
-        "label": "Look (Plain, Night, Big)",
-        "type": "choice",
-        "part": "page",
-        "values": [
-          "plain",
-          "night",
-          "big"
-        ],
-        "default": "plain"
-      },
-      {
-        "key": "theme",
-        "label": "Appearance (light or dark)",
-        "type": "choice",
-        "part": "page",
-        "values": [
-          "auto",
-          "light",
-          "dark"
-        ],
-        "default": "auto"
-      },
-      {
-        "key": "accent",
-        "label": "Accent colour (Add, Skip, Undo)",
-        "type": "colour",
-        "part": "accent",
-        "default": "#FF9F0A"
-      },
-      {
-        "key": "clock",
-        "label": "Clock (phone setting, 12 hour or 24 hour)",
-        "type": "choice",
-        "part": "clock",
-        "values": [
-          "auto",
-          "12",
-          "24"
-        ],
-        "default": "auto"
-      },
-      {
-        "key": "skip.show",
-        "label": "Skip button on repeating alarms",
-        "type": "show",
-        "part": "skip",
-        "selector": ".skipbtn",
-        "default": true,
-        "tools": [
-          "alarm.skip_next"
-        ]
-      },
-      {
-        "key": "nextCard.size",
-        "label": "Next alarm card size",
-        "type": "size",
-        "part": "next-card",
-        "selector": ".next",
-        "default": "m"
-      },
-      {
-        "key": "nextCard.colour",
-        "label": "Next alarm card colour",
-        "type": "colour",
-        "part": "next-card",
-        "selector": ".next",
-        "css": "background-color",
-        "default": "#FFFFFF"
-      },
-      {
-        "key": "rows.size",
-        "label": "Alarm rows size",
-        "type": "size",
-        "part": "rows",
-        "selector": ".list",
-        "default": "m"
-      },
-      {
-        "key": "title.show",
-        "label": "Big title",
-        "type": "show",
-        "part": "title",
-        "selector": ".topbar h1",
-        "default": true
-      },
-      {
-        "key": "help.show",
-        "label": "Help (?) button",
-        "type": "show",
-        "part": "help",
-        "selector": ".help-q",
-        "default": true
-      },
-      {
-        "key": "toast.colour",
-        "label": "Undo message colour",
-        "type": "colour",
-        "part": "toast",
-        "selector": ".toast",
-        "css": "background-color",
-        "default": "#1E1E1E"
-      }
+      { "key": "look", "label": "Look (Plain, Night, Big)", "type": "choice", "part": "page", "values": ["plain", "night", "big"], "default": "plain" },
+      { "key": "theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
+      { "key": "accent", "label": "Accent colour (Add, Skip, Undo)", "type": "colour", "part": "accent", "default": "#FF9F0A" },
+      { "key": "clock", "label": "Clock (phone setting, 12 hour or 24 hour)", "type": "choice", "part": "clock", "values": ["auto", "12", "24"], "default": "auto" },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": "body", "css": "--bg", "default": "#F2F2F7", "role": "background", "darkDefault": "#000000" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": "body", "css": "--ink", "default": "#000000", "role": "text", "darkDefault": "#FFFFFF", "follows": "allText.colour" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": ["--ink", "--ink-2"], "default": "#000000", "darkDefault": "#FFFFFF", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "page.size", "label": "Size of everything on the page", "type": "size", "part": "page", "selector": ".screen", "default": "m" },
+      { "key": "skip.show", "label": "Skip button on repeating alarms", "type": "show", "part": "skip", "selector": ".skipbtn", "default": true, "tools": ["alarm.skip_next"] },
+      { "key": "nextCard.size", "label": "Next alarm card size", "type": "size", "part": "next-card", "selector": ".next", "default": "m" },
+      { "key": "nextCard.colour", "label": "Next alarm card colour", "type": "colour", "part": "next-card", "selector": ".next", "css": "background-color", "default": "#FFFFFF" },
+      { "key": "rows.size", "label": "Alarm rows size", "type": "size", "part": "rows", "selector": ".list", "default": "m" },
+      { "key": "title.colour", "label": "Big title colour", "type": "colour", "part": "title", "selector": ".topbar h1", "css": "color", "default": "#000000", "role": "text", "darkDefault": "#FFFFFF", "follows": "allText.colour" },
+      { "key": "title.size", "label": "Big title size", "type": "size", "part": "title", "selector": ".topbar h1", "default": "m" },
+      { "key": "title.weight", "label": "Big title weight (bold)", "type": "weight", "part": "title", "selector": ".topbar h1", "default": "auto" },
+      { "key": "title.show", "label": "Big title", "type": "show", "part": "title", "selector": ".topbar h1", "default": true },
+      { "key": "help.show", "label": "Help (?) button", "type": "show", "part": "help", "selector": ".help-q", "default": true },
+      { "key": "toast.colour", "label": "Undo message colour", "type": "colour", "part": "toast", "selector": ".toast", "css": "background-color", "default": "#1E1E1E" }
     ]
   }
 }

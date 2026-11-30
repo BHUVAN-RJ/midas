@@ -724,7 +724,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"look","label":"Look (Plain, Night, Big)","type":"choice","part":"page","values":["plain","night","big"],"default":"plain"},{"key":"theme","label":"Appearance (light or dark)","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"accent","label":"Accent colour (Add, Skip, Undo)","type":"colour","part":"accent","default":"#FF9F0A"},{"key":"clock","label":"Clock (phone setting, 12 hour or 24 hour)","type":"choice","part":"clock","values":["auto","12","24"],"default":"auto"},{"key":"skip.show","label":"Skip button on repeating alarms","type":"show","part":"skip","selector":".skipbtn","default":true,"tools":["alarm.skip_next"]},{"key":"nextCard.size","label":"Next alarm card size","type":"size","part":"next-card","selector":".next","default":"m"},{"key":"nextCard.colour","label":"Next alarm card colour","type":"colour","part":"next-card","selector":".next","css":"background-color","default":"#FFFFFF"},{"key":"rows.size","label":"Alarm rows size","type":"size","part":"rows","selector":".list","default":"m"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".topbar h1","default":true},{"key":"help.show","label":"Help (?) button","type":"show","part":"help","selector":".help-q","default":true},{"key":"toast.colour","label":"Undo message colour","type":"colour","part":"toast","selector":".toast","css":"background-color","default":"#1E1E1E"}]};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"look","label":"Look (Plain, Night, Big)","type":"choice","part":"page","values":["plain","night","big"],"default":"plain"},{"key":"theme","label":"Appearance (light or dark)","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"accent","label":"Accent colour (Add, Skip, Undo)","type":"colour","part":"accent","default":"#FF9F0A"},{"key":"clock","label":"Clock (phone setting, 12 hour or 24 hour)","type":"choice","part":"clock","values":["auto","12","24"],"default":"auto"},{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":"body","css":"--bg","default":"#F2F2F7","role":"background","darkDefault":"#000000"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":"body","css":"--ink","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink-2"],"default":"#000000","darkDefault":"#FFFFFF","role":"text"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":".screen","default":"m"},{"key":"skip.show","label":"Skip button on repeating alarms","type":"show","part":"skip","selector":".skipbtn","default":true,"tools":["alarm.skip_next"]},{"key":"nextCard.size","label":"Next alarm card size","type":"size","part":"next-card","selector":".next","default":"m"},{"key":"nextCard.colour","label":"Next alarm card colour","type":"colour","part":"next-card","selector":".next","css":"background-color","default":"#FFFFFF"},{"key":"rows.size","label":"Alarm rows size","type":"size","part":"rows","selector":".list","default":"m"},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".topbar h1","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".topbar h1","default":"m"},{"key":"title.weight","label":"Big title weight (bold)","type":"weight","part":"title","selector":".topbar h1","default":"auto"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".topbar h1","default":true},{"key":"help.show","label":"Help (?) button","type":"show","part":"help","selector":".help-q","default":true},{"key":"toast.colour","label":"Undo message colour","type":"colour","part":"toast","selector":".toast","css":"background-color","default":"#1E1E1E"}]};
 /* copied from index.html: end */
 
 var MidasSidekickTools = (function createAlarmTools() {
@@ -1335,11 +1335,31 @@ var AlarmLogic = (function createAlarmLogic() {
     return value;
   }
 
-  // The ops that set an alarm and bring its follow-ups along (or delete them with it)
-  function alarmOps(records, key, value) {
+  /* ---------- Deleted means hidden (founder, 2026-11-28 (e); 2026-11-29) ---------- */
+  // A deleted alarm and its follow-ups move to hidden: records (hidden:reminder-<id>): out of the
+  // page, the widget, jess and AlarmKit (they read reminder: only), and nothing is lost. `key` is
+  // where it was; `value` is what it held.
+  function hiddenKey(fromKey) {
+    return 'hidden:' + String(fromKey).replace(':', '-');
+  }
+
+  function hiddenRecord(fromKey, value, nowIso) {
+    return { $type: 'alarm.hidden', hiddenAt: nowIso, key: fromKey, value: copyJson(value) };
+  }
+
+  // The ops that set an alarm and bring its follow-ups along (or, with value null, hide and delete
+  // them with it: every hidden: copy is written before anything is removed)
+  function alarmOps(records, key, value, nowIso) {
     var ops = [];
     var followups = followupEntries(records, idOf(key));
     if (value === null) {
+      var hiddenAt = typeof nowIso === 'string' ? nowIso : new Date().toISOString();
+      var alarmEntry = entryFor(records, key);
+      var removed = alarmEntry ? [alarmEntry].concat(followups) : followups;
+      for (var hideIndex = 0; hideIndex < removed.length; hideIndex += 1) {
+        var hiddenEntry = removed[hideIndex];
+        ops.push({ op: 'set', key: hiddenKey(hiddenEntry.key), value: hiddenRecord(hiddenEntry.key, hiddenEntry.value, hiddenAt) });
+      }
       ops.push({ op: 'delete', key: key });
       for (var deleteIndex = 0; deleteIndex < followups.length; deleteIndex += 1) {
         ops.push({ op: 'delete', key: followups[deleteIndex].key });
@@ -1508,6 +1528,8 @@ var AlarmLogic = (function createAlarmLogic() {
     unskippedValue: unskippedValue,
     mirroredFollowup: mirroredFollowup,
     alarmOps: alarmOps,
+    hiddenKey: hiddenKey,
+    hiddenRecord: hiddenRecord,
     tidyOps: tidyOps,
     applyOps: applyOps,
     findAlarm: findAlarm
@@ -1758,12 +1780,14 @@ var AlarmLogic = (function createAlarmLogic() {
     return finished(Logic.alarmOps(records, entry.key, value), text, { id: Logic.idOf(entry.key) });
   }
 
-  function remove(input, records) {
+  // Delete hides the alarm and its follow-ups (Logic.alarmOps with null)
+  function remove(input, records, now) {
     var picked = pickAlarm(records, input.alarm);
     if (picked.refusal) {
       return picked.refusal;
     }
-    return finished(Logic.alarmOps(records, picked.entry.key, null), 'Deleted', { id: Logic.idOf(picked.entry.key) });
+    var nowIso = new Date(now).toISOString();
+    return finished(Logic.alarmOps(records, picked.entry.key, null, nowIso), 'Deleted', { id: Logic.idOf(picked.entry.key) });
   }
 
   return {

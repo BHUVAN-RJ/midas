@@ -7,6 +7,37 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: Alarm, alarm-logic.test.ts and alarm-tools.test.ts, delete hides (ACCEPTED x2)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"): scope "current settings engine and catalogue" for every Sidekick in build 47 plus Sounds; answer (2)
+  "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like
+  Reminders (a `hidden:` record)"; To-Do, Voice Notes and Split keep their bins; answer (3) "To-Do keeps one Font
+  option". This branch's `docs/PRODUCT.md`: 2026-11-26 (b) "a background change keeps text readable; one 'all text
+  colour' setting", (d) "Font family and bold are settings"; 2026-11-28 (e) "Delete means hide", (f) "Bold reaches
+  every text, including the title".
+- Before: 2 failed (the two below) against the uncommitted Alarm change (alarmOps with value null writes
+  hidden:reminder-<id> for the alarm and each follow-up, then the deletes).
+- 1 (A1) `backend/test/alarm-logic.test.ts` "skip, off, edit and delete reach the alarm's follow-ups" (~:275-276):
+  `alarmOps(records, key, null)` -> `alarmOps(records, key, null, FRIDAY_NIGHT ISO)`; exact keys now "set
+  hidden:reminder-work", "set hidden:reminder-work~wake1", "set hidden:reminder-work~wake2", "delete reminder:work",
+  "delete reminder:work~wake1", "delete reminder:work~wake2"; ops[0].value toEqual `{ $type: "alarm.hidden", hiddenAt,
+  key: "reminder:work", value: work }`, ops[2].value the same for reminder:work~wake2; gym: "set hidden:reminder-gym",
+  "delete reminder:gym". Skip/off/edit checks unchanged.
+- 2 (A2) `backend/test/alarm-tools.test.ts` "deletes the alarm and its follow-ups" (~:242): title gains ": each goes
+  to hidden: first, then is removed"; sorted written keys -> exact op order "set hidden:reminder-work", "set
+  hidden:reminder-work~wake1", "delete reminder:work", "delete reminder:work~wake1"; reminder:work and ~wake1 null;
+  hidden:reminder-work toEqual `{ $type: "alarm.hidden", hiddenAt: NOW, key: "reminder:work", value: <baseRecords()
+  reminder:work value> }`. The not-found refusal kept. tidyOps tests (D2, real delete) untouched.
+- Proof: (a) `sidekicks/alarm/index.html` (copy saved), hide `ops.push` in alarmOps replaced by a no-op: A1 FAIL
+  ("expected [ 'delete reminder:work', …(2) ] to deeply equal [ 'set hidden:reminder-work', …(5) ]"); a delete pushed
+  before the hides: A1 FAIL. (b) same no-op in `sidekicks/alarm/tools.js` (copy saved): A2 FAIL. Both restored, `cmp`
+  identical.
+- Full suite: not run by test-guardian; the lead asked to run only the named files and runs `scripts/test-all.sh`
+  itself afterwards. Named files plus test/hydration, test/care, test/todo, test/alarm, test/voice-notes,
+  test/split-bills, test/money, test/record-types after all six entries: 37 files, 634/634 pass.
+
 ## 2026-11-30: To-Do, todo-settings.test.ts, weight settings (ACCEPTED)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.

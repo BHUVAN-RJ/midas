@@ -272,8 +272,16 @@ describe("alarm: follow-up alarms (wake puzzle, D9) are never alarms of their ow
     const moved = Logic.alarmValue(fields({ hour: 6, minute: 30, days: [1, 2, 3, 4, 5] }), FRIDAY_NIGHT, work);
     const editOps = Logic.alarmOps(records, "reminder:work", moved);
     expect(new Date(editOps[1].value.at).getMinutes()).toBe(31);
-    expect(keysOf(Logic.alarmOps(records, "reminder:work", null))).toEqual(["delete reminder:work", "delete reminder:work~wake1", "delete reminder:work~wake2"]);
-    expect(keysOf(Logic.alarmOps(records, "reminder:gym", null))).toEqual(["delete reminder:gym"]);
+    // Delete hides (founder, 2026-11-28 (e); 2026-11-29 answer (2)): every hidden: copy is written, then the records go
+    const hiddenAt = FRIDAY_NIGHT.toISOString();
+    const deleteOps = Logic.alarmOps(records, "reminder:work", null, hiddenAt);
+    expect(keysOf(deleteOps)).toEqual([
+      "set hidden:reminder-work", "set hidden:reminder-work~wake1", "set hidden:reminder-work~wake2",
+      "delete reminder:work", "delete reminder:work~wake1", "delete reminder:work~wake2",
+    ]);
+    expect(deleteOps[0].value).toEqual({ $type: "alarm.hidden", hiddenAt, key: "reminder:work", value: work });
+    expect(deleteOps[2].value).toEqual({ $type: "alarm.hidden", hiddenAt, key: "reminder:work~wake2", value: records[2].value });
+    expect(keysOf(Logic.alarmOps(records, "reminder:gym", null, hiddenAt))).toEqual(["set hidden:reminder-gym", "delete reminder:gym"]);
   });
 
   it("a follow-up whose alarm is gone is deleted on open", () => {

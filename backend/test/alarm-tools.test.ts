@@ -237,10 +237,17 @@ describe("alarm.skip_next and alarm.unskip", () => {
 });
 
 describe("alarm.delete", () => {
-  it("deletes the alarm and its follow-ups", () => {
-    const records = written(call("delete", { alarm: "Work" }));
-    expect([...records.keys()].sort()).toEqual(["reminder:work", "reminder:work~wake1"]);
+  it("deletes the alarm and its follow-ups: each goes to hidden: first, then is removed", () => {
+    const outcome = call("delete", { alarm: "Work" });
+    const records = written(outcome);
+    // Delete hides (founder, 2026-11-28 (e); 2026-11-29 answer (2)): the hidden: copies come before the deletes
+    const opKeys = (outcome.ops ?? []).map(function opKeyOf(op) {
+      return op.op + " " + op.key;
+    });
+    expect(opKeys).toEqual(["set hidden:reminder-work", "set hidden:reminder-work~wake1", "delete reminder:work", "delete reminder:work~wake1"]);
     expect(records.get("reminder:work")).toBeNull();
+    expect(records.get("reminder:work~wake1")).toBeNull();
+    expect(records.get("hidden:reminder-work")).toEqual({ $type: "alarm.hidden", hiddenAt: NOW, key: "reminder:work", value: baseRecords()[0].value });
     expect(call("delete", { alarm: "Solve to Stop" }).refused).toBe("not-found");
   });
 });
