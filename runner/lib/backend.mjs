@@ -12,6 +12,9 @@
 //   POST /repairs/<id>/ask              -> { lane: "ask_back", question }: the agent could not tell
 //                                          what to build; the phone shows the question card
 //                                          (founder, 2026-11-23)
+//   POST /repairs/<id>/stage            -> { id, stage }: what the job is doing now (editing,
+//                                          checking, finishing), for the repair tag (founder,
+//                                          2026-11-29)
 //   GET  /repairs/jess-reruns           -> { reports: [{ id, userId, sidekickId, kind }] }: live
 //                                          reports a jess request still waits on (an edit the
 //                                          founder made by hand; founder 2026-11-02)
@@ -31,6 +34,10 @@ export const ASSET_NAMES = {
 // no_change (founder, 2026-10-23): the agent found nothing to change; the backend stores it as
 // failed with result kind already_there, so the user sees "Already There", never "failed".
 export const STATUSES = ["received", "queued", "running", "fix_ready", "deployed_live", "failed", "no_change"];
+
+// The stages the runner may post (founder, 2026-11-29). "reading" is never posted: the Worker says
+// reading for a running job that has posted nothing yet.
+export const POSTED_STAGES = ["editing", "checking", "finishing"];
 
 // The person tapped X on the repair tag (founder, 2026-11-22): the Worker answers 409
 // { cancelled: true } to every status post and publish of the report. The job stops, publishes
@@ -318,6 +325,24 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     return response.json();
   }
 
+  // POST /repairs/<id>/stage -> { stage }: what the job is doing now (founder, 2026-11-29).
+  // "stored" when the Worker took it, "refused" for any other answer it gave, "missing" when the
+  // Worker has no such route (404, a Worker from before it). Cancelled throws RepairCancelled;
+  // a network error throws as it is (the stage reporter swallows both kinds).
+  async function postStage(reportId, stage) {
+    if (!POSTED_STAGES.includes(stage)) {
+      throw new Error(`unknown stage "${stage}"`);
+    }
+    const response = await postJson(`/repairs/${encodeURIComponent(reportId)}/stage`, { stage });
+    if (await isCancelledReply(response)) {
+      throw new RepairCancelled(reportId);
+    }
+    if (response.status === 404) {
+      return "missing";
+    }
+    return response.ok ? "stored" : "refused";
+  }
+
   // True once the person cancelled the repair (X on the tag). A Worker without the field, or one
   // that cannot be reached now, reads as not cancelled: the status posts still catch it.
   async function isCancelled(reportId) {
@@ -357,5 +382,5 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     }
   }
 
-  return { environment, isCancelled, listAlerts, markEventDelivered, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion };
+  return { environment, isCancelled, listAlerts, markEventDelivered, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion, postStage };
 }

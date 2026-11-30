@@ -197,8 +197,9 @@ function openAppendStream(logPath) {
 // Spawns the agent in the job folder and streams its stdout (stream-json, one event per line)
 // to a log file. Resolves with { exitCode, timedOut, signal, aborted } once the log is written.
 // Kills the agent at timeoutMs, and when abortSignal fires (the person cancelled the repair, X on
-// the tag, founder 2026-11-22).
-export function runAgent({ command, args, jobFolder, logPath, environment, timeoutMs, abortSignal = null, spawnImplementation = spawn, openLogStream = openAppendStream }) {
+// the tag, founder 2026-11-22). onOutput, when given, also gets every stdout chunk: the stage
+// watcher reads the stream to tell the repair tag what the job is doing (founder, 2026-11-29).
+export function runAgent({ command, args, jobFolder, logPath, environment, timeoutMs, abortSignal = null, onOutput = null, spawnImplementation = spawn, openLogStream = openAppendStream }) {
   return new Promise((resolve, reject) => {
     const logStream = openLogStream(logPath);
     const child = spawnImplementation(command, args, { cwd: jobFolder, env: environment, stdio: ["ignore", "pipe", "pipe"] });
@@ -244,6 +245,15 @@ export function runAgent({ command, args, jobFolder, logPath, environment, timeo
 
     child.stdout.on("data", function writeStdoutToLog(chunk) {
       logStream.write(chunk);
+      if (onOutput === null) {
+        return;
+      }
+      // Stage reporting can never fail the agent: anything it throws is dropped here
+      try {
+        onOutput(chunk);
+      } catch {
+        // ignored on purpose
+      }
     });
     child.stderr.on("data", function writeStderrToLog(chunk) {
       logStream.write(chunk);
