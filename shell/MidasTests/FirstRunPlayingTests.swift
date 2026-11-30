@@ -18,7 +18,7 @@ private func playingDefaults(_ name: String) -> UserDefaults {
 private func changedFlow(_ defaults: UserDefaults) -> FirstRunFlow {
     let flow = FirstRunFlow(memory: FirstRunMemory(defaults: defaults))
     flow.go(to: .edit)
-    flow.editEnded(.answered, settingChanged: true)
+    flow.editEnded(.sent)
     return flow
 }
 
@@ -42,7 +42,7 @@ final class FirstRunPlayingTests: XCTestCase {
         let flow = changedFlow(playingDefaults("noCard"))
         flow.startPlaying()
         flow.go(to: .edit)
-        flow.editEnded(.sent, settingChanged: false)
+        flow.editEnded(.sent)
         XCTAssertEqual(flow.step, .changed)
         XCTAssertFalse(flow.showsChoiceCard)
         XCTAssertTrue(flow.showsExitButton)
@@ -52,7 +52,7 @@ final class FirstRunPlayingTests: XCTestCase {
         let flow = changedFlow(playingDefaults("stay"))
         flow.startPlaying()
         flow.go(to: .edit)
-        flow.editEnded(.cancelled, settingChanged: false)
+        flow.editEnded(.cancelled)
         XCTAssertEqual(flow.step, .changed, "never back to step 1")
         XCTAssertEqual(FirstRunRules.stepAfterEditWhilePlaying(), .changed)
     }
@@ -65,7 +65,7 @@ final class FirstRunPlayingTests: XCTestCase {
         XCTAssertEqual(flow.step, .midas)
         XCTAssertFalse(flow.showsExitButton)
         // Edit's own close arriving afterwards changes nothing
-        flow.editEnded(.cancelled, settingChanged: false)
+        flow.editEnded(.cancelled)
         XCTAssertEqual(flow.step, .midas)
     }
 
@@ -85,7 +85,7 @@ final class FirstRunPlayingTests: XCTestCase {
     func testWithoutPlayingNothingChanges() {
         let flow = FirstRunFlow(memory: FirstRunMemory(defaults: playingDefaults("plain")))
         flow.go(to: .edit)
-        flow.editEnded(.cancelled, settingChanged: false)
+        flow.editEnded(.cancelled)
         XCTAssertEqual(flow.step, .swipe)
         XCTAssertFalse(flow.showsExitButton)
     }

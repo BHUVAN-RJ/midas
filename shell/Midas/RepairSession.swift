@@ -523,11 +523,6 @@ final class RepairSession: Identifiable {
         typedText = option.label
     }
 
-    /// The setting lane changed the Sidekick at once (the first run counts it as a change).
-    /// Since Send closes at once (founder, 2026-11-22) every Send finishes `.sent`, which the first
-    /// run already counts, so nothing sets this in build 47; kept for the first run's reading.
-    private(set) var madeSettingChange = false
-
     /// The first run's font chips (founder, 2026-11-28): listening stops and the chip's words
     /// replace what was heard or typed, ready for Send.
     func replaceWords(with words: String) {

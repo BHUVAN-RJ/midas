@@ -275,11 +275,10 @@ final class FirstRunStepTests: XCTestCase {
     }
 
     func testEditsEnd() {
-        XCTAssertTrue(FirstRunRules.editChanged(finish: .sent, settingChanged: false))
-        XCTAssertTrue(FirstRunRules.editChanged(finish: .answered, settingChanged: true))
+        XCTAssertTrue(FirstRunRules.editChanged(finish: .sent))
         // "Can't" and "handed to jess" also end as answered: no change
-        XCTAssertFalse(FirstRunRules.editChanged(finish: .answered, settingChanged: false))
-        XCTAssertFalse(FirstRunRules.editChanged(finish: .cancelled, settingChanged: false))
+        XCTAssertFalse(FirstRunRules.editChanged(finish: .answered))
+        XCTAssertFalse(FirstRunRules.editChanged(finish: .cancelled))
         XCTAssertEqual(FirstRunRules.stepAfterEdit(changeMade: true), .changed)
         XCTAssertEqual(FirstRunRules.stepAfterEdit(changeMade: false), .swipe)
     }
@@ -289,7 +288,7 @@ final class FirstRunStepTests: XCTestCase {
         XCTAssertEqual(flow.step, .swipe)
         flow.go(to: .edit)
         XCTAssertTrue(flow.showsAskCard)
-        flow.editEnded(.cancelled, settingChanged: false)
+        flow.editEnded(.cancelled)
         XCTAssertEqual(flow.step, .swipe)
         XCTAssertFalse(flow.changeMade)
     }
@@ -298,13 +297,13 @@ final class FirstRunStepTests: XCTestCase {
         let defaults = firstRunDefaults("change")
         let flow = FirstRunFlow(memory: FirstRunMemory(defaults: defaults))
         flow.go(to: .edit)
-        flow.editEnded(.answered, settingChanged: true)
+        flow.editEnded(.sent)
         XCTAssertEqual(flow.step, .changed)
         XCTAssertTrue(flow.changeMade)
         // Personalize More: Edit again, without the ask card; Cancel keeps the choices
         flow.go(to: .edit)
         XCTAssertFalse(flow.showsAskCard)
-        flow.editEnded(.cancelled, settingChanged: false)
+        flow.editEnded(.cancelled)
         XCTAssertEqual(flow.step, .changed)
 
         // Closing the app here comes back to the choices, with the change remembered

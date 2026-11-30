@@ -168,9 +168,9 @@ enum FirstRunRules {
     }
 
     /// Whether this Edit changed the Sidekick: a sent change (it may land later, from the slow
-    /// lane) or a setting made at once. `.answered` alone is "can't" or "handed to jess".
-    static func editChanged(finish: RepairFinish?, settingChanged: Bool) -> Bool {
-        finish == .sent || settingChanged
+    /// lane). `.answered` alone is "can't" or "handed to jess".
+    static func editChanged(finish: RepairFinish?) -> Bool {
+        finish == .sent
     }
 
     /// Where Edit's end takes the flow: with a change (this time or an earlier one) the two
@@ -432,10 +432,10 @@ final class FirstRunFlow {
         go(to: .edit)
     }
 
-    /// Edit closed: Send, Cancel, the setting made at once, or an answer.
-    func editEnded(_ finish: RepairFinish?, settingChanged: Bool) {
+    /// Edit closed: Send, Cancel, or an answer.
+    func editEnded(_ finish: RepairFinish?) {
         editSession = nil
-        if FirstRunRules.editChanged(finish: finish, settingChanged: settingChanged) {
+        if FirstRunRules.editChanged(finish: finish) {
             changeMade = true
             memory.rememberChange(true)
         }

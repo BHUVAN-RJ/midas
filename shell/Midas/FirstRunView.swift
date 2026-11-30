@@ -345,10 +345,9 @@ struct FirstRunStageView: View {
     }
 
     private func editEnded(_ finish: RepairFinish?) {
-        let settingChanged = flow.editSession?.madeSettingChange ?? false
-        let landedChange = FirstRunRules.editChanged(finish: finish, settingChanged: settingChanged)
+        let landedChange = FirstRunRules.editChanged(finish: finish)
         withAnimation(.easeOut(duration: 0.3)) {
-            flow.editEnded(finish, settingChanged: settingChanged)
+            flow.editEnded(finish)
         }
         guard flow.step == .changed else {
             return

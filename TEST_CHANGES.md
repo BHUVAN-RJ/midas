@@ -7,6 +7,38 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: first run's settingChanged parameter removed from its tests (ACCEPTED)
+
+- Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item E, 2026-11-29.
+- Decision: midas `docs/PRODUCT.md` (origin/main eea5ace, line 1071), "**Redundant code removed from build 47
+  (founder, 2026-11-29):** ... (E) first run's always-false madeSettingChange and the settingChanged chain behind
+  it; ... Tests that only pin removed code are removed or changed with it, through test-guardian." Same in
+  midas-intel design doc (fdddc00).
+- Production change (same commit): `RepairSession.madeSettingChange` removed (declared `private(set) ... = false`,
+  no writer anywhere; its own comment said nothing sets it in build 47, since Send closes at once and every Send
+  finishes `.sent`, founder 2026-11-22). `FirstRunRules.editChanged(finish:settingChanged:)` becomes
+  `editChanged(finish:)` returning `finish == .sent`; `FirstRunFlow.editEnded(_:settingChanged:)` becomes
+  `editEnded(_:)`; `FirstRunView` no longer reads the flag. App behaviour unchanged (the argument was always false).
+- Changes:
+  1. `shell/MidasTests/FirstRunTests.swift` `FirstRunStepTests/testEditsEnd`: the three calls drop
+     `settingChanged: false`; the assertion `editChanged(finish: .answered, settingChanged: true)` is deleted (that
+     input can no longer exist). `.sent` true, `.answered` and `.cancelled` false are kept, with the comment.
+  2. Same file, `testCancelWithNothingChangedGoesBackToTheSwipe` and
+     `testAChangeGoesToTheChoicesAndPersonalizeMoreHasNoAskCard`: `editEnded(.cancelled)`; the landed change is now
+     `editEnded(.sent)` instead of `editEnded(.answered, settingChanged: true)` (the only real way a change lands),
+     same assertions (step `.changed`, `changeMade` true, resume at `.changed`).
+  3. `shell/MidasTests/FirstRunPlayingTests.swift`: `changedFlow` uses `editEnded(.sent)`; the other four calls
+     drop `settingChanged: false`. No assertion changed. `settingValue` (FirstRunTests ~317) not touched.
+- Proof: temporarily changed `FirstRunRules.editChanged` in `shell/Midas/FirstRunFlow.swift` to return
+  `finish == .answered`; FirstRunStepTests + FirstRunPlayingTests: 15 tests, 9 failures, including
+  FirstRunTests.swift:278 `XCTAssertTrue failed` and :280 `XCTAssertFalse failed` (testEditsEnd), :301
+  `("swipe") is not equal to ("changed")` and :302 `XCTAssertTrue failed` (changeMade), and
+  FirstRunPlayingTests.swift:30/:38 (changedFlow no longer reaches the choices). Restored the file from a copy
+  (line 173 back to `finish == .sent`).
+- Full suite after: test guard 42 OK, backend 217 files / 2484 tests passed, shell 1608 tests 0 failures, midas-intel
+  31 OK. No baseline run before the edit: with the production change in place the old tests did not compile; the
+  item H entry below recorded the same counts.
+
 ## 2026-11-29: question card picture tests removed with the picture code (ACCEPTED, 3 items)
 
 - Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item H, 2026-11-29.
