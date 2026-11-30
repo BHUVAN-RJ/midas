@@ -1077,6 +1077,16 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   and catalogue, the repair rules every agent has, their tests; build 47 and the runner line made one
   line; each Sidekick deployed to staging and assigned to every staging account (guests stay
   Reminders only); the founder's copies refreshed. Live only after the founder confirms.
+  Founder answers (2026-11-29): (1) one runner, both move: the Mac mini runner (serves live and
+  staging) moves to the merged line, so live repairs get the new agent rules too; live pages and copies
+  are not redeployed. (2) Delete means hide: To-Do (Trash), Voice Notes (Recently Deleted, delete now)
+  and Split (keeps deleted expenses) keep their bins as they are; apps with no bin (Money, Care
+  Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like Reminders (a `hidden:`
+  record). (3) To-Do keeps one Font option; its own choice gains the extra fonts (handwriting,
+  typewriter, marker...), no second font setting. (4) On staging every Sidekick is assigned to all
+  current non-guest accounts and to new accounts at sign-up; a Sidekick someone removed comes back;
+  guests stay Reminders only. Tests that pin the engine copy inside Sidekick copies move to a platform
+  test (a copy's own tests must not block a repair, 2026-11-23).
 - **The repair tag follows the real stage (founder, 2026-11-29):** after a Reminders code repair
   showed "Finishing…" for about 3 minutes while the agent was still editing (the tag words were a
   2.5 s timer, 2026-11-23/26), the founder: "In terms of states, right now it should be something like
