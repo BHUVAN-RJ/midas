@@ -294,7 +294,8 @@ function allNodes(root: TreeNode): TreeNode[] {
 type Compound = { tag: string; classes: string[]; ids: string[]; notClasses: string[]; root: boolean };
 type Step = { compound: Compound; combinator: string };
 
-const COMPOUND_PART = /:not\(\.([\w-]+)\)|:root|\.([\w-]+)|#([\w-]+)|^([a-z][a-z0-9]*)/g;
+// A lone "*" (as in "body *", 2026-11-28 (f)) is the universal compound: it matches any element
+const COMPOUND_PART = /:not\(\.([\w-]+)\)|:root|\.([\w-]+)|#([\w-]+)|^([a-z][a-z0-9]*)|^\*$/g;
 
 function parseCompound(text: string): Compound {
   const compound: Compound = { tag: "", classes: [], ids: [], notClasses: [], root: false };
@@ -312,6 +313,7 @@ function parseCompound(text: string): Compound {
     } else if (part[4]) {
       compound.tag = part[4];
     }
+    // "*" adds no condition: an empty compound matches every element
   }
   // A selector this matcher does not understand fails the test instead of passing quietly
   expect(consumed, "selector part " + text).toBe(text);

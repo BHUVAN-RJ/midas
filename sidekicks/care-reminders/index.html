@@ -460,7 +460,18 @@ var store = (function createMidasStore() {
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
 //
 // Every value lives in one record, settings:self, next to anything else the page keeps there.
 // The page:
@@ -482,12 +493,34 @@ var MidasSettings = (function createMidasSettings() {
   'use strict';
 
   var RECORD_KEY = 'settings:self';
-  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice'];
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
   var SIZES = ['s', 'm', 'l', 'xl'];
   // How much each size scales a part; m is the page as drawn
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
   var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
   var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
   var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
@@ -544,6 +577,29 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'choice') {
       return Array.isArray(entry.values) ? entry.values : [];
     }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
     return null;
   }
 
@@ -588,9 +644,9 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.values !== undefined) {
       var listFits = Array.isArray(entry.values) && entry.values.length > 0;
       if (!listFits || entry.type === 'colour' || entry.type === 'show') {
-        problems.push(where + '.values must be a list, for size, dateFormat and choice only');
-      } else if (entry.type === 'size' || entry.type === 'dateFormat') {
-        var known = entry.type === 'size' ? SIZES : DATE_FORMATS;
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
         for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
           if (known.indexOf(entry.values[valueIndex]) === -1) {
             problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
@@ -605,11 +661,29 @@ var MidasSettings = (function createMidasSettings() {
     if (!defaultFits) {
       problems.push(where + '.default must be one of its values');
     }
+    problems = problems.concat(contrastFieldProblems(entry, where));
     if (entry.tools !== undefined) {
       var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
       if (!toolsFit) {
         problems.push(where + '.tools is a list, for show only');
       }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
     }
     return problems;
   }
@@ -772,7 +846,30 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'show') {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
     }
+    if (entry.type === 'font') {
+      return fontRuleFor(entry.selector, value);
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
+    }
     return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
   }
 
   // The style sheet for the stored settings. A setting left at its default draws nothing, so the
@@ -1021,8 +1118,15 @@ var MidasSettings = (function createMidasSettings() {
     RECORD_KEY: RECORD_KEY,
     TYPES: TYPES,
     SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
     catalogueProblems: catalogueProblems,
     entryFor: entryFor,
     allowedValues: allowedValues,
@@ -1043,7 +1147,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--paper","default":"#FAF8F5"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":"body, .title-field .txt","css":"color","default":"#1F1E1C"},{"key":"greyText.colour","label":"Grey text colour (times, counts, labels)","type":"colour","part":"grey-text","selector":":root","css":"--ink2","default":"#67635D"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"title.colour","label":"Lists heading colour","type":"colour","part":"title","selector":".head .h1","css":"color","default":"#1F1E1C"},{"key":"title.size","label":"Lists heading size","type":"size","part":"title","selector":".head .h1","default":"m"},{"key":"title.show","label":"Lists heading","type":"show","part":"title","selector":".head .h1","default":true},{"key":"count.colour","label":"Today count (next to Lists) colour","type":"colour","part":"count","selector":".head .soft","css":"color","default":"#67635D"},{"key":"count.show","label":"Today count (next to Lists)","type":"show","part":"count","selector":".head .soft","default":true},{"key":"tiles.size","label":"List tiles size","type":"size","part":"tiles","selector":".mosaic","default":"m"},{"key":"tileNames.show","label":"List names on the tiles","type":"show","part":"tile-names","selector":".mt .lname","default":true},{"key":"doneButton.colour","label":"Done button (big tile) colour","type":"colour","part":"done-button","selector":".mt.xl .done","css":"background-color","default":"#111111"},{"key":"doneButton.textColour","label":"Done button (big tile) text colour","type":"colour","part":"done-button","selector":".mt.xl .done","css":"color","default":"#FFFFFF"},{"key":"newList.show","label":"New List button","type":"show","part":"new-list","selector":".mt.add","default":true,"tools":["care-reminders.create_list"]},{"key":"today.show","label":"Today list on the home screen","type":"show","part":"today","selector":".head ~ .lab, .head ~ .rows","default":true},{"key":"sectionLabels.colour","label":"Section labels (Today, Icon, Colour, Alerts) colour","type":"colour","part":"section-labels","selector":".lab","css":"color","default":"#67635D"},{"key":"sectionLabels.size","label":"Section labels (Today, Icon, Colour, Alerts) size","type":"size","part":"section-labels","selector":".lab","default":"m"},{"key":"reminderNames.colour","label":"Reminder names colour","type":"colour","part":"reminder-names","selector":".row:not(.done) .t","css":"color","default":"#1F1E1C"},{"key":"reminderNames.size","label":"Reminder names size","type":"size","part":"reminder-names","selector":".row .t","default":"m"},{"key":"reminderTimes.colour","label":"Reminder times colour","type":"colour","part":"reminder-times","selector":".row:not(.done) .d","css":"color","default":"#67635D"},{"key":"reminderTimes.size","label":"Reminder times size","type":"size","part":"reminder-times","selector":".row .d","default":"m"},{"key":"icons.colour","label":"Reminder icon background colour","type":"colour","part":"icons","selector":".rows .row:not(.overdue):not(.done) .ichip","css":"background-color","default":"#F0EDE8"},{"key":"icons.textColour","label":"Reminder icon colour","type":"colour","part":"icons","selector":".rows .row:not(.overdue):not(.done) .ichip","css":"color","default":"#1F1E1C"},{"key":"icons.show","label":"Reminder icons","type":"show","part":"icons","selector":".rows .ichip","default":true},{"key":"ring.colour","label":"Done circle colour","type":"colour","part":"ring","selector":".ring","css":"border-color","default":"#B8B3AB"},{"key":"ring.size","label":"Done circle and tick size","type":"size","part":"ring","selector":".ring, .tick","default":"m"},{"key":"overdue.colour","label":"When you can (late) colour","type":"colour","part":"overdue","selector":":root","css":"--amber-bg","default":"#F6E6C0"},{"key":"overdue.textColour","label":"When you can (late) text colour","type":"colour","part":"overdue","selector":":root","css":"--amber-ink","default":"#7A5512"},{"key":"overdue.show","label":"When you can label","type":"show","part":"overdue","selector":".soon, .soon-pill","default":true},{"key":"done.colour","label":"Done (ticked) colour","type":"colour","part":"done","selector":":root","css":"--sage-bg","default":"#E1E9DA"},{"key":"done.textColour","label":"Done (ticked) text colour","type":"colour","part":"done","selector":":root","css":"--sage-ink","default":"#4E6650"},{"key":"doneReminders.show","label":"Done reminders in the lists","type":"show","part":"done-reminders","selector":".rows .row.done","default":true},{"key":"listHeader.size","label":"List header (icon and name) size","type":"size","part":"list-header","selector":".hero","default":"m"},{"key":"alertRuler.size","label":"Alerts line on a list size","type":"size","part":"alert-ruler","selector":".nav ~ .ruler","default":"m"},{"key":"alertRuler.show","label":"Alerts line on a list","type":"show","part":"alert-ruler","selector":".nav ~ .ruler","default":true},{"key":"addReminder.colour","label":"Add Reminder button colour","type":"colour","part":"add-reminder","selector":".add-row","css":"background-color","default":"#1F1E1C"},{"key":"addReminder.textColour","label":"Add Reminder button text colour","type":"colour","part":"add-reminder","selector":".add-row","css":"color","default":"#FAF8F5"},{"key":"addReminder.size","label":"Add Reminder button size","type":"size","part":"add-reminder","selector":".add-row","default":"m"},{"key":"addReminder.show","label":"Add Reminder button","type":"show","part":"add-reminder","selector":".add-row","default":true,"tools":["care-reminders.add"]},{"key":"buttons.size","label":"Back and Edit buttons size","type":"size","part":"buttons","selector":"#main .nav .btn","default":"m"},{"key":"delete.colour","label":"Delete button colour","type":"colour","part":"delete","selector":":root","css":"--danger","default":"#C2453A"},{"key":"undoBar.colour","label":"Undo bar colour","type":"colour","part":"undo-bar","selector":".bar","css":"background-color","default":"#1F1E1C"},{"key":"undoBar.textColour","label":"Undo bar text colour","type":"colour","part":"undo-bar","selector":".bar span","css":"color","default":"#FAF8F5"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--paper","default":"#FAF8F5","role":"background","darkDefault":"#1A1918"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":"body, .title-field .txt","css":"color","default":"#1F1E1C","role":"text","darkDefault":"#F0EDE8","follows":"allText.colour"},{"key":"greyText.colour","label":"Grey text colour (times, counts, labels)","type":"colour","part":"grey-text","selector":":root","css":"--ink2","default":"#67635D","role":"text","darkDefault":"#9C978F","follows":"allText.colour"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink2"],"default":"#1F1E1C","darkDefault":"#F0EDE8","role":"text"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"title.colour","label":"Lists heading colour","type":"colour","part":"title","selector":".head .h1","css":"color","default":"#1F1E1C","role":"text","darkDefault":"#F0EDE8","follows":"allText.colour"},{"key":"title.size","label":"Lists heading size","type":"size","part":"title","selector":".head .h1","default":"m"},{"key":"title.weight","label":"Lists heading weight (bold)","type":"weight","part":"title","selector":".head .h1","default":"auto"},{"key":"title.show","label":"Lists heading","type":"show","part":"title","selector":".head .h1","default":true},{"key":"count.colour","label":"Today count (next to Lists) colour","type":"colour","part":"count","selector":".head .soft","css":"color","default":"#67635D","role":"text","darkDefault":"#9C978F","follows":"allText.colour"},{"key":"count.show","label":"Today count (next to Lists)","type":"show","part":"count","selector":".head .soft","default":true},{"key":"tiles.size","label":"List tiles size","type":"size","part":"tiles","selector":".mosaic","default":"m"},{"key":"tileNames.show","label":"List names on the tiles","type":"show","part":"tile-names","selector":".mt .lname","default":true},{"key":"doneButton.colour","label":"Done button (big tile) colour","type":"colour","part":"done-button","selector":".mt.xl .done","css":"background-color","default":"#111111"},{"key":"doneButton.textColour","label":"Done button (big tile) text colour","type":"colour","part":"done-button","selector":".mt.xl .done","css":"color","default":"#FFFFFF"},{"key":"newList.show","label":"New List button","type":"show","part":"new-list","selector":".mt.add","default":true,"tools":["care-reminders.create_list"]},{"key":"today.show","label":"Today list on the home screen","type":"show","part":"today","selector":".head ~ .lab, .head ~ .rows","default":true},{"key":"sectionLabels.colour","label":"Section labels (Today, Icon, Colour, Alerts) colour","type":"colour","part":"section-labels","selector":".lab","css":"color","default":"#67635D","role":"text","darkDefault":"#9C978F","follows":"allText.colour"},{"key":"sectionLabels.size","label":"Section labels (Today, Icon, Colour, Alerts) size","type":"size","part":"section-labels","selector":".lab","default":"m"},{"key":"reminderNames.colour","label":"Reminder names colour","type":"colour","part":"reminder-names","selector":".row:not(.done) .t","css":"color","default":"#1F1E1C","role":"text","darkDefault":"#F0EDE8","follows":"allText.colour"},{"key":"reminderNames.size","label":"Reminder names size","type":"size","part":"reminder-names","selector":".row .t","default":"m"},{"key":"reminderTimes.colour","label":"Reminder times colour","type":"colour","part":"reminder-times","selector":".row:not(.done) .d","css":"color","default":"#67635D","role":"text","darkDefault":"#9C978F","follows":"allText.colour"},{"key":"reminderTimes.size","label":"Reminder times size","type":"size","part":"reminder-times","selector":".row .d","default":"m"},{"key":"icons.colour","label":"Reminder icon background colour","type":"colour","part":"icons","selector":".rows .row:not(.overdue):not(.done) .ichip","css":"background-color","default":"#F0EDE8"},{"key":"icons.textColour","label":"Reminder icon colour","type":"colour","part":"icons","selector":".rows .row:not(.overdue):not(.done) .ichip","css":"color","default":"#1F1E1C"},{"key":"icons.show","label":"Reminder icons","type":"show","part":"icons","selector":".rows .ichip","default":true},{"key":"ring.colour","label":"Done circle colour","type":"colour","part":"ring","selector":".ring","css":"border-color","default":"#B8B3AB"},{"key":"ring.size","label":"Done circle and tick size","type":"size","part":"ring","selector":".ring, .tick","default":"m"},{"key":"overdue.colour","label":"When you can (late) colour","type":"colour","part":"overdue","selector":":root","css":"--amber-bg","default":"#F6E6C0"},{"key":"overdue.textColour","label":"When you can (late) text colour","type":"colour","part":"overdue","selector":":root","css":"--amber-ink","default":"#7A5512"},{"key":"overdue.show","label":"When you can label","type":"show","part":"overdue","selector":".soon, .soon-pill","default":true},{"key":"done.colour","label":"Done (ticked) colour","type":"colour","part":"done","selector":":root","css":"--sage-bg","default":"#E1E9DA"},{"key":"done.textColour","label":"Done (ticked) text colour","type":"colour","part":"done","selector":":root","css":"--sage-ink","default":"#4E6650"},{"key":"doneReminders.show","label":"Done reminders in the lists","type":"show","part":"done-reminders","selector":".rows .row.done","default":true},{"key":"listHeader.size","label":"List header (icon and name) size","type":"size","part":"list-header","selector":".hero","default":"m"},{"key":"alertRuler.size","label":"Alerts line on a list size","type":"size","part":"alert-ruler","selector":".nav ~ .ruler","default":"m"},{"key":"alertRuler.show","label":"Alerts line on a list","type":"show","part":"alert-ruler","selector":".nav ~ .ruler","default":true},{"key":"addReminder.colour","label":"Add Reminder button colour","type":"colour","part":"add-reminder","selector":".add-row","css":"background-color","default":"#1F1E1C","darkDefault":"#F0EDE8"},{"key":"addReminder.textColour","label":"Add Reminder button text colour","type":"colour","part":"add-reminder","selector":".add-row","css":"color","default":"#FAF8F5","darkDefault":"#1A1918"},{"key":"addReminder.size","label":"Add Reminder button size","type":"size","part":"add-reminder","selector":".add-row","default":"m"},{"key":"addReminder.show","label":"Add Reminder button","type":"show","part":"add-reminder","selector":".add-row","default":true,"tools":["care-reminders.add"]},{"key":"buttons.size","label":"Back and Edit buttons size","type":"size","part":"buttons","selector":"#main .nav .btn","default":"m"},{"key":"delete.colour","label":"Delete button colour","type":"colour","part":"delete","selector":":root","css":"--danger","default":"#C2453A"},{"key":"undoBar.colour","label":"Undo bar colour","type":"colour","part":"undo-bar","selector":".bar","css":"background-color","default":"#1F1E1C"},{"key":"undoBar.textColour","label":"Undo bar text colour","type":"colour","part":"undo-bar","selector":".bar span","css":"color","default":"#FAF8F5"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
 
 /* ======================================================================
    CareLogic: pure functions, no DOM and no store. Lists, their alert rules, reminders and
@@ -2123,6 +2227,18 @@ var CareLogic = (function createCareLogic() {
     return COLOURS[4];
   }
 
+  /* ---------- Deleted means hidden (founder, 2026-11-28 (e); 2026-11-29) ---------- */
+  // A deleted reminder or list moves to a hidden: record (hidden:reminder-<id>, hidden:list-<id>):
+  // out of the page, the widget, jess and the notifications (they read reminder: and list: only),
+  // and nothing is lost. `key` is where it was; `value` is what it held.
+  function hiddenKey(fromKey) {
+    return 'hidden:' + fromKey.replace(':', '-');
+  }
+
+  function hiddenRecord(fromKey, value, nowIso) {
+    return { $type: 'care.hidden', hiddenAt: nowIso, key: fromKey, value: copyJson(value) };
+  }
+
   return {
     BOOKING_LIMIT: BOOKING_LIMIT, COLOURS: COLOURS, STARTER_LISTS: STARTER_LISTS, REPEAT_OPTIONS: REPEAT_OPTIONS,
     MAX_DAYS_BEFORE: MAX_DAYS_BEFORE, ALERT_SEPARATOR: ALERT_SEPARATOR, SLOT_SEPARATOR: SLOT_SEPARATOR,
@@ -2140,7 +2256,7 @@ var CareLogic = (function createCareLogic() {
     withoutAlertSnoozes: withoutAlertSnoozes,
     effectiveDoneThrough: effectiveDoneThrough, targetOccurrence: targetOccurrence, plannedAlerts: plannedAlerts,
     bookingsOfItem: bookingsOfItem, cleanedRules: cleanedRules, displayState: displayState, whenText: whenText,
-    tileSize: tileSize, colourById: colourById
+    tileSize: tileSize, colourById: colourById, hiddenKey: hiddenKey, hiddenRecord: hiddenRecord
   };
 })();
 
@@ -2609,6 +2725,18 @@ var CareApp = (function createCareApp() {
     }
   }
 
+  // Delete hides: everything in the snapshot is written to its hidden: record before any of it is
+  // removed, so a failed write never loses it (founder, 2026-11-28 (e); 2026-11-29)
+  async function hideSnapshot(snapshot) {
+    const nowIso = new Date().toISOString();
+    for (const entry of snapshot.items) {
+      await store.set(Logic.hiddenKey(entry.key), Logic.hiddenRecord(entry.key, entry.value, nowIso));
+    }
+    if (snapshot.list) {
+      await store.set(Logic.hiddenKey(snapshot.list.key), Logic.hiddenRecord(snapshot.list.key, snapshot.list.value, nowIso));
+    }
+  }
+
   // Deletes a list and its reminders. Returns what Undo needs.
   async function deleteListTask(listId) {
     await loadState();
@@ -2617,6 +2745,7 @@ var CareApp = (function createCareApp() {
       itemIds.push(item.id);
     }
     const snapshot = await snapshotOf('list:' + listId, itemIds);
+    await hideSnapshot(snapshot);
     await removeItemRecords(itemIds);
     await store.delete('list:' + listId);
     await loadState();
@@ -2625,6 +2754,7 @@ var CareApp = (function createCareApp() {
 
   async function deleteReminderTask(itemId) {
     const snapshot = await snapshotOf(null, [itemId]);
+    await hideSnapshot(snapshot);
     await removeItemRecords([itemId]);
     await loadState();
     return snapshot;
@@ -2638,6 +2768,13 @@ var CareApp = (function createCareApp() {
     }
     for (const entry of snapshot.items) {
       await store.set(entry.key, entry.value);
+    }
+    // Back on the page, so their hidden: copies go
+    if (snapshot.list) {
+      await store.delete(Logic.hiddenKey(snapshot.list.key));
+    }
+    for (const entry of snapshot.items) {
+      await store.delete(Logic.hiddenKey(entry.key));
     }
     await loadState();
   }

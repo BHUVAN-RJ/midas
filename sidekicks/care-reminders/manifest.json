@@ -87,6 +87,19 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "care.hidden",
+      "schema": {
+        "type": "object",
+        "required": ["hiddenAt", "key", "value"],
+        "properties": {
+          "$type": { "type": "string" },
+          "hiddenAt": { "type": "string", "format": "date-time" },
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "object" }
+        }
+      }
+    },
     "settings:": {
       "$type": "care.settings",
       "schema": {
@@ -140,7 +153,11 @@
           "dates.format": {
   "type": "string",
   "enum": ["auto", "day-month", "month-day", "day-month-year", "month-day-year", "weekday-day-month", "weekday-month-day", "numeric-day-first", "numeric-month-first"]
-}
+},
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] }
         }
       }
     }
@@ -609,7 +626,7 @@
       },
       {
         "name": "care-reminders.delete",
-        "description": "Delete a reminder.",
+        "description": "Delete a reminder (it is hidden from the person; the data is kept).",
         "_meta": { "midas/page-actions": ["delete-reminder"] },
         "inputSchema": {
           "type": "object",
@@ -808,7 +825,7 @@
       },
       {
         "name": "care-reminders.delete_list",
-        "description": "Delete a list and every reminder in it.",
+        "description": "Delete a list and every reminder in it (they are hidden from the person; the data is kept).",
         "_meta": { "midas/page-actions": ["deleteListFromSheet"] },
         "inputSchema": {
           "type": "object",
@@ -929,7 +946,7 @@
       },
       {
         "name": "care-reminders.set_setting",
-        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the font, bold text, the date format.",
         "_meta": { "midas/page-actions": ["drawSettings"] },
         "inputSchema": {
           "type": "object",
@@ -943,8 +960,12 @@
                 "text.colour",
                 "greyText.colour",
                 "page.size",
+                "allText.colour",
+                "font.family",
+                "text.weight",
                 "title.colour",
                 "title.size",
+                "title.weight",
                 "title.show",
                 "count.colour",
                 "count.show",
@@ -988,7 +1009,7 @@
             },
             "value": {
               "type": "string",
-              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a font: system, rounded, serif, mono, typewriter, handwriting, marker or chalkboard; a text weight: auto, regular, medium, semibold, bold or heavy; a date format such as day-month or month-day-year; else one of the setting's choices."
             }
           }
         }
@@ -1000,111 +1021,44 @@
       "Each reminder is one `reminder:<id>` record: its early alerts (`alerts`, copied from its list's rules) and its hourly times are fields on it, never records of their own.",
       "`everyHours` (2, 3 or 4) is a field of its own next to `repeat`, never inside it: an hourly item has a daily `repeat` at its first time and `everyHours`, and no `alerts`.",
       "Every reminder is dated: `title` and `at` are required.",
-      "The shell writes `done`, `completedAt`, `snoozedUntil`, `snoozes`, `lastDoneAt`, `doneThrough`, `slotsDone` and `alertsDone` too (Done and Snooze from a notification or a widget): keep them as they are."
+      "The shell writes `done`, `completedAt`, `snoozedUntil`, `snoozes`, `lastDoneAt`, `doneThrough`, `slotsDone` and `alertsDone` too (Done and Snooze from a notification or a widget): keep them as they are.",
+      "Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a deleted reminder or list moves to a `hidden:reminder-<id>` or `hidden:list-<id>` record (`Logic.hiddenRecord`: where it was and what it held) before it leaves `reminder:` or `list:`, and Undo drops those copies; never remove a person's data outright."
     ]
   },
   "settings": {
     "entries": [
-      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--paper", "default": "#FAF8F5" },
-      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": "body, .title-field .txt", "css": "color", "default": "#1F1E1C" },
-      {
-        "key": "greyText.colour",
-        "label": "Grey text colour (times, counts, labels)",
-        "type": "colour",
-        "part": "grey-text",
-        "selector": ":root",
-        "css": "--ink2",
-        "default": "#67635D"
-      },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--paper", "default": "#FAF8F5", "role": "background", "darkDefault": "#1A1918" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": "body, .title-field .txt", "css": "color", "default": "#1F1E1C", "role": "text", "darkDefault": "#F0EDE8", "follows": "allText.colour" },
+      { "key": "greyText.colour", "label": "Grey text colour (times, counts, labels)", "type": "colour", "part": "grey-text", "selector": ":root", "css": "--ink2", "default": "#67635D", "role": "text", "darkDefault": "#9C978F", "follows": "allText.colour" },
       { "key": "page.size", "label": "Size of everything on the page", "type": "size", "part": "page", "selector": "#main", "default": "m" },
-      { "key": "title.colour", "label": "Lists heading colour", "type": "colour", "part": "title", "selector": ".head .h1", "css": "color", "default": "#1F1E1C" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": ["--ink", "--ink2"], "default": "#1F1E1C", "darkDefault": "#F0EDE8", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "title.colour", "label": "Lists heading colour", "type": "colour", "part": "title", "selector": ".head .h1", "css": "color", "default": "#1F1E1C", "role": "text", "darkDefault": "#F0EDE8", "follows": "allText.colour" },
       { "key": "title.size", "label": "Lists heading size", "type": "size", "part": "title", "selector": ".head .h1", "default": "m" },
+      { "key": "title.weight", "label": "Lists heading weight (bold)", "type": "weight", "part": "title", "selector": ".head .h1", "default": "auto" },
       { "key": "title.show", "label": "Lists heading", "type": "show", "part": "title", "selector": ".head .h1", "default": true },
-      { "key": "count.colour", "label": "Today count (next to Lists) colour", "type": "colour", "part": "count", "selector": ".head .soft", "css": "color", "default": "#67635D" },
+      { "key": "count.colour", "label": "Today count (next to Lists) colour", "type": "colour", "part": "count", "selector": ".head .soft", "css": "color", "default": "#67635D", "role": "text", "darkDefault": "#9C978F", "follows": "allText.colour" },
       { "key": "count.show", "label": "Today count (next to Lists)", "type": "show", "part": "count", "selector": ".head .soft", "default": true },
       { "key": "tiles.size", "label": "List tiles size", "type": "size", "part": "tiles", "selector": ".mosaic", "default": "m" },
       { "key": "tileNames.show", "label": "List names on the tiles", "type": "show", "part": "tile-names", "selector": ".mt .lname", "default": true },
-      {
-        "key": "doneButton.colour",
-        "label": "Done button (big tile) colour",
-        "type": "colour",
-        "part": "done-button",
-        "selector": ".mt.xl .done",
-        "css": "background-color",
-        "default": "#111111"
-      },
-      {
-        "key": "doneButton.textColour",
-        "label": "Done button (big tile) text colour",
-        "type": "colour",
-        "part": "done-button",
-        "selector": ".mt.xl .done",
-        "css": "color",
-        "default": "#FFFFFF"
-      },
+      { "key": "doneButton.colour", "label": "Done button (big tile) colour", "type": "colour", "part": "done-button", "selector": ".mt.xl .done", "css": "background-color", "default": "#111111" },
+      { "key": "doneButton.textColour", "label": "Done button (big tile) text colour", "type": "colour", "part": "done-button", "selector": ".mt.xl .done", "css": "color", "default": "#FFFFFF" },
       { "key": "newList.show", "label": "New List button", "type": "show", "part": "new-list", "selector": ".mt.add", "default": true, "tools": ["care-reminders.create_list"] },
       { "key": "today.show", "label": "Today list on the home screen", "type": "show", "part": "today", "selector": ".head ~ .lab, .head ~ .rows", "default": true },
-      {
-        "key": "sectionLabels.colour",
-        "label": "Section labels (Today, Icon, Colour, Alerts) colour",
-        "type": "colour",
-        "part": "section-labels",
-        "selector": ".lab",
-        "css": "color",
-        "default": "#67635D"
-      },
+      { "key": "sectionLabels.colour", "label": "Section labels (Today, Icon, Colour, Alerts) colour", "type": "colour", "part": "section-labels", "selector": ".lab", "css": "color", "default": "#67635D", "role": "text", "darkDefault": "#9C978F", "follows": "allText.colour" },
       { "key": "sectionLabels.size", "label": "Section labels (Today, Icon, Colour, Alerts) size", "type": "size", "part": "section-labels", "selector": ".lab", "default": "m" },
-      {
-        "key": "reminderNames.colour",
-        "label": "Reminder names colour",
-        "type": "colour",
-        "part": "reminder-names",
-        "selector": ".row:not(.done) .t",
-        "css": "color",
-        "default": "#1F1E1C"
-      },
+      { "key": "reminderNames.colour", "label": "Reminder names colour", "type": "colour", "part": "reminder-names", "selector": ".row:not(.done) .t", "css": "color", "default": "#1F1E1C", "role": "text", "darkDefault": "#F0EDE8", "follows": "allText.colour" },
       { "key": "reminderNames.size", "label": "Reminder names size", "type": "size", "part": "reminder-names", "selector": ".row .t", "default": "m" },
-      {
-        "key": "reminderTimes.colour",
-        "label": "Reminder times colour",
-        "type": "colour",
-        "part": "reminder-times",
-        "selector": ".row:not(.done) .d",
-        "css": "color",
-        "default": "#67635D"
-      },
+      { "key": "reminderTimes.colour", "label": "Reminder times colour", "type": "colour", "part": "reminder-times", "selector": ".row:not(.done) .d", "css": "color", "default": "#67635D", "role": "text", "darkDefault": "#9C978F", "follows": "allText.colour" },
       { "key": "reminderTimes.size", "label": "Reminder times size", "type": "size", "part": "reminder-times", "selector": ".row .d", "default": "m" },
-      {
-        "key": "icons.colour",
-        "label": "Reminder icon background colour",
-        "type": "colour",
-        "part": "icons",
-        "selector": ".rows .row:not(.overdue):not(.done) .ichip",
-        "css": "background-color",
-        "default": "#F0EDE8"
-      },
-      {
-        "key": "icons.textColour",
-        "label": "Reminder icon colour",
-        "type": "colour",
-        "part": "icons",
-        "selector": ".rows .row:not(.overdue):not(.done) .ichip",
-        "css": "color",
-        "default": "#1F1E1C"
-      },
+      { "key": "icons.colour", "label": "Reminder icon background colour", "type": "colour", "part": "icons", "selector": ".rows .row:not(.overdue):not(.done) .ichip", "css": "background-color", "default": "#F0EDE8" },
+      { "key": "icons.textColour", "label": "Reminder icon colour", "type": "colour", "part": "icons", "selector": ".rows .row:not(.overdue):not(.done) .ichip", "css": "color", "default": "#1F1E1C" },
       { "key": "icons.show", "label": "Reminder icons", "type": "show", "part": "icons", "selector": ".rows .ichip", "default": true },
       { "key": "ring.colour", "label": "Done circle colour", "type": "colour", "part": "ring", "selector": ".ring", "css": "border-color", "default": "#B8B3AB" },
       { "key": "ring.size", "label": "Done circle and tick size", "type": "size", "part": "ring", "selector": ".ring, .tick", "default": "m" },
       { "key": "overdue.colour", "label": "When you can (late) colour", "type": "colour", "part": "overdue", "selector": ":root", "css": "--amber-bg", "default": "#F6E6C0" },
-      {
-        "key": "overdue.textColour",
-        "label": "When you can (late) text colour",
-        "type": "colour",
-        "part": "overdue",
-        "selector": ":root",
-        "css": "--amber-ink",
-        "default": "#7A5512"
-      },
+      { "key": "overdue.textColour", "label": "When you can (late) text colour", "type": "colour", "part": "overdue", "selector": ":root", "css": "--amber-ink", "default": "#7A5512" },
       { "key": "overdue.show", "label": "When you can label", "type": "show", "part": "overdue", "selector": ".soon, .soon-pill", "default": true },
       { "key": "done.colour", "label": "Done (ticked) colour", "type": "colour", "part": "done", "selector": ":root", "css": "--sage-bg", "default": "#E1E9DA" },
       { "key": "done.textColour", "label": "Done (ticked) text colour", "type": "colour", "part": "done", "selector": ":root", "css": "--sage-ink", "default": "#4E6650" },
@@ -1112,34 +1066,10 @@
       { "key": "listHeader.size", "label": "List header (icon and name) size", "type": "size", "part": "list-header", "selector": ".hero", "default": "m" },
       { "key": "alertRuler.size", "label": "Alerts line on a list size", "type": "size", "part": "alert-ruler", "selector": ".nav ~ .ruler", "default": "m" },
       { "key": "alertRuler.show", "label": "Alerts line on a list", "type": "show", "part": "alert-ruler", "selector": ".nav ~ .ruler", "default": true },
-      {
-        "key": "addReminder.colour",
-        "label": "Add Reminder button colour",
-        "type": "colour",
-        "part": "add-reminder",
-        "selector": ".add-row",
-        "css": "background-color",
-        "default": "#1F1E1C"
-      },
-      {
-        "key": "addReminder.textColour",
-        "label": "Add Reminder button text colour",
-        "type": "colour",
-        "part": "add-reminder",
-        "selector": ".add-row",
-        "css": "color",
-        "default": "#FAF8F5"
-      },
+      { "key": "addReminder.colour", "label": "Add Reminder button colour", "type": "colour", "part": "add-reminder", "selector": ".add-row", "css": "background-color", "default": "#1F1E1C", "darkDefault": "#F0EDE8" },
+      { "key": "addReminder.textColour", "label": "Add Reminder button text colour", "type": "colour", "part": "add-reminder", "selector": ".add-row", "css": "color", "default": "#FAF8F5", "darkDefault": "#1A1918" },
       { "key": "addReminder.size", "label": "Add Reminder button size", "type": "size", "part": "add-reminder", "selector": ".add-row", "default": "m" },
-      {
-        "key": "addReminder.show",
-        "label": "Add Reminder button",
-        "type": "show",
-        "part": "add-reminder",
-        "selector": ".add-row",
-        "default": true,
-        "tools": ["care-reminders.add"]
-      },
+      { "key": "addReminder.show", "label": "Add Reminder button", "type": "show", "part": "add-reminder", "selector": ".add-row", "default": true, "tools": ["care-reminders.add"] },
       { "key": "buttons.size", "label": "Back and Edit buttons size", "type": "size", "part": "buttons", "selector": "#main .nav .btn", "default": "m" },
       { "key": "delete.colour", "label": "Delete button colour", "type": "colour", "part": "delete", "selector": ":root", "css": "--danger", "default": "#C2453A" },
       { "key": "undoBar.colour", "label": "Undo bar colour", "type": "colour", "part": "undo-bar", "selector": ".bar", "css": "background-color", "default": "#1F1E1C" },

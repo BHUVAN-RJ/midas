@@ -30,7 +30,7 @@ describe("the manifests declare their types", () => {
     const remindersTypeNames = Object.values(remindersManifest.types as Record<string, { $type: string }>).map(typeNameOf);
     expect(remindersTypeNames).toEqual(["reminders.item", "reminders.list", "reminders.history", "reminders.hidden", "reminders.settings", "reminders.import"]);
     const careTypeNames = Object.values(careManifest.types as Record<string, { $type: string }>).map(typeNameOf);
-    expect(careTypeNames).toEqual(["care.item", "care.list", "care.settings"]);
+    expect(careTypeNames).toEqual(["care.item", "care.list", "care.hidden", "care.settings"]);
   });
 
   it("the shell prefixes bundle-tools knows are exactly the shell types", () => {
