@@ -7,6 +7,27 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: MetalDebugInfoConfigTests deleted with the Metal build setting (ACCEPTED)
+
+- Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item G, 2026-11-29.
+- Test: `shell/MidasTests/MetalDebugInfoConfigTests.swift`, its only test
+  `testTheTestConfigLeavesShaderSourceOutOfUploads` (checked that the Test config in `shell/project.yml` sets
+  `MTL_ENABLE_DEBUG_INFO: "NO"`). Whole file deleted.
+- Decision: midas `docs/PRODUCT.md` (origin/main eea5ace, line 1071), "**Redundant code removed from build 47
+  (founder, 2026-11-29):** ... (G) the Metal build setting left from the deleted onboarding shader; ... Tests that
+  only pin removed code are removed or changed with it, through test-guardian." Same decision in midas-intel
+  `docs/designs/jess-personal-assistant-shell.md` (fdddc00).
+- Why nothing is left to guard: the production change (same commit) removes the setting and its two comment lines
+  from the Test config. There are no `.metal` files in the repo (`OnboardingBlackHole.metal` deleted in d8ab026), so
+  no shader source can reach an upload.
+- Proof: before the deletion, with the setting already removed, the full suite failed in shell with exactly 1
+  failure out of 1611, `MetalDebugInfoConfigTests/testTheTestConfigLeavesShaderSourceOutOfUploads()`. So the test
+  pinned only that setting and nothing else depended on it. After the deletion, `grep` finds no reference to
+  `MTL_ENABLE_DEBUG_INFO`, `MetalDebugInfo` or the test name anywhere in the worktree (excluding .git,
+  node_modules and the generated xcodeproj). The guard tests that read `project.yml` (`test_release_config`,
+  `test_test_app_config`) are unchanged and pass. Full suite after the deletion: test guard 42 OK, backend 217 files / 2484 tests passed, shell 1610 tests 0
+  failures, midas-intel 31 OK.
+
 ## 2026-11-29: merge conflict in TEST_CHANGES.md only, merge of origin/agent/test-build-47 (33d0430) into agent/test-build-47-classic (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 ## 2026-11-29: entitlements tests: associated domains gain applinks: for live and staging (ACCEPTED)
