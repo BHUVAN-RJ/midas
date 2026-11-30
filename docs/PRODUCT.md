@@ -1068,6 +1068,14 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
   (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
   tests that pin user-changeable content.
+- **The repair tag follows the real stage (founder, 2026-11-29):** after a Reminders code repair
+  showed "Finishing…" for about 3 minutes while the agent was still editing (the tag words were a
+  2.5 s timer, 2026-11-23/26), the founder: "In terms of states, right now it should be something like
+  repairing or editing... because it's making active code changes." The tag words now follow what the
+  runner reports: Reading… (job picked up, reading the copy), Editing… (the agent's first code
+  change), Checking… (the copy's tests run), Finishing… (publishing). No timer cycle. Settings,
+  questions, "On it", "Taking longer" (10 min) and Changed / Couldn't fix keep their own words.
+  Replaces the timed cycle of 2026-11-23 and 2026-11-26 (j).
 - **Redundant code removed from build 47 (founder, 2026-11-29):** after a read-only audit of build 47
   (690f5a8), the founder picked: (A) the shell-request "finish" writer pasted 6 times becomes one helper;
   (B) small server helpers pasted across files (boundStatement, isPlainObject, readJsonBody, workerFetch,
