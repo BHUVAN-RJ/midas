@@ -1068,6 +1068,20 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
   (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
   tests that pin user-changeable content.
+- **Redundant code removed from build 47 (founder, 2026-11-29):** after a read-only audit of build 47
+  (690f5a8), the founder picked: (A) the shell-request "finish" writer pasted 6 times becomes one helper;
+  (B) small server helpers pasted across files (boundStatement, isPlainObject, readJsonBody, workerFetch,
+  sha256Hex and others) move to one module; (C) duplicated script and runner tooling (eval-jess/eval-voice
+  shared functions, option parsers, runner copies of bundle-tools); (D) declarations nothing uses; (E) first
+  run's always-false madeSettingChange and the settingChanged chain behind it; (F) small shell duplicates;
+  (G) the Metal build setting left from the deleted onboarding shader; (H) the question card's picture/icon
+  code that never draws (cards are text only, 2026-11-26) and the unused CARD_ICONS; (I) production code
+  used only by tests, keeping deliberate test seams (resetApnsTokenCache, EXPECTED_ORIGIN); (J) the retired
+  Reminders widget clean-up (RetiredRemindersWidgetFiles) and the pre-sync store-file reader; (K) the
+  duplicate Caveat-Bold.ttf. Tests that only pin removed code are removed or changed with it, through
+  test-guardian. CrossSidekickGrantStore.revoke stays (no decision on a Settings switch). Process: a plan
+  agent, a verify agent that checks nothing else breaks, then an implement agent. Rolling the repair work
+  out to every app waits for a later build (docs/concerns/2026-11-13-repair-lanes.md 14).
 - **Five repair rules (founder, 2026-11-26, picked in a question after the fix agents reported):**
   (1) an answer to a question card after it expires is still used: the request goes to code with that answer
   (was 410, dropped); (2) speech cut off to a bare fragment such as "Can you" is not_a_request (no card);

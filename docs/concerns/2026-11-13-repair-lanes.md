@@ -55,3 +55,8 @@ Out-of-brief findings from the repair-lanes build (`docs/briefs/repair-lanes.md`
     and works offline, and which cannot (and why). Founder decides later; nothing built.
 13. **TODO after the current round (founder, 2026-11-28): add auto-evolve**, "our auto bug fix thing", to the
     repair work. Not started; discuss before building.
+14. **TODO for a later build, not build 47 (founder, 2026-11-29): roll the repair work out to every app.**
+    Each Sidekick gets the current settings engine and catalogue, the founder's copies are refreshed, the
+    runner line (runner/lanes-on-1a55606) is brought level with build 47 (first run's engine change) and
+    build 47 with the runner line (Money, Sounds, Reminder Test catalogues), and each app gets tests that it
+    supports the same. Waits until the founder has tested build 47. Not started.
