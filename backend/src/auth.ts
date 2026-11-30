@@ -14,7 +14,7 @@ import type {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { JESS_SIDEKICK_ID } from "./jess-sidekick";
 import { MAKE_SIDEKICK_ID } from "./make-sidekick";
-import { STARTER_SIDEKICK_IDS, starterAssignedAt } from "./starter-sidekicks";
+import { STAGING_EXTRA_SIDEKICK_IDS, STARTER_SIDEKICK_IDS, givesStagingExtras, stagingExtraAssignedAt, starterAssignedAt } from "./starter-sidekicks";
 import {
   discardGuestAccount,
   GUEST_SIGNUP_LIMIT_TEXT,
@@ -51,6 +51,8 @@ type AuthBindings = {
   // Discarding a guest on Sign In removes its R2 objects too (guest-accounts.ts)
   BUNDLES?: R2Bucket;
   FILES?: R2Bucket;
+  // "true" on staging only: the Midas Test app, and the staging extra Sidekicks at sign-up
+  SERVE_TEST_APP?: string;
 };
 
 type AuthVariables = {
@@ -196,6 +198,22 @@ function newAccountAssignments(db: D1Database, userId: string, nowIso: string): 
   return statements;
 }
 
+// Staging only: every other Sidekick for a new full account (starter-sidekicks.ts,
+// STAGING_EXTRA_SIDEKICK_IDS). Insert or ignore, so a guest that saves its passkey keeps any row it
+// already had. None on live, and none at guest creation.
+function stagingExtraAssignments(c: AuthContext, userId: string, nowIso: string): D1PreparedStatement[] {
+  if (!givesStagingExtras(c.env)) {
+    return [];
+  }
+  const statements: D1PreparedStatement[] = [];
+  for (const [listIndex, extraSidekickId] of STAGING_EXTRA_SIDEKICK_IDS.entries()) {
+    const extraTime = stagingExtraAssignedAt(nowIso, listIndex);
+    const assignExtra = boundStatement(c.env.DB, "INSERT OR IGNORE INTO assignments (user_id, sidekick_id, assigned_at) VALUES (?, ?, ?)", userId, extraSidekickId, extraTime);
+    statements.push(assignExtra);
+  }
+  return statements;
+}
+
 async function handleRegisterOptions(c: AuthContext) {
   const body = await readJsonBody(c);
   const name = cleanName(body.name);
@@ -261,10 +279,11 @@ async function handleRegisterVerify(c: AuthContext) {
   const insertPasskey = boundStatement(c.env.DB, "INSERT INTO passkeys (credential_id, user_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)", credential.id, userId, publicKey, credential.counter, transports, nowIso);
   const insertSession = sessionInsert(c.env.DB, tokenHash, userId, nowIso);
   const assignSidekicks = newAccountAssignments(c.env.DB, userId, nowIso);
+  const assignStagingExtras = stagingExtraAssignments(c, userId, nowIso);
   // One batch is one transaction: a user never exists without its passkey. Two sign-ups that
   // raced past the name check in /options meet the unique index here; the second is refused.
   try {
-    await c.env.DB.batch([insertUser, insertPasskey, insertSession, ...assignSidekicks]);
+    await c.env.DB.batch([insertUser, insertPasskey, insertSession, ...assignSidekicks, ...assignStagingExtras]);
   } catch (error) {
     if (isUniqueNameViolation(error)) {
       return c.json({ error: NAME_TAKEN_ERROR }, 409);
@@ -473,8 +492,9 @@ async function handleGuestRegisterVerify(c: AuthContext) {
   const nowIso = new Date().toISOString();
   const insertPasskey = boundStatement(c.env.DB, "INSERT INTO passkeys (credential_id, user_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)", credential.id, userId, publicKey, credential.counter, transports, nowIso);
   const setName = boundStatement(c.env.DB, "UPDATE users SET name = ? WHERE id = ?", userName, userId);
+  const assignStagingExtras = stagingExtraAssignments(c, userId, nowIso);
   try {
-    await c.env.DB.batch([setName, insertPasskey]);
+    await c.env.DB.batch([setName, insertPasskey, ...assignStagingExtras]);
   } catch (error) {
     if (isUniqueNameViolation(error)) {
       return c.json({ error: NAME_TAKEN_ERROR }, 409);
