@@ -33,6 +33,14 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "split-analysis": { path: join(intelRoot, "docs", "research", "split-bills", "ANALYSIS.md"), about: "What users love and leave in bill-splitting apps" },
     "split-apps": { path: join(intelRoot, "docs", "research", "split-bills", "apps-love-hate.md"), about: "Splitwise, Tricount, Settle Up and others, feature by feature; pay links" },
     "split-adding-people": { path: join(intelRoot, "docs", "research", "split-bills", "adding-people.md"), about: "How apps add people, and what iOS offers for it" },
+    // Voice Notes (founder build go, 2026-11-28): its primitive, the founder's picks, its research
+    "voice-notes-picks": { path: join(repoRoot, "docs", "primitives", "voice-notes", "build-contract.md"), about: "Voice Notes: the founder's picks, the records and what the Midas app records" },
+    "voice-notes-records": { path: join(repoRoot, "docs", "primitives", "voice-notes", "records.md"), about: "Voice Notes: every record shape and field" },
+    "voice-notes-recipe": { path: join(repoRoot, "docs", "primitives", "voice-notes", "recipe.md"), about: "Voice Notes: the basic preset, what is on request, the build order" },
+    "voice-notes-shell": { path: join(repoRoot, "docs", "primitives", "voice-notes", "shell", "BUILT.md"), about: "Voice Notes: what the Midas app's recorder does, as built" },
+    "voice-notes-analysis": { path: join(intelRoot, "docs", "research", "voice-notes", "ANALYSIS.md"), about: "What users love and leave in voice memo apps" },
+    "voice-notes-apps": { path: join(intelRoot, "docs", "research", "voice-notes", "apps-and-patterns.md"), about: "Voice Memos, Just Press Record, Otter and others, feature by feature" },
+    "voice-notes-users": { path: join(intelRoot, "docs", "research", "voice-notes", "users-love-hate.md"), about: "What users say about voice memo apps, in their words" },
   };
 }
 
