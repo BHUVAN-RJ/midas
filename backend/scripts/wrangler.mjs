@@ -5,6 +5,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { rowsFromWranglerJson } from "./db-tools.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -76,4 +77,33 @@ export async function runWithLimit(items, limit, workItem) {
   }
   await Promise.all(workers);
   return results;
+}
+
+// ---- Reading and querying one environment ------------------------------------------------------
+
+// Runs one SQL statement on the environment's remote database and returns its rows.
+export function queryRemoteDatabase(environment, sql) {
+  const wranglerArgs = ["d1", "execute", environment.database, "--remote", "--json", "--command", sql, ...environment.wranglerEnvArgs];
+  const outputText = captureWrangler(wranglerArgs);
+  return rowsFromWranglerJson(outputText);
+}
+
+// Read-only access to one environment: a bundles-bucket object as text or JSON (null when it is
+// missing), and a database query.
+export function remoteReaders(environment) {
+  function readRemoteText(key) {
+    try {
+      return captureWrangler(["r2", "object", "get", `${environment.bucket}/${key}`, "--pipe", "--remote"]);
+    } catch {
+      return null;
+    }
+  }
+  function readRemoteJson(key) {
+    const text = readRemoteText(key);
+    return text === null ? null : JSON.parse(text);
+  }
+  function queryRemote(sql) {
+    return queryRemoteDatabase(environment, sql);
+  }
+  return { readRemoteText, readRemoteJson, queryRemote };
 }

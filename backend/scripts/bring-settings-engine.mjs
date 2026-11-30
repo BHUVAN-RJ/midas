@@ -32,8 +32,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { TOOLS_FILE, pointerKeyFor, storePrefix, testFileKey, testsIndexKey } from "./bundle-tools.mjs";
-import { rowsFromWranglerJson, sqlLiteral } from "./db-tools.mjs";
-import { environmentFromArgs, positionalArgs } from "./environments.mjs";
+import { sqlLiteral } from "./db-tools.mjs";
+import { environmentFromArgs, positionalArgs, takeFlag, takeOption } from "./environments.mjs";
 import {
   MidasSettings,
   currentSettingsEngine,
@@ -45,7 +45,7 @@ import {
   textOutsideEngine,
   toolsWithEngine,
 } from "./settings-engine-tools.mjs";
-import { captureWrangler } from "./wrangler.mjs";
+import { remoteReaders } from "./wrangler.mjs";
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const USAGE = "usage: node scripts/bring-settings-engine.mjs --env staging --out <dir> [--sidekick <id>] [--refresh] [--publish]";
@@ -66,25 +66,6 @@ const SELECTOR_NAME_PATTERN = /[.#]([A-Za-z_][A-Za-z0-9_-]*)/g;
 function stop(message) {
   console.error(message);
   process.exit(1);
-}
-
-function takeOption(args, name) {
-  const flagIndex = args.indexOf(`--${name}`);
-  if (flagIndex === -1) {
-    return null;
-  }
-  const value = args[flagIndex + 1];
-  args.splice(flagIndex, 2);
-  return value ?? "";
-}
-
-function takeFlag(args, name) {
-  const flagIndex = args.indexOf(`--${name}`);
-  if (flagIndex === -1) {
-    return false;
-  }
-  args.splice(flagIndex, 1);
-  return true;
 }
 
 /* ---------- Which catalogue entries a copy can honour ---------- */
@@ -347,25 +328,6 @@ export async function checkUpgradedCopy({ checkoutRoot = REPO_ROOT, sidekickId, 
 
 /* ---------- Reading the remote (read-only) ---------- */
 
-function makeReaders(environment) {
-  function readRemoteText(key) {
-    try {
-      return captureWrangler(["r2", "object", "get", `${environment.bucket}/${key}`, "--pipe", "--remote"]);
-    } catch {
-      return null;
-    }
-  }
-  function readRemoteJson(key) {
-    const text = readRemoteText(key);
-    return text === null ? null : JSON.parse(text);
-  }
-  function queryRemote(sql) {
-    const output = captureWrangler(["d1", "execute", environment.database, "--remote", "--json", "--command", sql, ...environment.wranglerEnvArgs]);
-    return rowsFromWranglerJson(output);
-  }
-  return { readRemoteText, readRemoteJson, queryRemote };
-}
-
 function readCopyTests(readers, prefix, version) {
   const indexText = readers.readRemoteText(testsIndexKey(prefix, version));
   if (indexText === null) {
@@ -507,7 +469,7 @@ if (isRunDirectly) {
   if (existsSync(outRoot) && readdirSync(outRoot).length > 0) {
     stop(`${outRoot} is not empty; pick a new --out`);
   }
-  const readers = makeReaders(environment);
+  const readers = remoteReaders(environment);
   const sidekickIds = onlySidekick === null ? sidekicksWithCatalogue() : [onlySidekick];
   console.log(`settings engine for repaired copies on ${environment.name} (${publish ? "PUBLISH" : "dry run: nothing is written remotely"})`);
   let passedTotal = 0;

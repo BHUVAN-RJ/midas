@@ -15,27 +15,17 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { TOOLS_FILE, pointerKeyFor, storePrefix, testFileKey, testsIndexKey } from "./bundle-tools.mjs";
-import { rowsFromWranglerJson, sqlLiteral } from "./db-tools.mjs";
-import { environmentFromArgs, positionalArgs } from "./environments.mjs";
+import { sqlLiteral } from "./db-tools.mjs";
+import { environmentFromArgs, positionalArgs, takeOption } from "./environments.mjs";
 import { currentStoreHelper } from "./store-helper.mjs";
 import { planUserCopy } from "./user-copy-plan.mjs";
-import { captureWrangler } from "./wrangler.mjs";
+import { remoteReaders } from "./wrangler.mjs";
 
 const USAGE = "usage: node scripts/plan-user-copies.mjs --env staging|live [--sidekick <id>] [--out <dir>]";
 
 function stop(message) {
   console.error(message);
   process.exit(1);
-}
-
-function takeOption(args, name) {
-  const flagIndex = args.indexOf(`--${name}`);
-  if (flagIndex === -1) {
-    return null;
-  }
-  const value = args[flagIndex + 1];
-  args.splice(flagIndex, 2);
-  return value ?? "";
 }
 
 function repoSidekickIds() {
@@ -49,25 +39,6 @@ function repoSidekickIds() {
   }
   ids.sort();
   return ids;
-}
-
-function makeReaders(environment) {
-  function readRemoteText(key) {
-    try {
-      return captureWrangler(["r2", "object", "get", `${environment.bucket}/${key}`, "--pipe", "--remote"]);
-    } catch {
-      return null;
-    }
-  }
-  function readRemoteJson(key) {
-    const text = readRemoteText(key);
-    return text === null ? null : JSON.parse(text);
-  }
-  function queryRemote(sql) {
-    const output = captureWrangler(["d1", "execute", environment.database, "--remote", "--json", "--command", sql, ...environment.wranglerEnvArgs]);
-    return rowsFromWranglerJson(output);
-  }
-  return { readRemoteText, readRemoteJson, queryRemote };
 }
 
 // The copy's stored tests (and log), as [{ name, body }]; empty when it has none.
@@ -188,7 +159,7 @@ if (isRunDirectly) {
     stop(USAGE);
   }
   const sidekickIds = onlySidekick === null ? repoSidekickIds() : [onlySidekick];
-  const readers = makeReaders(environment);
+  const readers = remoteReaders(environment);
   const helperText = currentStoreHelper();
   const outRoot = outOption === null ? null : resolve(outOption);
 
