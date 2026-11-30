@@ -648,7 +648,6 @@ struct RepairChromeOverlay: View {
 
     @State private var expanded = false
     @State private var pressed = false
-    @State private var lastDisplay: RepairTagDisplay?
 
     var body: some View {
         ZStack {

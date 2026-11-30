@@ -264,8 +264,6 @@ enum RepairAskBackSpec {
     static let sortWaitSeconds: Double = 15
     /// The upload and the answer's own network time-out, above the phone's wait.
     static let requestTimeoutSeconds: Double = 30
-    /// The dark sheet stays this long, then repair mode closes (mockup: 6.4 s → 10.5 s).
-    static let shellCantSeconds: Double = 4
     /// At most three guesses on the card.
     static let maxOptions = 3
     /// The card and the sheet rise 40 pt and fade in over 350 ms (mockup `.qcard`, `.sheet`).

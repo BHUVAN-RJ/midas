@@ -215,12 +215,6 @@ enum MakeKey: Equatable, Sendable {
     case answer(userId: String?, reqId: String, cardId: String)
     case person(userId: String)
 
-    static let requestPrefix = "req:"
-    static let messagePrefix = "message:"
-    static let cardPrefix = "card:"
-    static let answerPrefix = "answer:"
-    static let personPrefix = "person:"
-
     /// Nil for a key that is not one of Make's, or has the wrong number of parts.
     static func parse(_ key: String, inInbox: Bool) -> MakeKey? {
         let parts = key.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
