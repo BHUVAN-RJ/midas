@@ -17,6 +17,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).parent
+# The hand is the app's own copy of Caveat Bold.
+CAVEAT_FONT = HERE.parent / "Midas" / "Fonts" / "Caveat-Bold.ttf"
 SYMBOL_SET = HERE.parent / "Shared" / "Shared.xcassets" / "JessSymbol.symbolset"
 LETTERS = ["J", "e", "s", "s"]
 # SF Symbols template v3, Regular-M: baseline, cap line and where the glyph column starts.
@@ -66,7 +68,7 @@ def symbol_svg(outline, ink_box):
 
 
 def main():
-    font = TTFont(HERE / "Caveat-Bold.ttf")
+    font = TTFont(CAVEAT_FONT)
     glyph_set = font.getGlyphSet()
     # The J's top sits on the cap line, as a capital does in SF Symbols.
     j_bounds = BoundsPen(glyph_set)

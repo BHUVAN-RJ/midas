@@ -14,6 +14,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).parent
+# The hand is the app's own copy of Caveat Bold.
+CAVEAT_FONT = HERE.parent / "Midas" / "Fonts" / "Caveat-Bold.ttf"
 ASSET = HERE.parent / "Shared" / "Shared.xcassets" / "MakeTile.imageset"
 CANVAS = 1024
 FONT_SIZE = 330
@@ -36,7 +38,7 @@ def draw_tile(font, look):
 
 
 def main():
-    font = ImageFont.truetype(str(HERE / "Caveat-Bold.ttf"), FONT_SIZE)
+    font = ImageFont.truetype(str(CAVEAT_FONT), FONT_SIZE)
     for file_name, look in LOOKS.items():
         draw_tile(font, look).save(ASSET / file_name)
 

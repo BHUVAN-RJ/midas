@@ -113,8 +113,8 @@ the repair rim, tag and pen in both modes; only the ink line under it is light m
 ## 3. Type
 
 - **The hand.** The wordmark and the icon are handwritten. Until the founder's own handwriting is
-  traced (a written sheet is pending), the hand is Caveat Bold, SIL Open Font Licence, included in
-  `shell/icon-source/`. It appears in exactly three places: the icon, the wordmark on the welcome
+  traced (a written sheet is pending), the hand is Caveat Bold, SIL Open Font Licence, included as
+  `shell/Midas/Fonts/Caveat-Bold.ttf`. It appears in exactly three places: the icon, the wordmark on the welcome
   screen, and the home screen title. Nowhere else.
 - **Everything else is SF Pro**, the system font, at system sizes. No serif, no second display face.
 - **Sidekick names** on the home grid are SF Pro, not the hand. Sidekick pages are built by the
@@ -235,7 +235,7 @@ midas-intel `docs/prototypes/brand/` (with live links in its README); research i
    held in reserve. Dark mode defined now, ships later.
 6. **Icon shipped** the same day: written "Midas" in Caveat Bold as a placeholder for the founder's
    own hand, black on white, with dark and tinted variants. The handwriting sheet is still pending;
-   when it arrives, trace it, replace the font in `shell/icon-source/`, regenerate, and keep this
+   when it arrives, trace it, replace the font in `shell/Midas/Fonts/Caveat-Bold.ttf`, regenerate, and keep this
    file's section 4 true.
 
 What stays open: the founder's handwriting sheet; which existing

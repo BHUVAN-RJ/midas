@@ -2,7 +2,7 @@
 
 The home-screen icon is the handwritten word "Midas", black on white (founder, 2026-10-11). Until the
 founder's own handwriting is traced, the hand is Caveat Bold (SIL Open Font Licence, Google Fonts),
-included here as `Caveat-Bold.ttf`.
+the app's own copy, `shell/Midas/Fonts/Caveat-Bold.ttf`.
 
 Three HTML files render the three appearances at 1024 x 1024:
 
