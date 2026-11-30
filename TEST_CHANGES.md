@@ -7,6 +7,42 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: money-settings.test.ts and money-tools.test.ts, Money catalogue cap and delete hides (ACCEPTED x3)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"): scope "current settings engine and catalogue" for every Sidekick including money; answer (2) "apps
+  with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like Reminders (a
+  `hidden:` record)". This branch's `docs/PRODUCT.md`: 2026-11-26 (b) one all text colour setting, (d) font family
+  and bold are settings; 2026-11-28 (e) delete means hide, (f) bold reaches every text; 2026-11-28 "Tests that pin
+  taste are removed" (catalogue size).
+- Before: `npx vitest run test/money` 3 failed | 118 passed (the three tests below), against the uncommitted Money
+  change (catalogue 50 -> 54 entries; delete_expense writes hidden:expense-<id> then deletes expense:<id>).
+- 1 (G2) `backend/test/money-settings.test.ts` "is a valid catalogue of 25 to 50 settings" (lines 157-160): title ->
+  "is a valid catalogue of at least 25 settings, within the engine's own cap"; removed
+  `toBeLessThanOrEqual(50)`. `catalogueProblems(catalogue)` toEqual [] and `>= 25` kept; the upper bound is the
+  engine's own (`MAX_ENTRIES = 120`, shell/sdk/midas-settings.js), checked by catalogueProblems. Proof: (a) engine
+  `MAX_ENTRIES` 120 -> 50 (copy saved): FAIL, "expected [ 'settings.entries holds at most 50' ] to deeply equal []";
+  (b) manifest settings.entries cut to 24: FAIL, "expected 24 to be greater than or equal to 25". Both restored,
+  `cmp` identical.
+- 2 (G6) `backend/test/money-tools.test.ts` "deletes the latest expense matching the merchant and amount" (line 186):
+  title gains ": its record goes to hidden: first, then expense: is removed"; `toEqual([{ op: "delete", key:
+  "expense:a3" }])` -> exact two ops: set `hidden:expense-a3` to `{ $type: "money.hidden", hiddenAt: NOW, key:
+  "expense:a3", value: <the whole expense:a3 value from baseRecords()> }`, then delete `expense:a3`; added
+  `expectWritesFit(outcome)` (manifest write gate). Result text check unchanged.
+- 3 (G6) `backend/test/money-settings.test.ts` "works again once the button is shown" (line 367): same exact two ops
+  for expense:a2 (value `expense()`, hiddenAt NOW), plus `expectSchemaValid(deleted)`.
+- Proof for 2 and 3: in `sidekicks/money/tools.js` (copy saved) replaced `done([hideOp, deleteOp(target.key)], ...)`
+  with the old `done([deleteOp(target.key)], ...)`: both FAIL (with money-delete-hides-2026-11-29), 3 failed | 118
+  passed; then with the order swapped (`[deleteOp, hideOp]`): both FAIL again. Restored, `cmp` identical.
+- After: `npx vitest run test/money` 121/121 pass.
+- Full suite (`scripts/test-all.sh`) before: test guard 42 OK; backend 9 failed | 2865 passed (the 3 above, plus
+  care-reminders x3 settings/tools, record-types-manifests, repair-fixes-2026-11-28 x2); shell 1625 tests 0
+  failures; midas-intel 31 OK. After: test guard 42 OK; backend 9 failed | 2871 passed: money gone; still failing
+  care-reminders-settings (selector), care-reminders-tools x2 (delete), record-types-manifests, repair-fixes-2026-11-28
+  x2, and new from the lead's concurrent uncommitted alarm/todo work: alarm-logic, alarm-tools (delete),
+  todo-settings (catalogue); shell 1625 tests 0 failures; midas-intel 31 OK. None from this change.
+
 ## 2026-11-29: soundboard-tools.test.ts and soundboard-settings.test.ts, Sounds delete hides, id selector list, multi-property default (ACCEPTED x3)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.

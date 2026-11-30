@@ -154,10 +154,9 @@ function loadLookScript() {
 }
 
 describe("Money settings: the catalogue", () => {
-  it("is a valid catalogue of 25 to 50 settings", () => {
+  it("is a valid catalogue of at least 25 settings, within the engine's own cap", () => {
     expect(MidasSettings.catalogueProblems(catalogue)).toEqual([]);
     expect(catalogue.entries.length).toBeGreaterThanOrEqual(25);
-    expect(catalogue.entries.length).toBeLessThanOrEqual(50);
   });
 
   it("has a clear background, main colour and text size for vague words, first in the list", () => {
@@ -364,6 +363,10 @@ describe("Money settings: a hidden feature's tools answer turned off", () => {
   it("works again once the button is shown", () => {
     const deleted = call("delete_expense", { which: "Starbucks", amount: null }, baseRecords({ "deleteButton.show": true }));
     expect(deleted.refused).toBeUndefined();
-    expect(deleted.ops).toEqual([{ op: "delete", key: "expense:a2" }]);
+    expect(deleted.ops).toEqual([
+      { op: "set", key: "hidden:expense-a2", value: { $type: "money.hidden", hiddenAt: NOW, key: "expense:a2", value: expense() } },
+      { op: "delete", key: "expense:a2" },
+    ]);
+    expectSchemaValid(deleted);
   });
 });

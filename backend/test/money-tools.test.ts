@@ -181,9 +181,16 @@ describe("money.edit_expense", () => {
 });
 
 describe("money.delete_expense", () => {
-  it("deletes the latest expense matching the merchant and amount", () => {
+  it("deletes the latest expense matching the merchant and amount: its record goes to hidden: first, then expense: is removed", () => {
     const outcome = run("delete_expense", { which: "City Power", amount: 86.2 });
-    expect(outcome.ops).toEqual([{ op: "delete", key: "expense:a3" }]);
+    const original = baseRecords().find(function isA3(record) {
+      return record.key === "expense:a3";
+    })!.value;
+    expect(outcome.ops).toEqual([
+      { op: "set", key: "hidden:expense-a3", value: { $type: "money.hidden", hiddenAt: NOW, key: "expense:a3", value: original } },
+      { op: "delete", key: "expense:a3" },
+    ]);
+    expectWritesFit(outcome);
     expect(outcome.result.text).toBe("Deleted $86.20 at City Power");
   });
 
