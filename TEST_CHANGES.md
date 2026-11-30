@@ -7,6 +7,56 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: soundboard-tools.test.ts and soundboard-settings.test.ts, Sounds delete hides, id selector list, multi-property default (ACCEPTED x3)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"), answer (2): "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink
+  in Water) hide like Reminders (a `hidden:` record)"; scope "current settings engine and catalogue". `docs/PRODUCT.md`
+  (this branch) 2026-11-26 (b) "one 'all text colour' setting", (d) "Font family and bold are settings", 2026-11-28
+  (e) "Delete means hide", (f) "Bold reaches every text, including the title".
+- Before: the two files had 3 failed | 74 passed (the three tests below), against the uncommitted Sounds change.
+- 1 (G6) `backend/test/soundboard-tools.test.ts` "deletes a sound by name" (line 221): title -> "deletes a sound by
+  name: its record goes to hidden: first, then sound: is removed"; `toEqual([{ op: "delete", key: "sound:khatam" }])`
+  -> exact two ops: set `hidden:sound-khatam` to `{ $type: "soundboard.hidden", hiddenAt: NOW, key: "sound:khatam",
+  value: <the whole sound:khatam value from baseRecords()> }`, then delete `sound:khatam`; added
+  `expectOpsFitTheirTypes(outcome)` (the hidden record must pass the manifest's write gate). Same shape as Reminders,
+  31a0349. Proof: in `sidekicks/soundboard/tools.js` (copy saved) replaced the hide-then-delete ops with the old
+  `[deleteOp(soundKey)]`: FAIL "deletes a sound by name: ...", 1 failed | 20 passed. Restored, `cmp` identical.
+- 2 `backend/test/soundboard-settings.test.ts` "every selector is a part the page draws" (lines 200-204): new helper
+  `idOfIdAndDescendantsList` accepts a selector list of two or more parts, each exactly `#id` or `#id *`, all the same
+  id; that id gets the same checks as a single id (`#id ` styled in the style sheet, `id="id"` in the page). Single
+  `#id`, `:root` and class branches unchanged. Proof: in `sidekicks/soundboard/manifest.json` (copy saved) set
+  text.weight's selector to "#nothere, #nothere *": FAIL "text.weight (#nothere, #nothere *)"; then "#main, #top *"
+  (mixed ids): FAIL "text.weight (#main, #top *)". Restored, `cmp` identical.
+- 3 same file, "sets only custom properties the style sheet uses, with the page's own light colour as default" (lines
+  229-231): var-used and on-:root checks still run for every property; the default-equals-light-colour check now runs
+  only for the first property in the entry's css list (for a single-property entry, its only one). allText.colour sets
+  ["--fg","--fg2"] (#111111, #6B6B6B) with one default, which could never equal both. Proof: allText.colour default
+  -> "#6B6B6B": FAIL (this test); css -> ["--fg","--nothere"]: FAIL (this test). Restored, `cmp` identical.
+- After: the two files 77/77 pass.
+- Full suite (`scripts/test-all.sh`): see the guardian's reply for this request.
+
+## 2026-11-29: reminder-test-tools.test.ts, reminder-test.delete plain delete -> hide then remove (ACCEPTED, G6)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.
+- Test: `backend/test/reminder-test-tools.test.ts`, "reminder-test.delete" > "deletes a reminder record" (line 289).
+- Decision: midas `docs/PRODUCT.md` (this branch, line 1086), founder 2026-11-28 (e): "Delete means hide: when a
+  person asks to delete something ..., it is hidden from them and the data is kept". And `docs/PRODUCT.md`
+  (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder, 2026-11-29)"), founder answer
+  (2): "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like
+  Reminders (a `hidden:` record)".
+- Change: same shape as the Reminders change in 31a0349. Title -> "hides a reminder: its record goes to hidden:
+  first, then reminder: is removed"; `toEqual([{ op: "delete", ... }])` -> exact two ops: set
+  `hidden:reminder-callmom00001` to `{ $type: "reminder-test.hidden", hiddenAt: NOW, key: "reminder:callmom00001",
+  value: <the whole original record value> }`, then delete `reminder:callmom00001`. Stricter than before: order,
+  type, timestamp, source key and the full kept value are all pinned; "Deleted Call Mom" text unchanged.
+- Proof: in `sidekicks/reminder-test/tools.js` deleteReminder (copy saved first), replaced the open-reminder return
+  with the old `done([deleteOp(entry.key)], ...)`; ran the file: FAIL "reminder-test.delete > hides a reminder: ...",
+  1 failed | 29 passed. Restored from the copy (`cmp` identical); file 30/30 pass. Before the change: 1 failed
+  (this test, line 292) | 29 passed.
+- Full suite (`scripts/test-all.sh`): see the guardian's reply for this request.
+
 ## 2026-11-29: bring-settings-engine-everywhere.test.ts, catalogue list exact seven -> contains the seven (ACCEPTED, G1)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.
@@ -25,7 +75,10 @@ the test can still fail for the reason it exists.
   "expected [ 'alarm', 'care-reminders', ...(5) ] to deeply equal ArrayContaining{...}", diff `- "money"`. Restored
   the file from the copy; `git status sidekicks/money` clean; test file 5/5 pass.
 - Full suite (`scripts/test-all.sh`) before: test guard 42 OK, backend 1 failed (this test) | 2818 passed, shell
-  1625 tests 0 failures, midas-intel 31 OK. After: see the guardian's reply for this request.
+  1625 tests 0 failures, midas-intel 31 OK. After: test guard 42 OK; backend 1 failed | 2834 passed (238 files;
+  other rollout work landed meanwhile): `reminder-test-tools.test.ts > reminder-test.delete > deletes a reminder
+  record` (expected a delete op, got set ops; the rollout's "delete means hide" work, not this change; not
+  requested here); this test passes; shell 1625 tests 0 failures; midas-intel 31 OK.
 
 ## 2026-11-29: merge conflict in TEST_CHANGES.md only, merge of runner/lanes-on-1a55606 into agent/rollout-all, rollout-all worktree (ACCEPTED, G0; log only, no test edited; kept every entry from both sides, newest first)
 

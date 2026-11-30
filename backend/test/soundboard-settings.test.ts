@@ -85,6 +85,27 @@ function blockAfter(marker: string) {
   return pageCss.slice(open + 1, close);
 }
 
+// A selector list whose every part is one id or that id followed by " *", with more than one
+// part ("#main, #main *"): returns the id, otherwise null
+function idOfIdAndDescendantsList(selector: string) {
+  const parts = selector.split(",");
+  if (parts.length < 2) {
+    return null;
+  }
+  let listId: string | null = null;
+  for (const part of parts) {
+    const match = part.trim().match(/^#([A-Za-z][A-Za-z0-9_-]*)( \*)?$/);
+    if (!match) {
+      return null;
+    }
+    if (listId !== null && match[1] !== listId) {
+      return null;
+    }
+    listId = match[1];
+  }
+  return listId;
+}
+
 function cssListOf(entry: Entry) {
   if (Array.isArray(entry.css)) {
     return entry.css;
@@ -200,10 +221,13 @@ describe("Sounds settings: every selector is a part the page draws", () => {
     it(`${candidate.key} (${candidate.selector})`, () => {
       const isRootOnly = candidate.selector!.trim() === ":root";
       const isIdOnly = /^#[A-Za-z][A-Za-z0-9_-]*$/.test(candidate.selector!.trim());
+      // Bold reaches every text (founder, 2026-11-28 (f)): a list of one id and that id's
+      // descendants ("#main, #main *"), as Reminders' ".screen, .screen *"
+      const idListId = idOfIdAndDescendantsList(candidate.selector!);
       const names = classNamesIn(candidate.selector!);
-      expect(isRootOnly || isIdOnly || names.length > 0).toBe(true);
-      if (isIdOnly) {
-        const id = candidate.selector!.trim().slice(1);
+      expect(isRootOnly || isIdOnly || idListId !== null || names.length > 0).toBe(true);
+      if (isIdOnly || idListId !== null) {
+        const id = isIdOnly ? candidate.selector!.trim().slice(1) : idListId!;
         expect(pageCss).toContain(`#${id} `);
         expect(html).toContain(`id="${id}"`);
       }
@@ -220,13 +244,17 @@ describe("Sounds settings: every selector is a part the page draws", () => {
       if (candidate.type !== "colour") {
         continue;
       }
-      for (const property of cssListOf(candidate)) {
+      const properties = cssListOf(candidate);
+      for (const [index, property] of properties.entries()) {
         if (!property.startsWith("--")) {
           continue;
         }
         expect(pageCss.includes(`var(${property}`), `${candidate.key}: var(${property}) used`).toBe(true);
         expect(lightRoot[property], `${candidate.key}: ${property} on :root`).toBeDefined();
-        if (/^#[0-9A-Fa-f]{6}$/.test(lightRoot[property])) {
+        // One setting for several properties (one all text colour, founder 2026-11-26 (b)): one
+        // default, which is the first property's light colour
+        const isFirstProperty = index === 0;
+        if (isFirstProperty && /^#[0-9A-Fa-f]{6}$/.test(lightRoot[property])) {
           expect(String(candidate.default).toUpperCase(), candidate.key).toBe(lightRoot[property].toUpperCase());
         }
       }

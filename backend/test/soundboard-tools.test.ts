@@ -215,10 +215,19 @@ describe("soundboard tools: changing", () => {
     expect(call("tag", { name: "Bruh", add: ["bruh"], remove: [] }).refused).toBe("nothing-to-change");
   });
 
-  it("deletes a sound by name", () => {
+  // Delete means hide (founder, 2026-11-28 (e); Sounds, 2026-11-29 answer 2): the whole record goes
+  // to hidden: first, then sound: is removed, so the person no longer sees it and nothing is lost
+  it("deletes a sound by name: its record goes to hidden: first, then sound: is removed", () => {
+    const original = baseRecords().find(function isKhatam(record) {
+      return record.key === "sound:khatam";
+    });
     const outcome = call("delete", { name: "khatam" });
     expect(outcome.result.text).toBe("Deleted Khatam Tata Bye Bye");
-    expect(outcome.ops).toEqual([{ op: "delete", key: "sound:khatam" }]);
+    expect(outcome.ops).toEqual([
+      { op: "set", key: "hidden:sound-khatam", value: { $type: "soundboard.hidden", hiddenAt: NOW, key: "sound:khatam", value: original!.value } },
+      { op: "delete", key: "sound:khatam" },
+    ]);
+    expectOpsFitTheirTypes(outcome);
   });
 
   it("deleting a starter that is not in seeded yet adds it, so the page does not copy it in again", () => {

@@ -1245,6 +1245,19 @@ var RemindersLogic = (function createRemindersLogic() {
     return Number.isFinite(number) ? number : -1;
   }
 
+  /* ---------- Deleted means hidden (founder, 2026-11-28: "delete means him not seeing it ...
+     keep the data safe") ---------- */
+  // What a person deletes moves to a hidden: record: out of every place that reads reminder:,
+  // list: and history: (this page, the widget, jess, the notifications), and nothing is lost.
+  // `key` is where it was; `value` is what it held (a packed item for one from history:).
+  function hiddenKey(kind, id) {
+    return 'hidden:' + kind + '-' + id;
+  }
+
+  function hiddenRecord(fromKey, value, nowIso) {
+    return { $type: 'reminder-test.hidden', hiddenAt: nowIso, key: fromKey, value: copyJson(value) };
+  }
+
   /* ---------- Where a reminder shows ---------- */
 
   function makeEntry(item, moment, pastDue, timeZone) {
@@ -1928,6 +1941,8 @@ var RemindersLogic = (function createRemindersLogic() {
     packHistory: packHistory,
     unpackHistory: unpackHistory,
     historyNumber: historyNumber,
+    hiddenKey: hiddenKey,
+    hiddenRecord: hiddenRecord,
     placeItem: placeItem,
     itemsInList: itemsInList,
     itemsInScope: itemsInScope,
@@ -2534,18 +2549,35 @@ var RemindersLogic = (function createRemindersLogic() {
     return done(ops, 'Marked not done: ' + entry.item.title);
   }
 
-  /* ---------- delete ---------- */
+  /* ---------- delete: hidden, the data kept (founder, 2026-11-28) ---------- */
 
-  function deleteReminder(input, records) {
+  // The page's itemDeletionTask: the hidden: record is written first, then the reminder is taken
+  // out of its reminder: or history: record
+  function deleteReminder(input, records, now) {
     const found = findOne(input.item, entriesOf(records), null, null);
     if (found.problem) {
       return found.problem;
     }
     const entry = found.entry;
+    const hiddenKey = Logic.hiddenKey('reminder', entry.item.id);
     if (entry.historyKey !== null) {
-      return done([historyItemsOp(entry.historyKey, entry.history, historyWithout(entry))], 'Deleted ' + entry.item.title);
+      const storedItem = storedHistoryItem(entry);
+      const hiddenValue = Logic.hiddenRecord(entry.historyKey, storedItem, now);
+      const historyOp = historyItemsOp(entry.historyKey, entry.history, historyWithout(entry));
+      return done([setOp(hiddenKey, hiddenValue), historyOp], 'Deleted ' + entry.item.title);
     }
-    return done([deleteOp(entry.key)], 'Deleted ' + entry.item.title);
+    const hiddenValue = Logic.hiddenRecord(entry.key, entry.value, now);
+    return done([setOp(hiddenKey, hiddenValue), deleteOp(entry.key)], 'Deleted ' + entry.item.title);
+  }
+
+  // The item exactly as the history record holds it
+  function storedHistoryItem(entry) {
+    for (const storedItem of entry.history.items) {
+      if (storedItem && storedItem.id === entry.item.id) {
+        return storedItem;
+      }
+    }
+    return entry.item;
   }
 
   /* ---------- lists ---------- */

@@ -204,6 +204,19 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "reminder-test.hidden",
+      "schema": {
+        "type": "object",
+        "required": ["hiddenAt", "key", "value"],
+        "properties": {
+          "$type": { "type": "string" },
+          "hiddenAt": { "type": "string", "format": "date-time" },
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "object" }
+        }
+      }
+    },
     "settings:": {
       "$type": "reminder-test.settings",
       "schema": {
@@ -854,7 +867,7 @@
       },
       {
         "name": "reminder-test.delete",
-        "description": "Delete a reminder.",
+        "description": "Delete a reminder (it is hidden from the person; the data is kept).",
         "_meta": {
           "midas/page-actions": [
             "swipe-delete"
@@ -1070,7 +1083,8 @@
       "Every item, dated or not, is a `reminder:` record (an undated one has no `at`), and its text is `notes`.",
       "`import:` records and the shell's `request:` records are the Apple Reminders import handshake with the shell: do not change them.",
       "Copies differ: some are trimmed for one person (founder, 2026-10-25). Never bring back something the copy left out unless the person asks for it.",
-      "The widget (`widget:today`) is written by `RemindersWidget.widgetRecords()` when the page loads and the stored one differs; keep its plain stand-in."
+      "The widget (`widget:today`) is written by `RemindersWidget.widgetRecords()` when the page loads and the stored one differs; keep its plain stand-in.",
+      "Delete means hide (founder, 2026-11-28; 2026-11-29): a deleted reminder moves to a `hidden:reminder-<id>` record (`Logic.hiddenRecord`: where it was and what it held) before it leaves its `reminder:` or `history:` record; never remove a person's data outright."
     ]
   },
   "settings": {

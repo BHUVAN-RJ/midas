@@ -25,6 +25,19 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "soundboard.hidden",
+      "schema": {
+        "type": "object",
+        "required": ["hiddenAt", "key", "value"],
+        "properties": {
+          "$type": { "type": "string" },
+          "hiddenAt": { "type": "string", "format": "date-time" },
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "value": { "type": "object" }
+        }
+      }
+    },
     "settings:": {
       "$type": "soundboard.settings",
       "schema": {
@@ -73,7 +86,11 @@
           "fields.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "delete.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "toast.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-          "toast.textColour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+          "toast.textColour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] }
         }
       }
     }
@@ -155,7 +172,7 @@
       },
       {
         "name": "soundboard.delete",
-        "description": "Delete a sound from the board.",
+        "description": "Delete a sound from the board (it is hidden from the person; the data is kept).",
         "_meta": { "midas/page-actions": ["delete-sound"] },
         "inputSchema": {
           "type": "object",
@@ -181,7 +198,7 @@
       },
       {
         "name": "soundboard.set_setting",
-        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the font, bold text.",
         "_meta": { "midas/page-actions": ["drawSettings"] },
         "inputSchema": {
           "type": "object",
@@ -197,9 +214,13 @@
                 "accent.colour",
                 "accentText.colour",
                 "page.size",
+                "allText.colour",
+                "font.family",
+                "text.weight",
                 "page.theme",
                 "title.colour",
                 "title.size",
+                "title.weight",
                 "title.show",
                 "buttons.colour",
                 "buttons.size",
@@ -232,24 +253,35 @@
             },
             "value": {
               "type": "string",
-              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a font: system, rounded, serif, mono, typewriter, handwriting, marker or chalkboard; a text weight: auto, regular, medium, semibold, bold or heavy; else one of the setting's choices."
             }
           }
         }
       }
     ]
   },
+  "repair": {
+    "keep": [
+      "Sounds play through Web Audio (`getAudioContext`, decoded bytes): the page's content policy has no media-src, so never play through an <audio> or <video> element.",
+      "The starter sounds live in the generated starter block at the end of <body> (backend/scripts/soundboard-starter.mjs writes it): never edit it by hand.",
+      "Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a deleted sound moves to a `hidden:sound-<id>` record (`Logic.hiddenRecord`: where it was and what it held) before it leaves its `sound:` record, and Undo drops that copy; never remove a person's data outright."
+    ]
+  },
   "settings": {
     "entries": [
-      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--bg", "default": "#FFFFFF" },
-      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--fg", "default": "#111111" },
-      { "key": "greyText.colour", "label": "Grey text colour (letters, No Sounds)", "type": "colour", "part": "grey-text", "selector": ":root", "css": "--fg2", "default": "#6B6B6B" },
-      { "key": "accent.colour", "label": "Main colour (the edge and speaker of a playing sound)", "type": "colour", "part": "accent", "selector": ":root", "css": "--playing", "default": "#CEFF00" },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--bg", "default": "#FFFFFF", "role": "background", "darkDefault": "#0B0B0B" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--fg", "default": "#111111", "role": "text", "darkDefault": "#FFFFFF", "follows": "allText.colour" },
+      { "key": "greyText.colour", "label": "Grey text colour (letters, No Sounds)", "type": "colour", "part": "grey-text", "selector": ":root", "css": "--fg2", "default": "#6B6B6B", "role": "text", "darkDefault": "#9A9A9A", "follows": "allText.colour" },
+      { "key": "accent.colour", "label": "Main colour (the edge and speaker of a playing sound)", "type": "colour", "part": "accent", "selector": ":root", "css": "--playing", "default": "#CEFF00", "darkDefault": "#CEFF00" },
       { "key": "accentText.colour", "label": "Speaker icon colour while a sound plays", "type": "colour", "part": "accent-text", "selector": ":root", "css": "--playing-fg", "default": "#111111" },
       { "key": "page.size", "label": "Text size (everything on the page)", "type": "size", "part": "page", "selector": "#main", "default": "m" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "#main", "css": ["--fg", "--fg2"], "default": "#111111", "darkDefault": "#FFFFFF", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "#main", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "#main, #main *", "default": "auto" },
       { "key": "page.theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
-      { "key": "title.colour", "label": "Sounds title colour", "type": "colour", "part": "title", "selector": ".top h1", "css": "color", "default": "#111111" },
+      { "key": "title.colour", "label": "Sounds title colour", "type": "colour", "part": "title", "selector": ".top h1", "css": "color", "default": "#111111", "role": "text", "darkDefault": "#FFFFFF", "follows": "allText.colour" },
       { "key": "title.size", "label": "Sounds title size", "type": "size", "part": "title", "selector": ".top h1", "default": "m" },
+      { "key": "title.weight", "label": "Sounds title weight (bold)", "type": "weight", "part": "title", "selector": ".top h1", "default": "auto" },
       { "key": "title.show", "label": "Sounds title", "type": "show", "part": "title", "selector": ".top h1", "default": true },
       { "key": "buttons.colour", "label": "Round top buttons colour", "type": "colour", "part": "buttons", "selector": ".iconbtn", "css": "background-color", "default": "#F2F2F2" },
       { "key": "buttons.size", "label": "Round top buttons size", "type": "size", "part": "buttons", "selector": ".actions", "default": "m" },
@@ -257,37 +289,21 @@
       { "key": "search.colour", "label": "Search box colour", "type": "colour", "part": "search", "selector": ".search input", "css": "background-color", "default": "#F2F2F2" },
       { "key": "search.size", "label": "Search box size", "type": "size", "part": "search", "selector": ".search", "default": "m" },
       { "key": "search.show", "label": "Search box", "type": "show", "part": "search", "selector": ".search", "default": true, "tools": ["soundboard.search"] },
-      { "key": "tiles.colour", "label": "Sound tiles colour", "type": "colour", "part": "tiles", "selector": ":root", "css": "--tile", "default": "#F4F4F4" },
+      { "key": "tiles.colour", "label": "Sound tiles colour", "type": "colour", "part": "tiles", "selector": ":root", "css": "--tile", "default": "#F4F4F4", "role": "background", "darkDefault": "#1A1A1A" },
       { "key": "tiles.size", "label": "Sound tiles size", "type": "size", "part": "tiles", "selector": ".grid", "default": "m" },
-      {
-        "key": "pictures.colour",
-        "label": "Picture background colour (behind a GIF or letter)",
-        "type": "colour",
-        "part": "pictures",
-        "selector": ".gif",
-        "css": "background-color",
-        "default": "#F2F2F2"
-      },
+      { "key": "pictures.colour", "label": "Picture background colour (behind a GIF or letter)", "type": "colour", "part": "pictures", "selector": ".gif", "css": "background-color", "default": "#F2F2F2" },
       { "key": "pictures.show", "label": "Pictures (GIFs) on the tiles", "type": "show", "part": "pictures", "selector": ".gif", "default": true },
-      { "key": "letters.colour", "label": "Letter on a tile with no picture colour", "type": "colour", "part": "letters", "selector": ".gif .letter", "css": "color", "default": "#6B6B6B" },
-      { "key": "names.colour", "label": "Sound names colour", "type": "colour", "part": "names", "selector": ".tile .name", "css": "color", "default": "#111111" },
+      { "key": "letters.colour", "label": "Letter on a tile with no picture colour", "type": "colour", "part": "letters", "selector": ".gif .letter", "css": "color", "default": "#6B6B6B", "role": "text", "darkDefault": "#9A9A9A", "follows": "allText.colour" },
+      { "key": "names.colour", "label": "Sound names colour", "type": "colour", "part": "names", "selector": ".tile .name", "css": "color", "default": "#111111", "role": "text", "darkDefault": "#FFFFFF", "follows": "allText.colour" },
       { "key": "names.size", "label": "Sound names size", "type": "size", "part": "names", "selector": ".tile .name", "default": "m" },
       { "key": "names.show", "label": "Sound names under the tiles", "type": "show", "part": "names", "selector": ".tile .name", "default": true },
       { "key": "speaker.size", "label": "Speaker chip on the tiles size", "type": "size", "part": "speaker", "selector": ".speaker", "default": "m" },
       { "key": "speaker.show", "label": "Speaker chip on the tiles", "type": "show", "part": "speaker", "selector": ".speaker", "default": true },
-      { "key": "empty.colour", "label": "No Sounds text colour", "type": "colour", "part": "empty", "selector": ".empty", "css": "color", "default": "#6B6B6B" },
+      { "key": "empty.colour", "label": "No Sounds text colour", "type": "colour", "part": "empty", "selector": ".empty", "css": "color", "default": "#6B6B6B", "role": "text", "darkDefault": "#9A9A9A", "follows": "allText.colour" },
       { "key": "stop.colour", "label": "Stop button colour", "type": "colour", "part": "stop", "selector": ".stop", "css": "background-color", "default": "#111111" },
       { "key": "stop.textColour", "label": "Stop button text colour", "type": "colour", "part": "stop", "selector": ".stop", "css": "color", "default": "#FFFFFF" },
       { "key": "stop.size", "label": "Stop button size", "type": "size", "part": "stop", "selector": ".stop", "default": "m" },
-      {
-        "key": "menus.colour",
-        "label": "Menus background colour (? and touch and hold)",
-        "type": "colour",
-        "part": "menus",
-        "selector": ".menu, .help-menu",
-        "css": "background-color",
-        "default": "#FFFFFF"
-      },
+      { "key": "menus.colour", "label": "Menus background colour (? and touch and hold)", "type": "colour", "part": "menus", "selector": ".menu, .help-menu", "css": "background-color", "default": "#FFFFFF" },
       { "key": "sheet.colour", "label": "Edit Sound sheet background colour", "type": "colour", "part": "sheet", "selector": ".sheet", "css": "background-color", "default": "#FFFFFF" },
       { "key": "fields.colour", "label": "Name and Tags boxes colour", "type": "colour", "part": "fields", "selector": ".field", "css": "background-color", "default": "#F2F2F2" },
       { "key": "delete.colour", "label": "Delete colour", "type": "colour", "part": "delete", "selector": ":root", "css": "--danger", "default": "#FF3B30" },

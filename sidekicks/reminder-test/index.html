@@ -1939,6 +1939,19 @@ var RemindersLogic = (function createRemindersLogic() {
     return Number.isFinite(number) ? number : -1;
   }
 
+  /* ---------- Deleted means hidden (founder, 2026-11-28: "delete means him not seeing it ...
+     keep the data safe") ---------- */
+  // What a person deletes moves to a hidden: record: out of every place that reads reminder:,
+  // list: and history: (this page, the widget, jess, the notifications), and nothing is lost.
+  // `key` is where it was; `value` is what it held (a packed item for one from history:).
+  function hiddenKey(kind, id) {
+    return 'hidden:' + kind + '-' + id;
+  }
+
+  function hiddenRecord(fromKey, value, nowIso) {
+    return { $type: 'reminder-test.hidden', hiddenAt: nowIso, key: fromKey, value: copyJson(value) };
+  }
+
   /* ---------- Where a reminder shows ---------- */
 
   function makeEntry(item, moment, pastDue, timeZone) {
@@ -2622,6 +2635,8 @@ var RemindersLogic = (function createRemindersLogic() {
     packHistory: packHistory,
     unpackHistory: unpackHistory,
     historyNumber: historyNumber,
+    hiddenKey: hiddenKey,
+    hiddenRecord: hiddenRecord,
     placeItem: placeItem,
     itemsInList: itemsInList,
     itemsInScope: itemsInScope,
@@ -3420,19 +3435,27 @@ var RemindersSettingsDates = (function createRemindersSettingsDates() {
     enqueueWrite(itemWriteTask(item, applyChange));
   }
 
+  // Delete hides: the reminder is written to its hidden: record first, then taken out of where
+  // it was, so a failed write never loses it (founder, 2026-11-28)
   function itemDeletionTask(item) {
-    return async function deleteItemRecord() {
+    return async function hideItemRecord() {
+      const nowIso = new Date().toISOString();
       if (item.historyKey) {
         const record = await store.get(item.historyKey);
         const storedItems = record && Array.isArray(record.items) ? record.items.slice() : [];
         const index = indexOfId(storedItems, item.id);
         if (index !== -1) {
+          await store.set(Logic.hiddenKey('reminder', item.id), Logic.hiddenRecord(item.historyKey, storedItems[index], nowIso));
           storedItems.splice(index, 1);
           await writeHistoryItems(item.historyKey, record, storedItems);
         }
         return;
       }
       if (item.recordKey) {
+        const existing = await store.get(item.recordKey);
+        if (existing) {
+          await store.set(Logic.hiddenKey('reminder', Logic.idFromKey(item.recordKey)), Logic.hiddenRecord(item.recordKey, existing, nowIso));
+        }
         await store.delete(item.recordKey);
       }
     };
