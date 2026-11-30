@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { requireRunner, sweepBeforeClaim } from "./repairs";
 import type { RepairEnv } from "./repairs";
-import { readJsonBody } from "./shared-helpers";
+import { readJsonBody, sha256Hex } from "./shared-helpers";
 
 // Publish first (founder, 2026-11-13; docs/briefs/repair-lanes.md W7). The runner publishes a
 // repaired copy through the Worker instead of one `wrangler r2` process per file (about 1.5-3 s
@@ -178,16 +178,6 @@ export function cleanFiles(rawFiles: unknown): CleanFile[] | string {
     return `the files are over ${MAX_PUBLISH_BYTES} bytes`;
   }
   return files;
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hexParts: string[] = [];
-  for (const byte of new Uint8Array(digest)) {
-    hexParts.push(byte.toString(16).padStart(2, "0"));
-  }
-  return hexParts.join("");
 }
 
 // bundle-tools.mjs bundleContentHash, the same bytes in the same order: each part's length (in

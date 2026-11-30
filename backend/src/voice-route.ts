@@ -51,7 +51,7 @@ type AppInfo = { version: string | null; build: string | null; ios: string | nul
 
 type ParsedRequest = { context: VoiceContext; app: AppInfo; listenMs: number | null };
 
-function shortText(value: unknown): string | null {
+export function shortText(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0) {
     return null;
   }

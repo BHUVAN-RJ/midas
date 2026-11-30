@@ -16,7 +16,7 @@ import type { PushBindings } from "./push";
 import { nativeTypesFor, recordSchema } from "./record-types";
 import { isRunnerToken } from "./repairs";
 import type { CleanOp } from "./sync";
-import { boundStatement, readJsonObjectBody } from "./shared-helpers";
+import { boundStatement, readJsonObjectBody, userExists } from "./shared-helpers";
 
 // Make (founder, 2026-10-24; docs/briefs/make-contract.md sections 3 and 5). A person asks for
 // something in their "make" store; the founder answers from his "make-inbox" store. Both ride on
@@ -748,12 +748,6 @@ async function handlePickerSidekicks(c: MakeContext) {
     }
   }
   return c.json({ sidekicks });
-}
-
-async function userExists(db: D1Database, userId: string): Promise<boolean> {
-  const statement = boundStatement(db, "SELECT 1 AS found FROM users WHERE id = ?", userId);
-  const row = await statement.first();
-  return row !== null;
 }
 
 function newMakeId(): string {

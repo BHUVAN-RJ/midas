@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { requireSession } from "./auth";
 import { JESS_LISTING, JESS_SIDEKICK_ID } from "./jess-sidekick";
 import { MAKE_INBOX_LISTING, MAKE_LISTING, MAKE_SIDEKICK_ID, isNativeSidekick, makeFounderUserId } from "./make-sidekick";
+import { sidekickBasePrefix, sidekickUserPrefix } from "./shared-helpers";
 
 type SidekickBindings = {
   DB: D1Database;
@@ -49,20 +50,6 @@ type SidekickManifest = {
 };
 
 export const SIDEKICK_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
-// User ids are base64url (auth.ts randomId); nothing here can leave the users/ prefix.
-const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-
-function basePrefix(sidekickId: string): string {
-  return `sidekicks/${sidekickId}`;
-}
-
-function userPrefix(sidekickId: string, userId: string): string {
-  if (!USER_ID_PATTERN.test(userId)) {
-    throw new Error("bad user id");
-  }
-  return `sidekicks/${sidekickId}/users/${userId}`;
-}
-
 function pointerKey(prefix: string): string {
   return `${prefix}/current.json`;
 }
@@ -81,12 +68,12 @@ async function readPointer(bucket: R2Bucket, prefix: string): Promise<BundlePoin
 
 // The user's own pointer wins; without one, the base. Null when the Sidekick has no base either.
 async function resolveBundle(bucket: R2Bucket, sidekickId: string, userId: string): Promise<ResolvedBundle | null> {
-  const ownPrefix = userPrefix(sidekickId, userId);
+  const ownPrefix = sidekickUserPrefix(sidekickId, userId);
   const ownPointer = await readPointer(bucket, ownPrefix);
   if (ownPointer !== null) {
     return { pointer: ownPointer, prefix: ownPrefix, scope: "user" };
   }
-  const base = basePrefix(sidekickId);
+  const base = sidekickBasePrefix(sidekickId);
   const basePointer = await readPointer(bucket, base);
   if (basePointer === null) {
     return null;
@@ -140,8 +127,8 @@ async function copyBaseTests(bucket: R2Bucket, base: string, ownPrefix: string, 
 // last. A failed copy is logged and retried on the next load; the page is served from the base
 // regardless.
 async function copyBaseToUser(bucket: R2Bucket, sidekickId: string, userId: string, basePointer: BundlePointer): Promise<void> {
-  const base = basePrefix(sidekickId);
-  const ownPrefix = userPrefix(sidekickId, userId);
+  const base = sidekickBasePrefix(sidekickId);
+  const ownPrefix = sidekickUserPrefix(sidekickId, userId);
   const version = basePointer.version;
   for (const fileName of COPIED_FILES) {
     const copied = await copyObject(bucket, versionFileKey(base, version, fileName), versionFileKey(ownPrefix, version, fileName));

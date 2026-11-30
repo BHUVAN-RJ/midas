@@ -12,7 +12,7 @@ import { DELETED_REASON, cancelJessWork, isRequestDeleted, parseCancelBody } fro
 import { queueVoiceRepair } from "./repairs";
 import { guestRepairRefusal } from "./guest-accounts";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing } from "./sidekicks";
-import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, openRouterErrorText } from "./voice-route";
+import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, openRouterErrorText, shortText } from "./voice-route";
 import { isPlainObject, runAfterResponse } from "./shared-helpers";
 
 // jess's prompt carries every Sidekick's tools, so DeepSeek takes longer than for a reminder alone:
@@ -60,7 +60,6 @@ type JessVariables = { userId: string };
 type JessEnv = { Bindings: JessBindings; Variables: JessVariables };
 type JessHonoContext = Context<JessEnv>;
 
-const MAX_SHORT_FIELD_LENGTH = 80;
 const MAX_REASON_LENGTH = 200;
 const LOG_ID_PATTERN = /^[0-9a-f-]{36}$/;
 const PHONE_OUTCOMES = new Set(["applied", "refused", "failed"]);
@@ -89,13 +88,6 @@ function parsePhoto(value: unknown): JessPhoto | undefined | null {
 type ModelStep = { step: "model"; attempt: number; ms: number; error: string | null };
 type CheckStep = { step: "check"; ms: number };
 type LogStep = ModelStep | CheckStep;
-
-function shortText(value: unknown): string | null {
-  if (typeof value !== "string" || value.length === 0) {
-    return null;
-  }
-  return value.slice(0, MAX_SHORT_FIELD_LENGTH);
-}
 
 // The request body checked field by field; null when it cannot be used at all. Entries that are
 // not a Sidekick id are left out rather than failing the whole request.

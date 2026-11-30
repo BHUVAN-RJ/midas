@@ -11,7 +11,7 @@ import type { SettingChange, SettingLastChange } from "./repair-setting-model";
 import { startRepairClock } from "./repair-timing";
 import type { RepairClock } from "./repair-timing";
 import type { BaseLane, CardChoice, CircledPart, GuessId, LastRepair, Lane, SortInput, SortResult } from "./repair-sort-model";
-import { boundStatement, runAfterResponse, workerFetch } from "./shared-helpers";
+import { boundStatement, cutToLength, runAfterResponse, workerFetch } from "./shared-helpers";
 
 // Repair lanes, the sort step (founder, 2026-11-13; docs/briefs/repair-lanes.md W2). A repair
 // report is sorted before any runner can claim it: sort_status 'sorting', then the lane decides
@@ -400,16 +400,8 @@ export function replyFromStored(row: StoredSortFields): StoredReply {
 
 /* ---------- The founder's push for shell_cant ---------- */
 
-function cut(text: string, limit: number): string {
-  const characters = Array.from(text);
-  if (characters.length <= limit) {
-    return text;
-  }
-  return `${characters.slice(0, limit - 1).join("")}…`;
-}
-
 function shellCantPayload(report: SortableReport, sidekickName: string): Record<string, unknown> {
-  const asked = cut(askedText(report).replace(/\s+/g, " "), MAX_PUSH_ASKED_LENGTH);
+  const asked = cutToLength(askedText(report).replace(/\s+/g, " "), MAX_PUSH_ASKED_LENGTH);
   return {
     aps: { alert: { title: SHELL_CANT_PUSH_TITLE, body: `${sidekickName}: ${asked}` }, sound: "default" },
     founderAlert: { kind: "repair-shell-cant", reportId: report.id, userId: report.user_id, sidekickId: report.sidekick_id },

@@ -14,7 +14,7 @@ import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
-import { boundStatement, readJsonBody } from "./shared-helpers";
+import { boundStatement, readJsonBody, sameBytes, sha256Bytes } from "./shared-helpers";
 
 // Repair (founder, 2026-10-13; docs/briefs/repair-contract.md). A user scribbles in a Sidekick,
 // draws on the frozen screen and speaks; the shell posts the report here. Text and metadata go
@@ -161,23 +161,6 @@ function nowIso(): string {
 }
 
 // ---- runner token --------------------------------------------------------------------------
-
-async function sha256Bytes(text: string): Promise<Uint8Array> {
-  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(text));
-  return new Uint8Array(digest);
-}
-
-// Compares digests of equal length without stopping at the first difference.
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index] ^ right[index];
-  }
-  return difference === 0;
-}
 
 export async function isRunnerToken(c: RepairContext): Promise<boolean> {
   const configuredToken = c.env.REPAIR_RUNNER_TOKEN;

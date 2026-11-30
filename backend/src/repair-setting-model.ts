@@ -3,7 +3,7 @@ import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/
 // (.ts on the import: scripts/setting-bench.mjs loads this file with plain node)
 import { NO_LOOK, changesBackground, isTextColour, readableChanges, shadowingKey, valuesShown } from "./repair-setting-look.ts";
 import type { PageLook } from "./repair-setting-look.ts";
-import { isPlainObject } from "./shared-helpers.ts";
+import { isPlainObject, openRouterCostOf } from "./shared-helpers.ts";
 export type { CircledPart, PageLook } from "./repair-setting-look.ts";
 
 // The setting lane's model call (repair lanes W5, founder D1 and "setting" lane, 2026-11-13).
@@ -354,11 +354,6 @@ export function checkedChanges(
 
 /* ---------- The call ---------- */
 
-function costOf(json: Record<string, unknown> | null): number {
-  const usage = json?.usage as { cost?: unknown } | undefined;
-  return typeof usage?.cost === "number" ? usage.cost : 0;
-}
-
 type CallOutcome = { json: Record<string, unknown> | null; error: string | null; ms: number };
 
 // POSTs to OpenRouter with the time limit; never throws.
@@ -396,7 +391,7 @@ export async function mapSetting(request: SettingRequest, apiKey: string | undef
     return { ok: false, reason: "no OPENROUTER_API_KEY", latencyMs: 0, costUsd: 0 };
   }
   const call = await postSettingCall(fetchImpl, apiKey, buildSettingRequest(request));
-  const costUsd = costOf(call.json);
+  const costUsd = openRouterCostOf(call.json);
   if (call.error !== null) {
     return { ok: false, reason: `haiku: ${call.error}`, latencyMs: call.ms, costUsd };
   }

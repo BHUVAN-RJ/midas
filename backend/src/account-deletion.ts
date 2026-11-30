@@ -3,7 +3,7 @@ import type { Context, Next } from "hono";
 import { MAKE_INBOX_SIDEKICK_ID, makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
-import { boundStatement } from "./shared-helpers";
+import { boundStatement, sameBytes, sha256Bytes } from "./shared-helpers";
 
 // Account deletion carried out in code (founder, 2026-11-02; docs/briefs/account-deletion-2026-11-02.md).
 // A person asks in Settings (POST /account/delete-request, account.ts); the founder runs
@@ -71,23 +71,6 @@ export function isDeliveredAlert(result: string | null | undefined): boolean {
 }
 
 /* ---------- Tokens ---------- */
-
-async function sha256Bytes(text: string): Promise<Uint8Array> {
-  const encoded = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", encoded);
-  return new Uint8Array(digest);
-}
-
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index] ^ right[index];
-  }
-  return difference === 0;
-}
 
 // The header carries "<prefix><token>"; compared by hash so the time does not depend on the token.
 async function presentsToken(c: DeletionContext, prefix: string, configuredToken: string | undefined): Promise<boolean> {

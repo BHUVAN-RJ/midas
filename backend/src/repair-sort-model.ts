@@ -4,9 +4,12 @@
 // 5.5 (OpenRouter Chat Completions) decides with the same lanes and writes up to 3 guesses.
 // Any timeout or error sends the request to `code`: up a lane, never down.
 //
-// This file imports nothing, so backend/scripts/sort-bench.mjs can load it with plain node and
-// benchmark the exact code the Worker runs. Keep it free of imports and of TypeScript-only syntax
-// node cannot strip (enums, namespaces, parameter properties).
+// This file imports only shared-helpers.ts (itself free of runtime imports), by its .ts name, so
+// backend/scripts/sort-bench.mjs can load it with plain node and benchmark the exact code the
+// Worker runs. Keep it free of other imports and of TypeScript-only syntax node cannot strip
+// (enums, namespaces, parameter properties).
+
+import { openRouterCostOf } from "./shared-helpers.ts";
 
 export const JEV_MODEL = "typesafe/jev-1.14";
 export const HAIKU_MODEL = "anthropic/claude-haiku-5.5";
@@ -353,11 +356,6 @@ async function postJson(fetchImpl: FetchLike, url: string, apiKey: string, body:
   }
 }
 
-function costOf(json: Record<string, unknown> | null): number {
-  const usage = json?.usage as { cost?: unknown } | undefined;
-  return typeof usage?.cost === "number" ? usage.cost : 0;
-}
-
 /* ---------- Reading the answers ---------- */
 
 type JevAnswer = { lane: Lane; confidence: number; guesses: GuessId[] };
@@ -596,7 +594,7 @@ export async function sortRequest(input: SortInput, apiKey: string | undefined, 
   }
   const jevCall = await postJson(fetchImpl, DECISIONS_URL, apiKey, buildJevRequest(input));
   const jevAnswer = readJevAnswer(jevCall.json);
-  const jevCost = costOf(jevCall.json);
+  const jevCost = openRouterCostOf(jevCall.json);
   if (jevAnswer === null) {
     const jevError = jevCall.error ?? "unreadable answer";
     return { lane: FALLBACK_LANE, confidence: null, model: JEV_MODEL, guesses: [], options: [], latencyMs: jevCall.ms, costUsd: jevCost, error: `jev: ${jevError}` };
@@ -611,7 +609,7 @@ export async function sortRequest(input: SortInput, apiKey: string | undefined, 
     const optionsCall = await postJson(fetchImpl, CHAT_URL, apiKey, buildHaikuRequest(input));
     const options = readHaikuOptions(optionsCall.json);
     const latencyMs = jevCall.ms + optionsCall.ms;
-    const costUsd = jevCost + costOf(optionsCall.json);
+    const costUsd = jevCost + openRouterCostOf(optionsCall.json);
     return { lane: "ask_back", confidence: jevAnswer.confidence, model: bothModels, guesses: jevTopGuesses, options, latencyMs, costUsd, error: null };
   }
   if (jevIsSure) {
@@ -621,7 +619,7 @@ export async function sortRequest(input: SortInput, apiKey: string | undefined, 
   const haikuCall = await postJson(fetchImpl, CHAT_URL, apiKey, buildHaikuRequest(input));
   const haikuAnswer = readHaikuAnswer(haikuCall.json);
   const latencyMs = jevCall.ms + haikuCall.ms;
-  const costUsd = jevCost + costOf(haikuCall.json);
+  const costUsd = jevCost + openRouterCostOf(haikuCall.json);
   if (haikuAnswer === null) {
     const haikuError = haikuCall.error ?? "unreadable answer";
     return { lane: FALLBACK_LANE, confidence: jevAnswer.confidence, model: bothModels, guesses: jevTopGuesses, options: [], latencyMs, costUsd, error: `haiku: ${haikuError}` };

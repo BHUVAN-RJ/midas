@@ -6,7 +6,7 @@ import type { ApnsDevice, ApnsEnvironment } from "./apns";
 import { pushFetchFromEnv } from "./push";
 import { makeRecordChecker, recordSchema } from "./record-types";
 import type { CleanOp, RejectedOp } from "./sync";
-import { boundStatement, isPlainObject, readJsonObjectBody, runAfterResponse } from "./shared-helpers";
+import { boundStatement, bytesToHex, isPlainObject, readJsonObjectBody, runAfterResponse, sha256Hex } from "./shared-helpers";
 
 // Sharing (founder, 2026-11-28; docs/SHARING.md). A shared record is a key "~<spaceId>/<key>".
 // The shell pushes it through /sync/push like any record; this module routes it into the space's
@@ -40,22 +40,6 @@ export const PUSH_WINDOW_MS = 2 * 60 * 1000;
 const MAX_NOTIFY_LENGTH = 140;
 const MAX_REASON_LENGTH = 500;
 export const GUEST_COOKIE = "midas_guest";
-
-const textEncoder = new TextEncoder();
-
-function bytesToHex(bytes: ArrayBuffer): string {
-  const view = new Uint8Array(bytes);
-  let hex = "";
-  for (const byte of view) {
-    hex += byte.toString(16).padStart(2, "0");
-  }
-  return hex;
-}
-
-export async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(text));
-  return bytesToHex(digest);
-}
 
 // 32 random bytes, base64url: the invite and guest tokens.
 export function randomToken(): string {
