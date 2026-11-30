@@ -22,6 +22,7 @@ import { readOutcome } from "./outcome.mjs";
 import { afterPublish, createStepTimer, flipToVersion, planVersion, publishFirst, rollBackVersion, timingsTable, uploadVersion } from "./publish-first.mjs";
 import { ASK_RESULT, buildSystemPrompt, sortAnswerLine } from "./prompt.mjs";
 import { effortFor, isSpeedTrial, speedTrialPromptText } from "./speed-trial.mjs";
+import { STAGE_FINISHING, createAgentStreamWatcher, createStageReporter } from "./stage.mjs";
 
 // The page map for a speed-trial Sidekick (speed-trial.mjs), from the copy in the job folder.
 function speedTrialMapFor(jobFolder) {
@@ -558,6 +559,8 @@ export async function runJob(job, jobDeps) {
   const cancelWatch = watchForCancel({ backend, job, pollMs: settings.cancelPollMs ?? CANCEL_POLL_MS, setIntervalImplementation: deps.setInterval });
   deps = { ...deps, cancelWatch };
   const heartbeat = startHeartbeat(backend, job, settings.heartbeatIntervalMs, deps.setInterval, cancelWatch.markCancelled);
+  // The repair tag follows the real stage (founder, 2026-11-29): best effort, never fails the job
+  const stageReporter = createStageReporter({ backend, job, onCancelled: cancelWatch.markCancelled });
 
   let jobFolder = null;
   try {
@@ -625,6 +628,9 @@ export async function runJob(job, jobDeps) {
       beforeFolder: shieldBeforeFolder,
       recordsPath,
     });
+    // Reads the agent's stream as it comes: edits under sidekick/ or tests/ and check runs become
+    // the tag's Editing… and Checking…
+    const agentStageWatcher = createAgentStreamWatcher({ jobFolder, checkToolPath: toolPaths.checkToolPath, onStage: stageReporter.report });
     const agentResult = await runAgent({
       command: deps.agentCommand ?? settings.claudeCommand,
       args,
@@ -633,6 +639,7 @@ export async function runJob(job, jobDeps) {
       environment,
       timeoutMs: settings.jobTimeoutMs,
       abortSignal: cancelWatch.signal,
+      onOutput: agentStageWatcher.write,
     });
     writeFileSync(join(logFolder, "agent-exit.json"), JSON.stringify(agentResult));
     if (agentResult.aborted) {
@@ -689,6 +696,9 @@ export async function runJob(job, jobDeps) {
     if (diff.length === 0) {
       throw new JobFailure("no change", "agent reported a fix but changed nothing");
     }
+    // The agent is done with a fix: the checks, the upload and the flip are Finishing… on the tag.
+    // Not awaited: the post never holds the job up.
+    stageReporter.report(STAGE_FINISHING);
 
     const manifestAfter = checkSchemaChange({
       manifestBeforeText: manifestText,
@@ -807,5 +817,6 @@ export async function runJob(job, jobDeps) {
   } finally {
     clearInterval(heartbeat);
     cancelWatch.stop();
+    stageReporter.stop();
   }
 }
