@@ -59,3 +59,15 @@ shows after 17:00, the Yesterday button before 12:00; the widget lists the day's
 (no tick, so the ring never disagrees with the page). Not built yet: the shell's `read` op
 (`shell/cross-sidekick-read.md`): until it ships, no To-Do rows and no Timer chips, time goals by
 hand.
+
+**Open at merge (2026-11-29; lead midas-5d owns, agreed in chat):**
+- Branch `agent/daily-progress` at 84573fe, built, not merged. Lead: "Leave reads [] for now ...
+  Stop here, no merge."
+- Merge after `agent/cross-sidekick` (316951b widened the deploy gate's `reads` to `$type` names).
+  Then `sidekicks/progress/manifest.json` `reads` goes `[]` → `["todo.item","timer.session",
+  "timer.track"]`, and the pin `expect(manifest.reads).toEqual([])` in
+  `backend/test/progress-tools.test.ts` changes through test-guardian (decision: founder
+  2026-11-28, Daily Progress reads To-Do and the Timer; recorded on `docs/classic-round-2026-11-28`).
+- Full backend suite at 84573fe: 2042-2044 of 2044 per run; a different WebKit/runner test timed
+  out each run (load average ~316); each failing file passed alone. Lead re-runs at merge.
+  `scripts/test-all.sh` (Swift suites) not run on this branch; no phone or simulator try yet.

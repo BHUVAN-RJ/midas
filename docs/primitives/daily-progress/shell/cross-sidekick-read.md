@@ -41,6 +41,12 @@ records, so they work on today's shell. Note: `backend/scripts/bundle-tools.mjs`
 `[a-z0-9-]` names in `reads`, so `"reads": ["timer.session"]` (proposal 1) is refused by the deploy
 gate today; both callers keep `reads: []` until the shell piece settles the shape.
 
+**Update 2026-11-29:** agent cross-sidekick builds it on `agent/cross-sidekick` (316951b widens the
+gate to `$type` names). Agreed shape: `{op:"read", type}` → `{ok:true, records:[{key,value,sidekick}]}`,
+deleted excluded, type must be in manifest `reads`; no source installed → `[]`, no sheet; first read
+per source Sidekick shows the shell's Allow sheet once; "Not Now" → `{ok:false,error:"not granted"}`,
+asked again only right after a tap; grants local to the phone; no where/limit in v1.
+
 ## What exists today [C]
 
 - Every manifest has `"reads": []` (`sidekicks/*/manifest.json`); `backend/src/sidekicks.ts:47`
