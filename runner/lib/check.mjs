@@ -8,16 +8,11 @@ import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadBundleTools } from "./bundle-tools-loader.mjs";
 import { TOOLS_FILE, presentSidekickFiles } from "./job-folder.mjs";
 import { TESTS_FOLDER } from "./copy-tests.mjs";
 import { codeEnvironment } from "./safe-env.mjs";
 import { nodeInstallFolder, prepareSandbox, sandboxProfilePathFor, sandboxedInvocation } from "./sandbox.mjs";
-
-// The deploy gate from the checkout being used, so the runner and deploy-sidekick.mjs agree.
-async function loadBundleTools(checkoutRoot) {
-  const bundleToolsPath = join(checkoutRoot, "backend", "scripts", "bundle-tools.mjs");
-  return import(pathToFileURL(bundleToolsPath).href);
-}
 
 // Deploy gate only. Returns a list of problems; empty means it would pass the gate. toolsText is
 // the copy's tools.js, or null when it has none (jess router, 2026-10-21): an agent block without
