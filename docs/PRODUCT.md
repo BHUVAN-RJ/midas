@@ -1068,6 +1068,15 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   be a test? Is the thing dumb?" A test must check behaviour, not a count or list the person can change
   (Sounds starters 8 vs 14). test-guardian goes through the suites and removes or loosens redundant tests and
   tests that pin user-changeable content.
+- **Every Sidekick moves to the new repair line, staging first (founder, 2026-11-29):** "now we can
+  start upgrading all of the sidekicks to the new repair thing... every available sidekick... every
+  sidekick will be assigned to everyone"; "only for staging, of course, but we'll push it to live once
+  I've confirmed everything works". Reverses the 2026-11-29 hold (concerns repair-lanes 14) and ends
+  Reminders-only. Scope: every Sidekick in build 47 plus Sounds (alarm, care-reminders, hydration,
+  money, reminder-test, reminders, soundboard, split-bills, todo, voice-notes): current settings engine
+  and catalogue, the repair rules every agent has, their tests; build 47 and the runner line made one
+  line; each Sidekick deployed to staging and assigned to every staging account (guests stay
+  Reminders only); the founder's copies refreshed. Live only after the founder confirms.
 - **The repair tag follows the real stage (founder, 2026-11-29):** after a Reminders code repair
   showed "Finishing…" for about 3 minutes while the agent was still editing (the tag words were a
   2.5 s timer, 2026-11-23/26), the founder: "In terms of states, right now it should be something like
