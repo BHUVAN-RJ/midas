@@ -221,6 +221,12 @@ Rules (the runner checks them and fails the repair otherwise):
 - Words on screen follow the writing rules below (section "WRITING.md"): say the action, stop.
 - Typed text is never lost: a title is saved when the user leaves the field or presses Return; a
   new text field follows the same rule.
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Where this Sidekick already has a bin (Voice Notes' Recently Deleted and delete now) keep the bin as it is.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `voice-notes.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
 
 ## The tests (`tests/`)
 

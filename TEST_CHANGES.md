@@ -7,6 +7,26 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: bring-settings-engine-everywhere.test.ts, catalogue list exact seven -> contains the seven (ACCEPTED, G1)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.
+- Test: `backend/test/bring-settings-engine-everywhere.test.ts`, lines 23-24.
+- Decision: midas `docs/PRODUCT.md` (fe8a30e, line 1071), "**Every Sidekick moves to the new repair line, staging
+  first (founder, 2026-11-29):** ... Scope: every Sidekick in build 47 plus Sounds (alarm, care-reminders, hydration,
+  money, reminder-test, reminders, soundboard, split-bills, todo, voice-notes): current settings engine and
+  catalogue". Alarm already has a catalogue (the test failed before this change: list was 8, with "alarm"), and
+  split-bills and voice-notes gain one in this rollout, so an exact list of seven contradicts the decision.
+- Change: `toEqual([...seven])` -> `toEqual(expect.arrayContaining([...same seven...]))`; name "walks all seven
+  Sidekicks, ..." -> "walks every Sidekick with a catalogue, Money, Reminder Test and Sounds included". The seven
+  must still all be found; only extra Sidekicks are now allowed. The lead says a new platform test
+  (`backend/test/settings-engine-every-sidekick.test.ts`) will pin all ten; it did not exist in the worktree when
+  this change was made.
+- Proof: removed `settings` from `sidekicks/money/manifest.json` (copy saved first), ran the test: FAIL
+  "expected [ 'alarm', 'care-reminders', ...(5) ] to deeply equal ArrayContaining{...}", diff `- "money"`. Restored
+  the file from the copy; `git status sidekicks/money` clean; test file 5/5 pass.
+- Full suite (`scripts/test-all.sh`) before: test guard 42 OK, backend 1 failed (this test) | 2818 passed, shell
+  1625 tests 0 failures, midas-intel 31 OK. After: see the guardian's reply for this request.
+
 ## 2026-11-29: merge conflict in TEST_CHANGES.md only, merge of runner/lanes-on-1a55606 into agent/rollout-all, rollout-all worktree (ACCEPTED, G0; log only, no test edited; kept every entry from both sides, newest first)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-29.

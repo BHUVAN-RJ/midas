@@ -241,6 +241,12 @@ Rules (the runner checks them and fails the repair otherwise):
   redraw (`saveInlineEntry`, `keepTypedRow`). A change to adding keeps every one of these, and a
   new text field follows the same rule (a `<form>` with a submit handler that calls
   `preventDefault()`).
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Where this Sidekick already has a bin (To-Do's Trash) keep the bin as it is.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `todo.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
 
 ## The tests (`tests/`)
 

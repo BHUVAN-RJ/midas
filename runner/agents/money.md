@@ -212,6 +212,12 @@ Rules (the runner checks them and fails the repair otherwise):
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything
   the user did not ask about: this user's page changes only as they asked.
 - Words on screen follow the writing rules below (section "WRITING.md"): say the action, stop.
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Where this Sidekick already has a bin (To-Do Trash, Voice Notes Recently Deleted, Split's kept expenses) keep the bin as it is.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `money.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
 
 ## The tests (`tests/`)
 
