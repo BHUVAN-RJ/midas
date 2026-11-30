@@ -824,15 +824,7 @@ final class RepairOneWordPerStateTests: XCTestCase {
         XCTAssertEqual(asking?.words, RepairTagDisplay.question.words)
     }
 
-    func testTheCycleStopsOnFinishing() {
-        XCTAssertEqual(RepairTagCycle.word(at: 7.6), "Finishing…")
-        XCTAssertEqual(RepairTagCycle.word(at: 10.0), "Finishing…", "no loop back to Reading…")
-        XCTAssertEqual(RepairTagCycle.word(at: 10 * 60), "Finishing…")
-        XCTAssertEqual(RepairTagCycle.look(at: 10.05, reduceMotion: false), RepairTagCycle.Look(from: "Finishing…", to: "Finishing…", mix: 1), "nothing fades once it stays")
-        XCTAssertEqual(RepairTagCycle.word(at: 12.6, count: 2), "Finishing… 2")
-    }
-
-    func testOnlyAKnownCodeEditCycles() {
+    func testOnlyAKnownCodeEditShowsTheRunnerStage() {
         let folder = FileManager.default.temporaryDirectory.appending(path: "repair-fix-cycle-\(UUID().uuidString)")
         defer {
             try? FileManager.default.removeItem(at: folder)
@@ -840,18 +832,26 @@ final class RepairOneWordPerStateTests: XCTestCase {
         let sent = RepairOutbox(directoryURL: folder.appending(path: "sent"))
         let center = RepairCenter(notices: FixNotices(), resender: FixNoResend(), sentReports: sent, file: nil, pollSeconds: 3600, deeperLookPollSeconds: 3600, lanes: FixLanes(), lanePollSeconds: 3600, laneWatchSeconds: 0, editPollSeconds: 3600)
         center.didSend(fixReport("c1"))
-        XCTAssertFalse(center.editCycles(for: "reminders"), "still being sorted: Editing")
-        center.uploaded(clientReportId: "c1", reply: fixLane("srv-1", .code), listenMs: 0)
-        XCTAssertTrue(center.editCycles(for: "reminders"), "a code edit: the words cycle")
+        XCTAssertNil(center.runnerStage(for: "reminders"), "still being sorted: Editing")
+        var notRunning = fixLane("srv-1", .code)
+        notRunning.stage = nil
+        notRunning.stageSent = true
+        center.uploaded(clientReportId: "c1", reply: notRunning, listenMs: 0)
+        XCTAssertNil(center.runnerStage(for: "reminders"), "a code edit the runner has not picked up: Editing")
+        var reading = fixLane("srv-1", .code)
+        reading.stage = .reading
+        reading.stageSent = true
+        center.uploaded(clientReportId: "c1", reply: reading, listenMs: 0)
+        XCTAssertEqual(center.runnerStage(for: "reminders"), .reading, "a code edit: the runner's stage")
         let editing = RepairTagDisplay.repairing(count: 1, takingLonger: false)
-        let still = RepairTagView(display: editing, onTap: {}, cycleAllowed: false)
-        XCTAssertFalse(still.cyclesWords)
-        let cycling = RepairTagView(display: editing, onTap: {}, cycleAllowed: true)
-        XCTAssertTrue(cycling.cyclesWords)
+        let still = RepairTagView(display: editing, onTap: {}, runnerStage: nil)
+        XCTAssertFalse(still.showsStage)
+        let staged = RepairTagView(display: editing, onTap: {}, runnerStage: .reading)
+        XCTAssertTrue(staged.showsStage)
 
         let withoutLanes = RepairCenter(notices: FixNotices(), resender: FixNoResend(), sentReports: sent, file: nil, pollSeconds: 3600, deeperLookPollSeconds: 3600, editPollSeconds: 3600)
         withoutLanes.didSend(fixReport("c2"))
-        XCTAssertTrue(withoutLanes.editCycles(for: "reminders"), "without the lane route every report is an edit")
+        XCTAssertNil(withoutLanes.runnerStage(for: "reminders"), "without the lane route: plain Editing")
     }
 }
 

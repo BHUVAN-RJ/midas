@@ -70,8 +70,9 @@ enum RepairTagCopy {
     /// X on "Editing" came too late: the edit is already live (founder, 2026-11-26, finding 18).
     static let alreadyDone = "Already done"
 
-    /// "Editing", or "Editing 2" while a second edit waits behind the first. On screen the word
-    /// cycles Reading… → Editing… → Checking… → Finishing… (`RepairTagCycle`, founder, 2026-11-23).
+    /// "Editing", or "Editing 2" while a second edit waits behind the first. On screen a code edit
+    /// shows the runner's real stage instead: Reading…, Editing…, Checking… or Finishing…
+    /// (`RepairTagStage`, founder, 2026-11-29).
     static func repairing(count: Int) -> String {
         count > 1 ? "\(repairing) \(count)" : repairing
     }
@@ -482,6 +483,9 @@ final class RepairCenter {
     /// Reports whose lane is an edit (code, look): no need to ask again; the tag's words cycle
     /// for these only (founder, 2026-11-26 (j)).
     private var settledLanes: Set<String> = []
+    /// The runner's stage of each code edit, by the phone's report id, from the lane reply
+    /// (founder, 2026-11-29, the repair tag follows the real stage).
+    private(set) var runnerStages: [String: RepairRunnerStage] = [:]
     /// The order reports were sent in, and the newest per Sidekick: a result for an older report
     /// never replaces a newer one's (founder, 2026-11-26, finding 4).
     @ObservationIgnored private var sendOrder: [String: Int] = [:]
@@ -718,14 +722,29 @@ final class RepairCenter {
         RepairLaneCopy.changedWords(label: shownNote(for: sidekickId)?.changedLabel)
     }
 
-    /// The tag's words cycle (Reading… Editing… Checking… Finishing…) only for an edit known to be
-    /// code; a report still being sorted, or a setting, says "Editing" (founder, 2026-11-26 (j)).
-    /// Without the lane route every report is an edit.
-    func editCycles(for sidekickId: String) -> Bool {
-        guard lanes != nil else {
-            return true
+    /// The runner's stage the tag shows on that Sidekick (founder, 2026-11-29): the oldest edit
+    /// still on its way that has one (the runner works on it first). Nil while the report is
+    /// sorted, for a setting, without the lane route, or from a Worker that does not send the
+    /// stage: the tag then says "Editing".
+    func runnerStage(for sidekickId: String) -> RepairRunnerStage? {
+        for pending in state.pending where pending.sidekickId == sidekickId {
+            if let stage = runnerStages[pending.clientReportId] {
+                return stage
+            }
         }
-        return state.pending.contains { $0.sidekickId == sidekickId && settledLanes.contains($0.clientReportId) }
+        return nil
+    }
+
+    /// Keeps the stage the lane reply carried. A reply without the key (an older Worker) leaves
+    /// the stage as it was; null (not running yet) clears it.
+    private func noteRunnerStage(_ reply: RepairSortReply, clientReportId: String) {
+        guard reply.stageSent else {
+            return
+        }
+        // Assigned only on a change, so the tag is not redrawn on every poll
+        if runnerStages[clientReportId] != reply.stage {
+            runnerStages[clientReportId] = reply.stage
+        }
     }
 
     /// The report a "1 question" tag asks about, with its card, for opening repair mode again.
@@ -1052,6 +1071,7 @@ final class RepairCenter {
             return
         case .staysEditing:
             settledLanes.insert(clientReportId)
+            noteRunnerStage(reply, clientReportId: clientReportId)
             // A code edit: its notice is now asked for every few seconds
             restartPolling()
         case .changed(let repairId):
@@ -1127,6 +1147,7 @@ final class RepairCenter {
     private func finishPending(_ pending: RepairPending, keepReport: Bool) {
         state.pending.removeAll { $0.clientReportId == pending.clientReportId }
         settledLanes.remove(pending.clientReportId)
+        runnerStages[pending.clientReportId] = nil
         listenMsByReport[pending.clientReportId] = nil
         if !keepReport {
             sentReports.remove(clientReportId: pending.clientReportId)
@@ -1205,6 +1226,7 @@ final class RepairCenter {
                 laneNotes.removeAll { $0.clientReportId == note.clientReportId }
                 questionsToOpen.removeAll { $0 == note.clientReportId }
                 state.pending.removeAll { $0.clientReportId == note.clientReportId }
+                runnerStages[note.clientReportId] = nil
                 sentReports.remove(clientReportId: note.clientReportId)
                 saveQuestions()
             }
@@ -1222,6 +1244,7 @@ final class RepairCenter {
             cancelledIds.append(newest.clientReportId)
             cancelledEdits.append(newest)
             settledLanes.remove(newest.clientReportId)
+            runnerStages[newest.clientReportId] = nil
             listenMsByReport[newest.clientReportId] = nil
             sentReports.remove(clientReportId: newest.clientReportId)
             state.pending.removeAll { $0.clientReportId == newest.clientReportId }
@@ -1397,6 +1420,7 @@ final class RepairCenter {
         // kept, as it waits for the founder's fix behind whatever is newer.
         let isOlder = isOlderThanNewest(clientReportId: pending.clientReportId, sidekickId: pending.sidekickId)
         liveEdits.remove(pending.clientReportId)
+        runnerStages[pending.clientReportId] = nil
         if isOlder && notice.resultKind != .couldntFix {
             state.pending.removeAll { $0.clientReportId == pending.clientReportId }
             settledLanes.remove(pending.clientReportId)

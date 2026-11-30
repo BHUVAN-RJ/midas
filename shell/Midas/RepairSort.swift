@@ -91,6 +91,12 @@ struct RepairSortReply: Equatable, Sendable {
     /// The server refused a guest's repair (founder, 2026-11-28): the tag shows its line. Nil on
     /// every other reply.
     var guestRefusal: GuestRefusal? = nil
+    /// What the runner is doing (founder, 2026-11-29, the repair tag follows the real stage). Nil
+    /// when the server sent null (not running), a word the phone does not know, or no key.
+    var stage: RepairRunnerStage? = nil
+    /// The reply carried the `stage` key, null or not: a Worker that knows the real stage. False on
+    /// an older Worker, whose replies leave the stage as it was.
+    var stageSent: Bool = false
 
     /// The reply standing in for a guest refusal: the lane is known, nothing was filed.
     static func guestRefused(_ refusal: GuestRefusal) -> RepairSortReply {
@@ -108,6 +114,7 @@ extension RepairSortReply: Decodable {
         case sortStatus
         case changed
         case expiresAt
+        case stage
     }
 
     // Lenient: today's Worker answers { id, status } with no lane, which reads as `code`; a
@@ -118,6 +125,10 @@ extension RepairSortReply: Decodable {
         let sortStatus = (try? container.decodeIfPresent(String.self, forKey: .sortStatus)) ?? nil
         // Still sorting, or no lane given: the lane is not known yet
         let laneKnown = rawLane != nil && sortStatus != RepairSortStatus.sorting
+        // The key itself tells a Worker that sends the real stage from an older one
+        let stageSent = container.contains(.stage)
+        let rawStage = (try? container.decodeIfPresent(String.self, forKey: .stage)) ?? nil
+        let stage = rawStage.flatMap(RepairRunnerStage.init(rawValue:))
         self.init(
             id: try? container.decodeIfPresent(String.self, forKey: .id),
             lane: RepairLane(serverValue: rawLane),
@@ -127,7 +138,9 @@ extension RepairSortReply: Decodable {
             laneKnown: laneKnown,
             sortStatus: sortStatus,
             changed: try? container.decodeIfPresent([RepairSettingChange].self, forKey: .changed),
-            expiresAt: (try? container.decodeIfPresent(String.self, forKey: .expiresAt)) ?? nil
+            expiresAt: (try? container.decodeIfPresent(String.self, forKey: .expiresAt)) ?? nil,
+            stage: stage,
+            stageSent: stageSent
         )
     }
 

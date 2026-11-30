@@ -7,6 +7,43 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-29: repair tag timer-cycle tests rewritten for the real runner stage (ACCEPTED, A-B)
+
+- Asked by: the tag-stages agent (worktree `tag-stages`, branch `agent/tag-stages`), 2026-11-29.
+- Decision: midas `docs/PRODUCT.md` (origin/main 07e3362, line 1071), "**The repair tag follows the real stage
+  (founder, 2026-11-29):** ... The tag words now follow what the runner reports: Reading… (job picked up, reading
+  the copy), Editing… (the agent's first code change), Checking… (the copy's tests run), Finishing… (publishing).
+  No timer cycle. ... Replaces the timed cycle of 2026-11-23 and 2026-11-26 (j)." Same in midas-intel design doc
+  (13865cb).
+- Production change (by the tag-stages agent): `RepairTagCycle.swift` renamed to `RepairTagStage.swift` and
+  rewritten (`RepairRunnerStage`, `RepairTagStage.word(for:count:)`, `showsStages`, `plays`, `crossFade(reduceMotion:)`,
+  `wordsWidth`; no timer, `startDate`, `look`); `RepairTagView.cycleStartedAt`/`cycleAllowed`/`cyclesWords` replaced
+  by `runnerStage`/`showsStage`; `RepairCenter.editCycles(for:)` replaced by `runnerStage(for:)`, fed by the lane
+  reply's `stage`/`stageSent`.
+- Changes:
+  - A `shell/MidasTests/RepairTagCycleTests.swift` renamed (git mv) to `RepairTagStageTests.swift`, class
+    `RepairTagStageTests`. Header cites the 2026-11-29 decision. Kept and moved to the new API: the four words in
+    order (stepSeconds assertion dropped), count follows the word, words width, shows stages only while a code
+    repair runs, On it / layer words show no stage, other states keep their words, the X stays and cancels.
+    Rewritten: Reduce Motion now asserts `crossFade(reduceMotion: true)` is nil and `false` is non-nil. The tag
+    view tests pass `runnerStage` (the non-editing views now also carry a stage, so their false assertions check
+    the display, not a missing stage); added `queued.showsStage` false with `runnerStage: nil`. Deleted (timer
+    behaviour no longer exists): word-every-step, runs-once-stays-on-Finishing, before-the-start, the four
+    crossfade `look(at:)` tests, and the two `startDate` tests.
+  - B `shell/MidasTests/RepairTagPhoneFixesTests.swift`: deleted `testTheCycleStopsOnFinishing` (timer).
+    `testOnlyAKnownCodeEditCycles` renamed `testOnlyAKnownCodeEditShowsTheRunnerStage`: still sorting gives nil;
+    a code reply with `stageSent` true and `stage` nil gives nil; the same report with `stage: .reading` gives
+    `.reading`; the tag view with `runnerStage: nil` does not show a stage, with `.reading` does; without the lane
+    route `runnerStage(for:)` is nil (was: every report cycles; the decision gives no stage without the runner's).
+- Proof: temporarily broke app code, ran `RepairTagStageTests` and `RepairOneWordPerStateTests` on a leased
+  simulator, then restored the three files byte for byte (cmp) and re-ran green (12 tests, 0 failures). Breaks and
+  failures (19 failures, 7 tests): `word(for: .checking)` returned "Finishing…" -> words-in-order failed;
+  `crossFade` ignored Reduce Motion -> XCTAssertNil failed; `showsStages` returned true always -> Taking longer and
+  all 9 other displays failed; `showsStage` ignored a nil `runnerStage` -> queued X test and `still.showsStage`
+  failed; `noteRunnerStage` stored nil instead of `reply.stage` -> `runnerStage(for:)` nil, not `.reading`. With
+  all three breaks, the four non-editing tag views also failed via `showsStages`.
+- Full suite: not run here, at the caller's request (the caller runs `scripts/test-all.sh`).
+
 ## 2026-11-29: retired widget clean-up and pre-sync store reader tests removed, build 47 clean-up item J (ACCEPTED, J1-J2)
 
 - Asked by: the build 47 clean-up agent (worktree `cleanup-47`, branch `agent/cleanup-47`), item J, 2026-11-29.

@@ -443,20 +443,19 @@ struct RepairTagView: View {
     /// X on "Editing…", "1 question" and "Taking a Deeper Look" (founder, 2026-11-22): cancels the
     /// repair. Nil while a repair layer is open.
     var onCancel: (() -> Void)? = nil
-    /// Where the word cycle counts from (founder, 2026-11-23, `RepairTagCycle`); nil: the clock.
-    var cycleStartedAt: Date? = nil
-    /// False while the report is still sorted or is a setting: the tag says "Editing" and does not
-    /// cycle (founder, 2026-11-26 (j), one word per state).
-    var cycleAllowed = true
+    /// The runner's real stage for a code edit (founder, 2026-11-29, `RepairTagStage`); nil while
+    /// the report is sorted, for a setting or from an older Worker: the tag says "Editing".
+    var runnerStage: RepairRunnerStage? = nil
 
     /// The X shows on this tag.
     var showsCancel: Bool {
         onCancel != nil && display.cancellable
     }
 
-    /// The words cycle Reading… → Editing… → Checking… → Finishing… while a code repair runs.
-    var cyclesWords: Bool {
-        cycleAllowed && RepairTagCycle.plays(display: display, shownWords: shownWords)
+    /// The tag shows the runner's stage word (Reading…, Editing…, Checking…, Finishing…) while a
+    /// code repair runs.
+    var showsStage: Bool {
+        runnerStage != nil && RepairTagStage.plays(display: display, shownWords: shownWords)
     }
 
     private var repairCount: Int {
@@ -512,8 +511,8 @@ struct RepairTagView: View {
             if showsOrb {
                 RepairMiniOrb(spinning: isRepairing)
             }
-            if cyclesWords {
-                RepairTagCycleText(startedAt: cycleStartedAt, count: repairCount)
+            if showsStage, let runnerStage {
+                RepairTagStageText(word: RepairTagStage.word(for: runnerStage, count: repairCount), count: repairCount)
             } else {
                 Text(shownWords)
                     .font(.system(size: RepairTagSpec.fontSize, weight: .semibold))
@@ -703,18 +702,11 @@ struct RepairChromeOverlay: View {
         return "\(String(describing: display))|\(itemKey)"
     }
 
-    /// The word cycle starts right after "On it" on this screen's Send, else after the edit's own
-    /// send, so coming back to the Sidekick picks the cycle up where it is.
-    private var cycleStartedAt: Date? {
-        let pendingSentAt = center.latestPending(for: sidekickId)?.sentAt
-        return RepairTagCycle.startDate(lastSendAt: chrome.lastSendAt, pendingSentAt: pendingSentAt)
-    }
-
     private func tagColumn(at frameDate: Date) -> some View {
         VStack(spacing: 8) {
             if let display {
                 let words = tagWords(for: display, at: frameDate)
-                RepairTagView(display: display, pressed: pressed, sendLook: chrome.sendTagLook(at: frameDate), words: words, onTap: tapTag, onUndo: undoShownChange, onCancel: cancelAction, cycleStartedAt: cycleStartedAt, cycleAllowed: center.editCycles(for: sidekickId))
+                RepairTagView(display: display, pressed: pressed, sendLook: chrome.sendTagLook(at: frameDate), words: words, onTap: tapTag, onUndo: undoShownChange, onCancel: cancelAction, runnerStage: center.runnerStage(for: sidekickId))
                     .onGeometryChange(for: CGRect.self, of: Self.globalFrame, action: recordTagFrame)
                     .transition(tagTransition)
                     // Keyed on the result itself, not its words: a second "Changed" starts its own
