@@ -623,9 +623,18 @@
                 "textSize",
                 "payApp",
                 "cents",
-                "name"
+                "name",
+                "page.colour",
+                "main.colour",
+                "text.colour",
+                "allText.colour",
+                "font.family",
+                "text.weight",
+                "title.colour",
+                "title.weight",
+                "toast.colour"
               ],
-              "description": "theme auto/light/dark; textSize s/m/l/xl; payApp venmo/cashapp/paypal; cents true (always) / false (only when needed); name: my name."
+              "description": "theme auto/light/dark; textSize s/m/l/xl; payApp venmo/cashapp/paypal; cents true (always) / false (only when needed); name: my name; or how the page looks: a part's .colour #RRGGBB, font.family system/rounded/serif/mono/typewriter/handwriting/marker/chalkboard, a .weight auto/regular/medium/semibold/bold/heavy."
             },
             "value": {
               "type": [
@@ -870,7 +879,16 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
-          }
+          },
+          "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "main.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "text.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "toast.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
         }
       }
     },
@@ -1052,7 +1070,25 @@
       "A payment counts in balances only after the person paid writes confirm:<paymentId> with landed true; only payment.to may write it (server rule).",
       "Every shared write's by is my own person id in that space (Logic.meIn); the server refuses anything else.",
       "On screen a shared tab is its name or its people, never \"group\"; no link is ever shown on screen.",
-      "split:summary is rewritten after every change (Logic.finishChange); the widget and jess read it."
+      "split:summary is rewritten after every change (Logic.finishChange); the widget and jess read it.",
+      "Make It Yours: theme, textSize, payApp, cents and name are Split's own settings (its own set_setting); the settings engine draws the look keys, and `settingsRecord` keeps them when an own setting changes. Delete keeps the bin (founder, 2026-11-29): a deleted expense keeps `deletedAt`, out of every balance, as it does now."
+    ]
+  },
+  "settings": {
+    "entries": [
+      { "key": "theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
+      { "key": "textSize", "label": "Text size", "type": "choice", "part": "page", "values": ["s", "m", "l", "xl"], "default": "m" },
+      { "key": "payApp", "label": "Pay with (Venmo, Cash App or PayPal)", "type": "choice", "part": "settle", "values": ["venmo", "cashapp", "paypal"], "default": "venmo" },
+      { "key": "cents", "label": "Cents (always, or only when needed)", "type": "choice", "part": "amounts", "values": [true, false], "default": true },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": "body", "css": "--paper", "default": "#FFFFFF", "role": "background", "darkDefault": "#121212" },
+      { "key": "main.colour", "label": "Main colour (top card and chips)", "type": "colour", "part": "main", "selector": "body", "css": "--tile-wash", "default": "#DDF7F4", "darkDefault": "#10302D" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": "body", "css": "--ink", "default": "#111111", "role": "text", "darkDefault": "#F5F5F2", "follows": "allText.colour" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": ["--ink", "--ink-2"], "default": "#111111", "darkDefault": "#F5F5F2", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "title.colour", "label": "Big title colour", "type": "colour", "part": "title", "selector": ".h1", "css": "color", "default": "#111111", "role": "text", "darkDefault": "#F5F5F2", "follows": "allText.colour" },
+      { "key": "title.weight", "label": "Big title weight (bold)", "type": "weight", "part": "title", "selector": ".h1", "default": "auto" },
+      { "key": "toast.colour", "label": "Undo message colour", "type": "colour", "part": "toast", "selector": "body", "css": "--toast", "default": "#111111", "darkDefault": "#F5F5F2" }
     ]
   }
 }

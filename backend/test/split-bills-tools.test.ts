@@ -166,8 +166,16 @@ describe("split-bills: the bundle passes the deploy gate", () => {
 
   it("carries the page's own logic, refused once the page changes it", () => {
     const blocks = copiedBlocks(toolsText);
-    expect(blocks.length).toBe(1);
-    expect(html.includes(blocks[0].text as string)).toBe(true);
+    // Two copied blocks: the settings engine and SplitLogic (every Sidekick carries the engine, founder 2026-11-29)
+    expect(blocks.length).toBe(2);
+    const logicBlock = blocks.find(function isSplitLogicBlock(block: { text: string }) {
+      return block.text.includes("var SplitLogic = (function createSplitLogic() {");
+    });
+    expect(logicBlock).toBeDefined();
+    expect(html.includes(logicBlock!.text as string)).toBe(true);
+    for (const block of blocks) {
+      expect(html.includes(block.text as string)).toBe(true);
+    }
     const changedPage = html.replace("var MAX_CENTS = 100000000;", "var MAX_CENTS = 100;");
     expect(changedPage).not.toBe(html);
     expect(sidekickToolsProblems(manifest, toolsText, changedPage, "split-bills").join(" ")).toContain("no longer matches index.html");

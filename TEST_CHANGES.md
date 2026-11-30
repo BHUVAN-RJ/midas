@@ -7,6 +7,27 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: Split, split-bills-tools.test.ts, two copied blocks (ACCEPTED)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"): scope "current settings engine and catalogue" for every Sidekick in build 47 plus Sounds; answer (2)
+  "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like
+  Reminders (a `hidden:` record)"; To-Do, Voice Notes and Split keep their bins; answer (3) "To-Do keeps one Font
+  option". This branch's `docs/PRODUCT.md`: 2026-11-26 (b) "a background change keeps text readable; one 'all text
+  colour' setting", (d) "Font family and bold are settings"; 2026-11-28 (e) "Delete means hide", (f) "Bold reaches
+  every text, including the title".
+- Before: "carries the page's own logic, refused once the page changes it" failed (`expected 2 to be 1`): tools.js
+  now carries the settings engine block as well as SplitLogic (uncommitted Split change).
+- Change (`backend/test/split-bills-tools.test.ts` ~:169): `blocks.length` 1 -> 2; the block containing
+  `var SplitLogic = (function createSplitLogic() {` is found and must be in the page character for character; every
+  copied block must be in the page. The "refused once the page changes it" check (MAX_CENTS) is unchanged.
+- Proof: added one comment line inside SplitLogic in `sidekicks/split-bills/tools.js` only (copy saved): FAIL (this
+  test and the deploy-gate test). Restored, `cmp` identical.
+- Full suite: not run by test-guardian; the lead asked to run only the named files and runs `scripts/test-all.sh`
+  itself afterwards. Named files plus test/hydration, test/care, test/todo, test/alarm, test/voice-notes,
+  test/split-bills, test/money, test/record-types after all six entries: 37 files, 634/634 pass.
+
 ## 2026-11-30: Voice Notes, voice-notes-tools.test.ts, two copied blocks (ACCEPTED)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
