@@ -57,7 +57,22 @@
           "deleted": { "type": "string", "enum": ["keep30", "now"] },
           "theme": { "type": "string", "enum": ["auto", "light", "dark"] },
           "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
-          "updatedAt": { "type": "string", "format": "date-time" }
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "text.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "page.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "title.show": { "type": "boolean" },
+          "search.show": { "type": "boolean" },
+          "noteNames.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "rows.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "help.show": { "type": "boolean" },
+          "toast.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
         }
       }
     }
@@ -168,18 +183,54 @@
       },
       {
         "name": "voice-notes.set_setting",
-        "description": "Change one setting: home (list or record), noteStyle (audio or text), titleFrom (words or date), quality (voice or music), speed (0.5 to 2), skip (5, 10, 15 or 30 seconds), deleted (keep30 or now), theme (auto, light, dark), accent (#RRGGBB).",
+        "description": "Change one setting: home (list or record), noteStyle (audio or text), titleFrom (words or date), quality (voice or music), speed (0.5 to 2), skip (5, 10, 15 or 30 seconds), deleted (keep30 or now), theme (auto, light, dark), accent (#RRGGBB); or how the page looks: a part's colour (#RRGGBB) or size (s, m, l, xl), show or hide a part (on or off), the font (system, rounded, serif, mono, typewriter, handwriting, marker, chalkboard), bold text (auto, regular, medium, semibold, bold, heavy).",
         "_meta": { "midas/page-actions": ["set-option"] },
         "inputSchema": {
           "type": "object",
           "additionalProperties": false,
           "required": ["field", "value"],
           "properties": {
-            "field": { "type": "string", "enum": ["home", "noteStyle", "titleFrom", "quality", "speed", "skip", "deleted", "theme", "accent"], "description": "The setting." },
+            "field": { "type": "string", "enum": ["home", "noteStyle", "titleFrom", "quality", "speed", "skip", "deleted", "theme", "accent", "page.colour", "text.colour", "allText.colour", "font.family", "text.weight", "page.size", "title.colour", "title.size", "title.weight", "title.show", "search.show", "noteNames.colour", "rows.size", "help.show", "toast.colour"], "description": "The setting." },
             "value": { "type": "string", "description": "The new value as text, e.g. \"1.5\", \"10\", \"dark\", \"#F76B15\"." }
           }
         }
       }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "Recording is a request: the page writes `request:<id>` `{ kind: \"audio.record\", action, note, quality, status: \"pending\", createdAt }` (`sendRequest`) and reads the live recorder with `{ op: \"recorder\" }` (`pollRecorder`); keep both exactly as they are.",
+      "The fields the Midas app writes on a note (`transcriptStatus`, `durationMs`, `file`, `mime`, `bytes`, `peaks`, `transcript`, `segments`, `transcriptFile`) are kept as they are; the transcript is never rewritten and `recordedAt` never changes.",
+      "The title is the first 6 words said, computed on screen and never written, unless the person named the note or set Title to Date and Time.",
+      "Delete keeps the bin (founder, 2026-11-29): a deleted note goes to Recently Deleted (`deletedAt`) for 30 days, or with Deleted Notes set to Delete Now waits only for the Undo; keep both as they are."
+    ]
+  },
+  "settings": {
+    "entries": [
+      { "key": "home", "label": "Opens on (the list or Record)", "type": "choice", "part": "home", "values": ["list", "record"], "default": "list" },
+      { "key": "noteStyle", "label": "Note shows (audio or text)", "type": "choice", "part": "note", "values": ["audio", "text"], "default": "audio" },
+      { "key": "titleFrom", "label": "Title from (first words or date and time)", "type": "choice", "part": "titles", "values": ["words", "date"], "default": "words" },
+      { "key": "quality", "label": "Recording quality (voice or music)", "type": "choice", "part": "recording", "values": ["voice", "music"], "default": "voice" },
+      { "key": "speed", "label": "Playback speed", "type": "choice", "part": "playback", "values": [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], "default": 1 },
+      { "key": "skip", "label": "Skip back and forward (seconds)", "type": "choice", "part": "playback", "values": [5, 10, 15, 30], "default": 10 },
+      { "key": "deleted", "label": "Deleted notes (keep 30 days or delete now)", "type": "choice", "part": "deleted", "values": ["keep30", "now"], "default": "keep30" },
+      { "key": "theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
+      { "key": "accent", "label": "Main colour (Record button, links)", "type": "colour", "part": "accent", "default": "#F76B15" },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--paper", "default": "#FFFFFF", "role": "background", "darkDefault": "#000000" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--ink", "default": "#1C1C1E", "role": "text", "darkDefault": "#F2F2F7", "follows": "allText.colour" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": ["--ink", "--ink2"], "default": "#1C1C1E", "darkDefault": "#F2F2F7", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "page.size", "label": "Size of everything on the page", "type": "size", "part": "page", "selector": "#main", "default": "m" },
+      { "key": "title.colour", "label": "Big title colour", "type": "colour", "part": "title", "selector": ".h1", "css": "color", "default": "#1C1C1E", "role": "text", "darkDefault": "#F2F2F7", "follows": "allText.colour" },
+      { "key": "title.size", "label": "Big title size", "type": "size", "part": "title", "selector": ".h1", "default": "m" },
+      { "key": "title.weight", "label": "Big title weight (bold)", "type": "weight", "part": "title", "selector": ".h1", "default": "auto" },
+      { "key": "title.show", "label": "Big title", "type": "show", "part": "title", "selector": ".h1", "default": true },
+      { "key": "search.show", "label": "Search box", "type": "show", "part": "search", "selector": ".search", "default": true, "tools": ["voice-notes.search"] },
+      { "key": "noteNames.colour", "label": "Note names colour", "type": "colour", "part": "note-names", "selector": ".note-row .t", "css": "color", "default": "#1C1C1E", "role": "text", "darkDefault": "#F2F2F7", "follows": "allText.colour" },
+      { "key": "rows.size", "label": "Note rows size", "type": "size", "part": "rows", "selector": ".note-row", "default": "m" },
+      { "key": "help.show", "label": "Help (?) button", "type": "show", "part": "help", "selector": ".help", "default": true },
+      { "key": "toast.colour", "label": "Undo message colour", "type": "colour", "part": "toast", "selector": ":root", "css": "--toast", "default": "#1C1C1E" }
     ]
   }
 }

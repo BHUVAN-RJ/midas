@@ -7,6 +7,27 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: Voice Notes, voice-notes-tools.test.ts, two copied blocks (ACCEPTED)
+
+- Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.
+- Decisions: midas `docs/PRODUCT.md` (fe8a30e, "Every Sidekick moves to the new repair line, staging first (founder,
+  2026-11-29)"): scope "current settings engine and catalogue" for every Sidekick in build 47 plus Sounds; answer (2)
+  "apps with no bin (Money, Care Reminders, Alarm, Sounds, Reminder Test, removing a drink in Water) hide like
+  Reminders (a `hidden:` record)"; To-Do, Voice Notes and Split keep their bins; answer (3) "To-Do keeps one Font
+  option". This branch's `docs/PRODUCT.md`: 2026-11-26 (b) "a background change keeps text readable; one 'all text
+  colour' setting", (d) "Font family and bold are settings"; 2026-11-28 (e) "Delete means hide", (f) "Bold reaches
+  every text, including the title".
+- Before: "tools.js carries VoiceLogic from the page, character for character" failed (`expected 2 to be 1`): tools.js
+  now carries the settings engine block as well as VoiceLogic (uncommitted Voice Notes change).
+- Change (`backend/test/voice-notes-tools.test.ts` ~:127): `blocks.length` 1 -> 2; the block containing
+  `var VoiceLogic = (function createVoiceLogic() {` is found and must be in the page character for character; every
+  copied block must be in the page.
+- Proof: added one comment line inside VoiceLogic in `sidekicks/voice-notes/tools.js` only (copy saved): FAIL (this
+  test and the deploy-gate test). Restored, `cmp` identical.
+- Full suite: not run by test-guardian; the lead asked to run only the named files and runs `scripts/test-all.sh`
+  itself afterwards. Named files plus test/hydration, test/care, test/todo, test/alarm, test/voice-notes,
+  test/split-bills, test/money, test/record-types after all six entries: 37 files, 634/634 pass.
+
 ## 2026-11-30: Alarm, alarm-logic.test.ts and alarm-tools.test.ts, delete hides (ACCEPTED x2)
 
 - Asked by: the lead session for the rollout (worktree `rollout-all`, branch agent/rollout-all), 2026-11-30.

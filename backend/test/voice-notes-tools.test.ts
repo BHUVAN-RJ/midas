@@ -124,9 +124,16 @@ describe("voice notes: the bundle", () => {
 
   it("tools.js carries VoiceLogic from the page, character for character", () => {
     const blocks = copiedBlocks(toolsText);
-    expect(blocks.length).toBe(1);
-    expect(blocks[0].text).toContain("var VoiceLogic = (function createVoiceLogic() {");
-    expect(html).toContain(blocks[0].text);
+    // Two copied blocks: the settings engine and VoiceLogic (every Sidekick carries the engine, founder 2026-11-29)
+    expect(blocks.length).toBe(2);
+    const logicBlock = blocks.find(function isVoiceLogicBlock(block: { text: string }) {
+      return block.text.includes("var VoiceLogic = (function createVoiceLogic() {");
+    });
+    expect(logicBlock).toBeDefined();
+    expect(html).toContain(logicBlock!.text);
+    for (const block of blocks) {
+      expect(html).toContain(block.text);
+    }
   });
 
   it("has a tool for every page action it names, and a context", () => {
