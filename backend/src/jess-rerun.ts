@@ -12,6 +12,7 @@ import type { RepairEnv } from "./repairs";
 import { currentAgentListing } from "./sidekicks";
 import { MAX_OPS_PER_PUSH, cleanOp, insertOpsStatement } from "./sync";
 import type { CleanOp } from "./sync";
+import { isPlainObject } from "./shared-helpers";
 
 // jess grows the Sidekick, the re-run (founder 2026-10-21: in the backend, not on the phone).
 // Right after the runner publishes a repair to the reporter's own copy and marks it deployed_live,
@@ -53,10 +54,6 @@ const MAX_TEXT_LENGTH = 200;
 const MAX_REASON_LENGTH = 200;
 // The runner is the one asking: no phone, no app build
 const RUNNER_APP = { version: null, build: null, ios: null, device: "runner" };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 async function readJsonBody(c: RerunContext): Promise<Record<string, unknown>> {
   try {

@@ -13,6 +13,7 @@ import { queueVoiceRepair } from "./repairs";
 import { guestRepairRefusal } from "./guest-accounts";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing } from "./sidekicks";
 import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, openRouterErrorText } from "./voice-route";
+import { isPlainObject } from "./shared-helpers";
 
 // jess's prompt carries every Sidekick's tools, so DeepSeek takes longer than for a reminder alone:
 // 4 s per attempt timed out on staging (2026-10-22). 8 s per attempt, two attempts.
@@ -88,10 +89,6 @@ function parsePhoto(value: unknown): JessPhoto | undefined | null {
 type ModelStep = { step: "model"; attempt: number; ms: number; error: string | null };
 type CheckStep = { step: "check"; ms: number };
 type LogStep = ModelStep | CheckStep;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function shortText(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0) {

@@ -11,6 +11,7 @@ import type { SettingChange, SettingLastChange } from "./repair-setting-model";
 import { startRepairClock } from "./repair-timing";
 import type { RepairClock } from "./repair-timing";
 import type { BaseLane, CardChoice, CircledPart, GuessId, LastRepair, Lane, SortInput, SortResult } from "./repair-sort-model";
+import { boundStatement } from "./shared-helpers";
 
 // Repair lanes, the sort step (founder, 2026-11-13; docs/briefs/repair-lanes.md W2). A repair
 // report is sorted before any runner can claim it: sort_status 'sorting', then the lane decides
@@ -124,11 +125,6 @@ type SortRow = SortableReport & {
   sort_asked_at: string | null;
   cancelled_at?: string | null;
 };
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 function workerFetch(url: string, init: RequestInit): Promise<Response> {
   return fetch(url, init);

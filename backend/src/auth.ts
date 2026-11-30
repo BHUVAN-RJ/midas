@@ -26,6 +26,7 @@ import {
   isGuestName,
 } from "./guest-accounts";
 import type { DeletionBindings } from "./account-deletion";
+import { boundStatement } from "./shared-helpers";
 
 // Passkeys are bound to this domain. Changing it invalidates every passkey already created.
 // The live Worker uses this default; the staging Worker sets RP_ID to its own domain, so a
@@ -80,12 +81,6 @@ type UserRow = {
   id: string;
   name: string;
 };
-
-// Prepares and binds in one named step.
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));

@@ -14,6 +14,7 @@ import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
+import { boundStatement } from "./shared-helpers";
 
 // Repair (founder, 2026-10-13; docs/briefs/repair-contract.md). A user scribbles in a Sidekick,
 // draws on the frozen screen and speaks; the shell posts the report here. Text and metadata go
@@ -157,11 +158,6 @@ function byteLength(text: string): number {
 
 function nowIso(): string {
   return new Date().toISOString();
-}
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
 }
 
 // ---- runner token --------------------------------------------------------------------------

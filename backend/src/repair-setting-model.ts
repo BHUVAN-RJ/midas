@@ -3,6 +3,7 @@ import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/
 // (.ts on the import: scripts/setting-bench.mjs loads this file with plain node)
 import { NO_LOOK, changesBackground, isTextColour, readableChanges, shadowingKey, valuesShown } from "./repair-setting-look.ts";
 import type { PageLook } from "./repair-setting-look.ts";
+import { isPlainObject } from "./shared-helpers.ts";
 export type { CircledPart, PageLook } from "./repair-setting-look.ts";
 
 // The setting lane's model call (repair lanes W5, founder D1 and "setting" lane, 2026-11-13).
@@ -53,10 +54,6 @@ export type SizeLimit = "biggest" | "smallest";
 export type SettingMapping =
   | { ok: true; changes: SettingChange[]; latencyMs: number; costUsd: number }
   | { ok: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /* ---------- The prompt ---------- */
 

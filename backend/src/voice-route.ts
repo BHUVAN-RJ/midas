@@ -7,6 +7,7 @@ import {
   resolveReply,
 } from "./voice";
 import type { VoiceContext, VoiceList, VoiceOutcome } from "./voice";
+import { isPlainObject } from "./shared-helpers";
 
 // POST /voice/reminder/parse (midas-intel docs/plans/2026-10-15-voice-action-button-brief.md, item
 // 4): the phone sends the transcript, its clock, time zone and the user's list names; the model
@@ -49,10 +50,6 @@ type CallResult = { content: unknown; error: string | null; retryable: boolean; 
 type AppInfo = { version: string | null; build: string | null; ios: string | null; device: string | null };
 
 type ParsedRequest = { context: VoiceContext; app: AppInfo; listenMs: number | null };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function shortText(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0) {

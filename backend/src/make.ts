@@ -16,6 +16,7 @@ import type { PushBindings } from "./push";
 import { nativeTypesFor, recordSchema } from "./record-types";
 import { isRunnerToken } from "./repairs";
 import type { CleanOp } from "./sync";
+import { boundStatement } from "./shared-helpers";
 
 // Make (founder, 2026-10-24; docs/briefs/make-contract.md sections 3 and 5). A person asks for
 // something in their "make" store; the founder answers from his "make-inbox" store. Both ride on
@@ -69,11 +70,6 @@ type CardValue = {
   options?: unknown;
   allowsOwnWords?: unknown;
 };
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 function isRecordKind(text: string): text is RecordKind {
   return text === "req" || text === "message" || text === "card" || text === "answer" || text === "person";

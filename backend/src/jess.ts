@@ -1,6 +1,7 @@
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import { VOICE_MODEL, buildDayTable, instantToWallClock, isRealTimeZone, resolveReply } from "./voice.ts";
 import type { ModelReply, ResolvedReminder, VoiceContext } from "./voice.ts";
+import { isPlainObject } from "./shared-helpers.ts";
 
 // The jess router (midas-intel docs/plans/2026-10-21-jess-router-brief.md, founder 2026-10-21):
 // one spoken sentence goes to the right Sidekick and becomes one call of one of its tools. The
@@ -125,10 +126,6 @@ export type JessOutcome =
   | { status: "not-done"; reason: JessNotDoneReason; transcript: string };
 
 /* ---------- Checking a Sidekick's agent block ---------- */
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function stringList(value: unknown): string[] | null {
   if (!Array.isArray(value)) {

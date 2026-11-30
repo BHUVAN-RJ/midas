@@ -6,6 +6,7 @@ import type { ApnsDevice, ApnsEnvironment } from "./apns";
 import { pushFetchFromEnv } from "./push";
 import { makeRecordChecker, recordSchema } from "./record-types";
 import type { CleanOp, RejectedOp } from "./sync";
+import { boundStatement, isPlainObject } from "./shared-helpers";
 
 // Sharing (founder, 2026-11-28; docs/SHARING.md). A shared record is a key "~<spaceId>/<key>".
 // The shell pushes it through /sync/push like any record; this module routes it into the space's
@@ -41,11 +42,6 @@ const MAX_REASON_LENGTH = 500;
 export const GUEST_COOKIE = "midas_guest";
 
 const textEncoder = new TextEncoder();
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 function bytesToHex(bytes: ArrayBuffer): string {
   const view = new Uint8Array(bytes);
@@ -126,10 +122,6 @@ export async function currentSpaceValue(db: D1Database, spaceId: string, innerKe
     return null;
   }
   return JSON.parse(row.value) as Record<string, unknown>;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // ---------------------------------------------------------------------------------------------

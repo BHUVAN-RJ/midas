@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { MAKE_INBOX_SIDEKICK_ID, makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
+import { boundStatement } from "./shared-helpers";
 
 // Account deletion carried out in code (founder, 2026-11-02; docs/briefs/account-deletion-2026-11-02.md).
 // A person asks in Settings (POST /account/delete-request, account.ts); the founder runs
@@ -67,11 +68,6 @@ export function isDeliveredAlert(result: string | null | undefined): boolean {
     return false;
   }
   return /^sent [1-9]/.test(result);
-}
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
 }
 
 /* ---------- Tokens ---------- */

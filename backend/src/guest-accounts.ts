@@ -1,5 +1,6 @@
 import { findPersonObjects, personReportIds, personRowStatements, removePersonObjects } from "./account-deletion";
 import type { DeletionBindings } from "./account-deletion";
+import { boundStatement } from "./shared-helpers";
 
 // Guest accounts (first run, edit first; founder, 2026-11-28, docs/briefs/first-run-edit-first.md
 // section 3). A new install gets a server account with no passkey from its first second, so its
@@ -13,11 +14,6 @@ import type { DeletionBindings } from "./account-deletion";
 export const GUEST_NAME_PREFIX = "~guest-";
 
 type GuestRow = { name: string; passkey_count: number };
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 export function guestNameFor(userId: string): string {
   return `${GUEST_NAME_PREFIX}${userId}`;

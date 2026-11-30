@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { requireSession } from "./auth";
 import { apnsConfigFromEnv, sendApnsPush } from "./apns";
 import type { ApnsDevice, ApnsEnvironment, ApnsOutcome, FetchLike } from "./apns";
+import { boundStatement } from "./shared-helpers";
 
 // Push for Make (founder, 2026-10-24; docs/briefs/make-contract.md section 4).
 // POST /push/register: the shell sends its APNs device token on every launch.
@@ -50,11 +51,6 @@ type DeviceRow = {
   env: ApnsEnvironment;
   bundle_id: string;
 };
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 async function readJsonBody(c: PushContext): Promise<Record<string, unknown>> {
   try {

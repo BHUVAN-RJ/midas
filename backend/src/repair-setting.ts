@@ -8,6 +8,7 @@ import { mapSetting } from "./repair-setting-model";
 import type { FetchLike, SettingChange, SettingLastChange, SettingMapping, SizeLimit } from "./repair-setting-model";
 import { makeRecordChecker } from "./record-types";
 import { cleanOp } from "./sync";
+import { boundStatement, isPlainObject } from "./shared-helpers";
 
 // The setting lane (repair lanes W5, founder 2026-11-13): a request the sort put in lane `setting`
 // is done in the Worker, without a runner job and without a publish. Haiku maps the words to
@@ -39,15 +40,6 @@ export type SettingOutcome =
   | { applied: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
 
 type CopyManifest = { version: string; manifest: Record<string, unknown> };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 function workerFetch(url: string, init: RequestInit): Promise<Response> {
   return fetch(url, init);

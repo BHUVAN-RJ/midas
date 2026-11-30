@@ -1,5 +1,6 @@
 import { MAKE_INBOX_PUSH_TITLE, MAKE_INBOX_SIDEKICK_ID, makeFounderUserId } from "./make-sidekick";
 import { copyOpStatement, makeEventStatement, personRecordOpId, pushBodyText, userName } from "./make";
+import { boundStatement } from "./shared-helpers";
 
 // An edit that could not be made (build 22, founder 2026-10-31; docs/briefs/edit-failed-contract.md).
 // The person sees "Check back in some time." (repairs.ts USER_RESULT_TEXT.couldnt_fix). The founder
@@ -44,11 +45,6 @@ export type EditFailedPlan = {
 };
 
 type FounderBindings = { MAKE_FOUNDER_USER_ID?: string };
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 /* ---------- Ids ---------- */
 

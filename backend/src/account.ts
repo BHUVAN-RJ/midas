@@ -5,6 +5,7 @@ import { isDeliveredAlert } from "./account-deletion";
 import { makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, runAfterResponse, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
+import { boundStatement } from "./shared-helpers";
 
 // Settings (founder, 2026-10-31; docs/briefs/build-22-2026-10-31.md, "Settings and delete").
 // POST /account/sign-out        ends this phone's session; the next request with it is a 401.
@@ -32,11 +33,6 @@ export const ACCOUNT_DELETION_PUSH_TITLE = "Delete Account";
 
 export function accountDeletionPushBody(userName: string): string {
   return `${userName} asked to delete their account.`;
-}
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
 }
 
 function bearerToken(c: AccountContext): string {

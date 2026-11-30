@@ -1,5 +1,6 @@
 import MidasSettings from "../../shell/sdk/midas-settings.js";
 import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/sdk/midas-settings.js";
+import { isPlainObject } from "./shared-helpers.ts";
 
 // What the setting lane knows about the page as the person sees it (founder, 2026-11-26, decisions b
 // and c; docs/PRODUCT.md). Build 46: the founder's phone is in dark mode, and the lane read the
@@ -35,10 +36,6 @@ const MAX_COLOURS = 120;
 export const READABLE_CONTRAST = 4.5;
 
 export const NO_LOOK: PageLook = { appearance: null, currentColours: {}, circled: [] };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function parsedJson(value: unknown): unknown {
   if (typeof value !== "string") {
