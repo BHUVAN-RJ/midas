@@ -1,7 +1,7 @@
 {
   "id": "recipes",
   "name": "Recipes",
-  "icon": { "symbol": "fork.knife", "background": "#E8553D", "backgroundDark": "#A23C2B" },
+  "icon": { "symbol": "fork.knife", "background": "#C41E3A", "backgroundDark": "#891529" },
   "reads": [],
   "types": {
     "recipe:": {
@@ -127,6 +127,39 @@
         }
       }
     },
+    "settings:": {
+      "$type": "recipes.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": { "type": "string" },
+          "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "greyText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "page.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "accent.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "accentText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "search.show": { "type": "boolean" },
+          "fields.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "recipeNames.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "recipeNames.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "headings.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "ingredients.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "steps.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "steps.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "timers.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "notes.show": { "type": "boolean" },
+          "delete.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "undoBar.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "undoBar.textColour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+        }
+      }
+    },
     "recent:": {
       "$type": "recipes.recent",
       "schema": {
@@ -147,13 +180,42 @@
       }
     }
   },
+  "settings": {
+    "entries": [
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--bg", "default": "#FFFFFF", "role": "background", "darkDefault": "#000000" },
+      { "key": "greyText.colour", "label": "Grey text colour (counts, labels, amounts)", "type": "colour", "part": "grey-text", "selector": ":root", "css": "--ink2", "default": "#6E6E73", "role": "text", "darkDefault": "#98989F", "follows": "allText.colour" },
+      { "key": "page.size", "label": "Size of everything on the page", "type": "size", "part": "page", "selector": "#main", "default": "m" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": ["--ink", "--ink2"], "default": "#1C1C1E", "darkDefault": "#F5F5F7", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "accent.colour", "label": "Main button and link colour", "type": "colour", "part": "accent", "selector": ":root", "css": "--accent", "default": "#E8553D", "darkDefault": "#FF6B52" },
+      { "key": "accentText.colour", "label": "Main button text colour", "type": "colour", "part": "accent", "selector": ":root", "css": "--accent-ink", "default": "#FFFFFF", "darkDefault": "#000000" },
+      { "key": "title.colour", "label": "Big titles (Recipes, a recipe's name) colour", "type": "colour", "part": "title", "selector": ".title, .r-title", "css": "color", "default": "#1C1C1E", "role": "text", "darkDefault": "#F5F5F7", "follows": "allText.colour" },
+      { "key": "title.size", "label": "Big titles (Recipes, a recipe's name) size", "type": "size", "part": "title", "selector": ".title, .r-title", "default": "m" },
+      { "key": "title.weight", "label": "Big titles (Recipes, a recipe's name) weight (bold)", "type": "weight", "part": "title", "selector": ".title, .r-title", "default": "auto" },
+      { "key": "search.show", "label": "Search box", "type": "show", "part": "search", "selector": ".search", "default": true },
+      { "key": "fields.colour", "label": "Search box, fields and grey buttons colour", "type": "colour", "part": "fields", "selector": ":root", "css": "--bg2", "default": "#F2F2F4", "darkDefault": "#1C1C1E" },
+      { "key": "recipeNames.colour", "label": "Recipe names in the list colour", "type": "colour", "part": "recipe-names", "selector": ".rows .row .t", "css": "color", "default": "#1C1C1E", "role": "text", "darkDefault": "#F5F5F7", "follows": "allText.colour" },
+      { "key": "recipeNames.size", "label": "Recipe names in the list size", "type": "size", "part": "recipe-names", "selector": ".rows .row", "default": "m" },
+      { "key": "headings.size", "label": "Headings (Ingredients, Steps, Notes) size", "type": "size", "part": "headings", "selector": ".h2, .sub, .lbl", "default": "m" },
+      { "key": "ingredients.size", "label": "Ingredients size", "type": "size", "part": "ingredients", "selector": ".ing", "default": "m" },
+      { "key": "steps.colour", "label": "Step cards colour", "type": "colour", "part": "steps", "selector": ":root", "css": "--card", "default": "#F7F7F8", "darkDefault": "#1C1C1E" },
+      { "key": "steps.size", "label": "Step cards size", "type": "size", "part": "steps", "selector": ".cards", "default": "m" },
+      { "key": "timers.size", "label": "Step timer buttons size", "type": "size", "part": "timers", "selector": ".timer", "default": "m" },
+      { "key": "notes.show", "label": "Notes on a recipe", "type": "show", "part": "notes", "selector": ".notes, .h2:has(+ .notes)", "default": true },
+      { "key": "delete.colour", "label": "Delete colour", "type": "colour", "part": "delete", "selector": ":root", "css": "--danger", "default": "#FF3B30" },
+      { "key": "undoBar.colour", "label": "Undo bar colour", "type": "colour", "part": "undo-bar", "selector": ":root", "css": "--toast", "default": "#1C1C1E", "darkDefault": "#F5F5F7" },
+      { "key": "undoBar.textColour", "label": "Undo bar text colour", "type": "colour", "part": "undo-bar", "selector": ":root", "css": "--toast-ink", "default": "#FFFFFF", "darkDefault": "#000000" }
+    ]
+  },
   "agent": {
     "description": "The user's own recipe book: save a recipe, find one, read its ingredients and steps, scale servings, start a timer for a step, mark it cooked, and send its ingredients to the grocery list.",
     "rules": [
       "A recipe is named by its title; a part of the title is enough when only one recipe has it.",
       "Deleted recipes stay in the Trash for 30 days and can be restored.",
       "Add to Groceries leaves out salt, pepper, oil and water unless they are asked for, and anything the user says they have.",
-      "A step timer rings as an alarm, also with Recipes closed. One timer per step."
+      "A step timer rings as an alarm, also with Recipes closed. One timer per step.",
+      "Ingredients sent to Groceries more than 30 days ago are cleared when Recipes opens."
     ],
     "notFor": [
       "Inventing or suggesting recipes the user has not saved.",
@@ -170,7 +232,8 @@
       "I cooked the lasagna",
       "Delete the pancake recipe",
       "Bring back the pancake recipe",
-      "Rename pancakes to Sunday pancakes"
+      "Rename pancakes to Sunday pancakes",
+      "Make the background dark"
     ],
     "tools": [
       {
@@ -315,6 +378,49 @@
           "properties": {
             "title": { "type": "string", "description": "The recipe's title or part of it." },
             "step": { "type": ["integer", "null"], "description": "The step number, or null for every timer of that recipe." }
+          }
+        }
+      },
+      {
+        "name": "recipes.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the font, bold text.",
+        "_meta": { "midas/page-actions": ["drawSettings"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "value"],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "greyText.colour",
+                "page.size",
+                "allText.colour",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "search.show",
+                "fields.colour",
+                "recipeNames.colour",
+                "recipeNames.size",
+                "headings.size",
+                "ingredients.size",
+                "steps.colour",
+                "steps.size",
+                "timers.size",
+                "notes.show",
+                "delete.colour",
+                "undoBar.colour",
+                "undoBar.textColour"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": { "type": "string", "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a font: system, rounded, serif, mono, typewriter, handwriting, marker or chalkboard; a text weight: auto, regular, medium, semibold, bold or heavy." }
           }
         }
       }

@@ -125,7 +125,10 @@ What they mean:
 - `grocery-add:<id>` (`recipes.groceryAdd`): the hand-off the Grocery Sidekick reads (`items`
   of `{ name, qty?, unit?, note?, line?, aisle? }`, `source: { kind: "recipe", id, title }`,
   `createdAt`). Agreed with Grocery; **never change its shape**. Which items are ticked and how
-  they are named may change.
+  they are named may change. A hand-off whose `createdAt` is more than 30 days old is cleared
+  (deleted) when the page opens (`tidyOnOpen`, `expiredHandoffKeys`; founder, 2026-11-30).
+- `settings:self` (`recipes.settings`): the person's look settings, written by the settings engine
+  and `recipes.set_setting`; the keys are the manifest's `settings` catalogue (look keys only).
 - `recent:main` (`recipes.recent`): the up to 3 recipes the widget lists, written by the page
   (`publishRecent`) and by the tools whenever the list changes.
 - `widget:main` (`midas.widget`, the shell's own type, not declared here): the one Home Screen
