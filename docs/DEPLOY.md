@@ -243,6 +243,60 @@ Turning it off on staging: remove `MAKE_AUTO_BUILD` from the staging vars and de
 then wait, queued). Live: migration 0022 is applied there by 4's `migrate.mjs` like any other
 (the table stays empty); nothing else changes until the founder says live.
 
+#### 3.7.1 The fill-in after the build (staging only, founder 2026-12-01)
+
+Once a build is Built, the runner fills the same copy in, in the background: a few web searches on
+what people ask of this kind of app, the copy's primitives (`tests/PRIMITIVES.md`), every part's
+settings, 1-3 behaviour settings, its repair agent sent to the primitives, tests, the check, then a
+new version of the copy (`backend/src/make-fill.ts`, `runner/lib/make-fill.mjs`,
+`.claude/skills/create-sidekick/FILL-IN.md`). The person is not told. It publishes only on top of
+the version it started from: a repair that lands meanwhile makes it start again once on the new
+copy, a second one stops it (logged). Builds and repairs never wait for it: it runs beside the
+runner's job loop, one at a time. The check now also fails a made Sidekick whose parts have no
+settings or which has no behaviour setting (`backend/scripts/sidekick-settings-check.mjs`).
+
+Needs, in this order:
+
+1. Migration `0023_make_fill_in.sql` (adds the fill-in columns to `make_builds`; 3.1 applies it).
+   Before it, Built still works and no fill-in is queued:
+
+   ```
+   cd ~/Desktop/Midas/midas/backend && node scripts/migrate.mjs --env staging
+   cd ~/Desktop/Midas/midas/backend && npx wrangler d1 migrations list midas-staging --remote --env staging
+   ```
+
+2. Deploy the server (3.2): the new `/make/fills/*` routes.
+
+   ```
+   cd ~/Desktop/Midas/midas/backend && npx wrangler deploy --env staging
+   ```
+
+3. The runner (3.4): pull and restart. Nothing to add to `~/.midas-runner/env`:
+   `MIDAS_STAGING_RUNNER_MAKE_FILL` defaults to `on`, `MIDAS_LIVE_RUNNER_MAKE_FILL` to `off` (and a
+   fill-in runs only where Make builds are on too). Optional: `MIDAS_RUNNER_FILL_TIMEOUT_MS`
+   (default 25 minutes).
+
+   ```
+   cd ~/Library/Application\ Support/midas-runner/midas && git pull --ff-only origin main && ls .claude/skills/create-sidekick/FILL-IN.md backend/scripts/sidekick-settings-check.mjs
+   launchctl kickstart -k gui/$(id -u)/com.midas.repair-runner
+   tail -30 ~/Library/Logs/midas-runner/runner.log
+   ```
+
+   - The `ls` line must list both files.
+   - The log must show `runner: staging Make fill-ins on` and `runner: live Make fill-ins off`.
+4. Try it: a Make request in Midas Test as in 3.7. After `build <id> built` the log shows
+   `fill-in <id> on staging`, then `fill-in <id> published` (or `stopped` / `failed: <reason>`)
+   several minutes later. What it did and where the time went:
+
+   ```
+   cd ~/Library/Application\ Support/midas-runner && cat log/fill-<id>/result.json log/fill-<id>/timings.md
+   cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "SELECT name, fill_status, fill_from_version, fill_version, fill_detail, fill_timings FROM make_builds ORDER BY created_at DESC LIMIT 5"
+   ```
+
+Turning only the fill-in off on staging: `MIDAS_STAGING_RUNNER_MAKE_FILL=off` in
+`~/.midas-runner/env`, then restart the runner; builds go on as before and report Built without
+queueing a fill-in. Live: migration 0023 goes on with 4's `migrate.mjs` (the columns stay empty).
+
 ## 4. Live (founder)
 
 Same order, after staging is tried.

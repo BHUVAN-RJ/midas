@@ -9,6 +9,7 @@ import { jessRerunRoutes } from "./jess-rerun";
 import { jessRoutes } from "./jess-route";
 import { makeRoutes } from "./make";
 import { makeBuildRoutes } from "./make-build";
+import { makeFillRoutes } from "./make-fill";
 import { publicPageRoutes } from "./public-pages";
 import { pushRoutes } from "./push";
 import { repairBlockedRoutes } from "./repair-blocked";
@@ -122,6 +123,8 @@ app.route("/account-deletions", accountDeletionRoutes);
 app.route("/push", pushRoutes);
 // The runner's build jobs (staging only, founder 2026-11-30), beside the founder's Make routes
 app.route("/make", makeBuildRoutes);
+// The fill-in after a build (staging only, founder 2026-12-01): the runner's routes, before Make's own
+app.route("/make", makeFillRoutes);
 app.route("/make", makeRoutes);
 // Sharing (founder, 2026-11-28; docs/SHARING.md): spaces for members, invites, web guests.
 app.route("/spaces", spaceRoutes);

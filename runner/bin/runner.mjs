@@ -11,6 +11,7 @@ import { showDataLossAlerts } from "../lib/data-loss-alerts.mjs";
 import { prepareShield } from "../lib/check.mjs";
 import { claimFromEnvironments, runLoop, sleepMs, waitFromEnvironments } from "../lib/loop.mjs";
 import { DEFAULT_BUILD_TIMEOUT_MS, claimBuildsThenRepairs, createBuildClient, makeBuildSwitchesFromEnv, runBuildJob } from "../lib/make-build.mjs";
+import { DEFAULT_FILL_TIMEOUT_MS, createFillClient, makeFillSwitchesFromEnv, runFillJob, runFillWorker } from "../lib/make-fill.mjs";
 import { runJob } from "../lib/run-job.mjs";
 import { requireWorkingSandbox } from "../lib/sandbox.mjs";
 
@@ -88,6 +89,27 @@ for (const environmentEntry of settings.environments) {
     buildClients.push(createBuildClient({ baseUrl: environmentEntry.backendUrl, token: environmentEntry.runnerToken, environment: environmentEntry.name }));
   }
 }
+// Make fills a made Sidekick in after it ships (founder, 2026-12-01): MIDAS_<ENV>_RUNNER_MAKE_FILL,
+// on for staging and off for live by default. A build reports Built with fill: true only where it
+// is on; the fill worker below claims those fill-ins beside the job loop, one at a time.
+const makeFillSwitches = makeFillSwitchesFromEnv(process.env);
+const fillClients = [];
+for (const environmentEntry of settings.environments) {
+  const fillsOn = makeBuildSwitches[environmentEntry.name] === true && makeFillSwitches[environmentEntry.name] === true;
+  console.log(`runner: ${environmentEntry.name} Make fill-ins ${fillsOn ? "on" : "off"}`);
+  if (fillsOn) {
+    fillClients.push(createFillClient({ baseUrl: environmentEntry.backendUrl, token: environmentEntry.runnerToken, environment: environmentEntry.name }));
+  }
+}
+const fillTimeoutText = process.env.MIDAS_RUNNER_FILL_TIMEOUT_MS;
+const fillTimeoutMs = fillTimeoutText ? Number.parseInt(fillTimeoutText, 10) : DEFAULT_FILL_TIMEOUT_MS;
+// A fill-in is never urgent: the worker asks for one every 30 s when none waits
+const FILL_POLL_INTERVAL_MS = 30_000;
+
+function fillsOnFor(environmentName) {
+  return makeFillSwitches[environmentName] === true;
+}
+
 const buildTimeoutText = process.env.MIDAS_RUNNER_BUILD_TIMEOUT_MS;
 const buildTimeoutMs = buildTimeoutText ? Number.parseInt(buildTimeoutText, 10) : DEFAULT_BUILD_TIMEOUT_MS;
 
@@ -103,10 +125,27 @@ function runOneBuild(claimed) {
   const { job, buildClient } = claimed;
   console.log(`runner: build ${job.id} on ${job.environment} (${job.sidekickId}, user ${job.userId})`);
   const jobSettings = { ...settingsForEnvironment(settings, job.environment), buildTimeoutMs };
-  return runBuildJob(job, { buildClient, settings: jobSettings }).then(function logBuildResult(result) {
+  return runBuildJob(job, { buildClient, settings: jobSettings, fillIn: fillsOnFor(job.environment) }).then(function logBuildResult(result) {
     console.log(`runner: build ${job.id} ${result.status}${result.reason ? `: ${result.reason}` : ""}`);
   });
 }
+
+function runOneFill(job, fillClient) {
+  console.log(`runner: fill-in ${job.id} on ${job.environment} (${job.sidekickId}, user ${job.userId})`);
+  const jobSettings = { ...settingsForEnvironment(settings, job.environment), fillTimeoutMs };
+  return runFillJob(job, { fillClient, settings: jobSettings }).then(function logFillResult(result) {
+    console.log(`runner: fill-in ${job.id} ${result.status}${result.reason ? `: ${result.reason}` : ""}`);
+  });
+}
+
+const fillWorker = runFillWorker({
+  fillClients,
+  runFill: runOneFill,
+  pollIntervalMs: FILL_POLL_INTERVAL_MS,
+  sleep: sleepMs,
+  shouldStop: () => stopping,
+  onError: logError,
+});
 
 await runLoop({
   claimJob,
@@ -133,3 +172,5 @@ await runLoop({
   shouldStop: () => stopping,
   onError: logError,
 });
+// A fill-in that is running finishes before the runner stops, like the current job
+await fillWorker;

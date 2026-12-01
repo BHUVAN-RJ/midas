@@ -5,6 +5,7 @@ import type { MakeBindings, MakeEvent } from "./make";
 import { MAKE_INBOX_PUSH_TITLE, MAKE_INBOX_SIDEKICK_ID, MAKE_SENDER_NAME, MAKE_SIDEKICK_ID, isNativeSidekick, makeFounderUserId } from "./make-sidekick";
 import { askMakeQuestions, fallbackName, sidekickSlug } from "./make-questions";
 import type { MakeQuestion } from "./make-questions";
+import { queueFillIn } from "./make-fill";
 import { pushFetchFromEnv, sendMakeEvents } from "./push";
 import { nativeTypesFor, recordSchema } from "./record-types";
 import { isRunnerToken } from "./repairs";
@@ -517,7 +518,7 @@ export type BuildBrief = {
   timings: Record<string, number>;
 };
 
-async function briefFor(db: D1Database, row: BuildRow): Promise<BuildBrief> {
+export async function briefFor(db: D1Database, row: BuildRow): Promise<BuildBrief> {
   const request = await latestStoredValue(db, row.user_id, MAKE_SIDEKICK_ID, `req:${row.request_id}`);
   const title = typeof request?.title === "string" ? request.title : row.name;
   const problem = await problemWords(db, row.user_id, row.request_id, title);
@@ -718,12 +719,16 @@ async function markBuilt(c: BuildContext, founderId: string, row: BuildRow, body
   if (eventChanges > 0) {
     await sendMakeEvents(c.env.DB, c.env, [event.id], pushFetchFromEnv(c.env));
   }
-  return c.json({ id: row.id, status: "built", sidekickId: row.sidekick_id, timings });
+  // The fill-in the runner asks for (founder, 2026-12-01; make-fill.ts): queued after Built, apart
+  // from it, so a server without migration 0023 still builds
+  const fill = body.fill === true ? await queueFillIn(c.env.DB, row.id, version, builtAt) : null;
+  return c.json({ id: row.id, status: "built", sidekickId: row.sidekick_id, timings, ...(fill === null ? {} : { fill }) });
 }
 
-// POST /make/builds/:id/status {status, reason?, detail?, plan?, version?, timings?}
+// POST /make/builds/:id/status {status, reason?, detail?, plan?, version?, timings?, fill?}
 //   running  the heartbeat: renews the lease
-//   built    deployed for the person; the request turns Built (409 when their copy is not there)
+//   built    deployed for the person; the request turns Built (409 when their copy is not there);
+//            with fill: true the fill-in job is queued on the copy (make-fill.ts)
 //   failed   reason required; the person and the founder are told
 // Only a running build takes a status.
 async function handleBuildStatus(c: BuildContext) {

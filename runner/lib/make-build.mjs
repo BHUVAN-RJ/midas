@@ -457,7 +457,8 @@ async function runBuildAgent({ deps, settings, job, jobFolder, logFolder }) {
 }
 
 // One build, start to finish. deps: { buildClient, settings, runAgent?, agentCommand?, agentArgs?,
-// runCheck?, runDeploy?, readPointer?, notify?, now?, setInterval? }. settings are the job's
+// runCheck?, runDeploy?, readPointer?, notify?, now?, setInterval?, fillIn? }. fillIn: true asks the
+// Worker to queue the fill-in once Built (make-fill.mjs). settings are the job's
 // environment's (config.mjs settingsForEnvironment). Resolves { status: "built" | "failed", ... }.
 // Deploys only when the agent said built, its files are there and the check passed.
 export async function runBuildJob(job, deps) {
@@ -525,7 +526,13 @@ export async function runBuildJob(job, deps) {
     const plan = outcome.line ?? job.name;
     const runnerTimings = clock.finish();
     const reply = await clock.time("reportMs", function reportBuilt() {
-      return buildClient.postBuildStatus(job.id, "built", { plan, name: outcome.name ?? job.name, version: published.version, timings: runnerTimings });
+      // fillIn: the runner's MIDAS_<ENV>_RUNNER_MAKE_FILL is on; the Worker queues the fill-in on
+      // this copy (founder, 2026-12-01; make-fill.mjs), which the fill worker runs in the background
+      const builtBody = { plan, name: outcome.name ?? job.name, version: published.version, timings: runnerTimings };
+      if (deps.fillIn === true) {
+        builtBody.fill = true;
+      }
+      return buildClient.postBuildStatus(job.id, "built", builtBody);
     });
     const timings = { ...(job.timings ?? {}), ...runnerTimings, ...(reply?.timings ?? {}) };
     writeTimings(logFolder, timings);

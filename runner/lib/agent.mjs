@@ -157,9 +157,22 @@ export const REPAIR_USER_MESSAGE = [
 // the CLI's default.
 // extraAllowedTools: allow rules beyond the repair agent's, for Make's build agent only (the
 // create-sidekick skill's scripts and the checkout it reads; make-build.mjs). Empty for repairs.
-export function buildClaudeArgs({ systemPromptPath, model, maxTurns, effort = null, intelToolPath, checkToolPath, noEditPaths = [], noReadPaths = [], userMessage = REPAIR_USER_MESSAGE, extraAllowedTools = [] }) {
+// webSearch: Make's fill-in agent only (founder, 2026-12-01: "do the research"; make-fill.mjs) gets
+// WebSearch (never WebFetch); every other agent keeps it denied.
+export const WEB_SEARCH_TOOL = "WebSearch";
+
+function isNotWebSearch(rule) {
+  return rule !== WEB_SEARCH_TOOL;
+}
+
+export function buildClaudeArgs({ systemPromptPath, model, maxTurns, effort = null, intelToolPath, checkToolPath, noEditPaths = [], noReadPaths = [], userMessage = REPAIR_USER_MESSAGE, extraAllowedTools = [], webSearch = false }) {
   const allowed = [...agentAllowedTools({ intelToolPath, checkToolPath }), ...extraAllowedTools];
-  const denied = [...AGENT_DENIED_TOOLS, ...jobPathRules({ noEditPaths, noReadPaths })];
+  const deniedTools = webSearch ? AGENT_DENIED_TOOLS.filter(isNotWebSearch) : AGENT_DENIED_TOOLS;
+  const denied = [...deniedTools, ...jobPathRules({ noEditPaths, noReadPaths })];
+  const tools = webSearch ? [...AGENT_TOOLS, WEB_SEARCH_TOOL] : AGENT_TOOLS;
+  if (webSearch) {
+    allowed.push(WEB_SEARCH_TOOL);
+  }
   const effortArgs = effort === null ? [] : ["--effort", effort];
   return [
     ...effortArgs,
@@ -174,7 +187,7 @@ export function buildClaudeArgs({ systemPromptPath, model, maxTurns, effort = nu
     "--permission-prompts",
     "none",
     "--tools",
-    AGENT_TOOLS.join(","),
+    tools.join(","),
     "--allowedTools",
     ...allowed,
     "--disallowedTools",
