@@ -7,6 +7,21 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-01: account deletion preview counts make_builds, merge-make worktree, branch merge/make-auto (ACCEPTED)
+
+- Asked by: the lead session (merge/make-auto), 2026-12-01, after code commit 25e3f2a.
+- Test: backend/test/account-deletion.test.ts "the preview changes nothing and finds exactly the seeded data".
+- Reason: docs/PRODUCT.md "Delete Account removes a person's Make builds too (`make_builds` rows, which name their
+  Sidekick), as the privacy page promises for all their data" (lead, 2026-11-30, commit 54f68a3). Code 25e3f2a adds
+  `make_builds` to the preview/after-check counts (the gap noted in the entry below).
+- Change: expected preview counts gain `make_builds: 1` (the row seedPerson seeds). Exact equality kept; nothing widened.
+  The after-check needs no change: it already requires every count, now including make_builds, to be zero.
+- Proof: deleted the `make_builds` count query from src/account-deletion.ts; this case failed (missing "make_builds": 1).
+  File restored from a copy.
+- Suite: backend full run 3428 passed, 15 failed, all runner/repair timing tests under machine load ~30 (none touch
+  account deletion); rerun alone, 13 of them pass, repair-data-review-fixes passes alone, runner-cancel "the watch stops
+  a long agent soon after the cancel" still fails (known flake, ENOENT agent-exit.json). Typecheck clean.
+
 ## 2026-12-01: account deletion's exact delete list gains make_builds, merge-make worktree, branch merge/make-auto (ACCEPTED)
 
 - Asked by: the lead session (merge/make-auto), 2026-12-01.

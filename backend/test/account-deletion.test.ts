@@ -425,7 +425,7 @@ describe("carry-out: all of the person's data goes", () => {
     const before = env.DB.query("SELECT COUNT(*) AS count FROM ops");
     const preview = await countsVia(env, PERSON);
     expect(preview.state).toBe("open");
-    expect(preview.counts).toEqual({ ...expected, account_deletion_requests: 1 });
+    expect(preview.counts).toEqual({ ...expected, make_builds: 1, account_deletion_requests: 1 });
     expect(preview.allZero).toBe(false);
     expect(env.DB.query("SELECT COUNT(*) AS count FROM ops")).toEqual(before);
     expect(env.DB.query("SELECT COUNT(*) AS count FROM users WHERE id = ?", PERSON)).toEqual([{ count: 1 }]);
