@@ -7,6 +7,42 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: grocery-tools, recipes-tools, timer-tools (5 tests ACCEPTED) and grocery-logic repeat-off (NEEDS-EVIDENCE), classic-picks worktree (agent/classic-picks)
+
+- Asked by: the lead session, for the founder's build 47 picks (worktree `classic-picks`, commits 1590400..f77012d), 2026-11-30.
+- Decisions: origin/main docs/PRODUCT.md afe8470 "Recipes, Grocery, Daily Progress and Timer join the new repair
+  line (founder, 2026-11-30)": "each gets what the other ten got on 2026-11-29 (settings engine and catalogue,
+  delete means hide where it has no bin, ...)"; agent/rollout-classic 9e7b8dd "Plan additions, 2026-11-30: build 47
+  fixes and picks": "Groceries swipe and remove-recipe hide, Clear Cart stays a real delete ... Recipes gets look keys
+  only"; classic-picks docs/PRODUCT.md section 6 "Open, 2026-11-30", picks 1 and 3 (grocery.remove writes
+  `hidden:item-<id>` first; Recipes gets a `settings:` type).
+- ACCEPTED, grocery-tools "carries the page's own logic": 1 copied block -> 2, the first starting "// Midas settings
+  engine for Sidekicks", the second "var GroceryLogic = (function createGroceryLogic() {", each found in index.html;
+  the page-change refusal check unchanged. Proof: engine markers in sidekicks/grocery/tools.js turned into plain
+  comments -> "expected 1 to be 2".
+- ACCEPTED, grocery-tools "remove deletes one item" -> "remove hides one item ... (pick 1)": exact ops now
+  `set hidden:item-d {$type: grocery.hidden, hiddenAt: NOW, key: item:d, value: <Bread as listed>}` then `delete
+  item:d`, plus schema check; result text unchanged. Proof: hideOps made to return only the delete -> "expected [
+  { op: 'delete', key: 'item:d' } ] to deeply equal [ { op: 'set', ... }, ... ]".
+- ACCEPTED, recipes-tools "carries the page's RecipesLogic block": 1 block -> 2 (engine first, RecipesLogic second),
+  each found in index.html. Proof: engine markers in sidekicks/recipes/tools.js removed -> "expected 1 to be 2".
+- ACCEPTED, recipes-tools "declares only its own record types": exact list gains `settings:` (pick 3); field checks
+  unchanged. Proof: `settings:` deleted from sidekicks/recipes/manifest.json -> "expected [...(2)] to deeply equal
+  [...(3)]".
+- ACCEPTED, timer-tools "carries the page's TimerLogic block": exactly one copied block holds "var TimerLogic", and
+  index.html contains it (was: the only block). Proof: a trailing space added to a TimerLogic line in
+  sidekicks/timer/tools.js -> "expected '<!doctype html>...' to contain 'var TimerLogic = ...'"; renaming TimerLogic
+  fails the whole file ("tools.js does not run").
+- All app files restored byte-for-byte (cmp with copies). Full backend suite after: 279 files, 3338 tests, all pass.
+- NEEDS-EVIDENCE, grocery-logic "is removed, not kept waiting, when repeating is stopped while it waits": asked to
+  expect a `hidden:item-<id>` record instead of a plain delete, ahead of the code. Not changed. The dated pick 1 names
+  the paths that hide (swipe/Delete Item, recipe Remove, grocery.remove, grocery.remove_recipe) and keeps Clear Cart a
+  real delete; the founder's options listed "all paths hide" and the lead's pick was the narrower one. A waiting item
+  is already bought and cleared from the cart, so stopping its repeat is closest to Clear Cart, and the 2026-11-28
+  rule (e) is about a person asking to delete. Evidence that would change the answer: a dated founder decision in
+  docs/PRODUCT.md (or the midas-intel design doc) that stopping the repeat on a waiting Groceries item hides it, or
+  that every Groceries removal path except Clear Cart hides.
+
 ## 2026-11-30: backend/test/progress-tools.test.ts "reads ... through the manifest and writes only its own types", merge of agent/daily-progress (e3b5cdd) into agent/rollout-classic, rollout-classic worktree (ACCEPTED)
 
 - Asked by: the merge agent for the classic Sidekicks rollout (worktree `rollout-classic`, branch agent/rollout-classic), 2026-11-30.
