@@ -11,13 +11,15 @@
 //
 //   node scripts/check-sidekick.mjs <dir> [--id <sidekick id>]
 //
-// Prints one JSON line { ok, gate: [problems], settings: [problems], tests: { passed, failed,
+// Prints one JSON line { ok, gate: [problems], settings: [problems], repairReady: [problems],
+// notes?, tests: { passed, failed,
 // output? }, unfilled: [files], ms } and exits 0 only when ok. The id comes from --id, else <dir>/brief.json "sidekickId", else
 // the manifest's own id.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gateProblems, readCopyFolder, runCopyTests } from "../../runner/lib/check.mjs";
+import { repairReadyProblems } from "./sidekick-repair-ready-check.mjs";
 import { settingsProblems } from "./sidekick-settings-check.mjs";
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -105,7 +107,7 @@ function hasTestFiles(folder) {
 
 /* ---------- The check ---------- */
 
-// Returns { ok, gate, settings, tests: { passed, failed, output? }, unfilled, ms }. runTests is the copy-test
+// Returns { ok, gate, settings, repairReady, tests: { passed, failed, output? }, unfilled, ms }. runTests is the copy-test
 // runner's injectable test run (check.mjs runVitestInSandbox by default).
 export async function checkSidekickFolder({ folder, sidekickId = null, checkoutRoot = REPO_ROOT, runTests }) {
   const startedAt = Date.now();
@@ -116,6 +118,9 @@ export async function checkSidekickFolder({ folder, sidekickId = null, checkoutR
   }
   const gate = await gateProblems({ checkoutRoot, sidekickId: id, html: copy.html, manifestText: copy.manifestText, toolsText: copy.toolsText });
   const settings = settingsProblems({ html: copy.html, manifestText: copy.manifestText, toolsText: copy.toolsText });
+  // Repair-ready (founder, 2026-12-01, docs/SIDEKICK-REPAIR-READY.md): every rule of the guide the
+  // files alone can show; notes say what could not be checked here
+  const readiness = repairReadyProblems({ html: copy.html, manifestText: copy.manifestText, toolsText: copy.toolsText });
   const tests = { passed: 0, failed: 0 };
   if (!hasTestFiles(folder)) {
     tests.output = "no test files in tests/";
@@ -137,8 +142,13 @@ export async function checkSidekickFolder({ folder, sidekickId = null, checkoutR
     }
   }
   const unfilled = unfilledFiles(folder);
-  const ok = gate.length === 0 && settings.length === 0 && tests.failed === 0 && tests.passed > 0 && unfilled.length === 0;
-  return { ok, gate, settings, tests, unfilled, ms: Date.now() - startedAt };
+  const repairReady = readiness.problems;
+  const ok = gate.length === 0 && settings.length === 0 && repairReady.length === 0 && tests.failed === 0 && tests.passed > 0 && unfilled.length === 0;
+  const result = { ok, gate, settings, repairReady, tests, unfilled, ms: Date.now() - startedAt };
+  if (readiness.notes.length > 0) {
+    result.notes = readiness.notes;
+  }
+  return result;
 }
 
 function main(argv) {

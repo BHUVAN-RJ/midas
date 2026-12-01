@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COPY_BEGIN, COPY_END, checkBundleFiles, copiedBlocks } from "./bundle-tools.mjs";
+import { textColourOn } from "./setting-contrast-tools.mjs";
 import { ENGINE_FIRST_LINE, MidasSettings, manifestWithSettings, pageWithEngine, setSettingTool, toolsWithEngine } from "./settings-engine-tools.mjs";
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -103,39 +104,59 @@ export function lighterColour(colour) {
 // row-note and <verb>-button) and one behaviour setting, rows.order, read by SidekickLogic.view
 // (founder, 2026-12-01: every part has its settings; every Sidekick has behaviour settings). The
 // build adds entries for its own parts and 1 to 3 behaviour settings of its own.
+//
+// Repair-ready (founder, 2026-12-01, docs/SIDEKICK-REPAIR-READY.md sections 2 and 3): every colour
+// entry has its role and its dark default (the value in the page's dark :root), and says what it
+// sits on when that is not the page background (on), so the setting lane keeps it readable; a show
+// entry for a part tied to an action names that action's tool; title.weight comes after
+// text.weight. sidekick-repair-ready-check.mjs holds a made Sidekick to the same.
 export const ROW_ORDER_SETTING = { key: "rows.order", label: "Order of the list (newest first, oldest first or A to Z)", type: "choice", part: "rows", values: ["newest", "oldest", "az"], default: "newest" };
 
-export function rowPartEntries(accent) {
+export function rowPartEntries(sidekickId) {
   const removeButton = '.row .act[data-action="remove"]';
+  const onRows = ["rows.colour"];
   return [
-    { key: "rowTitle.colour", label: "Row title colour", type: "colour", part: "row-title", selector: ".row .t", css: "color", default: "#1C1C1E", role: "text", darkDefault: "#F5F5F7", follows: "allText.colour" },
+    { key: "rowTitle.colour", label: "Row title colour", type: "colour", part: "row-title", selector: ".row .t", css: "color", default: "#1C1C1E", role: "text", darkDefault: "#F5F5F7", follows: "allText.colour", on: onRows },
     { key: "rowTitle.size", label: "Row title size", type: "size", part: "row-title", selector: ".row .t", default: "m" },
-    { key: "rowNote.colour", label: "Note under each row colour", type: "colour", part: "row-note", selector: ".row .n", css: "color", default: "#6E6E73", role: "text", darkDefault: "#98989F" },
+    { key: "rowNote.colour", label: "Note under each row colour", type: "colour", part: "row-note", selector: ".row .n", css: "color", default: "#6E6E73", role: "text", darkDefault: "#98989F", on: onRows },
     { key: "rowNote.size", label: "Note under each row size", type: "size", part: "row-note", selector: ".row .n", default: "m" },
     { key: "rowNote.show", label: "Note under each row", type: "show", part: "row-note", selector: ".row .n", default: true },
-    { key: "removeButton.colour", label: "Remove button colour", type: "colour", part: "remove-button", selector: removeButton, css: "color", default: accent, darkDefault: lighterColour(accent) },
+    { key: "removeButton.colour", label: "Remove button colour", type: "colour", part: "remove-button", selector: removeButton, css: "color", default: "#6E6E73", role: "text", darkDefault: "#98989F", on: onRows },
     { key: "removeButton.size", label: "Remove button size", type: "size", part: "remove-button", selector: removeButton, default: "m" },
-    { key: "removeButton.show", label: "Remove button", type: "show", part: "remove-button", selector: removeButton, default: true },
+    { key: "removeButton.show", label: "Remove button", type: "show", part: "remove-button", selector: removeButton, default: true, tools: [`${sidekickId}.remove`] },
   ];
 }
 
-export function baseCatalogue(accent) {
+// The page's :root colours, light and dark: the template's CSS (@@ACCENT@@ and the rest) and the
+// catalogue's defaults come from here, so they cannot drift apart
+export function pageColours(accent) {
+  const accentOnDark = lighterColour(accent);
+  return {
+    light: { bg: "#FFFFFF", card: "#F7F7F8", ink: "#1C1C1E", ink2: "#6E6E73", accent, accentInk: textColourOn(accent), toast: "#1C1C1E", toastInk: "#FFFFFF" },
+    dark: { bg: "#000000", card: "#1C1C1E", ink: "#F5F5F7", ink2: "#98989F", accent: accentOnDark, accentInk: textColourOn(accentOnDark), toast: "#F5F5F7", toastInk: "#000000" },
+  };
+}
+
+export function baseCatalogue(accent, sidekickId) {
+  const { light, dark } = pageColours(accent);
   return {
     entries: [
-      { key: "page.colour", label: "Background colour", type: "colour", part: "page", selector: ":root", css: "--bg", default: "#FFFFFF", role: "background", darkDefault: "#000000" },
-      { key: "allText.colour", label: "All text colour", type: "colour", part: "all-text", selector: "body", css: ["--ink", "--ink2"], default: "#1C1C1E", darkDefault: "#F5F5F7", role: "text" },
+      { key: "page.colour", label: "Background colour", type: "colour", part: "page", selector: ":root", css: "--bg", default: light.bg, role: "background", darkDefault: dark.bg },
+      { key: "allText.colour", label: "All text colour", type: "colour", part: "all-text", selector: "body", css: ["--ink", "--ink2"], default: light.ink, darkDefault: dark.ink, role: "text" },
       { key: "page.size", label: "Size of everything on the page", type: "size", part: "page", selector: "#main", default: "m" },
       { key: "font.family", label: "Font", type: "font", part: "font", selector: "body", default: "system" },
       { key: "text.weight", label: "Text weight (bold)", type: "weight", part: "text-weight", selector: "body, body *", default: "auto" },
-      { key: "accent.colour", label: "Main button colour", type: "colour", part: "accent", selector: ":root", css: "--accent", default: accent, darkDefault: lighterColour(accent) },
-      { key: "accentText.colour", label: "Main button text colour", type: "colour", part: "accent", selector: ":root", css: "--accent-ink", default: "#FFFFFF", darkDefault: "#000000" },
-      { key: "title.colour", label: "Big title colour", type: "colour", part: "title", selector: ".title", css: "color", default: "#1C1C1E", role: "text", darkDefault: "#F5F5F7", follows: "allText.colour" },
+      { key: "accent.colour", label: "Main button colour", type: "colour", part: "accent", selector: ":root", css: "--accent", default: accent, darkDefault: dark.accent, role: "background" },
+      { key: "accentText.colour", label: "Main button text colour", type: "colour", part: "accent", selector: ":root", css: "--accent-ink", default: light.accentInk, darkDefault: dark.accentInk, role: "text", contrast: "text", on: ["accent.colour"] },
+      { key: "title.colour", label: "Big title colour", type: "colour", part: "title", selector: ".title", css: "color", default: light.ink, role: "text", darkDefault: dark.ink, follows: "allText.colour" },
       { key: "title.size", label: "Big title size", type: "size", part: "title", selector: ".title", default: "m" },
       { key: "title.weight", label: "Big title weight (bold)", type: "weight", part: "title", selector: ".title", default: "auto" },
-      { key: "rows.colour", label: "Rows colour", type: "colour", part: "rows", selector: ":root", css: "--card", default: "#F7F7F8", darkDefault: "#1C1C1E" },
-      { key: "undoBar.colour", label: "Undo bar colour", type: "colour", part: "undo-bar", selector: ":root", css: "--toast", default: "#1C1C1E", darkDefault: "#F5F5F7" },
-      { key: "undoBar.textColour", label: "Undo bar text colour", type: "colour", part: "undo-bar", selector: ":root", css: "--toast-ink", default: "#FFFFFF", darkDefault: "#000000" },
-      ...rowPartEntries(accent),
+      { key: "title.show", label: "Big title", type: "show", part: "title", selector: ".title", default: true },
+      { key: "addBox.show", label: "Box to add an item", type: "show", part: "add-box", selector: ".add", default: true, tools: [`${sidekickId}.add`] },
+      { key: "rows.colour", label: "Rows colour", type: "colour", part: "rows", selector: ":root", css: "--card", default: light.card, darkDefault: dark.card, role: "background", on: [] },
+      { key: "undoBar.colour", label: "Undo bar colour", type: "colour", part: "undo-bar", selector: ":root", css: "--toast", default: light.toast, darkDefault: dark.toast, role: "background", on: [] },
+      { key: "undoBar.textColour", label: "Undo bar text colour", type: "colour", part: "undo-bar", selector: ":root", css: "--toast-ink", default: light.toastInk, darkDefault: dark.toastInk, role: "text", contrast: "text", on: ["undoBar.colour"] },
+      ...rowPartEntries(sidekickId),
       { ...ROW_ORDER_SETTING },
     ],
   };
@@ -308,6 +329,8 @@ function tokenValues({ sidekickId, name, icon, colour, like, madeOn }) {
     ICON: icon,
     ACCENT: colour,
     ACCENT_ON_DARK: lighterColour(colour),
+    ACCENT_INK: pageColours(colour).light.accentInk,
+    ACCENT_INK_ON_DARK: pageColours(colour).dark.accentInk,
     STORE_HELPER: storeHelperText(),
     MADE_ON: madeOn,
     LIKE_LINE: like ? `, from the pattern of the \`${like}\` Sidekick` : "",
@@ -395,7 +418,7 @@ export function scaffoldSidekick({ sidekickId, name, outFolder, like = null, ico
     throw new Error(`${join(outFolder, "sidekick")} already holds a Sidekick; use --sync, or --force to start again`);
   }
   const likeLines = like ? likePointers(like) : [];
-  const catalogue = baseCatalogue(colour);
+  const catalogue = baseCatalogue(colour, sidekickId);
   const catalogueProblems = MidasSettings.catalogueProblems(catalogue);
   if (catalogueProblems.length > 0) {
     throw new Error(`base settings catalogue: ${catalogueProblems.join("; ")}`);

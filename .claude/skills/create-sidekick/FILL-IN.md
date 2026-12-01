@@ -9,7 +9,9 @@ settings, add behaviour settings, send its repair agent to the primitives, test,
 publishes a new version of the copy when you are done. The person is not told.
 
 `<repo>` is the Midas checkout holding this file. `SKILL.md` beside it is the recipe the build used:
-its hard rules, words and checklist hold here too.
+its hard rules, words and checklist hold here too, and so does its "Repair-ready" section
+(`<repo>/docs/SIDEKICK-REPAIR-READY.md`): every part and setting you add keeps the copy
+repair-ready, and the check's `repairReady` must stay `[]`.
 
 ## The contract (Make fill-in jobs; do not change it alone)
 
@@ -75,6 +77,9 @@ You write:
    APP STYLE rules name (part the class, or a selector naming it; a state class goes in a
    `/* not a part: done, late */` comment). Copy the shape of the scaffold's `rowTitle.*`,
    `rowNote.*` and `removeButton.*` entries. Labels in the person's words ("Water button colour").
+   Each colour entry gets `role`, a `darkDefault` equal to the page's dark value, and `on` when it
+   sits on something other than the page background; each show entry for a button names its tool
+   (`"tools": ["<id>.<verb>"]`); a new colour is a `:root` variable set in light and dark.
 5. **Behaviour settings (3 min).** From the primitives, the 1-3 "which way should it work" options
    most asked for that the page can do with what it has: each a `choice` entry (`values`,
    `default` = how it works now, a label in the person's words, `part`), read in SidekickLogic with
@@ -97,7 +102,7 @@ You write:
    plan) gives the result that setting promises (the order, the default, the unit). Able to fail
    for that reason. Write it once, with Write.
 9. **Check until ok.** `node <repo>/backend/scripts/check-sidekick.mjs .` prints
-   `{ ok, gate, settings, tests, unfilled, ms }`. Fix the cause and run again.
+   `{ ok, gate, settings, repairReady, tests, unfilled, ms }`. Fix the cause and run again.
 10. **outcome.json.** `{ "status": "filled", "summary": "Primitives: N options. Settings: every part.
     Behaviour: <keys>." }`. If you cannot get ok without breaking the copy, put back what you
     changed in `sidekick/`, write `{ "status": "failed", "summary", "reason" }` and stop.
@@ -107,6 +112,7 @@ You write:
 - [ ] At most 4 searches, none naming the person or their words.
 - [ ] `tests/PRIMITIVES.md`: 8-20 options, each with fields, plan or tool, setting; Built marked.
 - [ ] Every part the page draws: colour and size; show where it can be hidden.
+- [ ] Repair-ready: `repairReady` is `[]` (roles, dark defaults, `on`, show tools, no inline colours).
 - [ ] 1-3 behaviour settings, each read by SidekickLogic and changing a result; `SAMPLES` show it.
 - [ ] `--sync` run after the last change; the check prints `"ok":true`.
 - [ ] `agent.md` reads `tests/PRIMITIVES.md` first; placeholders kept; no `FILL:`.

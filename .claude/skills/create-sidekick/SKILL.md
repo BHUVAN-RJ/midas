@@ -14,6 +14,12 @@ background (founder, 2026-12-01): `FILL-IN.md` beside this file.
 
 `<repo>` below is the Midas checkout holding this skill (`.claude/skills/create-sidekick/` is in it).
 
+**Repair-ready** (founder, 2026-12-01; CLAUDE.md "Every Sidekick is repair-ready"): a made Sidekick
+is built to `<repo>/docs/SIDEKICK-REPAIR-READY.md` and its done checks, so a person's "bigger",
+"red title", "hide that" is a setting, not a code repair. The scaffold meets it as it is; keep it
+that way as you add parts (section "Repair-ready" below). `check-sidekick.mjs` fails a copy that
+does not (`repairReady`).
+
 ## The contract (Make build jobs; do not change it alone)
 
 - The job folder holds `brief.json`: `{ requestId, environment, userId, sidekickId, name, problem,
@@ -87,9 +93,10 @@ By hand (no brief.json): pick a slug id (`<words>-<6 hex>`), a name, and `--out`
 7. **agent.md.** Replace its two `FILL:` lines: what it does (one sentence) and one line per record
    prefix.
 8. **Check until ok.** `node <repo>/backend/scripts/check-sidekick.mjs .` prints
-   `{ ok, gate, settings, tests: { passed, failed, output }, unfilled, ms }`. `settings` names a
-   part without its settings, a missing behaviour setting, or one that changes nothing. Fix the
-   cause and run again.
+   `{ ok, gate, settings, repairReady, tests: { passed, failed, output }, unfilled, ms }`.
+   `settings` names a part without its settings, a missing behaviour setting, or one that changes
+   nothing. `repairReady` names a rule of the repair-ready guide the copy breaks (each line says
+   which and how to fix it). Fix the cause and run again.
 9. **outcome.json.** `{ "status": "built", "name": "<Name>", "line": "<what it does>" }`. If you
    cannot get ok (the shell cannot do what is asked, see "Not supported"), write
    `{ "status": "failed", "name", "line", "reason" }` and stop.
@@ -120,7 +127,43 @@ By hand (no brief.json): pick a slug id (`<words>-<6 hex>`), a name, and `--out`
       no "please", "successfully", "your", technical words.
 - [ ] Its own repair agent `agent.md`: no `FILL:` left; keep every `{{PLACEHOLDER}}` and the line
       "The page never zooms (founder, 2026-11-08)".
+- [ ] Repair-ready (section below): `repairReady` is `[]`.
 - [ ] `check-sidekick.mjs` prints `"ok":true`.
+
+## Repair-ready (`<repo>/docs/SIDEKICK-REPAIR-READY.md`; checked by `repairReady`)
+
+What a build or fill-in adds keeps the scaffold's shape:
+
+- **Page.** Every colour a CSS variable on `:root`, set again in the dark `:root`; parts use
+  `var(--x)`. Each part a person can name has a stable class. One root for all text (`body`), one
+  title (`.title`). Icons `currentColor`. Never: inline `style="color…"`, `element.style.color = …`,
+  `!important` on colour, background, font or display, `<canvas>`, SVG `fill="#…"`, `@font-face`,
+  `url(`, or a font stack of the page's own (fonts only through `font.family`).
+- **Catalogue.** Keep the scaffold's required entries: `page.colour` (role background, first),
+  `accent.colour` (the main colour), `page.size`, `allText.colour`, `font.family`, `text.weight`
+  (`body, body *`), `title.colour` / `.size` / `.weight` / `.show`. A weight entry goes after
+  `text.weight`.
+- **Each colour entry:** `role` (`background` or `text`); `default` and `darkDefault` equal to the
+  page's light and dark values of the variable it sets (or its selector's rule draws from); a text
+  colour that is the all text colour until set has `follows: "allText.colour"`; a text colour on
+  something other than the page background says so with `on` (a button's label:
+  `"on": ["<button colour key>"]`, like `accentText.colour` on `accent.colour` and
+  `undoBar.textColour` on `undoBar.colour`), fixed colours drawn on a part go in `carries`. Every
+  such pair must read (4.5:1 text, 3:1 graphic) in light and dark, as the setting lane counts it.
+- **Show.** Each removable part has a show entry; one tied to an action names its tool
+  (`"tools": ["<id>.<verb>"]`), as `removeButton.show` and `addBox.show` do.
+- **Own keys.** A behaviour setting is a plain `choice` entry the engine's `set_setting` writes;
+  nothing more is needed. Only a Sidekick with its own `set_setting` handler (its own Make It Yours)
+  passes `ownKeys` to `MidasSettings.attachTools` in tools.js, and that handler keeps the engine's
+  keys in `settings:self` (a `repair.keep` line).
+- **Engine.** Never edit the engine block; `--sync` after every catalogue change (page, tools.js,
+  `settings:` type, `set_setting` enum). `MidasSettings.watch` stays wired (`redrawForSettings`).
+- **Data.** Delete means hide (`hidden:` record first; Undo deletes it); `repair.keep` lines kept
+  and a line added for any fact a repair must not break.
+- **Not for made copies:** the guide's done check 11 (`runner/agents/<id>.md` and
+  `TEMPLATE_BY_SIDEKICK`) and 12 (a platform test listing the Sidekick) are for built-in Sidekicks.
+  A made copy carries its own agent (`agent.md`, stored as `tests/REPAIR_AGENT.md`) and its own
+  tests; do not add either to the platform.
 
 ## Patterns by kind (read only the part you need, via `--like` pointers)
 

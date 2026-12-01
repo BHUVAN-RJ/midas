@@ -30,7 +30,11 @@ the same change as the page:
    view or a plan returns). `backend/scripts/check-sidekick.mjs` fails it otherwise
    (`sidekick-settings-check.mjs`), and the copy's core test checks the same. The scaffold ships
    the row parts' settings and `rows.order`. Behaviour settings go through the setting lane like
-   look settings ("put new ones at the top").
+   look settings ("put new ones at the top"). The check also holds a made Sidekick to
+   `docs/SIDEKICK-REPAIR-READY.md` (`repairReady`, `sidekick-repair-ready-check.mjs`): required
+   entries, colour roles and dark defaults matching the page, `on` for text on its own surface,
+   contrast as the setting lane counts it, show entries naming their tool, no inline colours or own
+   fonts, the engine and catalogue in sync, delete means hide, `repair.keep`.
 9. **The fill-in** (founder, 2026-12-01; staging only): after Built, the runner fills the same copy
    in, in the background, with `.claude/skills/create-sidekick/FILL-IN.md`: bounded research, the
    copy's primitives in `tests/PRIMITIVES.md` (its repair agent reads them first), every part's

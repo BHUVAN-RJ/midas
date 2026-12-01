@@ -158,9 +158,21 @@ tool, `@@ID@@.<verb>`, and runs `PLANS[verb]`.
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything the
   user did not ask about.
 - Words on screen follow the writing rules below: say the action, stop.
-- The settings engine (the MidasSettings block in index.html and tools.js, `settings:self`,
-  `@@ID@@.set_setting`) is core: never remove or edit it; a part a person wants gone is hidden
-  through a show setting.
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Undo puts the record back and deletes the `hidden:` one; the voice tool for delete runs the same
+  plan, so it hides too.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `@@ID@@.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
+- Repair-ready (founder, 2026-12-01; `docs/SIDEKICK-REPAIR-READY.md` in the Midas checkout):
+  every colour is a CSS variable on `:root`, set again in the dark `:root`; every part a person can
+  name has a stable class; icons use `currentColor`; no inline colours, no `!important`, no
+  canvas text, no colours in SVG attributes, no font stacks of the page's own (fonts only through
+  `font.family`). A colour entry you add has `role` (`background` or `text`), a `darkDefault`
+  equal to its value in the dark `:root`, and `on` naming what it sits on when that is not the
+  page background (`carries` for fixed colours drawn on it); a show entry for a part tied to an
+  action names that action's tool in `tools`; a weight entry comes after `text.weight`.
 - Settings are checked (founder, 2026-12-01): every part the page draws has a settings entry for
   its colour and its size, and a show entry where it can be hidden (a row's parts are `row-title`,
   `row-note` and `<verb>-button`; a class in the APP STYLE rules is a part unless a
