@@ -95,8 +95,11 @@ No operators, sort or pagination in `query`. Keys are `<prefix><id>`, for exampl
 type; a value that does not fit is refused and nothing is written. Prefer `store.update` for
 changing a few fields of an existing record.
 
-On open the page also reads the recipes Sidekick's hand-off (below) through `readOtherSidekick`:
-a POST of `{ op: "read", type: "recipes.groceryAdd" }` to the store address (the type is listed in
+The page also reads the recipes Sidekick's hand-off (below) through `readOtherSidekick`, **only
+after a tap on From Recipes** (the chip under the add bar, or the row in the ••• menu), never on
+open or when shown again, so the shell's Allow sheet only ever follows a person's tap (founder,
+2026-11-30, pick 2; `docs/CROSS-SIDEKICK.md`). Keep it that way: never call `takeHandoffs` from
+`start`, `refresh` or any other code that runs without a tap. The read is a POST of `{ op: "read", type: "recipes.groceryAdd" }` to the store address (the type is listed in
 the manifest `reads`), answered `{ ok: true, records: [{ key, value, sidekick }] }` or `{ ok: false }`
 (not allowed, or an older shell). Keep treating `ok: false` and any error as nothing to take.
 
@@ -127,7 +130,7 @@ What they mean:
   - The merge rule (`GroceryLogic.planAdd`): the same name (simple singular) on the same list is
     one item; amounts in one unit family are added, never replaced; a count and a weight are never
     mixed (the other goes to `also`). Removing a recipe subtracts only its `from` share; an item
-    with no `from` left and no `mine` is deleted.
+    with no `from` left and no `mine` is hidden (below).
   - A repeat item is not deleted by Clear Cart: it waits (`waiting: true`, `backOn`) and comes back
     when the page opens on or after that day (`planReturnRepeats`).
 - `known:<slug>` (`grocery.known`): what the page has learned about a name: its `aisle` (moving an
@@ -135,15 +138,25 @@ What they mean:
 - `taken:<sidekick>:<id>` (`grocery.taken`): a recipes hand-off already put on the list, so it is never taken
   twice. The hand-off itself (`grocery-add:<id>`, `recipes.groceryAdd`) belongs to the recipes
   Sidekick: read it, never write or delete it.
+- `hidden:item-<id>` (`grocery.hidden`): delete means hide (founder, 2026-11-30, pick 1). A swiped
+  or deleted item, and an item a removed recipe leaves with nothing, is written here first
+  (`{ hiddenAt, key, value }`, `GroceryLogic.planHide`), then its `item:` record goes. Undo puts the
+  item back and drops the hidden copy. No bin and no restore screen. Clear Cart stays a real delete.
 - `settings:self` (`grocery.settings`): every Make It Yours option, one field each
   (`GroceryLogic.CHOICES`). It starts on the founder's pick (Cook with the Paper look, grouped by
-  recipe). A new option is a new optional field with its choices added to `CHOICES`.
+  recipe). A new option is a new optional field with its choices added to `CHOICES`. These are
+  Groceries' own keys (founder, 2026-11-30, pick 3: `ownKeys` in `tools.js`, its own
+  `set_setting`); the settings engine's look keys (`page.colour`, `allText.colour`, `font.family`,
+  `text.weight`, `title.*`, `controls.colour`, `toast.colour`) sit beside them, and
+  `settingsRecord(settings, existing)` keeps them when an own option changes. The page watches
+  `settings:self` (`MidasSettings.watch`) and re-applies its own options when it changes from
+  outside. Text size is the own `textSize`; the main colour is the own `accent`.
 - `widget:list` (the shell's `midas.widget` type): written by `publishWidget` from
   `GroceryLogic.widgetRecords`; when the shell refuses it, the page writes its plain version
   without light/dark pairs.
 - On open the page fills a missing `doneAt` (a widget tick sets only `done`), brings back repeat
-  items whose day has come, clears the cart when the Clear setting says so, and takes new
-  hand-offs.
+  items whose day has come and clears the cart when the Clear setting says so. It takes new
+  hand-offs only after a tap on From Recipes.
 
 Rules for the data (the runner checks them and fails the repair otherwise):
 
