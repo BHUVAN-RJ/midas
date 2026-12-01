@@ -7,7 +7,11 @@
     "background": "#9CAF88",
     "backgroundDark": "#5E6E52"
   },
-  "reads": ["todo.item", "timer.session", "timer.track"],
+  "reads": [
+    "todo.item",
+    "timer.session",
+    "timer.track"
+  ],
   "types": {
     "goal:": {
       "$type": "progress.goal",
@@ -341,6 +345,45 @@
               "minimum": 0,
               "maximum": 6
             }
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
           }
         }
       }
@@ -981,6 +1024,10 @@
                 "accent.colour",
                 "page.colour",
                 "text.colour",
+                "allText.colour",
+                "font.family",
+                "text.weight",
+                "title.weight",
                 "page.size",
                 "rows.size",
                 "ring.size",
@@ -992,7 +1039,7 @@
             },
             "value": {
               "type": "string",
-              "description": "One of the setting's choices; a colour as #RRGGBB; a size s, m, l or xl; on or off."
+              "description": "One of the setting's choices; a colour as #RRGGBB; a size s, m, l or xl; on or off; a font (system, rounded, serif, mono, typewriter, handwriting, marker, chalkboard); a weight (auto, regular, medium, semibold, bold, heavy)."
             }
           }
         }
@@ -1001,11 +1048,12 @@
   },
   "repair": {
     "keep": [
-      "`goal:<id>` is the truth; `day:<YYYY-MM-DD>` (done, of, pct, met, top) is rebuilt from the goals and the read to-dos and timer minutes on every change and on open (14 days back). Never edit day numbers by hand.",
+      "`goal:<id>` is the truth; `day:<YYYY-MM-DD>` (done, of, pct, met, top) is rebuilt from the goals and the read to-dos and timer minutes on every change and on open (14 days back; while a link that is on waits for its tap, only days with no summary yet). Never edit day numbers by hand.",
+      "Delete means hide (founder, 2026-11-29): a deleted goal keeps its record with deletedAt and Undo or progress.restore brings it back; never remove a goal: or day: record outright.",
       "Day strings are local YYYY-MM-DD from the phone's date, never through toISOString or UTC.",
       "A second tick never counts twice and keeps the first doneAt.",
       "`reminder:review` is the one reminder: daily at reviewTime, `listen: { key: 'day:{today}', field: 'reviewed', goal: 1 }`, so it stays quiet once the day is reviewed. Deleted when review is off.",
-      "Daily Progress only reads other Sidekicks (To-Do `todo.item`, Timer `timer.session` and `timer.track`) through store.read and never writes them (founder 2026-11-28). Without store.read the page works with its own goals.",
+      "Daily Progress only reads other Sidekicks (To-Do `todo.item`, Timer `timer.session` and `timer.track`) through store.read and never writes them (founder 2026-11-28). It reads them only after a person's tap (Show To-Dos / Show Timer, tapping into Add Goal, a Timer-linked goal's chip, turning a link on in Make It Yours), never on open, on return or after a settings change (founder, 2026-11-30). Without store.read the page works with its own goals.",
       "Carry over copies goals onto the new day with carriedFrom; the old day's goals stay as they were. With unfinished 'ask' nothing moves until the person taps.",
       "The widget (`widget:today`) reads only `day:{today}`; `top` holds the first four goals because a widget source cannot filter on {today}.",
       "Delete sets deletedAt and offers Undo; no confirm screens."
@@ -1154,7 +1202,9 @@
         "part": "page",
         "selector": ":root",
         "css": "--bg",
-        "default": "#FFFFFF"
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#0F1311"
       },
       {
         "key": "text.colour",
@@ -1163,7 +1213,48 @@
         "part": "text",
         "selector": ":root",
         "css": "--ink",
-        "default": "#151816"
+        "default": "#151816",
+        "role": "text",
+        "darkDefault": "#E8EEEA",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink-2"
+        ],
+        "default": "#151816",
+        "darkDefault": "#E8EEEA",
+        "role": "text"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "title.weight",
+        "label": "Today and Week title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".top h1",
+        "default": "auto"
       },
       {
         "key": "page.size",

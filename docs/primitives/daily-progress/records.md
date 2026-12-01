@@ -73,7 +73,7 @@ so the page's Make It Yours, jess's `progress.set_setting` and repair change the
 | `timerLink` | `true`, `false` | PG-SRC-01 |
 | `theme` | `auto`, `light`, `dark` | PG-SET-04 |
 | `accent.colour` | hex, default `#F26522` YC orange (founder 2026-11-28; changeable) | PG-SET-04 |
-| `page.colour`, `text.colour`, `page.size`, `rows.size`, `ring.size`, `help.show`, `tabs.show`, `dates.format` | looks, drawn by the settings engine | PG-SET-04 |
+| `page.colour`, `text.colour`, `allText.colour`, `font.family`, `text.weight`, `title.weight`, `page.size`, `rows.size`, `ring.size`, `help.show`, `tabs.show`, `dates.format` | looks, drawn by the settings engine (2026-11-30: background with role and dark default, one all text colour, a font, bold for every text) | PG-SET-04 |
 
 ## 4. `reminder:review` (engine record, `progress.reminder`)
 

@@ -43,7 +43,13 @@ sharing with friends) is case 5.
 ... it should be read-only"). The page reads `todo.item`, `timer.session` and `timer.track`
 through the shell (`{ op: 'read', type }`) and never writes them; a to-do is ticked in To-Do. The
 first read waits for a person's tap (founder, 2026-11-30: only after a tap, as Timer does): never
-read them on open, so the shell's Allow sheet only ever follows a tap. A shell that cannot read
+read them on open, on coming back on screen, on the refresh timer or after a settings change from
+jess, so the shell's Allow sheet only ever follows a tap. The taps that read: "Show To-Dos" /
+"Show Timer" / "Show To-Dos and Timer" on Today (`data-action="show-links"`), tapping into Add
+Goal (Timer, for its track chips), a Timer-linked goal's chip (Timer; that tap logs nothing by
+hand), and turning To-Dos or Timer on in Make It Yours. What was read stays in memory until the
+page goes off screen. Until every link that is on was read, the page rebuilds only day summaries
+that do not exist yet, so to-do counts and minutes kept in `day:` are not wiped. A shell that cannot read
 them answers `ok: false`: the page shows only its own goals. `tools.js` never reads outside
 records (jess sees this page's own goals only).
 
@@ -125,13 +131,20 @@ What they mean:
   minutes come from Timer's sessions), `done` and `doneAt`, `order`, `carriedFrom`, `win`
   (an unplanned win, always done), `emoji`, `createdAt`, `deletedAt` (deleted: out of every
   count, Undo brings it back; the record stays).
-- `day:<YYYY-MM-DD>` (`progress.day`): the day's summary, rebuilt from the goals whenever one
-  changes and by the review: `done`, `of`, `pct`, `met` (counts for the streak), `rest`,
+- `day:<YYYY-MM-DD>` (`progress.day`): the day's summary, rebuilt from the goals (and the
+  to-dos and Timer minutes read after a tap) whenever one changes, on open (14 days back; only
+  missing days while a link waits for its tap) and by the review: `done`, `of`, `pct`, `met` (counts for the streak), `rest`,
   `reviewed`, `mood`, `note`, `minutes`, `streak`, `carryAsked`, `top` (the first goals,
   for the medium widget). The widget and the evening reminder read it, so its fields are a
   contract.
-- `settings:self` (`progress.settings`): every Make It Yours option (the settings engine's
-  catalogue in `manifest.json` `settings`) and `restDays`.
+- `settings:self` (`progress.settings`): every Make It Yours option and look setting (the
+  settings engine's catalogue in `manifest.json` `settings`: `cap`, `counts`, `unfinished`,
+  `visual`, `streak`, `logYesterday`, `review`, `reviewTime`, `todoLink`, `timerLink`,
+  `celebrate`, `theme`, `accent.colour` (the main colour), `page.colour`, `text.colour`,
+  `allText.colour`, `font.family`, `text.weight`, `title.weight`, `page.size`, `rows.size`,
+  `ring.size`, `help.show`, `tabs.show`, `dates.format`) and `restDays`. `review` and
+  `reviewTime` go through the page's own `progress.set_setting` (ownKeys), which also writes
+  `reminder:review`; every other key goes through the engine.
 - `reminder:review` (`progress.reminder`): the evening review reminder, read by the shell's
   notification engine, so its shape is a contract (section "NOTIFICATIONS.md, section 4" below).
   Only while Review is on; it listens to `day:{today}`.`reviewed` and goes quiet once the day is
