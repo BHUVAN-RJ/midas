@@ -10,6 +10,10 @@ import type { Context } from "hono";
 export const SUPPORT_EMAIL = "bhuvanrj73@gmail.com";
 export const PRIVACY_EFFECTIVE_DATE = "2026-10-31";
 
+// What the guest sign-up limit keeps (founder, 2026-11-30). Exported so a test can tie it to the code.
+export const GUEST_IP_HASH_LINE =
+  "New accounts: a SHA-256 hash of your IP address, to allow at most 10 new accounts from one IP address in 24 hours. The hash is erased within 48 hours.";
+
 // One block of a page: a heading, then paragraphs and/or a bullet list.
 type PageSection = { heading: string; paragraphs?: string[]; bullets?: string[] };
 
@@ -25,6 +29,10 @@ export const PRIVACY_PAGE: PublicPage = {
       heading: "What Midas keeps",
       bullets: [
         "Account: the name you type when you start, and your passkey's public key. Midas has no email, phone number or password for you. The private part of your passkey stays in your iCloud Keychain.",
+        // Guest sign-up limit (guest-accounts.ts hashClientIp, migration 0019): only a SHA-256 of
+        // the IP is stored, and the daily cron (15:00 UTC) clears it once it is 24 hours old, so a
+        // hash lives at most 48 hours. Keep these words in step with that code.
+        GUEST_IP_HASH_LINE,
         "Sidekicks: everything you add in your Sidekicks (lists, reminders, drinks, notes, photos you attach) is backed up to Midas so it comes back on a new phone.",
         "Apple Reminders: if you tap Import, Midas reads your Apple Reminders on your iPhone (lists, titles, notes, links, due dates, alerts, repeats, priority, done or not) and saves them in your Reminders Sidekick. Midas never changes Apple Reminders.",
         "Notifications: your iPhone's push token, so Midas can send you notifications.",
