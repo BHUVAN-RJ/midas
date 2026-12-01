@@ -7,6 +7,20 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: shell/MidasTests/HomeScreenWidgetSheetTests.swift testThePageCanAskWhetherThisBuildHasTheSheet, platform-fixes worktree, branch agent/platform-fixes (ACCEPTED)
+
+- Asked by: the platform-fixes agent (build 47 line), 2026-11-30.
+- Reason: docs/PRODUCT.md "Plan additions, 2026-11-30: build 47 fixes and picks (founder)" (commit 9e7b8dd):
+  "The Midas app tells a page every request kind it handles: `ShellRequests.supportedKinds` lists `space.invite`,
+  `space.leave`, `space.report`, `space.remove` and `open.link` too." Code change: commit 717fdd1.
+- Change: expected list extended from `["import.apple-reminders", "home-screen.widget", "audio.record"]` to the same
+  three followed by `"space.invite", "space.leave", "space.report", "space.remove", "open.link"`, in the order
+  `supportedKinds` builds it. Still an exact XCTAssertEqual on the full ordered list; nothing widened.
+- Proof: removed `+ [openLinkKind]` from `ShellRequests.supportedKinds` in shell/Midas/HomeScreenWidgetSheet.swift; the
+  test failed, "XCTAssertEqual failed: (\"[... \"space.remove\"]\") is not equal to (\"[... \"space.remove\",
+  \"open.link\"]\")". File restored from a copy (git status clean for app code).
+- Suite: shell (Midas scheme, Midas Sim 2) 1637 tests, 0 failures. Backend and guard suites not run by the guardian.
+
 ## 2026-11-30: backend/test/progress-tools.test.ts "reads ... through the manifest and writes only its own types", merge of agent/daily-progress (e3b5cdd) into agent/rollout-classic, rollout-classic worktree (ACCEPTED)
 
 - Asked by: the merge agent for the classic Sidekicks rollout (worktree `rollout-classic`, branch agent/rollout-classic), 2026-11-30.
