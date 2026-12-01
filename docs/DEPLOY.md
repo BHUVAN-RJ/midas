@@ -82,6 +82,22 @@ cd ~/Desktop/Midas/midas/backend && npx wrangler d1 migrations list midas-stagin
   stop and do not deploy the server (2026-10-23: the server went out without `0010` and staging
   repairs returned 500 until it was applied).
 
+**One-off, staging only, before the first `migrate.mjs` after the sharing migration rename
+(founder, 2026-11-30).** The sharing migration was `0017_spaces.sql`; it is now `0021_spaces.sql`
+(two migrations had number 0017). Wrangler remembers applied migrations by file name, in the
+`d1_migrations` table, and staging already applied it as `0017_spaces.sql`. Without this step,
+wrangler would run it again as `0021_spaces.sql` and stop at `table spaces already exists`.
+
+```
+cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "SELECT name FROM d1_migrations WHERE name IN ('0017_spaces.sql', '0021_spaces.sql')"
+cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "INSERT INTO d1_migrations (name) VALUES ('0021_spaces.sql')"
+```
+
+- Run the second line only if the first shows `0017_spaces.sql` and not `0021_spaces.sql`.
+- Then the 3.1 commands as usual; `0021_spaces.sql` is no longer listed as waiting.
+- Live needs nothing: it never applied `0017_spaces.sql`, so it applies `0017_repair_cancel.sql`
+  to `0021_spaces.sql` in number order.
+
 ### 3.2 Server
 
 ```

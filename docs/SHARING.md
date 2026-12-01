@@ -38,7 +38,7 @@ Reserved inside a space (written by pages and the server, read by everyone):
 Every shared write whose value has `by` must carry the writer's own person id (the server refuses
 anything else). Sidekicks add their own rules on top (section 6).
 
-## 3. Server (backend, migration `0017_spaces.sql`)
+## 3. Server (backend, migration `0021_spaces.sql`)
 
 Tables: `spaces`, `space_people`, `space_invites` (SHA-256 of the token only), `space_guests`
 (guest sessions), `space_ops` (append only, `seq` per row, `op_id` unique), `space_reports`.
