@@ -38,7 +38,7 @@ import {
   testFileKey,
   testsIndexKey,
 } from "./bundle-tools.mjs";
-import { ENVIRONMENTS, environmentFromArgs, positionalArgs } from "./environments.mjs";
+import { ENVIRONMENTS, environmentFromArgs, positionalArgs, takeFlag, takeOption } from "./environments.mjs";
 import { rowsFromWranglerJson, sqlLiteral } from "./db-tools.mjs";
 import { captureWrangler, PARALLEL_WRANGLER_CALLS, runWithLimit, runWrangler, runWranglerAsync } from "./wrangler.mjs";
 
@@ -51,26 +51,6 @@ const USAGE = [
 function stop(message) {
   console.error(message);
   process.exit(1);
-}
-
-// Returns the value after "--<name>" and removes both from the list; null when absent.
-function takeOption(args, name) {
-  const flagIndex = args.indexOf(`--${name}`);
-  if (flagIndex === -1) {
-    return null;
-  }
-  const value = args[flagIndex + 1];
-  args.splice(flagIndex, 2);
-  return value ?? "";
-}
-
-function takeFlag(args, name) {
-  const flagIndex = args.indexOf(`--${name}`);
-  if (flagIndex === -1) {
-    return false;
-  }
-  args.splice(flagIndex, 1);
-  return true;
 }
 
 const commandArgs = process.argv.slice(2);

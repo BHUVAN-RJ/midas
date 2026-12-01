@@ -16,6 +16,7 @@ import type { PushBindings } from "./push";
 import { nativeTypesFor, recordSchema } from "./record-types";
 import { isRunnerToken } from "./repairs";
 import type { CleanOp } from "./sync";
+import { boundStatement, readJsonObjectBody, userExists } from "./shared-helpers";
 
 // Make (founder, 2026-10-24; docs/briefs/make-contract.md sections 3 and 5). A person asks for
 // something in their "make" store; the founder answers from his "make-inbox" store. Both ride on
@@ -69,11 +70,6 @@ type CardValue = {
   options?: unknown;
   allowsOwnWords?: unknown;
 };
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
 
 function isRecordKind(text: string): text is RecordKind {
   return text === "req" || text === "message" || text === "card" || text === "answer" || text === "person";
@@ -660,18 +656,6 @@ export async function copyMakeFiles(files: R2Bucket | undefined, fileCopies: Fil
 
 /* ---------- Routes ---------- */
 
-async function readJsonBody(c: MakeContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
-      return body as Record<string, unknown>;
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
-
 const NOT_FOUND = { error: "not found" };
 const NOT_SET_UP = { error: "Make is not set up on this server" };
 
@@ -764,12 +748,6 @@ async function handlePickerSidekicks(c: MakeContext) {
     }
   }
   return c.json({ sidekicks });
-}
-
-async function userExists(db: D1Database, userId: string): Promise<boolean> {
-  const statement = boundStatement(db, "SELECT 1 AS found FROM users WHERE id = ?", userId);
-  const row = await statement.first();
-  return row !== null;
 }
 
 function newMakeId(): string {
@@ -894,7 +872,7 @@ async function handleMakeCard(c: MakeContext) {
   if (founderId === null) {
     return c.json(NOT_SET_UP, 503);
   }
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const sentAt = new Date().toISOString();
   const input = cleanCardInput(body, sentAt);
   if ("error" in input) {

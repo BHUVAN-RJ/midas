@@ -16,6 +16,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).parent
+# The hand is the app's own copy of Caveat Bold.
+CAVEAT_FONT = HERE.parent / "Midas" / "Fonts" / "Caveat-Bold.ttf"
 CANVAS = 1024
 FONT_SIZE = 330
 LETTERS = ["J", "e", "s", "s"]
@@ -55,7 +57,7 @@ def tile_svg(outline, ink_box, look):
 
 
 def main():
-    glyph_set = TTFont(HERE / "Caveat-Bold.ttf").getGlyphSet()
+    glyph_set = TTFont(CAVEAT_FONT).getGlyphSet()
     outline, ink_box = word_outline(glyph_set)
     for name, look in LOOKS.items():
         (HERE / f"jess-tile-{name}.svg").write_text(tile_svg(outline, ink_box, look))

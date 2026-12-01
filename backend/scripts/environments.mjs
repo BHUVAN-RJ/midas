@@ -37,3 +37,25 @@ export function positionalArgs(argv) {
   }
   return remaining;
 }
+
+// Returns the value after "--<name>" and removes both from `args`; null when absent, "" when the
+// flag is last.
+export function takeOption(args, name) {
+  const flagIndex = args.indexOf(`--${name}`);
+  if (flagIndex === -1) {
+    return null;
+  }
+  const value = args[flagIndex + 1];
+  args.splice(flagIndex, 2);
+  return value ?? "";
+}
+
+// True when "--<name>" is in `args`, and removes it from `args`.
+export function takeFlag(args, name) {
+  const flagIndex = args.indexOf(`--${name}`);
+  if (flagIndex === -1) {
+    return false;
+  }
+  args.splice(flagIndex, 1);
+  return true;
+}

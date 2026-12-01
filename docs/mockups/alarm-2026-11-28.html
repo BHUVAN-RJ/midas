@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alarm Prototype</title>
+<!--
+  Alarm Sidekick, clickable prototype (2026-11-28, classic Sidekicks round).
+  Every pattern in docs/primitives/alarm/blocks is live here. Every pick on the right is a field of
+  settings:self (docs/primitives/alarm/records.md section 2). Alarms use the real record shape
+  (reminder:<id>, $type alarm.item, reminderType "alarm") through a stand-in `store` kept in this
+  browser. The ringing screen and countdown card are drawn by iOS in the real app; here they are
+  imitations so the flow can be tried.
+-->
+<style>
+:root {
+  --accent: #FF9F0A;
+  --bg: #F2F2F7;
+  --card: #FFFFFF;
+  --ink: #000000;
+  --ink-2: #8E8E93;
+  --line: rgba(60, 60, 67, .18);
+  --digit-weight: 200;
+  --digit-scale: 1;
+  --red: #FF3B30;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { background: #DCDCE2; font-family: var(--font); color: #1C1C1E; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+
+/* ---------- Stage ---------- */
+.stage { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; gap: 28px; padding: 24px; }
+.device {
+  position: sticky; top: 24px;
+  width: 402px; height: min(874px, calc(100vh - 48px));
+  border-radius: 54px; overflow: hidden; flex: none;
+  box-shadow: 0 0 0 11px #111, 0 0 0 12px #3a3a3c, 0 30px 80px rgba(0,0,0,.35);
+  background: var(--bg); color: var(--ink);
+}
+.statusbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 34px 0 46px; font: 600 16px var(--font); color: var(--ink); pointer-events: none;
+}
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; background: #000; border-radius: 20px; z-index: 41; }
+.screen { position: absolute; inset: 0; overflow-y: auto; padding: 58px 0 40px; }
+
+/* ---------- Page ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 2px; }
+.topbar h1 { font-size: 34px; font-weight: 700; margin: 0; letter-spacing: .2px; }
+.top-actions { display: flex; gap: 10px; }
+.chip-btn { width: 34px; height: 34px; border-radius: 17px; background: rgba(120,120,128,.14); font-size: 17px; font-weight: 600; display: grid; place-items: center; }
+.plus { color: var(--accent); font-size: 26px; font-weight: 400; }
+.digits { font-weight: var(--digit-weight); font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.ampm { font-size: .42em; font-weight: 400; letter-spacing: 0; margin-left: 4px; }
+
+.banner { margin: 10px 16px 0; padding: 12px 14px; border-radius: 14px; background: #FFE5E3; color: #B3261E; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.banner button { color: #B3261E; text-decoration: underline; font-weight: 600; }
+
+.next { margin: 14px 16px 6px; padding: 18px 20px 16px; border-radius: 22px; background: var(--card); }
+.next .t { font-size: calc(64px * var(--digit-scale)); line-height: 1; }
+.next .label { font-size: 17px; margin-top: 8px; font-weight: 600; }
+.next .when { font-size: 15px; color: var(--ink-2); margin-top: 4px; }
+.next .row-actions { display: flex; gap: 8px; margin-top: 12px; }
+.pill { padding: 7px 14px; border-radius: 16px; background: rgba(120,120,128,.14); font-size: 15px; font-weight: 600; }
+.pill.accent { color: var(--accent); }
+.noset { margin: 14px 16px 6px; padding: 18px 20px; border-radius: 22px; background: var(--card); color: var(--ink-2); font-size: 20px; font-weight: 600; }
+
+.clockhero { text-align: center; padding: 30px 10px 18px; }
+.clockhero .t { font-size: calc(104px * var(--digit-scale)); line-height: 1; }
+.clockhero .label { font-size: 19px; font-weight: 600; margin-top: 10px; }
+.clockhero .when { font-size: 16px; color: var(--ink-2); margin-top: 4px; }
+.clockhero .row-actions { justify-content: center; display: flex; gap: 8px; margin-top: 12px; }
+.disclose { display: block; margin: 8px auto 0; color: var(--accent); font-size: 16px; font-weight: 600; }
+
+.sec-h { font-size: 13px; text-transform: uppercase; color: var(--ink-2); padding: 18px 32px 6px; margin: 0; font-weight: 500; }
+.list { margin: 0 16px; border-radius: 14px; background: var(--card); overflow: hidden; }
+.rowwrap { position: relative; overflow: hidden; }
+.rowwrap + .rowwrap { border-top: .5px solid var(--line); }
+.del-under { position: absolute; inset: 0; background: var(--red); color: #fff; display: flex; justify-content: flex-end; align-items: center; padding-right: 22px; font-weight: 600; }
+.row { position: relative; background: var(--card); display: flex; align-items: center; padding: 10px 16px 12px 20px; min-height: calc(88px * var(--digit-scale)); transition: transform .2s ease; touch-action: pan-y; }
+.row .txt { flex: 1; min-width: 0; cursor: pointer; }
+.row .t { font-size: calc(46px * var(--digit-scale)); line-height: 1.05; }
+.row .sub { font-size: 15px; color: var(--ink); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .skipped { color: var(--accent); font-weight: 600; }
+.row.off .t, .row.off .sub { color: var(--ink-2); }
+.row .skipbtn { margin-right: 12px; }
+
+.switch { position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(120,120,128,.24); flex: none; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+.switch.on { background: #34C759; }
+.switch.on::after { transform: translateX(20px); }
+
+.quick { display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px 4px; scrollbar-width: none; }
+.quick button { flex: none; padding: 10px 14px; border-radius: 18px; background: var(--card); font-weight: 600; font-size: 15px; }
+.quick button.q-accent { color: var(--accent); }
+
+.empty { text-align: center; padding: 70px 20px 10px; }
+.empty .icon { font-size: 46px; color: var(--ink-2); }
+.empty h2 { margin: 10px 0 18px; font-size: 22px; }
+.empty .addbig { padding: 12px 22px; border-radius: 22px; background: var(--accent); color: #fff; font-weight: 600; font-size: 17px; }
+
+/* ---------- Sheet ---------- */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 50; display: none; }
+.scrim.show { display: block; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 64px; background: var(--bg); border-radius: 14px 14px 0 0; z-index: 51; transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1); overflow-y: auto; padding-bottom: 30px; }
+.sheet.show { transform: none; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; font-size: 17px; }
+.sheet-top .ttl { font-weight: 600; }
+.sheet-top .save { color: var(--accent); font-weight: 600; }
+.sheet-top .cancel { color: var(--accent); }
+
+.wheel { position: relative; display: flex; justify-content: center; gap: 4px; height: 216px; margin: 4px 16px; background: var(--card); border-radius: 14px; overflow: hidden; }
+.wheel .band { position: absolute; left: 10px; right: 10px; top: 90px; height: 36px; border-radius: 8px; background: rgba(120,120,128,.14); pointer-events: none; }
+.wcol { position: relative; width: 74px; height: 216px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.wcol::-webkit-scrollbar { display: none; }
+.wcol div { height: 36px; line-height: 36px; text-align: center; font-size: 23px; scroll-snap-align: center; color: var(--ink); }
+.wcol .pad { scroll-snap-align: none; height: 90px; }
+.wcol.ap { width: 60px; }
+
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 16px; }
+.grid button { padding: 12px 0; border-radius: 12px; background: var(--card); font-size: 17px; font-variant-numeric: tabular-nums; }
+.grid button.sel { background: var(--accent); color: #fff; font-weight: 600; }
+.nudge { display: flex; justify-content: center; gap: 10px; margin: 10px 16px 0; }
+.nudge button { padding: 8px 16px; border-radius: 16px; background: var(--card); font-weight: 600; }
+.typed { margin: 4px 16px; background: var(--card); border-radius: 14px; padding: 14px 16px; }
+.typed input { width: 100%; border: 0; outline: 0; font-size: 34px; background: none; font-variant-numeric: tabular-nums; }
+.typed .hint { color: var(--ink-2); font-size: 14px; }
+
+.ringsin { text-align: center; font-size: 15px; color: var(--ink-2); margin: 10px 0 4px; min-height: 20px; }
+.ringsin b { color: var(--ink); }
+.group { margin: 14px 16px 0; background: var(--card); border-radius: 14px; overflow: hidden; }
+.group .gr { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; min-height: 46px; font-size: 17px; }
+.group .gr + .gr { border-top: .5px solid var(--line); }
+.group .gr .val { color: var(--ink-2); }
+.group input { border: 0; outline: 0; text-align: right; background: none; color: var(--ink-2); font-size: 17px; width: 60%; }
+.repeat { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px; }
+.repeat button { padding: 7px 12px; border-radius: 15px; background: rgba(120,120,128,.14); font-size: 15px; }
+.repeat button.sel { background: var(--accent); color: #fff; font-weight: 600; }
+.days { display: flex; justify-content: space-between; padding: 0 14px 12px; }
+.days button { width: 38px; height: 38px; border-radius: 19px; background: rgba(120,120,128,.14); font-weight: 600; }
+.days button.sel { background: var(--accent); color: #fff; }
+.seg { display: flex; gap: 4px; }
+.seg button { padding: 5px 10px; border-radius: 8px; background: rgba(120,120,128,.14); font-size: 15px; }
+.seg button.sel { background: var(--accent); color: #fff; }
+.delete-alarm { display: block; margin: 22px 16px 0; width: calc(100% - 32px); padding: 13px; border-radius: 14px; background: var(--card); color: var(--red); font-size: 17px; }
+.needs { font-size: 11px; color: #fff; background: #8E8E93; padding: 2px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 2px; }
+
+/* ---------- Toast and menu ---------- */
+.toast { position: absolute; left: 50%; bottom: 34px; transform: translate(-50%, 20px); opacity: 0; transition: all .25s; z-index: 60; background: rgba(30,30,30,.92); color: #fff; padding: 12px 18px; border-radius: 22px; font-weight: 600; display: flex; gap: 14px; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast button { color: var(--accent); font-weight: 700; }
+.menu { position: absolute; top: 96px; right: 16px; z-index: 55; background: var(--card); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.2); min-width: 210px; display: none; overflow: hidden; }
+.menu.show { display: block; }
+.menu button { display: block; width: 100%; text-align: left; padding: 13px 16px; font-size: 17px; }
+.menu button + button { border-top: .5px solid var(--line); }
+
+/* ---------- Ringing (imitation of iOS) ---------- */
+.lock { position: absolute; inset: 0; z-index: 70; background: linear-gradient(160deg, #1B2A49, #3A1C3E 60%, #0B0B12); color: #fff; display: none; flex-direction: column; align-items: center; }
+.lock.show { display: flex; }
+.lock .clock { margin-top: 90px; font-size: 92px; font-weight: 600; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.lock .date { font-size: 20px; opacity: .85; }
+.ringcard { margin-top: auto; margin-bottom: 40px; width: 360px; text-align: center; }
+.ringcard .lbl { font-size: 30px; font-weight: 700; }
+.ringcard .app { opacity: .7; margin-top: 4px; }
+.ringcard .snooze { margin-top: 26px; width: 100%; padding: 18px; border-radius: 30px; background: var(--accent); color: #000; font-size: 20px; font-weight: 700; }
+.ringcard .stop { margin-top: 14px; width: 100%; padding: 18px; border-radius: 30px; background: rgba(255,255,255,.18); color: #fff; font-size: 18px; font-weight: 600; }
+.lacard { margin-top: auto; margin-bottom: 40px; width: 370px; border-radius: 24px; background: rgba(20,20,20,.75); padding: 16px 18px; }
+.lacard .l1 { display: flex; justify-content: space-between; align-items: baseline; }
+.lacard .ttl { font-weight: 700; font-size: 17px; }
+.lacard .cd { font-size: 34px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.lacard .sub { opacity: .7; font-size: 14px; }
+.lacard .btns { display: flex; gap: 10px; margin-top: 12px; }
+.lacard .btns button { flex: 1; padding: 10px; border-radius: 16px; background: rgba(255,255,255,.18); color: #fff; font-weight: 600; }
+.ios-note { position: absolute; top: 60px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .6; }
+
+/* ---------- Looks ---------- */
+.device.dark { --bg: #000; --card: #1C1C1E; --ink: #fff; --ink-2: #8E8E93; --line: rgba(84,84,88,.6); }
+.device.night { --bg: #000; --card: #120606; --ink: #FF453A; --ink-2: #A3372F; --line: rgba(255,69,58,.18); --accent: #FF453A; }
+.device.night .switch.on { background: #A3372F; }
+.device.big { --digit-weight: 500; --digit-scale: 1.25; }
+.device.big .row .sub, .device.big .next .label { font-size: 19px; }
+
+/* ---------- Panel ---------- */
+.panel { width: 440px; flex: none; background: #fff; border-radius: 20px; padding: 18px 18px 26px; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+.panel h2 { margin: 0 0 4px; font-size: 22px; }
+.panel .lede { margin: 0 0 12px; color: #6b6b70; font-size: 14px; }
+.pick { margin-top: 16px; }
+.pick h3 { font-size: 13px; text-transform: uppercase; color: #6b6b70; margin: 0 0 6px; font-weight: 600; letter-spacing: .3px; }
+.opt { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #E5E5EA; margin-top: 6px; }
+.opt:hover { border-color: #C7C7CC; }
+.opt.sel { border-color: var(--accent); background: #FFF6E8; }
+.opt .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #C7C7CC; flex: none; margin-top: 2px; }
+.opt.sel .dot { border: 6px solid var(--accent); }
+.opt .name { font-weight: 600; }
+.opt .desc { font-size: 13px; color: #6b6b70; margin-top: 2px; }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; margin-left: 6px; font-weight: 600; vertical-align: 1px; }
+.tag.core { background: #E7F6EA; color: #1E7A34; }
+.tag.req { background: #EEF0FF; color: #3949AB; }
+.tag.shell { background: #F2F2F7; color: #636366; }
+.tag.no { background: #FFE5E3; color: #B3261E; }
+.tries { display: flex; flex-wrap: wrap; gap: 8px; }
+.tries button { padding: 9px 13px; border-radius: 12px; background: #F2F2F7; font-weight: 600; font-size: 14px; }
+.nopes { font-size: 13px; color: #6b6b70; line-height: 1.5; }
+
+.widgets { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.wg { border-radius: 22px; padding: 14px; background: #fff; color: #000; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+.wg.dark { background: #000; color: #fff; }
+.wg.s { width: 158px; height: 158px; display: flex; flex-direction: column; }
+.wg.m { width: 338px; height: 158px; display: flex; gap: 14px; }
+.wg .sym { color: #F08C00; font-size: 18px; }
+.wg.dark .sym { color: #FF9F0A; }
+.wg .bt { font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: auto; letter-spacing: -1px; }
+.wg .lb { font-size: 14px; font-weight: 600; }
+.wg .dy { font-size: 13px; opacity: .6; }
+.wg .more { display: flex; flex-direction: column; gap: 10px; justify-content: center; border-left: .5px solid rgba(128,128,128,.3); padding-left: 14px; flex: 1; }
+.wg .more div { font-size: 15px; }
+.wg .more span { opacity: .6; font-size: 13px; margin-left: 6px; }
+
+@media (max-width: 900px) {
+  .stage { flex-direction: column; align-items: center; padding: 0; }
+  .device { position: relative; top: 0; border-radius: 0; box-shadow: none; width: 100%; height: 100vh; }
+  .panel { width: 100%; border-radius: 0; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="island"></div>
+    <div class="statusbar"><span id="sbtime">9:41</span><span>●●● ▮</span></div>
+    <div class="screen" id="screen"></div>
+    <div class="menu" id="menu">
+      <button data-action="menu-widget">Add Widget</button>
+      <button data-action="menu-how">How Alarm Works</button>
+    </div>
+    <div class="scrim" id="scrim" data-action="close-sheet"></div>
+    <div class="sheet" id="sheet"></div>
+    <div class="toast" id="toast"></div>
+    <div class="lock" id="lock"></div>
+  </div>
+
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   Stand-in store: same calls as shell/sdk/midas-store.js, kept in this
+   browser so the prototype survives a reload. The Sidekick swaps it out.
+   ===================================================================== */
+const STORE_KEY = 'alarm-prototype-2026-11-28';
+
+function readAllRecords() {
+  const raw = window.localStorage.getItem(STORE_KEY);
+  if (!raw) {
+    return {};
+  }
+  return JSON.parse(raw);
+}
+
+function writeAllRecords(records) {
+  const raw = JSON.stringify(records);
+  window.localStorage.setItem(STORE_KEY, raw);
+}
+
+const store = {
+  async get(key) {
+    const records = readAllRecords();
+    return records[key] || null;
+  },
+  async set(key, value) {
+    const records = readAllRecords();
+    records[key] = value;
+    writeAllRecords(records);
+  },
+  async delete(key) {
+    const records = readAllRecords();
+    delete records[key];
+    writeAllRecords(records);
+  },
+  async query(prefix) {
+    const records = readAllRecords();
+    const keys = Object.keys(records);
+    const matchingKeys = keys.filter(function keyHasPrefix(key) { return key.startsWith(prefix); });
+    matchingKeys.sort();
+    return matchingKeys.map(function toEntry(key) { return { key: key, value: records[key] }; });
+  }
+};
+
+/* =====================================================================
+   Settings (settings:self). Basic preset first; every pick writes one field.
+   ===================================================================== */
+const BASIC = {
+  home: 'next', add: 'wheel', quick: true, oneTimeAfter: 'off', skip: true,
+  test: false, imUp: false, snoozeRow: false, soundRow: false,
+  look: 'plain', theme: 'auto', clock24: 'auto'
+};
+let settings = Object.assign({}, BASIC);
+let alarms = [];          // [{ key, value }]
+let permission = 'authorized';
+let undoAction = null;
+let toastTimer = null;
+let draft = null;          // the alarm being added or edited
+let swipeState = null;
+
+/* =====================================================================
+   Time helpers
+   ===================================================================== */
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function uses24Hour() {
+  if (settings.clock24 === 'true') {
+    return true;
+  }
+  if (settings.clock24 === 'false') {
+    return false;
+  }
+  const sample = new Date(2000, 0, 1, 13, 0).toLocaleTimeString([], { hour: 'numeric' });
+  return !/[AP]M/i.test(sample);
+}
+
+function timeParts(hour, minute) {
+  const minuteText = String(minute).padStart(2, '0');
+  if (uses24Hour()) {
+    return { main: String(hour).padStart(2, '0') + ':' + minuteText, ampm: '' };
+  }
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return { main: hour12 + ':' + minuteText, ampm: hour < 12 ? 'AM' : 'PM' };
+}
+
+function timeHtml(hour, minute) {
+  const parts = timeParts(hour, minute);
+  const ampmHtml = parts.ampm ? '<span class="ampm">' + parts.ampm + '</span>' : '';
+  return '<span class="digits">' + parts.main + '</span>' + ampmHtml;
+}
+
+function timeText(hour, minute) {
+  const parts = timeParts(hour, minute);
+  return parts.ampm ? parts.main + ' ' + parts.ampm : parts.main;
+}
+
+function dayKey(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return date.getFullYear() + '-' + month + '-' + day;
+}
+
+function atDate(hour, minute, baseDay) {
+  const result = new Date(baseDay.getFullYear(), baseDay.getMonth(), baseDay.getDate(), hour, minute, 0, 0);
+  return result;
+}
+
+function weekdaysOf(repeat) {
+  if (!repeat) {
+    return null;
+  }
+  if (repeat.every === 'day') {
+    return [0, 1, 2, 3, 4, 5, 6];
+  }
+  return repeat.weekdays;
+}
+
+// The next moment this alarm rings, after `now`. Wall-clock time of `at`; a repeat never rings
+// before `at` (that is how a skip works, records.md section 3).
+function nextRing(alarm, now) {
+  if (alarm.done) {
+    return null;
+  }
+  const anchor = new Date(alarm.at);
+  if (alarm.snoozedUntil && new Date(alarm.snoozedUntil) > now) {
+    return new Date(alarm.snoozedUntil);
+  }
+  const days = weekdaysOf(alarm.repeat);
+  if (!days) {
+    return anchor > now ? anchor : null;
+  }
+  const startDay = anchor > now ? anchor : now;
+  for (let offset = 0; offset < 15; offset += 1) {
+    const candidateDay = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + offset);
+    const candidate = atDate(anchor.getHours(), anchor.getMinutes(), candidateDay);
+    const dayAllowed = days.indexOf(candidate.getDay()) !== -1;
+    if (dayAllowed && candidate > now && candidate >= anchor) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function ringsInText(ringDate, now) {
+  if (!ringDate) {
+    return '';
+  }
+  const totalMinutes = Math.max(1, Math.ceil((ringDate - now) / 60000));
+  if (totalMinutes < 60) {
+    return 'Rings in ' + totalMinutes + ' min';
+  }
+  if (totalMinutes < 24 * 60) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const minutePart = minutes ? ' ' + minutes + ' min' : '';
+    return 'Rings in ' + hours + ' h' + minutePart;
+  }
+  return 'Rings ' + DAY_SHORT[ringDate.getDay()] + ' ' + timeText(ringDate.getHours(), ringDate.getMinutes());
+}
+
+function repeatText(alarm, now) {
+  const days = weekdaysOf(alarm.repeat);
+  if (!days) {
+    const at = new Date(alarm.at);
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    if (dayKey(at) === dayKey(now)) {
+      return 'Today';
+    }
+    if (dayKey(at) === dayKey(tomorrow)) {
+      return 'Tomorrow';
+    }
+    return DAY_SHORT[at.getDay()] + ' ' + at.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+  return daysText(days);
+}
+
+function daysText(days) {
+  const key = days.slice().sort().join('');
+  if (key === '0123456') {
+    return 'Every Day';
+  }
+  if (key === '12345') {
+    return 'Weekdays';
+  }
+  if (key === '06') {
+    return 'Weekends';
+  }
+  const sortedDays = days.slice().sort();
+  const names = sortedDays.map(function dayName(day) { return DAY_SHORT[day]; });
+  return names.join(', ');
+}
+
+// For a one-time alarm: today at that time if still ahead, else tomorrow.
+function nextOneTime(hour, minute, now) {
+  const today = atDate(hour, minute, now);
+  if (today > now) {
+    return today;
+  }
+  const tomorrowDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return atDate(hour, minute, tomorrowDay);
+}
+
+function cleanLabel(text) {
+  const withoutControls = String(text || '').replace(/[\u0000-\u001f\u007f]/g, '');
+  const trimmed = withoutControls.trim();
+  return trimmed.slice(0, 60);
+}
+
+function escapeHtml(text) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(text).replace(/[&<>"']/g, function replaceChar(ch) { return map[ch]; });
+}
+
+/* =====================================================================
+   Records
+   ===================================================================== */
+function newId() {
+  const randomPart = Math.random().toString(36).slice(2, 10);
+  return 'a' + Date.now().toString(36) + randomPart;
+}
+
+function zoneName() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+async function loadAll() {
+  const settingsRecord = await store.get('settings:self');
+  settings = Object.assign({}, BASIC, settingsRecord || {});
+  const entries = await store.query('reminder:');
+  alarms = entries.filter(function isAlarm(entry) { return entry.value.$type === 'alarm.item'; });
+}
+
+async function saveSettings() {
+  const record = Object.assign({ $type: 'alarm.settings' }, settings);
+  await store.set('settings:self', record);
+}
+
+async function saveAlarm(key, value) {
+  await store.set(key, value);
+  await loadAll();
+}
+
+// On open: one-time alarms that already rang turn off or go away (AL-ROW-03); a skip whose day
+// has passed is cleared (records.md section 3).
+async function tidyAfterRinging() {
+  const now = new Date();
+  for (const entry of alarms) {
+    const alarm = entry.value;
+    const snoozeAhead = alarm.snoozedUntil && new Date(alarm.snoozedUntil) > now;
+    const timePassed = !alarm.repeat && new Date(alarm.at) <= now && !snoozeAhead;
+    const rang = timePassed && !alarm.done;
+    if (timePassed && settings.oneTimeAfter === 'delete') {
+      await store.delete(entry.key);
+      continue;
+    } else if (rang) {
+      alarm.done = true;
+      await store.set(entry.key, alarm);
+    }
+    const skipPassed = alarm.skip && alarm.skip < dayKey(now);
+    if (skipPassed) {
+      delete alarm.skip;
+      delete alarm.baseAt;
+      await store.set(entry.key, alarm);
+    }
+  }
+  await loadAll();
+}
+
+async function seedIfEmpty() {
+  const seeded = await store.get('settings:self');
+  if (seeded) {
+    return;
+  }
+  const now = new Date();
+  const weekdayAnchor = atDate(6, 45, now);
+  const weekendAnchor = atDate(9, 0, now);
+  await store.set('reminder:seed-work', {
+    $type: 'alarm.item', title: 'Work', at: weekdayAnchor.toISOString(), timeZone: zoneName(),
+    repeat: { every: 'week', weekdays: [1, 2, 3, 4, 5] }, reminderType: 'alarm', createdAt: now.toISOString()
+  });
+  await store.set('reminder:seed-weekend', {
+    $type: 'alarm.item', title: 'Alarm', at: weekendAnchor.toISOString(), timeZone: zoneName(),
+    repeat: { every: 'week', weekdays: [0, 6] }, reminderType: 'alarm', createdAt: now.toISOString()
+  });
+  const flight = nextOneTime(4, 30, now);
+  await store.set('reminder:seed-flight', {
+    $type: 'alarm.item', title: 'Flight', at: flight.toISOString(), timeZone: zoneName(),
+    reminderType: 'alarm', done: true, createdAt: now.toISOString()
+  });
+  await saveSettings();
+}
+
+/* =====================================================================
+   Home rendering
+   ===================================================================== */
+function sortedAlarms(now) {
+  const withRing = alarms.map(function attachRing(entry) {
+    return { key: entry.key, value: entry.value, ring: nextRing(entry.value, now) };
+  });
+  withRing.sort(compareAlarms);
+  return withRing;
+}
+
+function minutesOfDay(alarm) {
+  const at = new Date(alarm.at);
+  return at.getHours() * 60 + at.getMinutes();
+}
+
+// On alarms first by next ring; off alarms after, by time of day.
+function compareAlarms(first, second) {
+  if (first.ring && second.ring) {
+    return first.ring - second.ring;
+  }
+  if (first.ring) {
+    return -1;
+  }
+  if (second.ring) {
+    return 1;
+  }
+  return minutesOfDay(first.value) - minutesOfDay(second.value);
+}
+
+function skippedText(alarm) {
+  if (!alarm.skip) {
+    return '';
+  }
+  const parts = alarm.skip.split('-');
+  const skipDay = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return 'Skipped ' + DAY_SHORT[skipDay.getDay()];
+}
+
+function skipButtonHtml(entry) {
+  if (!settings.skip || !entry.value.repeat || entry.value.done) {
+    return '';
+  }
+  if (entry.value.skip) {
+    return '<button class="pill accent skipbtn" data-action="unskip" data-key="' + entry.key + '">Undo Skip</button>';
+  }
+  return '<button class="pill skipbtn" data-action="skip" data-key="' + entry.key + '">Skip</button>';
+}
+
+function heroActionsHtml(entry, now) {
+  let html = skipButtonHtml(entry);
+  if (settings.imUp && countMorningLeft(now) >= 2) {
+    html += '<button class="pill accent" data-action="imup">I\'m Up</button>';
+  }
+  if (settings.test) {
+    html += '<button class="pill" data-action="test">Test</button>';
+  }
+  return html;
+}
+
+function nextCardHtml(entry, now, style) {
+  if (!entry) {
+    return '<div class="noset">No Alarm Set</div>';
+  }
+  const ring = entry.ring;
+  const cls = style === 'clock' ? 'clockhero' : 'next';
+  const skipLine = entry.value.skip ? ' · <span style="color:var(--accent)">' + skippedText(entry.value) + '</span>' : '';
+  let html = '<div class="' + cls + '" data-action="edit" data-key="' + entry.key + '">';
+  html += '<div class="t">' + timeHtml(ring.getHours(), ring.getMinutes()) + '</div>';
+  html += '<div class="label">' + escapeHtml(entry.value.title) + '</div>';
+  html += '<div class="when">' + ringsInText(ring, now) + skipLine + '</div>';
+  html += '<div class="row-actions">' + heroActionsHtml(entry, now) + '</div>';
+  html += '</div>';
+  return html;
+}
+
+function rowHtml(entry, now) {
+  const alarm = entry.value;
+  const at = new Date(alarm.at);
+  const shown = entry.ring && !alarm.snoozedUntil ? entry.ring : at;
+  const off = !entry.ring;
+  const skip = alarm.skip ? ' · <span class="skipped">' + skippedText(alarm) + '</span>' : '';
+  let html = '<div class="rowwrap"><div class="del-under" data-action="swipe-delete" data-key="' + entry.key + '">Delete</div>';
+  html += '<div class="row' + (off ? ' off' : '') + '" data-key="' + entry.key + '">';
+  html += '<div class="txt" data-action="edit" data-key="' + entry.key + '">';
+  html += '<div class="t">' + timeHtml(shown.getHours(), shown.getMinutes()) + '</div>';
+  html += '<div class="sub">' + escapeHtml(alarm.title) + ' · ' + repeatText(alarm, now) + skip + '</div>';
+  html += '</div>';
+  html += skipButtonHtml(entry);
+  html += '<button class="switch' + (off ? '' : ' on') + '" role="switch" aria-checked="' + !off + '" data-action="toggle" data-key="' + entry.key + '"></button>';
+  html += '</div></div>';
+  return html;
+}
+
+function lastTimesUsed() {
+  const seen = [];
+  const byNewest = alarms.slice().sort(function newestFirst(first, second) {
+    return String(second.value.createdAt).localeCompare(String(first.value.createdAt));
+  });
+  for (const entry of byNewest) {
+    const minutes = minutesOfDay(entry.value);
+    if (seen.indexOf(minutes) === -1) {
+      seen.push(minutes);
+    }
+    if (seen.length === 3) {
+      break;
+    }
+  }
+  return seen;
+}
+
+function quickRowHtml() {
+  if (!settings.quick) {
+    return '';
+  }
+  let html = '<div class="quick">';
+  html += '<button class="q-accent" data-action="quick-in" data-min="20">In 20 Min</button>';
+  html += '<button class="q-accent" data-action="quick-in" data-min="60">In 1 H</button>';
+  html += '<button class="q-accent" data-action="quick-in" data-min="480">In 8 H</button>';
+  const times = lastTimesUsed();
+  for (const minutes of times) {
+    const hour = Math.floor(minutes / 60);
+    const minute = minutes % 60;
+    html += '<button data-action="quick-at" data-min="' + minutes + '">' + timeText(hour, minute) + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function topbarHtml() {
+  let html = '<div class="topbar"><h1>Alarm</h1><div class="top-actions">';
+  html += '<button class="chip-btn" data-action="menu" aria-label="Help">?</button>';
+  html += '<button class="chip-btn plus" data-action="add" aria-label="Add Alarm">+</button>';
+  html += '</div></div>';
+  return html;
+}
+
+function bannerHtml() {
+  if (permission !== 'denied') {
+    return '';
+  }
+  return '<div class="banner"><span>Alarms Off</span><button data-action="open-settings">Open Settings</button></div>';
+}
+
+function renderHome() {
+  const now = new Date();
+  const screen = document.getElementById('screen');
+  let html = topbarHtml() + bannerHtml();
+  if (alarms.length === 0) {
+    html += '<div class="empty"><div class="icon">⏰</div><h2>No Alarms</h2>';
+    html += '<button class="addbig" data-action="add">Add Alarm</button></div>';
+    html += quickRowHtml();
+    screen.innerHTML = html;
+    return;
+  }
+  const sorted = sortedAlarms(now);
+  const first = sorted[0].ring ? sorted[0] : null;
+  if (settings.home === 'next' || settings.home === 'clock') {
+    html += nextCardHtml(first, now, settings.home);
+  }
+  html += quickRowHtml();
+  let rest = sorted;
+  if (settings.home === 'next' && first) {
+    rest = sorted.slice(1);
+  }
+  if (settings.home === 'clock' && !showAllInClock) {
+    html += '<button class="disclose" data-action="show-all">All Alarms (' + sorted.length + ')</button>';
+    screen.innerHTML = html;
+    return;
+  }
+  if (rest.length) {
+    const heading = settings.home === 'list' ? 'Alarms' : 'Other Alarms';
+    html += '<h3 class="sec-h">' + heading + '</h3><div class="list">';
+    for (const entry of rest) {
+      html += rowHtml(entry, now);
+    }
+    html += '</div>';
+  }
+  screen.innerHTML = html;
+}
+
+let showAllInClock = false;
+
+function countMorningLeft(now) {
+  const endOfMorning = atDate(11, 0, now);
+  let count = 0;
+  for (const entry of alarms) {
+    const ring = nextRing(entry.value, now);
+    if (ring && ring <= endOfMorning && now.getHours() >= 4) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/* =====================================================================
+   Toast with Undo
+   ===================================================================== */
+function showToast(text, undo) {
+  const toast = document.getElementById('toast');
+  undoAction = undo || null;
+  const undoHtml = undo ? '<button data-action="undo">Undo</button>' : '';
+  toast.innerHTML = '<span>' + escapeHtml(text) + '</span>' + undoHtml;
+  toast.classList.add('show');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(hideToast, undo ? 5000 : 3000);
+}
+
+function hideToast() {
+  document.getElementById('toast').classList.remove('show');
+  undoAction = null;
+}
+
+/* =====================================================================
+   Alarm actions (each one is also an agent tool, recipe.md section 4)
+   ===================================================================== */
+async function addAlarmAt(ringDate, label, repeat) {
+  const now = new Date();
+  const key = 'reminder:' + newId();
+  const value = {
+    $type: 'alarm.item', title: cleanLabel(label) || 'Alarm', at: ringDate.toISOString(),
+    timeZone: zoneName(), reminderType: 'alarm', createdAt: now.toISOString()
+  };
+  if (repeat) {
+    value.repeat = repeat;
+  }
+  await saveAlarm(key, value);
+  const ring = nextRing(value, now);
+  showToast(ringsInText(ring, now), async function undoAdd() {
+    await store.delete(key);
+    await loadAll();
+    renderAll();
+  });
+  renderAll();
+}
+
+async function quickIn(minutes) {
+  const ringDate = new Date(Date.now() + minutes * 60000);
+  ringDate.setSeconds(0, 0);
+  const label = minutes <= 30 ? 'Nap' : 'Alarm';
+  await addAlarmAt(ringDate, label, null);
+}
+
+async function quickAt(minutesOfDayValue) {
+  const ringDate = nextOneTime(Math.floor(minutesOfDayValue / 60), minutesOfDayValue % 60, new Date());
+  await addAlarmAt(ringDate, 'Alarm', null);
+}
+
+function findAlarm(key) {
+  const match = alarms.find(function hasKey(entry) { return entry.key === key; });
+  return match ? match.value : null;
+}
+
+async function toggleAlarm(key) {
+  const now = new Date();
+  const alarm = findAlarm(key);
+  const before = JSON.parse(JSON.stringify(alarm));
+  const isOn = Boolean(nextRing(alarm, now));
+  if (isOn) {
+    alarm.done = true;
+  } else {
+    delete alarm.done;
+    delete alarm.snoozedUntil;
+    if (!alarm.repeat) {
+      const at = new Date(alarm.at);
+      alarm.at = nextOneTime(at.getHours(), at.getMinutes(), now).toISOString();
+    }
+  }
+  await saveAlarm(key, alarm);
+  renderAll();
+  if (!isOn) {
+    showToast(ringsInText(nextRing(alarm, now), now));
+  }
+  return before;
+}
+
+async function skipNext(key) {
+  const now = new Date();
+  const alarm = findAlarm(key);
+  const ring = nextRing(alarm, now);
+  if (!ring) {
+    return;
+  }
+  const endOfSkippedDay = new Date(ring.getFullYear(), ring.getMonth(), ring.getDate(), 23, 59, 59);
+  alarm.baseAt = alarm.at;
+  alarm.skip = dayKey(ring);
+  const probe = Object.assign({}, alarm);
+  const after = nextRing(probe, endOfSkippedDay);
+  alarm.at = after.toISOString();
+  await saveAlarm(key, alarm);
+  renderAll();
+  showToast('Skipped ' + DAY_SHORT[ring.getDay()], async function undoSkipFromToast() { await unskip(key); });
+}
+
+async function unskip(key) {
+  const alarm = findAlarm(key);
+  if (!alarm || !alarm.baseAt) {
+    return;
+  }
+  alarm.at = alarm.baseAt;
+  delete alarm.baseAt;
+  delete alarm.skip;
+  await saveAlarm(key, alarm);
+  renderAll();
+}
+
+async function deleteAlarm(key) {
+  const alarm = findAlarm(key);
+  await store.delete(key);
+  await loadAll();
+  renderAll();
+  showToast('Deleted', async function undoDelete() {
+    await saveAlarm(key, alarm);
+    renderAll();
+  });
+}
+
+async function imUp() {
+  const now = new Date();
+  const endOfMorning = atDate(11, 0, now);
+  for (const entry of alarms) {
+    const ring = nextRing(entry.value, now);
+    if (!ring || ring > endOfMorning) {
+      continue;
+    }
+    if (entry.value.repeat) {
+      await skipNext(entry.key);
+    } else {
+      entry.value.done = true;
+      await store.set(entry.key, entry.value);
+    }
+  }
+  await loadAll();
+  renderAll();
+  showToast('Morning Alarms Off');
+}
+
+async function testAlarm() {
+  const ringDate = new Date(Date.now() + 60000);
+  await addAlarmAt(ringDate, 'Test', null);
+}
+
+/* =====================================================================
+   Add / edit sheet
+   ===================================================================== */
+function openSheet(key) {
+  const now = new Date();
+  if (key) {
+    const alarm = findAlarm(key);
+    const at = new Date(alarm.baseAt || alarm.at);
+    draft = {
+      key: key, hour: at.getHours(), minute: at.getMinutes(), label: alarm.title === 'Alarm' ? '' : alarm.title,
+      days: weekdaysOf(alarm.repeat) ? weekdaysOf(alarm.repeat).slice() : [],
+      snooze: alarm.snoozeMinutes || 9, sound: alarm.sound || 'Radar'
+    };
+  } else {
+    const nextHour = (now.getHours() + 1) % 24;
+    draft = { key: null, hour: nextHour, minute: 0, label: '', days: [], snooze: 9, sound: 'Radar' };
+  }
+  renderSheet();
+  document.getElementById('scrim').classList.add('show');
+  document.getElementById('sheet').classList.add('show');
+  if (settings.add === 'wheel') {
+    window.requestAnimationFrame(scrollWheelsToDraft);
+  }
+}
+
+function closeSheet() {
+  document.getElementById('scrim').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+  document.getElementById('menu').classList.remove('show');
+  draft = null;
+}
+
+function draftRepeat() {
+  if (draft.days.length === 0) {
+    return null;
+  }
+  if (draft.days.length === 7) {
+    return { every: 'day' };
+  }
+  const sortedDays = draft.days.slice().sort();
+  return { every: 'week', weekdays: sortedDays };
+}
+
+function draftRing(now) {
+  const repeat = draftRepeat();
+  if (!repeat) {
+    return nextOneTime(draft.hour, draft.minute, now);
+  }
+  const anchor = atDate(draft.hour, draft.minute, now);
+  const probe = { at: new Date(anchor.getTime() - 7 * 86400000).toISOString(), repeat: repeat };
+  return nextRing(probe, now);
+}
+
+function updateRingsIn() {
+  const line = document.getElementById('ringsin');
+  if (!line || !draft) {
+    return;
+  }
+  const now = new Date();
+  const ring = draftRing(now);
+  line.innerHTML = '<b>' + ringsInText(ring, now) + '</b>';
+}
+
+function wheelColumnHtml(id, values, cls) {
+  let html = '<div class="wcol ' + (cls || '') + '" id="' + id + '" data-wheel="' + id + '">';
+  html += '<div class="pad"></div>';
+  for (const value of values) {
+    html += '<div>' + value + '</div>';
+  }
+  html += '<div class="pad"></div></div>';
+  return html;
+}
+
+function rangeValues(start, end, pad) {
+  const values = [];
+  for (let value = start; value <= end; value += 1) {
+    values.push(pad ? String(value).padStart(2, '0') : String(value));
+  }
+  return values;
+}
+
+function timeEntryHtml() {
+  if (settings.add === 'chips') {
+    let html = '<div class="grid">';
+    for (let minutes = 5 * 60; minutes <= 9 * 60 + 30; minutes += 30) {
+      const hour = Math.floor(minutes / 60);
+      const minute = minutes % 60;
+      const selected = draft.hour === hour && draft.minute === minute;
+      html += '<button class="' + (selected ? 'sel' : '') + '" data-action="grid-time" data-min="' + minutes + '">' + timeText(hour, minute) + '</button>';
+    }
+    html += '</div><div class="nudge">';
+    html += '<button data-action="nudge" data-by="-5">−5 min</button>';
+    html += '<div style="font-size:28px;font-weight:300;min-width:120px;text-align:center">' + timeHtml(draft.hour, draft.minute) + '</div>';
+    html += '<button data-action="nudge" data-by="5">+5 min</button></div>';
+    return html;
+  }
+  if (settings.add === 'type') {
+    const shown = timeText(draft.hour, draft.minute);
+    let html = '<div class="typed"><input id="typed" inputmode="text" value="' + shown + '" aria-label="Time">';
+    html += '<div class="hint">7:30 · 730a · 19:30</div></div>';
+    return html;
+  }
+  let html = '<div class="wheel"><div class="band"></div>';
+  if (uses24Hour()) {
+    html += wheelColumnHtml('wh', rangeValues(0, 23, true));
+  } else {
+    html += wheelColumnHtml('wh', rangeValues(1, 12, false));
+  }
+  html += wheelColumnHtml('wm', rangeValues(0, 59, true));
+  if (!uses24Hour()) {
+    html += wheelColumnHtml('wa', ['AM', 'PM'], 'ap');
+  }
+  html += '</div>';
+  return html;
+}
+
+function repeatHtml() {
+  const presets = [['Once', []], ['Every Day', [0, 1, 2, 3, 4, 5, 6]], ['Weekdays', [1, 2, 3, 4, 5]], ['Weekends', [0, 6]]];
+  const currentKey = draft.days.slice().sort().join('');
+  let html = '<div class="repeat">';
+  for (const preset of presets) {
+    const selected = preset[1].slice().sort().join('') === currentKey;
+    html += '<button class="' + (selected ? 'sel' : '') + '" data-action="preset" data-days="' + preset[1].join(',') + '">' + preset[0] + '</button>';
+  }
+  html += '</div><div class="days">';
+  for (let day = 0; day < 7; day += 1) {
+    const selected = draft.days.indexOf(day) !== -1;
+    html += '<button class="' + (selected ? 'sel' : '') + '" data-action="day" data-day="' + day + '" aria-label="' + DAY_SHORT[day] + '">' + DAY_LETTERS[day] + '</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function onRequestRowsHtml() {
+  let html = '';
+  if (settings.snoozeRow) {
+    html += '<div class="gr"><span>Snooze<span class="needs">shell</span></span><div class="seg">';
+    for (const minutes of [0, 5, 9, 15]) {
+      const label = minutes === 0 ? 'Off' : minutes + ' min';
+      html += '<button class="' + (draft.snooze === minutes ? 'sel' : '') + '" data-action="snooze-len" data-min="' + minutes + '">' + label + '</button>';
+    }
+    html += '</div></div>';
+  }
+  if (settings.soundRow) {
+    html += '<div class="gr" data-action="cycle-sound"><span>Sound<span class="needs">shell</span></span><span class="val">' + draft.sound + ' ›</span></div>';
+  }
+  return html;
+}
+
+function renderSheet() {
+  const sheet = document.getElementById('sheet');
+  const title = draft.key ? 'Edit Alarm' : 'Add Alarm';
+  let html = '<div class="sheet-top"><button class="cancel" data-action="close-sheet">Cancel</button>';
+  html += '<span class="ttl">' + title + '</span><button class="save" data-action="save">Save</button></div>';
+  html += timeEntryHtml();
+  html += '<div class="ringsin" id="ringsin"></div>';
+  html += '<div class="group">' + repeatHtml() + '</div>';
+  html += '<div class="group"><div class="gr"><span>Label</span><input id="label" placeholder="Alarm" maxlength="60" value="' + escapeHtml(draft.label) + '"></div>';
+  html += onRequestRowsHtml() + '</div>';
+  if (draft.key) {
+    html += '<button class="delete-alarm" data-action="delete-from-sheet">Delete Alarm</button>';
+  }
+  sheet.innerHTML = html;
+  bindSheetInputs();
+  updateRingsIn();
+}
+
+function bindSheetInputs() {
+  const labelInput = document.getElementById('label');
+  labelInput.addEventListener('input', onLabelInput);
+  const typed = document.getElementById('typed');
+  if (typed) {
+    typed.addEventListener('input', onTypedInput);
+  }
+  const wheels = document.querySelectorAll('[data-wheel]');
+  for (const wheel of wheels) {
+    wheel.addEventListener('scroll', onWheelScroll);
+  }
+}
+
+function onLabelInput(event) {
+  draft.label = event.target.value;
+}
+
+// Reads "7:30", "730a", "7.30 pm", "19:30" into hour and minute.
+function parseTypedTime(text) {
+  const match = /^\s*(\d{1,2})[:.]?(\d{2})?\s*([ap])?\.?m?\.?\s*$/i.exec(text);
+  if (!match) {
+    return null;
+  }
+  let hour = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  const half = match[3] ? match[3].toLowerCase() : '';
+  if (half === 'p' && hour < 12) {
+    hour += 12;
+  }
+  if (half === 'a' && hour === 12) {
+    hour = 0;
+  }
+  if (hour > 23 || minute > 59) {
+    return null;
+  }
+  return { hour: hour, minute: minute };
+}
+
+function onTypedInput(event) {
+  const parsed = parseTypedTime(event.target.value);
+  if (parsed) {
+    draft.hour = parsed.hour;
+    draft.minute = parsed.minute;
+  }
+  updateRingsIn();
+}
+
+const ROW_HEIGHT = 36;
+
+function wheelIndex(element) {
+  return Math.round(element.scrollTop / ROW_HEIGHT);
+}
+
+// The wheel only "sticks" in Clock once it stops; here the value is read on every scroll, and the
+// live "Rings in …" line shows the result (AL-ADD-01, the AM/PM leave reason).
+function onWheelScroll() {
+  const hourWheel = document.getElementById('wh');
+  const minuteWheel = document.getElementById('wm');
+  const ampmWheel = document.getElementById('wa');
+  const hourIndex = wheelIndex(hourWheel);
+  draft.minute = Math.min(59, wheelIndex(minuteWheel));
+  if (!ampmWheel) {
+    draft.hour = Math.min(23, hourIndex);
+  } else {
+    const hour12 = Math.min(12, hourIndex + 1) % 12;
+    const isPm = wheelIndex(ampmWheel) === 1;
+    draft.hour = hour12 + (isPm ? 12 : 0);
+  }
+  updateRingsIn();
+}
+
+function scrollWheelsToDraft() {
+  const hourWheel = document.getElementById('wh');
+  const minuteWheel = document.getElementById('wm');
+  const ampmWheel = document.getElementById('wa');
+  if (!hourWheel) {
+    return;
+  }
+  if (ampmWheel) {
+    const hour12 = draft.hour % 12 === 0 ? 12 : draft.hour % 12;
+    hourWheel.scrollTop = (hour12 - 1) * ROW_HEIGHT;
+    ampmWheel.scrollTop = (draft.hour >= 12 ? 1 : 0) * ROW_HEIGHT;
+  } else {
+    hourWheel.scrollTop = draft.hour * ROW_HEIGHT;
+  }
+  minuteWheel.scrollTop = draft.minute * ROW_HEIGHT;
+}
+
+async function saveDraft() {
+  const now = new Date();
+  const repeat = draftRepeat();
+  const label = cleanLabel(draft.label) || 'Alarm';
+  if (!draft.key) {
+    let ringDate = nextOneTime(draft.hour, draft.minute, now);
+    if (repeat) {
+      ringDate = atDate(draft.hour, draft.minute, now);
+    }
+    closeSheetKeepingDraft();
+    await addAlarmAt(ringDate, label, repeat);
+    draft = null;
+    return;
+  }
+  const key = draft.key;
+  const alarm = findAlarm(key);
+  alarm.title = label;
+  delete alarm.done;
+  delete alarm.skip;
+  delete alarm.baseAt;
+  delete alarm.snoozedUntil;
+  if (repeat) {
+    alarm.repeat = repeat;
+    alarm.at = atDate(draft.hour, draft.minute, now).toISOString();
+  } else {
+    delete alarm.repeat;
+    alarm.at = nextOneTime(draft.hour, draft.minute, now).toISOString();
+  }
+  if (settings.snoozeRow) {
+    alarm.snoozeMinutes = draft.snooze;
+  }
+  if (settings.soundRow) {
+    alarm.sound = draft.sound;
+  }
+  alarm.timeZone = zoneName();
+  closeSheet();
+  await saveAlarm(key, alarm);
+  renderAll();
+  showToast(ringsInText(nextRing(alarm, now), now));
+}
+
+function closeSheetKeepingDraft() {
+  document.getElementById('scrim').classList.remove('show');
+  document.getElementById('sheet').classList.remove('show');
+}
+
+/* =====================================================================
+   Ringing imitation (iOS draws this in the app)
+   ===================================================================== */
+let ringingKey = null;
+let countdownTimer = null;
+
+function ringNow() {
+  const now = new Date();
+  const sorted = sortedAlarms(now);
+  const target = sorted.find(function isOn(entry) { return entry.ring; });
+  if (!target) {
+    showToast('No Alarm Set');
+    return;
+  }
+  ringingKey = target.key;
+  drawRinging(target.value);
+}
+
+function lockClockHtml() {
+  const now = new Date();
+  const parts = timeParts(now.getHours(), now.getMinutes());
+  const dateText = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  return '<div class="ios-note">Drawn by iOS in the app · imitation</div><div class="clock">' + parts.main + '</div><div class="date">' + dateText + '</div>';
+}
+
+function drawRinging(alarm) {
+  const lock = document.getElementById('lock');
+  let html = lockClockHtml();
+  html += '<div class="ringcard"><div class="lbl">' + escapeHtml(alarm.title) + '</div><div class="app">Midas · Alarm</div>';
+  const snoozeOff = alarm.snoozeMinutes === 0;
+  if (!snoozeOff) {
+    html += '<button class="snooze" data-action="ring-snooze">Snooze</button>';
+  }
+  html += '<button class="stop" data-action="ring-stop">Stop</button></div>';
+  lock.innerHTML = html;
+  lock.classList.add('show');
+}
+
+function drawCountdown(alarm) {
+  const lock = document.getElementById('lock');
+  const until = new Date(alarm.snoozedUntil);
+  let html = lockClockHtml();
+  html += '<div class="lacard"><div class="l1"><div><div class="ttl">' + escapeHtml(alarm.title) + '</div>';
+  html += '<div class="sub">Alarm · rings again at ' + timeText(until.getHours(), until.getMinutes()) + '</div></div>';
+  html += '<div class="cd" id="cd"></div></div>';
+  html += '<div class="btns"><button data-action="ring-done">Done</button><button data-action="ring-stop">Stop</button><button data-action="ring-again">Ring Now</button></div></div>';
+  lock.innerHTML = html;
+  lock.classList.add('show');
+  window.clearInterval(countdownTimer);
+  countdownTimer = window.setInterval(tickCountdown, 1000);
+  tickCountdown();
+}
+
+function tickCountdown() {
+  const alarm = findAlarm(ringingKey);
+  const cd = document.getElementById('cd');
+  if (!alarm || !cd || !alarm.snoozedUntil) {
+    return;
+  }
+  const left = Math.max(0, Math.round((new Date(alarm.snoozedUntil) - Date.now()) / 1000));
+  const minutes = Math.floor(left / 60);
+  const seconds = String(left % 60).padStart(2, '0');
+  cd.textContent = minutes + ':' + seconds;
+}
+
+async function ringSnooze() {
+  const alarm = findAlarm(ringingKey);
+  const minutes = alarm.snoozeMinutes || 9;
+  alarm.snoozedUntil = new Date(Date.now() + minutes * 60000).toISOString();
+  await saveAlarm(ringingKey, alarm);
+  drawCountdown(findAlarm(ringingKey));
+}
+
+// Stop: the shell writes nothing today. A one-time alarm has rung, so on the next open it turns off
+// or goes away (AL-ROW-03); the prototype applies that at once so the result is visible.
+async function ringStop() {
+  await finishOneTime(ringingKey);
+  endRinging();
+}
+
+// A one-time alarm that rang: off (Clock) or gone (Alarm One), per settings.oneTimeAfter.
+// A repeat carries on; nothing is written for it.
+async function finishOneTime(key) {
+  const alarm = findAlarm(key);
+  delete alarm.snoozedUntil;
+  if (alarm.repeat) {
+    await saveAlarm(key, alarm);
+    return;
+  }
+  if (settings.oneTimeAfter === 'delete') {
+    await store.delete(key);
+    await loadAll();
+    return;
+  }
+  alarm.done = true;
+  await saveAlarm(key, alarm);
+}
+
+async function ringDone() {
+  await finishOneTime(ringingKey);
+  endRinging();
+}
+
+function endRinging() {
+  window.clearInterval(countdownTimer);
+  document.getElementById('lock').classList.remove('show');
+  ringingKey = null;
+  renderAll();
+}
+
+/* =====================================================================
+   Swipe to delete (AL-ROW-05)
+   ===================================================================== */
+function onPointerDown(event) {
+  const row = event.target.closest('.row');
+  if (!row || event.target.closest('.switch') || event.target.closest('.pill')) {
+    return;
+  }
+  const deviceLeft = document.getElementById('device').getBoundingClientRect().left;
+  if (event.clientX - deviceLeft < 20) {
+    return;
+  }
+  swipeState = { row: row, startX: event.clientX, dx: 0, moved: false };
+}
+
+function onPointerMove(event) {
+  if (!swipeState) {
+    return;
+  }
+  swipeState.dx = Math.min(0, event.clientX - swipeState.startX);
+  if (Math.abs(swipeState.dx) > 6) {
+    swipeState.moved = true;
+  }
+  swipeState.row.style.transition = 'none';
+  swipeState.row.style.transform = 'translateX(' + swipeState.dx + 'px)';
+}
+
+async function onPointerUp() {
+  if (!swipeState) {
+    return;
+  }
+  const state = swipeState;
+  swipeState = null;
+  state.row.style.transition = '';
+  if (state.dx < -160) {
+    state.row.style.transform = 'translateX(-110%)';
+    await deleteAlarm(state.row.dataset.key);
+    return;
+  }
+  if (state.dx < -60) {
+    state.row.style.transform = 'translateX(-90px)';
+    state.row.dataset.open = '1';
+    return;
+  }
+  state.row.style.transform = '';
+  if (state.moved) {
+    suppressNextClick = true;
+  }
+}
+
+let suppressNextClick = false;
+
+/* =====================================================================
+   Click routing (one handler; every element names its action)
+   ===================================================================== */
+const ACTIONS = {
+  'add': function actionAdd() { openSheet(null); },
+  'edit': function actionEdit(el) { openSheet(el.dataset.key); },
+  'close-sheet': closeSheet,
+  'save': saveDraft,
+  'toggle': async function actionToggle(el) {
+    const before = await toggleAlarm(el.dataset.key);
+    if (before && !before.done && findAlarm(el.dataset.key).done) {
+      showToast('Turned Off', async function undoOff() { await saveAlarm(el.dataset.key, before); renderAll(); });
+    }
+  },
+  'skip': function actionSkip(el) { skipNext(el.dataset.key); },
+  'unskip': function actionUnskip(el) { unskip(el.dataset.key); },
+  'quick-in': function actionQuickIn(el) { quickIn(Number(el.dataset.min)); },
+  'quick-at': function actionQuickAt(el) { quickAt(Number(el.dataset.min)); },
+  'undo': async function actionUndo() { const action = undoAction; hideToast(); if (action) { await action(); } },
+  'delete-from-sheet': async function actionDeleteFromSheet() { const key = draft.key; closeSheet(); await deleteAlarm(key); },
+  'preset': function actionPreset(el) {
+    const raw = el.dataset.days;
+    draft.days = raw ? raw.split(',').map(Number) : [];
+    renderSheetKeepingWheel();
+  },
+  'day': function actionDay(el) {
+    const day = Number(el.dataset.day);
+    const position = draft.days.indexOf(day);
+    if (position === -1) { draft.days.push(day); } else { draft.days.splice(position, 1); }
+    renderSheetKeepingWheel();
+  },
+  'grid-time': function actionGridTime(el) {
+    const minutes = Number(el.dataset.min);
+    draft.hour = Math.floor(minutes / 60);
+    draft.minute = minutes % 60;
+    renderSheet();
+  },
+  'nudge': function actionNudge(el) {
+    const total = (draft.hour * 60 + draft.minute + Number(el.dataset.by) + 1440) % 1440;
+    draft.hour = Math.floor(total / 60);
+    draft.minute = total % 60;
+    renderSheet();
+  },
+  'snooze-len': function actionSnoozeLen(el) { draft.snooze = Number(el.dataset.min); renderSheetKeepingWheel(); },
+  'cycle-sound': function actionCycleSound() {
+    const sounds = ['Radar', 'Beep', 'Chimes', 'Harp', 'Bell', 'Loud'];
+    draft.sound = sounds[(sounds.indexOf(draft.sound) + 1) % sounds.length];
+    renderSheetKeepingWheel();
+  },
+  'menu': function actionMenu() { document.getElementById('menu').classList.toggle('show'); },
+  'menu-widget': function actionMenuWidget() { document.getElementById('menu').classList.remove('show'); showToast('Shows the Add Widget steps'); },
+  'menu-how': function actionMenuHow() { document.getElementById('menu').classList.remove('show'); showToast('Rings through Silent and Focus'); },
+  'open-settings': function actionOpenSettings() { showToast('Opens iOS Settings'); },
+  'show-all': function actionShowAll() { showAllInClock = true; renderAll(); },
+  'swipe-delete': function actionSwipeDelete(el) { deleteAlarm(el.dataset.key); },
+  'imup': imUp,
+  'test': testAlarm,
+  'ring-snooze': ringSnooze,
+  'ring-stop': ringStop,
+  'ring-done': ringDone,
+  'ring-again': function actionRingAgain() { window.clearInterval(countdownTimer); drawRinging(findAlarm(ringingKey)); },
+  // Panel
+  'pick': async function actionPick(el) {
+    const field = el.dataset.field;
+    const raw = el.dataset.value;
+    let value = raw;
+    if (raw === 'true') { value = true; }
+    if (raw === 'false') { value = false; }
+    settings[field] = value;
+    showAllInClock = false;
+    await saveSettings();
+    if (field === 'oneTimeAfter') { await tidyAfterRinging(); }
+    renderAll();
+  },
+  'perm': function actionPerm(el) { permission = el.dataset.value; renderAll(); },
+  'ring-now': ringNow,
+  'reset': async function actionReset() { window.localStorage.removeItem(STORE_KEY); await start(); }
+};
+
+function renderSheetKeepingWheel() {
+  const hourWheel = document.getElementById('wh');
+  renderSheet();
+  if (hourWheel) {
+    scrollWheelsToDraft();
+  }
+}
+
+async function onClick(event) {
+  if (suppressNextClick) {
+    suppressNextClick = false;
+    return;
+  }
+  const target = event.target.closest('[data-action]');
+  const menu = document.getElementById('menu');
+  if (menu.classList.contains('show') && (!target || target.dataset.action !== 'menu')) {
+    if (!target || !target.dataset.action.startsWith('menu-')) {
+      menu.classList.remove('show');
+    }
+  }
+  if (!target) {
+    return;
+  }
+  const action = ACTIONS[target.dataset.action];
+  if (action) {
+    await action(target);
+  }
+}
+
+/* =====================================================================
+   Panel: picks as clickable rows, tries, widget preview
+   ===================================================================== */
+const PICKS = [
+  { title: 'Home', field: 'home', options: [
+    ['next', 'Next Alarm Card', 'Next alarm big with "Rings in …", the rest under it', 'core'],
+    ['list', 'List', 'Apple Clock: every alarm as a row', 'core'],
+    ['clock', 'Big Clock', 'One huge next time; others behind "All Alarms"', 'core']] },
+  { title: 'Setting the time', field: 'add', options: [
+    ['wheel', 'Wheel', 'Clock\'s wheels, with "Rings in …" live under them', 'core'],
+    ['chips', 'Time Grid', 'Tap 5:00 … 9:30, then −5 / +5 min. No AM/PM wheel', 'core'],
+    ['type', 'Type It', '"730a", "19:30"', 'req']] },
+  { title: 'Quick buttons on home', field: 'quick', options: [
+    [true, 'On', 'In 20 Min, In 1 H, In 8 H, last 3 times: one tap sets it', 'core'],
+    [false, 'Off', 'Only +', 'core']] },
+  { title: 'One-time alarm after it rings', field: 'oneTimeAfter', options: [
+    ['off', 'Turns Off', 'Stays in the list, ready to reuse (Clock)', 'core'],
+    ['delete', 'Deletes Itself', 'No wall of old alarms (Alarm One)', 'core']] },
+  { title: 'Skip next', field: 'skip', options: [
+    [true, 'On', '"Skip" on repeating alarms; the repeat stays', 'core'],
+    [false, 'Off', 'Only on/off', 'core']] },
+  { title: 'Look', field: 'look', options: [
+    ['plain', 'Plain', 'Clock style, thin big digits', 'core'],
+    ['night', 'Night', 'Always dark, dim red, for a bedside glance', 'core'],
+    ['big', 'Big', 'Larger, bolder, easier half asleep', 'core']] },
+  { title: 'Light / dark', field: 'theme', options: [
+    ['auto', 'Auto', 'Follows the phone', 'core'], ['light', 'Light', '', 'core'], ['dark', 'Dark', '', 'core']] },
+  { title: 'Clock', field: 'clock24', options: [
+    ['auto', 'Phone Setting', '', 'core'], ['false', '12 Hour', '7:00 AM', 'core'], ['true', '24 Hour', '07:00', 'core']] }
+];
+
+const EXTRAS = [
+  ['test', 'Test Button', 'Rings once in 1 min, like a real alarm', 'req'],
+  ['imUp', '"I\'m Up"', 'Turns off the rest of this morning, tomorrow unchanged', 'req'],
+  ['snoozeRow', 'Snooze Length', 'Off, 5, 9, 15 min per alarm', 'shell'],
+  ['soundRow', 'Sound', '6 bundled sounds incl. a plain beep', 'shell']
+];
+
+function tagHtml(kind) {
+  const names = { core: 'core', req: 'on request', shell: 'needs shell', no: 'not possible' };
+  return '<span class="tag ' + kind + '">' + names[kind] + '</span>';
+}
+
+function optionHtml(field, option) {
+  const value = option[0];
+  const selected = String(settings[field]) === String(value);
+  let html = '<button class="opt' + (selected ? ' sel' : '') + '" data-action="pick" data-field="' + field + '" data-value="' + value + '">';
+  html += '<span class="dot"></span><span><span class="name">' + option[1] + '</span>' + tagHtml(option[3]);
+  if (option[2]) {
+    html += '<div class="desc">' + escapeHtml(option[2]) + '</div>';
+  }
+  html += '</span></button>';
+  return html;
+}
+
+function extraHtml(extra) {
+  const field = extra[0];
+  const isOn = Boolean(settings[field]);
+  let html = '<button class="opt' + (isOn ? ' sel' : '') + '" data-action="pick" data-field="' + field + '" data-value="' + (!isOn) + '">';
+  html += '<span class="dot"></span><span><span class="name">' + extra[1] + '</span>' + tagHtml(extra[3]);
+  html += '<div class="desc">' + escapeHtml(extra[2]) + '</div></span></button>';
+  return html;
+}
+
+function widgetPreviewHtml(dark) {
+  const now = new Date();
+  const sorted = sortedAlarms(now);
+  const upcoming = sorted.filter(function isUpcoming(entry) { return entry.ring; });
+  const cls = dark ? ' dark' : '';
+  if (!upcoming.length) {
+    return '<div class="wg s' + cls + '"><div class="sym">⏰</div><div class="lb" style="margin-top:auto">No Alarm Set</div></div>';
+  }
+  const first = upcoming[0];
+  const firstTime = timeText(first.ring.getHours(), first.ring.getMinutes());
+  let small = '<div class="wg s' + cls + '"><div class="sym">⏰</div><div class="bt">' + firstTime.replace(/ (AM|PM)/, '<span style="font-size:16px"> $1</span>') + '</div>';
+  small += '<div class="lb">' + escapeHtml(first.value.title) + '</div><div class="dy">' + DAY_SHORT[first.ring.getDay()] + '</div></div>';
+  let medium = '<div class="wg m' + cls + '"><div style="display:flex;flex-direction:column;width:130px"><div class="sym">⏰</div>';
+  medium += '<div class="bt">' + firstTime.replace(/ (AM|PM)/, '<span style="font-size:16px"> $1</span>') + '</div><div class="lb">' + escapeHtml(first.value.title) + '</div><div class="dy">' + DAY_SHORT[first.ring.getDay()] + '</div></div><div class="more">';
+  const others = upcoming.slice(1, 3);
+  for (const entry of others) {
+    medium += '<div>' + timeText(entry.ring.getHours(), entry.ring.getMinutes()) + '<span>' + DAY_SHORT[entry.ring.getDay()] + ' · ' + escapeHtml(entry.value.title) + '</span></div>';
+  }
+  medium += '</div></div>';
+  return small + medium;
+}
+
+function renderPanel() {
+  const panel = document.getElementById('panel');
+  let html = '<h2>Alarm · picks</h2><p class="lede">Tap a row; the phone changes live. Your picks become preset "Mine".</p>';
+  for (const pick of PICKS) {
+    html += '<div class="pick"><h3>' + pick.title + '</h3>';
+    for (const option of pick.options) {
+      html += optionHtml(pick.field, option);
+    }
+    html += '</div>';
+  }
+  html += '<div class="pick"><h3>Extras (tap to add)</h3>';
+  for (const extra of EXTRAS) {
+    html += extraHtml(extra);
+  }
+  html += '</div>';
+  html += '<div class="pick"><h3>Try</h3><div class="tries">';
+  html += '<button data-action="ring-now">Ring Next Alarm</button>';
+  html += '<button data-action="perm" data-value="' + (permission === 'denied' ? 'authorized' : 'denied') + '">' + (permission === 'denied' ? 'Allow Alarms' : 'Deny Alarms') + '</button>';
+  html += '<button data-action="reset">Reset</button></div></div>';
+  html += '<div class="pick"><h3>Widget (light, dark)</h3><div class="widgets">' + widgetPreviewHtml(false) + '</div>';
+  html += '<div class="widgets" style="margin-top:12px">' + widgetPreviewHtml(true) + '</div></div>';
+  html += '<div class="pick"><h3>Not possible on iPhone ' + tagHtml('no') + '</h3><div class="nopes">Fade-in, alarm volume, vibrate only, louder than the phone, a task before Stop, our own ringing screen. Apple decides these.</div></div>';
+  panel.innerHTML = html;
+}
+
+/* =====================================================================
+   Look and start
+   ===================================================================== */
+function applyLook() {
+  const device = document.getElementById('device');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && prefersDark);
+  device.classList.toggle('dark', dark && settings.look !== 'night');
+  device.classList.toggle('night', settings.look === 'night');
+  device.classList.toggle('big', settings.look === 'big');
+}
+
+function renderStatusTime() {
+  const now = new Date();
+  document.getElementById('sbtime').textContent = timeParts(now.getHours(), now.getMinutes()).main;
+}
+
+function renderAll() {
+  applyLook();
+  renderStatusTime();
+  renderHome();
+  renderPanel();
+}
+
+function onMinuteTick() {
+  renderStatusTime();
+  const sheetOpen = document.getElementById('sheet').classList.contains('show');
+  if (!sheetOpen) {
+    renderHome();
+  } else {
+    updateRingsIn();
+  }
+}
+
+async function start() {
+  await seedIfEmpty();
+  await loadAll();
+  await tidyAfterRinging();
+  renderAll();
+}
+
+document.addEventListener('click', onClick);
+document.addEventListener('pointerdown', onPointerDown);
+document.addEventListener('pointermove', onPointerMove);
+document.addEventListener('pointerup', onPointerUp);
+window.setInterval(onMinuteTick, 30000);
+start();
+</script>
+</body>
+</html>

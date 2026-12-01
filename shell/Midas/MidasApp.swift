@@ -16,6 +16,28 @@ struct MidasApp: App {
     init() {
         SidekickWidgetIntentBridge.perform = Self.performFromSidekickWidget
         VoiceReminderIntentBridge.open = Self.openVoiceReminder
+        VoiceNoteIntentBridge.perform = Self.performVoiceNoteAction
+    }
+
+    /// The voice note's Live Activity buttons, and "New Voice Note" from the control or a
+    /// Shortcut: a new note recording, then the Sidekick open; without the Sidekick, just Midas.
+    @MainActor
+    static func performVoiceNoteAction(_ action: VoiceNoteControlAction) async {
+        let services = ShellServices.shared
+        switch action {
+        case .pause:
+            services.voiceNotes.pause()
+        case .resume:
+            services.voiceNotes.resume()
+        case .stop:
+            _ = await services.voiceNotes.stop()
+        case .newNote:
+            guard services.directory.entry(withId: VoiceNotes.sidekickId) != nil else {
+                return
+            }
+            _ = await services.voiceNotes.startNewNote()
+            services.router.open(sidekickId: VoiceNotes.sidekickId)
+        }
     }
 
     /// "Ask jess" from the Action button, a Shortcut or the control: the Listening screen.
@@ -44,7 +66,25 @@ struct MidasApp: App {
     /// A midas:// link, from a widget tile. Signed out or before the directory has loaded, the
     /// router finds nothing to open and the link is dropped.
     private func handleIncomingURL(_ url: URL) {
+        // An invite (universal link https://<server>/i/<token>, docs/SHARING.md): join, then open.
+        if let inviteToken = SpaceInviteLink.token(in: url, platformOrigin: PlatformConfig.platformOrigin) {
+            openInvite(token: inviteToken)
+            return
+        }
         MidasLinkHandler.handle(url: url, router: ShellServices.shared.router)
+    }
+
+    private func openInvite(token: String) {
+        let services = ShellServices.shared
+        let opener = SpaceInviteOpener(api: services.spaceAPI, syncNow: {
+            _ = await services.recordSync.syncNow()
+            await services.directory.refresh()
+        }, openSidekick: { sidekickId in
+            services.router.open(sidekickId: sidekickId)
+        })
+        Task { @MainActor in
+            await opener.open(token: token)
+        }
     }
 
     // Opening Midas is a chance to top up the booked reminders; leaving it is the moment to
@@ -81,6 +121,8 @@ struct MidasApp: App {
             }
         case .background:
             BackgroundRefresh.scheduleNext()
+            // A question that comes back now waits on its "1 question" tag (founder, 2026-11-22)
+            ShellServices.shared.repairCenter.appWentToBackground()
         default:
             break
         }
@@ -98,7 +140,8 @@ struct MidasApp: App {
 /// Nothing past the welcome screen is reachable without a session.
 struct RootView: View {
     let auth: AuthModel
-    /// Onboarding (docs/briefs/onboarding-build.md): intro, sign in, teaching cards, once per user
+    /// First run, edit first (founder, 2026-11-28, docs/briefs/first-run-edit-first.md): a new
+    /// install's guest edits its own Reminders, then names itself and saves a passkey; Jess once.
     @State private var onboarding = OnboardingProgress()
 
     var body: some View {
@@ -112,18 +155,28 @@ struct RootView: View {
                 } actions: {
                     Button(RestoreCopy.retryButton, action: retrySignIn)
                 }
-            case .intro:
-                OnboardingIntroView(auth: auth, onSignInStarted: onboarding.signInFromIntro)
-                    .transition(.opacity)
+            case .startingGuest:
+                if let refusal = auth.guestSignupRefusal {
+                    // 429 guest-signup-limit (founder, 2026-11-28): the server's line, Sign In open
+                    FirstRunSignupRefusedView(auth: auth, line: refusal)
+                        .transition(.opacity)
+                } else {
+                    ProgressView()
+                        .task {
+                            await auth.startGuest()
+                        }
+                }
+            case .firstRun:
+                if case .signedIn(let user) = auth.state {
+                    FirstRunView(auth: auth, user: user, progress: onboarding)
+                        .transition(.opacity)
+                }
             case .welcome:
                 WelcomeView(auth: auth)
                     .transition(.opacity)
-            case .teach:
-                OnboardingTeachView(onContinue: finishTeach)
-                    .transition(.opacity)
             case .home:
                 if AIConsentRules.showsOnboardingScreen(stage: .home, answer: ShellServices.shared.aiConsent.answer) {
-                    // "Allow AI?" once, after the four cards (A1, founder 2026-11-02)
+                    // "Allow AI?" once, after the first run (A1, founder 2026-11-02)
                     AIConsentView(onAllow: allowAI, onNotNow: declineAI)
                         .transition(.opacity)
                 } else {
@@ -147,6 +200,13 @@ struct RootView: View {
             // Another account's records leave the phone before this one's restore
             RestoreGate(recordSync: ShellServices.shared.recordSync, beforeRestore: adoptAccount(user)) {
                 SidekickListView(router: ShellServices.shared.router, directory: ShellServices.shared.directory, remindersImport: ShellServices.shared.remindersImport, userName: user.name)
+                    // Step 8: Jess, once, over the new home
+                    .overlay {
+                        if onboarding.isJessSpotlightDue {
+                            JessSpotlightView(entries: ShellServices.shared.directory.entries, stage: ShellServices.shared.make.builtStage, onOK: finishJessSpotlight)
+                                .transition(.opacity)
+                        }
+                    }
             }
             // Microphone and speech recognition, asked when Midas opens (founder, 2026-10-15);
             // then notifications, once, and the push token on every launch (Make, contract
@@ -159,6 +219,8 @@ struct RootView: View {
             .voiceReminders(ShellServices.shared.voiceReminders)
             // "Allow AI?" at jess or Edit after Not Now (D1, founder 2026-11-02)
             .aiConsentAsk(ShellServices.shared.aiConsent)
+            // "Connect Timer to To-Do": one Sidekick using another's records (founder, 2026-11-28)
+            .crossSidekickConsentAsk(CrossSidekickServices.shared)
         }
     }
 }
@@ -169,12 +231,16 @@ extension RootView {
         ShellServices.shared.account.endSession = auth.signOut
     }
 
-    /// Someone already signed in when onboarding arrived is marked as having seen it.
+    /// A guest saving its passkey (or signing in) finishes the first run; someone already signed
+    /// in when this build arrived is marked as done.
     fileprivate func noteAuthState(_ oldState: AuthState, _ newState: AuthState) {
-        onboarding.noteAuthState(newState)
+        withAnimation(.easeInOut(duration: 0.45)) {
+            onboarding.noteAuthState(from: oldState, to: newState)
+        }
         // Signed out: the next person to sign in on this phone is asked about AI again
         if newState == .signedOut {
             ShellServices.shared.aiConsent.forget()
+            CrossSidekickServices.shared.forget()
         }
     }
 
@@ -195,9 +261,9 @@ extension RootView {
         }
     }
 
-    /// Continue on the last card: the Sidekicks, then the permission prompts.
-    fileprivate func finishTeach() {
-        withAnimation(.easeInOut(duration: 0.35), onboarding.finishTeach)
+    /// OK on the Jess card: the home, for good.
+    fileprivate func finishJessSpotlight() {
+        withAnimation(.easeInOut(duration: 0.35), onboarding.finishJessSpotlight)
     }
 
     fileprivate func adoptAccount(_ user: MidasUser) -> @MainActor () -> Void {
@@ -475,10 +541,19 @@ struct SidekickScreen: View {
     /// Words over the page for a moment: "Already Deleted" from a jess work log card.
     var notice: String? = nil
     var repairCenter: RepairCenter = ShellServices.shared.repairCenter
+    /// The first run (founder, 2026-11-28) follows Edit opening and closing, and opens it without
+    /// the swipe through the page handle. Nil everywhere else.
+    var onRepairOpened: ((RepairSession) -> Void)? = nil
+    var onRepairEnded: ((RepairFinish?) -> Void)? = nil
+    var sharedPage: SidekickPageHandle? = nil
     /// The repair layer, shown over the frozen Sidekick from the three-finger swipe until Send or Cancel.
     @State private var repairSession: RepairSession?
     @State private var chrome = RepairChrome()
-    @State private var page = SidekickPageHandle()
+    @State private var ownPage = SidekickPageHandle()
+
+    private var page: SidekickPageHandle {
+        sharedPage ?? ownPage
+    }
 
     var body: some View {
         // Also takes the web view to the bottom edge (`ignoresSafeArea`), between the repair
@@ -487,7 +562,7 @@ struct SidekickScreen: View {
             .onGeometryChange(for: CGRect.self, of: Self.globalFrame, action: recordPageFrame)
             .repairLayer(repairSession)
             .overlay {
-                RepairChromeOverlay(chrome: chrome, center: repairCenter, sidekickId: sidekick.id, session: repairSession, onUpdatePage: updatePage)
+                RepairChromeOverlay(chrome: chrome, center: repairCenter, sidekickId: sidekick.id, session: repairSession, onUpdatePage: updatePage, onOpenQuestion: openQuestion)
             }
             .overlay(alignment: .bottom) {
                 if let notice {
@@ -501,6 +576,8 @@ struct SidekickScreen: View {
             }
             .onAppear(perform: sidekickAppeared)
             .onDisappear(perform: sidekickDisappeared)
+            // A question that came back while on this Sidekick opens repair mode by itself
+            .onChange(of: repairCenter.questionsToOpen, openQuestionByItself)
     }
 
     nonisolated private static func globalFrame(_ proxy: GeometryProxy) -> CGRect {
@@ -523,15 +600,27 @@ struct SidekickScreen: View {
     private func showRepair(_ session: RepairSession) {
         session.onFinish = dismissRepair
         session.onSent = repairSent
+        // Send closes at once; the tag follows the lane (founder, 2026-11-22)
+        session.onUploaded = repairCenter.uploaded(report:reply:listenMs:)
         // Send asks "Allow AI?" first until the person allowed it (founder, 2026-11-02)
         session.aiConsent = ShellServices.shared.aiConsent
         chrome.swipeLocked()
         repairSession = session
+        onRepairOpened?(session)
     }
 
     private func dismissRepair() {
         let finish = repairSession?.finish
+        defer {
+            openWaitingQuestionAfterLayer()
+        }
+        // The reopened question was answered (or its card dropped and a new report sent): its
+        // "1 question" is done with. Cancel keeps it.
+        if let resumed = repairSession?.resumedClientReportId, finish != .cancelled {
+            repairCenter.putAwayNote(clientReportId: resumed)
+        }
         chrome.sessionEnded(finish)
+        onRepairEnded?(finish)
         // Send: the pill drops after 200 ms, 320 ms ease-in; Cancel: it goes in 200 ms
         let removal = finish == .sent ? Animation.easeIn(duration: RepairPillSpec.drop).delay(RepairPillSpec.dropDelay) : Animation.easeIn(duration: RepairRimSpec.cancelFade)
         withAnimation(removal) {
@@ -542,6 +631,54 @@ struct SidekickScreen: View {
     private func repairSent(_ report: RepairReport, drawing: UIImage) {
         repairCenter.didSend(report)
         chrome.playSendAnimation(shot: drawing)
+    }
+
+    /// "1 question" tapped: repair mode opens again over the page with the card for that report,
+    /// the way the three-finger swipe opens it (founder, 2026-11-22).
+    private func openQuestion() {
+        guard repairSession == nil, let waiting = repairCenter.waitingQuestion(for: sidekick.id) else {
+            return
+        }
+        open(waiting)
+    }
+
+    /// The lane came back ask_back while the person is here (founder, 2026-11-22: "a question opens
+    /// by itself"). An open layer finishes first; then `openWaitingQuestionAfterLayer` opens it.
+    private func openQuestionByItself(_ oldIds: [String], _ newIds: [String]) {
+        guard let waiting = repairCenter.questionToOpen(for: sidekick.id, layerOpen: repairSession != nil) else {
+            return
+        }
+        open(waiting)
+    }
+
+    /// A layer closed: a question that came back while it was open opens now, once the layer has gone.
+    private func openWaitingQuestionAfterLayer() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(RepairPillSpec.dropDelay + RepairPillSpec.drop))
+            guard let waiting = repairCenter.questionToOpen(for: sidekick.id, layerOpen: repairSession != nil) else {
+                return
+            }
+            open(waiting)
+        }
+    }
+
+    /// Repair mode over the page with the card: the rim traces in from the top as a swipe draws it,
+    /// locks with the same tap of the phone, and the card rises over the pill.
+    private func open(_ waiting: (note: RepairLaneNote, question: RepairQuestion, repairId: String, report: RepairReport?)) {
+        guard let webView = page.webView else {
+            return
+        }
+        let sidekickId = sidekick.id
+        chrome.traceInWithoutSwipe()
+        Task { @MainActor in
+            let session = await RepairSession.begin(sidekickId: sidekickId, webView: webView, transcriber: OnDeviceSpeechTranscriber(options: .repair), uploader: ShellServices.shared.repairUploader)
+            guard let session else {
+                chrome.swipeLetGo()
+                return
+            }
+            session.resumeQuestion(waiting.question, repairId: waiting.repairId, report: waiting.report)
+            showRepair(session)
+        }
     }
 
     /// "Repair done. Tap to update": the new version grows out of the tag (U4).
@@ -586,6 +723,8 @@ struct SidekickWebView: UIViewRepresentable {
         let swipeDown = ThreeFingerSwipeRecognizer(target: coordinator, action: #selector(SidekickWebViewCoordinator.startRepair(_:)))
         swipeDown.onProgress = coordinator.swipeProgressed
         webView.addGestureRecognizer(swipeDown)
+        // A finger tap on the page: the human input a write into another Sidekick needs (2026-11-28)
+        webView.addGestureRecognizer(SidekickTapRecorder(onTap: coordinator.noteTap))
         webView.load(URLRequest(url: SidekickWebViewFactory.sidekickURL(sidekickId: sidekickId)))
         return webView
     }

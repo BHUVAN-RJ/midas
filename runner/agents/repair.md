@@ -71,7 +71,7 @@ known shape.
 
 Read the transcript and look at the drawing if there is one. When the transcript ends with
 `Asked "What should it be?", they answered: "..."`, Midas asked the person one question before
-this job and that is their answer (a picked card such as "Other icon", or their own words): read
+this job and that is their answer (a picked card such as "Checkbox at the Start", or their own words): read
 it with their first words and the drawing as one request; it settles what the first words left
 open. The phone sends a kind hint (bug, change, feature or unknown); the words decide, not the
 hint. Decide which of these it is:
@@ -107,15 +107,16 @@ hint. Decide which of these it is:
    names); sharing with other people; a bank or payment connection; the camera, the microphone or
    location on the page; network calls; fonts or scripts loaded from the web; anything this
    Sidekick's `notFor` names. If unsure, read `intel read notifications --section "7. Limits"`.
-7. **Not understandable** from the words and the drawing: treat as unsupported and say what was
-   unclear in the summary.
+7. **Not understandable** from the words and the drawing (you cannot tell what to build):
+   {{UNCLEAR_RULE}}
 8. **Needs a breaking change to the stored data** (rename or remove a field, change a field's
    type, make a field required, narrow what a field accepts): not supported now. See "Record
    types".
 9. **Needs breaking what this Sidekick must keep**: a fact in section "What this Sidekick must
    keep", or what a protected block does (same section). Not supported now.
 
-For case 6, 7, 8 or 9: change nothing, write `outcome.json` with `"result": "unsupported"`,
+For case 6, 7, 8 or 9: change nothing. The not-understandable case finishes as that case says; for the
+others write `outcome.json` with `"result": "unsupported"`,
 `"unsupportedAction"` naming, in the person's own terms, what they asked for, and `"summary"`
 telling the founder exactly what is missing (which shell or SDK capability would be needed, or
 which field would have to change and why). Stop.
@@ -287,6 +288,9 @@ Rules (the runner checks them and fails the repair otherwise):
 - No network calls other than the store helper already in the page. No external fonts, CSS or
   images by URL.
 - Everything inline; one file. Keep the page working offline.
+- The page never zooms (founder, 2026-11-08): keep `maximum-scale=1, user-scalable=no` in the
+  viewport `<meta>` and `html { touch-action: manipulation; }` in the style; add them if this
+  copy lacks them.
 - Do not touch `report/` or `.claude/`; create no files other than `outcome.json` and new test
   files in `tests/`.
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything
@@ -300,7 +304,11 @@ Rules (the runner checks them and fails the repair otherwise):
 This copy carries its own tests in `tests/` and its own `tests/TEST_CHANGES.md` (it may start
 with none). The check runs every file in `tests/` against your `sidekick/` files.
 
-- **Add** a test for what you changed or built: a new file in `tests/`, named
+- **A preference repair adds no test** (founder, 2026-11-26; job 4f938037 added
+  `tests/reminders-playful-font.test.ts`): a change of font, colour, size, wording, layout or what
+  is shown is the person's taste, and their next request may change it again. Make the change
+  and add no test file.
+- **Add** a test for a new feature or a fixed bug: a new file in `tests/`, named
   `{{SIDEKICK_ID}}-<topic>.test.ts` (vitest; read the page from
   `../../sidekicks/{{SIDEKICK_ID}}/index.html`, which the check points at your `sidekick/`; take
   the page's logic out of it the way the existing tests in `tests/` do). It must be able to fail
@@ -344,9 +352,34 @@ with none). The check runs every file in `tests/` against your `sidekick/` files
 - The Agent tool with subagent type `test-guardian`, only for an existing test that blocks the
   person's request (see "The tests").
 
+## Every asked change (founder, 2026-11-28)
+
+A request often asks for several changes at once ("the title red and bigger and bold, the circles
+green and the New Reminder button purple" is five). Before you change anything, write the
+checklist: every change the transcript (and the answer, if any) asks for, one line each, part and
+result ("title: red", "title: bigger", "title: bold", "circles: green", "New Reminder button:
+purple"). Build every one of them. Before you write `outcome.json`, go through the checklist and
+check each line is done on the page (open the file, find the rule or setting that does it). None is
+dropped silently: a line you could not do is named in `summary`, and `summary` names every line of
+the checklist.
+
+## Every colour stays readable (founder, 2026-11-30)
+
+When your change sets or changes any colour, every visible text and icon must stay readable against
+what it sits on, in light mode and in dark mode (the page's `@media (prefers-color-scheme: dark)`
+colours): not only the main text on the background, also checkbox circles, buttons and their labels,
+icons, sheets and their rows, panels, and the colour the person named. Aim for 4.5:1 for text and
+3:1 for icons and parts (WCAG). A colour the person names is kept as named while it reads at 2:1 or
+more; below that use the same hue, darker or lighter, until it reads. Change the parts the person
+did not name first (a sheet under white text goes dark), never their background. When you add a
+colour setting, give it `"on"` (the colour keys or `#RRGGBB` it sits on), `"carries"` (fixed colours
+drawn on it, such as a white label) and `"contrast"` (`text` or `graphic`) in the `settings` block, so
+later setting changes keep it readable too.
+
 ## How to finish
 
-1. Run the check until it passes.
+1. Run the check until it passes, and check every line of your checklist is done (section "Every
+   asked change").
 2. Write `outcome.json` at the folder root:
 
 ```json

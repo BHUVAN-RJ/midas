@@ -8,9 +8,9 @@
 // once its base is deployed (scripts/deploy-sidekick.mjs). The script says which ones those are.
 // Needs migration 0013 (removed_at) on the environment first.
 import { pointerKeyFor } from "./bundle-tools.mjs";
-import { assignToEveryoneSql, assignmentCountsSql, rowsFromWranglerJson } from "./db-tools.mjs";
+import { assignToEveryoneSql, assignmentCountsSql } from "./db-tools.mjs";
 import { environmentFromArgs } from "./environments.mjs";
-import { captureWrangler } from "./wrangler.mjs";
+import { captureWrangler, queryRemoteDatabase } from "./wrangler.mjs";
 
 const STARTER_SIDEKICK_IDS = ["reminders", "hydration", "todo"];
 
@@ -19,12 +19,6 @@ const environment = environmentFromArgs(commandArgs);
 if (environment === null) {
   console.error("usage: node scripts/assign-starter-sidekicks-to-everyone.mjs --env staging|live");
   process.exit(1);
-}
-
-function executeRemote(sql) {
-  const wranglerArgs = ["d1", "execute", environment.database, "--remote", "--json", "--command", sql, ...environment.wranglerEnvArgs];
-  const outputText = captureWrangler(wranglerArgs);
-  return rowsFromWranglerJson(outputText);
 }
 
 // Read only: whether the Sidekick has a base pointer in this environment's bundles bucket.
@@ -43,8 +37,8 @@ function isBaseDeployed(sidekickId) {
 const runStartMs = Date.now();
 for (const [listIndex, sidekickId] of STARTER_SIDEKICK_IDS.entries()) {
   const assignedAt = new Date(runStartMs + listIndex);
-  executeRemote(assignToEveryoneSql(sidekickId, assignedAt));
-  const countRows = executeRemote(assignmentCountsSql(sidekickId));
+  queryRemoteDatabase(environment, assignToEveryoneSql(sidekickId, assignedAt));
+  const countRows = queryRemoteDatabase(environment, assignmentCountsSql(sidekickId));
   const counts = countRows[0] ?? {};
   const deployNote = isBaseDeployed(sidekickId) ? "" : " (page not deployed yet: shows once deployed)";
   console.log(`${sidekickId}: ${counts.active} of ${counts.users} users have it, ${counts.removed} deleted it, on ${environment.name}${deployNote}`);

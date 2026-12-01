@@ -15,6 +15,8 @@ final class ShellServices {
     let directory: SidekickDirectory
     let router: SidekickRouter
     let recordSync: RecordSync
+    /// The /spaces and /invites routes; used by the invite link opener.
+    let spaceAPI: RemoteSpaceSyncAPI
     let remindersImport: AppleRemindersImportCenter
     /// "Add to Home Screen": the sheet a Sidekick asks for (founder, 2026-10-26).
     let homeScreenWidgets: HomeScreenWidgetCenter
@@ -44,8 +46,14 @@ final class ShellServices {
     let pushRegistration: PushRegistration
     /// Settings: deleting a Sidekick, Sign Out, Delete Account (founder, 2026-10-31).
     let account: AccountCenter
+    /// The Alarm Sidekick's requests: preview a sound, ask for alarms (founder, 2026-11-28).
+    let alarmRequests: AlarmShellRequests
     /// "Allow AI?" (Apple 5.1.2(i), founder 2026-11-02): asked before jess or Edit sends anything.
     let aiConsent: AIConsentCenter
+    /// Voice Notes' recorder (founder, 2026-11-28): `audio.record` requests, `{ op: "recorder" }`,
+    /// the Live Activity and "New Voice Note".
+    let voiceNotes: VoiceNoteRecorder
+    private let voiceNoteInterruptions: VoiceNoteInterruptionWatch
 
     /// Records the shell reads, checked when a Sidekick writes them: a bad reminder or a broken
     /// `widget:` description is refused with the reason.
@@ -65,12 +73,23 @@ final class ShellServices {
         AIConsentRules.tokenForAIRequest(memory: AIConsentMemory(), sessionToken: currentSessionToken)
     }
 
+    /// The app is in front: a repair question that comes back now opens by itself (founder, 2026-11-22).
+    static func isAppInFront() -> Bool {
+        UIApplication.shared.applicationState == .active
+    }
+
     private init() {
         let aiConsent = AIConsentCenter()
         self.aiConsent = aiConsent
         let store = LocalRecordStore(fileURL: LocalRecordStore.defaultFileURL())
         self.store = store
-        self.storeChannel = SidekickStoreChannel(store: store, reservedValidators: Self.reservedRecordValidators)
+        let storeChannel = SidekickStoreChannel(store: store, reservedValidators: Self.reservedRecordValidators)
+        self.storeChannel = storeChannel
+        // An alarm's imported sound (Alarm Sidekick D8) is a stored file, fetched if the phone lacks it.
+        func importedSoundData(_ fileId: String) async -> (data: Data, contentType: String)? {
+            await storeChannel.fileData(fileId: fileId)
+        }
+        let alarmSounds = AlarmSoundLibrary(fileData: importedSoundData)
         let directoryFetcher = RemoteSidekickDirectoryFetcher(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         let directoryCacheURL = SidekickDirectory.defaultCacheFileURL(platformOrigin: PlatformConfig.platformOrigin)
         let directory = SidekickDirectory(cacheFileURL: directoryCacheURL, fetcher: directoryFetcher)
@@ -86,7 +105,7 @@ final class ShellServices {
             return names
         }
         self.notificationEngine = NotificationEngine(store: store, booking: UserNotificationBooking(), stateFileURL: NotificationEngine.defaultStateFileURL(),
-                                                     alarms: AlarmBookingFactory.live(), sidekickNames: sidekickNames)
+                                                     alarms: AlarmBookingFactory.live(sounds: alarmSounds), sidekickNames: sidekickNames)
         // The validator ships with the app; without it no write could be checked, so a missing
         // or broken script is a build error, not something to carry on from.
         let recordSchema: RecordSchemaEngine
@@ -110,20 +129,50 @@ final class ShellServices {
         let syncAPI = RemoteRecordSyncAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         self.recordSync = RecordSync(store: store, api: syncAPI, fileStore: fileStore, fileTransfer: fileTransfer)
         self.recordSync.startSyncingAfterWrites()
+        // Sharing (founder, 2026-11-28; docs/SHARING.md): spaces pulled after each sync.
+        let spaceAPI = RemoteSpaceSyncAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        self.recordSync.spaceSync = SpaceSync(store: store, api: spaceAPI)
+        let syncForSpaces = self.recordSync
         let remindersImport = AppleRemindersImportCenter(store: store, source: EventKitRemindersSource())
         self.remindersImport = remindersImport
         let homeScreenWidgets = HomeScreenWidgetCenter(store: store)
         self.homeScreenWidgets = homeScreenWidgets
-        let requestDispatch = ShellRequestDispatch(homeScreen: homeScreenWidgets, remindersImport: remindersImport)
+        var requestDispatch = ShellRequestDispatch(homeScreen: homeScreenWidgets, remindersImport: remindersImport)
+        let alarmRequests = AlarmShellRequests(store: store, sounds: alarmSounds, player: AlarmSoundPreviewPlayer(), permission: LiveAlarmPermission())
+        // Alarms just allowed: the engine re-plans, so alarm reminders ring as alarms.
+        let engineForAlarms = self.notificationEngine
+        func replanAfterAlarmPermission() async {
+            await engineForAlarms.refresh()
+        }
+        alarmRequests.afterPermissionChange = replanAfterAlarmPermission
+        self.alarmRequests = alarmRequests
+        requestDispatch.alarmRequests = alarmRequests
+        self.storeChannel.alarmRequests = alarmRequests
+        requestDispatch.spaces = SpaceRequestCenter(store: store, api: spaceAPI, sendInvite: SpaceInviteMessages.send, syncAfterChange: {
+            _ = await syncForSpaces.syncNow()
+        })
+        self.spaceAPI = spaceAPI
+        // Split's Settle opens Venmo, Cash App or PayPal (docs/primitives/split-bills/shell/open-pay-links.md)
+        requestDispatch.openLinks = OpenLinkRequestCenter(store: store, openURL: OpenLinkRequestCenter.openWithSystem)
         self.storeChannel.requestObserver = requestDispatch.handleRequestWritten
         // A page's Widget button shows only until its widget is on the Home Screen (founder, 2026-10-27)
         self.storeChannel.widgetPlacement = HomeScreenWidgetPlacement.live()
-        // The Reminders widget was retired for the Sidekick widget (founder, 2026-10-26): its files go.
-        RetiredRemindersWidgetFiles.remove()
+        // Voice Notes (founder, 2026-11-28): the dispatch with the recorder replaces the observer
+        // set above, everything else in it as it was
+        let voiceNotes = VoiceNoteRecorder(store: store, fileStore: fileStore, dependencies: .live())
+        self.voiceNotes = voiceNotes
+        var voiceNoteDispatch = requestDispatch
+        voiceNoteDispatch.voiceNotes = voiceNotes
+        self.storeChannel.requestObserver = voiceNoteDispatch.handleRequestWritten
+        self.storeChannel.recorderStatus = voiceNotes.recorderReply(askingSidekickId:)
+        let voiceNoteInterruptions = VoiceNoteInterruptionWatch()
+        self.voiceNoteInterruptions = voiceNoteInterruptions
+        voiceNoteInterruptions.start(recorder: voiceNotes)
         // Repair reports: queued on disk first, sent now or on a later launch.
         let repairAPI = RemoteRepairUploadAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let repairOutbox = RepairOutbox(directoryURL: RepairOutbox.defaultDirectoryURL())
-        self.repairUploader = RepairUploader(api: repairAPI, outbox: repairOutbox)
+        // X on the tag (founder, 2026-11-22): cancels the server has not heard yet survive a relaunch
+        self.repairUploader = RepairUploader(api: repairAPI, outbox: repairOutbox, cancelQueue: RepairCancelQueue(fileURL: RepairCancelQueue.defaultFileURL()))
         // The Sidekick widget: every Sidekick's `widget:` records, filled from its records.
         let sidekickWidgets = SidekickWidgetPublisher.live(store: store, directory: directory)
         self.sidekickWidgets = sidekickWidgets
@@ -173,7 +222,24 @@ final class ShellServices {
         self.jessGrowFollowUp = jessGrowFollowUp
         let repairNotices = RemoteJessRepairNotices(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         self.jessRepairFollowUp = JessRepairFollowUp(api: repairNotices, results: jessResults)
-        let repairCenter = RepairCenter(notices: repairNotices, resender: repairUploader, sentReports: RepairOutbox(directoryURL: RepairCenter.defaultSentReportsURL()), file: RepairCenterFile(fileURL: RepairCenterFile.defaultFileURL()))
+        // Send closes at once; the tag follows the lane (founder, 2026-11-22)
+        let repairLanes = RemoteRepairLaneAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        let repairCenter = RepairCenter(notices: repairNotices, resender: repairUploader, sentReports: RepairOutbox(directoryURL: RepairCenter.defaultSentReportsURL()), file: RepairCenterFile(fileURL: RepairCenterFile.defaultFileURL()), lanes: repairLanes, canceller: repairUploader, isAppActive: Self.isAppInFront)
+        // Setting lane done (or undone): a fresh pull of settings:self, then the page's own settings
+        // watch draws it; "Changed" shows after that (founder, 2026-11-28 (k))
+        let recordSyncForRepairs = self.recordSync
+        func pullChangedSettingsAndWaitForPage(sidekickId: String) async {
+            await recordSyncForRepairs.syncFresh()
+            try? await Task.sleep(for: RepairLaneSpec.pageRedrawWait)
+        }
+        repairCenter.onSettingChangedRedraw = pullChangedSettingsAndWaitForPage
+        // jess_command: the words go to jess as if said to jess
+        func handRepairWordsToJess(transcript: String, listenMs: Int) {
+            Task { @MainActor in
+                await jessResults.submit(transcript: transcript, listenMs: listenMs)
+            }
+        }
+        repairCenter.onJessCommand = handRepairWordsToJess
         // A fix that landed while the user was elsewhere: the listing (version, agent block) is
         // fetched again now, and the page itself loads fresh on the next open
         func refreshAfterFixAway(sidekickId: String) {
@@ -182,9 +248,21 @@ final class ShellServices {
             }
         }
         repairCenter.onFixedAway = refreshAfterFixAway
+        // A Send made offline goes when the network is back, or when the lane route has no such
+        // report yet (founder, 2026-11-26 (j)), not only when the app comes to the front
+        let uploaderForRetries = repairUploader
+        func retryRepairUploads() async {
+            await uploaderForRetries.retryQueued()
+        }
+        repairCenter.onRetryUploads = retryRepairUploads
         repairCenter.startPolling()
         self.repairCenter = repairCenter
         let jessNetworkWatch = JessNetworkWatch(onBack: resumeJessQueue)
+        // The network came back: the repairs still on the phone go too
+        func resumeRepairUploads() {
+            repairCenter.networkCameBack()
+        }
+        jessNetworkWatch.alsoOnBack(resumeRepairUploads)
         self.jessNetworkWatch = jessNetworkWatch
         jessNetworkWatch.start()
         self.make = Self.makeCenter(store: store, recordSync: recordSync, recordGate: recordGate, storeChannel: storeChannel)
@@ -335,17 +413,19 @@ final class ShellServices {
         func timeZone() -> TimeZone {
             TimeZone.current
         }
-        func app() -> VoiceParseApp {
-            let device = RepairDeviceInfo.current()
-            return VoiceParseApp(version: device.appVersion, build: device.appBuild, ios: device.iosVersion, device: device.device)
-        }
         func refreshDirectory() async {
             await directory.refresh()
         }
         func directoryVersion(sidekickId: String) -> String? {
             directory.version(forSidekickId: sidekickId)
         }
-        return JessRouterDependencies(sidekicks: sidekicks, engine: engine, records: records, apply: apply, api: api, now: now, timeZone: timeZone, app: app, refreshDirectory: refreshDirectory, directoryVersion: directoryVersion)
+        return JessRouterDependencies(sidekicks: sidekicks, engine: engine, records: records, apply: apply, api: api, now: now, timeZone: timeZone, app: currentVoiceParseApp, refreshDirectory: refreshDirectory, directoryVersion: directoryVersion)
+    }
+
+    /// The app and device the jess and voice routes are told about.
+    private static func currentVoiceParseApp() -> VoiceParseApp {
+        let device = RepairDeviceInfo.current()
+        return VoiceParseApp(version: device.appVersion, build: device.appBuild, ios: device.iosVersion, device: device.device)
     }
 
     /// The real pieces behind voice reminders: the shared on-device transcriber, the user's
@@ -370,11 +450,7 @@ final class ShellServices {
         func timeZone() -> TimeZone {
             TimeZone.current
         }
-        func app() -> VoiceParseApp {
-            let device = RepairDeviceInfo.current()
-            return VoiceParseApp(version: device.appVersion, build: device.appBuild, ios: device.iosVersion, device: device.device)
-        }
-        return VoiceReminderDependencies(isSignedIn: isSignedIn, lists: lists, makeTranscriber: makeTranscriber, api: api, save: save, now: now, timeZone: timeZone, app: app)
+        return VoiceReminderDependencies(isSignedIn: isSignedIn, lists: lists, makeTranscriber: makeTranscriber, api: api, save: save, now: now, timeZone: timeZone, app: currentVoiceParseApp)
     }
 }
 
@@ -498,6 +574,11 @@ final class ShellAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         let engine = ShellServices.shared.notificationEngine
         // Alarm reminders' buttons (Snooze, Done, Stop) run in this process (AlarmReminderShared).
         AlarmReminderIntentBridge.press = Self.handleAlarmButton
+        // A voice note left by a crash is finished like a stop; its Live Activity ends
+        LiveVoiceNoteActivity.endLeftovers()
+        Task { @MainActor in
+            await ShellServices.shared.voiceNotes.recoverLeftovers()
+        }
         Task { @MainActor in
             await engine.refresh()
         }

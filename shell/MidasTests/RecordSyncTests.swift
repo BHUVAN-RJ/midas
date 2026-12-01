@@ -103,18 +103,6 @@ final class LocalRecordStoreOutboxTests: XCTestCase {
         XCTAssertEqual(Set(pending.map(\.opId)).count, 3)
     }
 
-    func testAFileFromBeforeSyncKeepsItsRecordsAndQueuesThemForUpload() throws {
-        let oldFormat = #"{"reminders":{"reminder:1":{"title":"Old","at":"2026-10-12T09:00:00.000Z"}},"notes":{"note:a":"hi"}}"#
-        try Data(oldFormat.utf8).write(to: fileURL)
-
-        let store = LocalRecordStore(fileURL: fileURL)
-        XCTAssertEqual(store.get(sidekickId: "reminders", key: "reminder:1")?["title"]?.stringValue, "Old")
-        XCTAssertEqual(store.get(sidekickId: "notes", key: "note:a"), .string("hi"))
-        XCTAssertFalse(store.hasCompletedInitialPull)
-        let queuedKeys = store.pendingOps().map(\.key)
-        XCTAssertEqual(queuedKeys, ["note:a", "reminder:1"])
-    }
-
     func testPulledOpsApplyInOrderWithoutBeingQueuedAgain() throws {
         let store = LocalRecordStore(fileURL: fileURL)
         var heard: [LocalRecordChange] = []

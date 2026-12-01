@@ -41,10 +41,13 @@ struct RepairReport: Equatable, Sendable {
     /// Why voice failed in this session ("kAFAssistantErrorDomain 1110; no words, 0 audio
     /// buffers"); nil when it worked. Sent as `voiceError` (repair voice bug, 2026-10-23).
     var voiceError: String? = nil
+    /// What was under the circle, the page's scheme and colours (founder, 2026-11-26 (b), (c));
+    /// read from the page at Send. Nil when the page could not be read.
+    var pageContext: RepairPageContext? = nil
 
-    /// Kinds the contract accepts (founder, 2026-10-13: bug, change, feature). The shell sends
-    /// `unknown`: the kind is a hint and the agent decides from the transcript.
-    static let contractKinds = ["bug", "change", "feature", "unknown"]
+    /// The kind the shell sends. The contract accepts bug, change, feature and unknown (founder,
+    /// 2026-10-13); the shell sends `unknown`: the kind is a hint and the agent decides from the
+    /// transcript.
     static let unknownKind = "unknown"
 }
 
@@ -249,6 +252,13 @@ enum RepairMultipart {
         static let appVersion = "appVersion"
         static let appBuild = "appBuild"
         static let voiceError = "voiceError"
+        /// "1": the phone follows the lane itself, so the Worker answers before it sorts
+        /// (founder, 2026-11-22; backend/src/repairs.ts).
+        static let laneFollow = "laneFollow"
+        /// The page under the circle (`RepairPageContext`, founder 2026-11-26).
+        static let circled = "circled"
+        static let appearance = "appearance"
+        static let currentColours = "currentColours"
     }
 
     /// `X-Midas-Bundle-Scope` values intake stores (backend/src/repairs.ts BUNDLE_SCOPES).
@@ -262,7 +272,7 @@ enum RepairMultipart {
         "multipart/form-data; boundary=\(boundary)"
     }
 
-    static func body(for report: RepairReport, boundary: String) throws -> Data {
+    static func body(for report: RepairReport, boundary: String, followsLane: Bool = false) throws -> Data {
         var body = Data()
         appendText(&body, boundary: boundary, name: Part.clientReportId, value: report.clientReportId)
         appendText(&body, boundary: boundary, name: Part.sidekickId, value: report.sidekickId)
@@ -286,6 +296,16 @@ enum RepairMultipart {
         appendText(&body, boundary: boundary, name: Part.appBuild, value: report.appBuild)
         if let voiceError = report.voiceError, !voiceError.isEmpty {
             appendText(&body, boundary: boundary, name: Part.voiceError, value: voiceError)
+        }
+        if followsLane {
+            appendText(&body, boundary: boundary, name: Part.laneFollow, value: "1")
+        }
+        if let context = report.pageContext {
+            appendText(&body, boundary: boundary, name: Part.circled, value: context.circledJSON())
+            if let appearance = context.appearance {
+                appendText(&body, boundary: boundary, name: Part.appearance, value: appearance)
+            }
+            appendText(&body, boundary: boundary, name: Part.currentColours, value: context.coloursJSON())
         }
         body.append(Data("--\(boundary)--\r\n".utf8))
         return body
@@ -328,7 +348,15 @@ extension RepairReport {
             iosVersion: iosVersion,
             appVersion: appVersion,
             appBuild: appBuild,
-            voiceError: voiceError
+            voiceError: voiceError,
+            pageContext: pageContext
         )
+    }
+
+    /// The same report with what the page showed under the circle.
+    func withPageContext(_ context: RepairPageContext?) -> RepairReport {
+        var report = self
+        report.pageContext = context
+        return report
     }
 }

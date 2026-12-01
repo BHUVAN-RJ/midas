@@ -28,6 +28,8 @@ struct AccountInitialCircle: View {
     var diameter: CGFloat = 32
     var fontSize: CGFloat = 14
     var textColor: Color?
+    /// Frosted glass in place of the flat paper circle (the home's top bar)
+    var onGlass = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -36,8 +38,15 @@ struct AccountInitialCircle: View {
             .font(.system(size: fontSize, weight: .semibold))
             .foregroundStyle(textColor ?? tokens.ink2.color)
             .frame(width: diameter, height: diameter)
-            .background(tokens.paper2.color, in: Circle())
+            .background {
+                if onGlass {
+                    Circle().fill(.ultraThinMaterial)
+                } else {
+                    Circle().fill(tokens.paper2.color)
+                }
+            }
             .overlay(Circle().stroke(tokens.rule.color, lineWidth: 1))
+            .shadow(color: .black.opacity(onGlass ? 0.08 : 0), radius: 6, y: 2)
     }
 }
 
@@ -127,7 +136,8 @@ struct HomeTopBar: View {
                 .foregroundStyle(.primary)
         } else {
             Button(action: onOpenSettings) {
-                AccountInitialCircle(name: userName)
+                // Home polish (first run, 2026-11-28): the initial on glass, 34 pt
+                AccountInitialCircle(name: userName, diameter: HomePolish.initialDiameter, fontSize: 15, onGlass: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
@@ -160,6 +170,8 @@ struct SettingsView: View {
                 sidekickList(tokens)
                 Spacer()
                     .frame(height: 34)
+                // Sidekicks connected to each other (founder, 2026-11-28); absent until one asks
+                CrossSidekickSettingsSection(services: CrossSidekickServices.shared)
                 aiSwitchRow(tokens)
                 Spacer()
                     .frame(height: 34)
@@ -484,41 +496,39 @@ struct HomeTileMinusBadge: View {
 }
 
 /// The tiles jiggle while they can be deleted (iOS's edit mode); still with Reduce Motion.
+///
+/// The angle is worked out from the clock on every frame while arranging, and is exactly 0 when
+/// arranging ends. No repeating SwiftUI animation: a `repeatForever` animation is not reliably
+/// cancelled by a later `withAnimation`, which kept the tiles jiggling after the minus badges had
+/// gone (founder, 2026-11-02, CONCERNS 27).
 struct HomeTileJiggle: ViewModifier {
     let isOn: Bool
     /// Neighbouring tiles swing the other way, so the grid does not move as one.
     let index: Int
-    @State private var isTilted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let angle = 1.8
     static let halfPeriod = 0.13
 
     func body(content: Content) -> some View {
-        content
-            .rotationEffect(.degrees(currentAngle))
-            .onChange(of: isOn, initial: true, restart)
+        let isSwinging = isOn && !reduceMotion
+        // The timeline stops ticking when the tiles stop swinging; the angle is then 0.
+        TimelineView(.animation(minimumInterval: nil, paused: !isSwinging)) { timeline in
+            content
+                .rotationEffect(.degrees(Self.tilt(isSwinging: isSwinging, index: index, at: timeline.date)))
+        }
     }
 
-    private var currentAngle: Double {
-        guard isOn && !reduceMotion else {
+    /// The tile's angle in degrees at `date`: a smooth swing between -angle and +angle, one full
+    /// swing every two half periods; 0 when the tiles are not swinging.
+    static func tilt(isSwinging: Bool, index: Int, at date: Date) -> Double {
+        guard isSwinging else {
             return 0
         }
         let direction: Double = index.isMultiple(of: 2) ? 1 : -1
-        return (isTilted ? Self.angle : -Self.angle) * direction
-    }
-
-    private func restart() {
-        if isOn {
-            let swing = Animation.easeInOut(duration: Self.halfPeriod).repeatForever(autoreverses: true)
-            withAnimation(swing) {
-                isTilted.toggle()
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.1)) {
-                isTilted = false
-            }
-        }
+        let period = halfPeriod * 2
+        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+        return sin(phase * 2 * .pi) * angle * direction
     }
 }
 

@@ -20,7 +20,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "25"
+    CURRENT_PROJECT_VERSION: "47"
     # AlarmKit is iOS 26; weak so the app still launches on iOS 17 to 25 (alarm reminders are then
     # Time Sensitive notifications, founder 2026-10-24).
     OTHER_LDFLAGS: "$(inherited) -weak_framework AlarmKit"
@@ -33,9 +33,6 @@ settings:
       MIDAS_DISPLAY_NAME: Midas Test
       # TestFlight uploads of Midas Test need dSYMs for readable crash reports (2026-10-21).
       DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
-      # Metal shader source stays out of uploads (App Store Connect warning, 2026-11-02:
-      # default.metallib contained shader source; the Test config is debug-based).
-      MTL_ENABLE_DEBUG_INFO: "NO"
 targets:
   Midas:
     type: application
@@ -43,6 +40,8 @@ targets:
     # Shared/ is also compiled into the widget extension: Sidekick entry, icon, widget contract.
     # sdk/ ships as resources: the record validator and shell types the app runs in
     # JavaScriptCore, the same files the Worker imports (unified data, 2026-10-15).
+    # Midas/Sounds/*.caf (the alarm sounds, founder 2026-11-28) are copied to the bundle's top
+    # level as resources by the Midas entry below, where AlarmKit finds them by name.
     sources:
       - Midas
       - Shared
@@ -80,7 +79,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        # The hand (Caveat Bold, SIL Open Font Licence, shell/icon-source/), for the founder's
+        # The hand (Caveat Bold, SIL Open Font Licence, shell/Midas/Fonts/), for the founder's
         # signature on Make's first-open sheet (founder, 2026-10-31).
         UIAppFonts: [Caveat-Bold.ttf]
         # midas://open/<id> and midas://home, sent by the widget (shell/Shared/WidgetShared.swift).
@@ -88,7 +87,9 @@ targets:
           - CFBundleURLName: com.bhuvanrj.midas
             CFBundleURLSchemes: [midas]
         # Background refresh tops up booked reminders when Midas is not opened (notification engine).
-        UIBackgroundModes: [fetch]
+        # audio: a voice note keeps recording locked and after leaving its Sidekick (founder,
+        # 2026-11-28, docs/primitives/voice-notes/build-contract.md item 5).
+        UIBackgroundModes: [fetch, audio]
         BGTaskSchedulerPermittedIdentifiers: [com.bhuvanrj.midas.reminders-refresh]
         # Only standard HTTPS, which is exempt; answers export compliance on upload.
         ITSAppUsesNonExemptEncryption: false

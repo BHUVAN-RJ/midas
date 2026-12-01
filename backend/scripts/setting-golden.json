@@ -1,0 +1,357 @@
+{
+  "header": {
+    "what": "Golden set for the setting lane's vague words (founder, 2026-11-22: people never name the setting; \"Can you change the color to red\" on Reminders fell to the code lane). Each case: the Sidekick, the words, the keys a right answer may change (accept: at least one change on one of them, none off the catalogue), and an ideal model reply (reply) the deterministic test feeds through the lane's own checks. Since 2026-11-26 (founder: dark mode, contrast, fonts, circled parts) a case may also carry the phone's appearance (light or dark), what was circled (circled [{ text, tag, settingKeys }]), values a right answer must set (want: { key: [allowed values] }) and keys whose colour must not get lighter than the page shows now (notLighter).",
+    "used by": "backend/test/repair-setting-vague-words.test.ts (no network) and backend/scripts/setting-bench.mjs (real Haiku calls, by hand)."
+  },
+  "cases": [
+    {
+      "sidekick": "reminders",
+      "words": "Can you change the color to red",
+      "accept": [
+        "accent.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "accent.colour",
+            "value": "#E5484D"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "make it darker",
+      "accept": [
+        "page.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "page.colour",
+            "value": "#1C1C1E"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "bigger text",
+      "accept": [
+        "page.size",
+        "reminderText.size"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "page.size",
+            "value": "l"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "make it pop",
+      "accept": [
+        "accent.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "accent.colour",
+            "value": "#FF2D55"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "care-reminders",
+      "words": "Can you change the color to red",
+      "accept": [
+        "doneButton.colour",
+        "title.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "doneButton.colour",
+            "value": "#D93025"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "care-reminders",
+      "words": "make it darker",
+      "accept": [
+        "page.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "page.colour",
+            "value": "#2B2A28"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "care-reminders",
+      "words": "bigger text",
+      "accept": [
+        "page.size",
+        "reminderNames.size"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "page.size",
+            "value": "l"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "care-reminders",
+      "words": "make it pop",
+      "accept": [
+        "doneButton.colour",
+        "title.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "doneButton.colour",
+            "value": "#FF3B30"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "todo",
+      "words": "Can you change the color to red",
+      "accept": [
+        "accent"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "accent",
+            "value": "#E5484D"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "todo",
+      "words": "make it darker",
+      "accept": [
+        "page.colour",
+        "theme"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "theme",
+            "value": "dark"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "todo",
+      "words": "bigger text",
+      "accept": [
+        "textSize"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "textSize",
+            "value": "l"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "todo",
+      "words": "make it pop",
+      "accept": [
+        "accent"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "accent",
+            "value": "#FF2D55"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "Let's try blue background color but with better text contrast",
+      "appearance": "dark",
+      "accept": [
+        "page.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "page.colour",
+            "value": "#1E4E8C"
+          },
+          {
+            "key": "allText.colour",
+            "value": "#FFFFFF"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "make it darker",
+      "appearance": "dark",
+      "notLighter": [
+        "page.colour"
+      ],
+      "accept": [
+        "accent.colour",
+        "title.colour",
+        "circles.colour",
+        "newButton.colour",
+        "sheet.colour",
+        "drawer.colour",
+        "topButtons.colour",
+        "page.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "accent.colour",
+            "value": "#0040A0"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "use a handwriting font",
+      "accept": [
+        "font.family"
+      ],
+      "want": {
+        "font.family": [
+          "handwriting"
+        ]
+      },
+      "reply": {
+        "changes": [
+          {
+            "key": "font.family",
+            "value": "handwriting"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "make the text bold",
+      "accept": [
+        "text.weight"
+      ],
+      "want": {
+        "text.weight": [
+          "bold",
+          "semibold",
+          "heavy"
+        ]
+      },
+      "reply": {
+        "changes": [
+          {
+            "key": "text.weight",
+            "value": "bold"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "change the font to something funny",
+      "accept": [
+        "font.family"
+      ],
+      "want": {
+        "font.family": [
+          "chalkboard",
+          "marker",
+          "handwriting"
+        ]
+      },
+      "reply": {
+        "changes": [
+          {
+            "key": "font.family",
+            "value": "chalkboard"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "Can you change the color of this",
+      "appearance": "dark",
+      "circled": [
+        {
+          "text": "Today",
+          "tag": "title",
+          "settingKeys": [
+            "title.colour",
+            "title.size",
+            "title.show"
+          ]
+        }
+      ],
+      "accept": [
+        "title.colour"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "title.colour",
+            "value": "#FF9500"
+          }
+        ]
+      }
+    },
+    {
+      "sidekick": "reminders",
+      "words": "Bigger",
+      "circled": [
+        {
+          "text": "Call Mom",
+          "tag": "row",
+          "settingKeys": [
+            "rows.size",
+            "reminderText.size",
+            "reminderText.colour"
+          ]
+        }
+      ],
+      "accept": [
+        "rows.size",
+        "reminderText.size"
+      ],
+      "reply": {
+        "changes": [
+          {
+            "key": "rows.size",
+            "value": "l"
+          }
+        ]
+      }
+    }
+  ]
+}

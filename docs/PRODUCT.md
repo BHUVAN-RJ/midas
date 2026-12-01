@@ -975,6 +975,40 @@ of it, drawn by the shell like Water's Glass (`SidekickArtwork.moneyWallet`,
 - **Build 24** (`CURRENT_PROJECT_VERSION` 24). Tests: `MoneyIconTests` (shell),
   `money-icon.test.ts` (backend).
 
+### Plan additions, 2026-11-07: Sounds, a personal soundboard Sidekick (founder)
+
+The founder's own Sidekick (`sidekicks/soundboard/`, shown as "Sounds"; brief
+`docs/briefs/soundboard-sidekick.md`): meme sound clips, each with its GIF as the tile picture,
+three across, tap to play, search by name and tags. Page-only, no shell change.
+
+- **Build and go live (founder, 2026-11-07):** "is it built - directly put it to my live - add fahh,
+  bruh, and boom and also there is this audio of rahul gandhi - 'khatam, good bye tata' ... if they
+  have gifs just add the gif frames as the main icon for that sound". Starters: Fahh, Bruh, Vine
+  Boom, Khatam Tata Bye Bye, each with its GIF. Deployed to staging and live and assigned to R J.
+- **No adding from the phone (founder, 2026-11-07):** about the "+" Add Sound flow (pick an audio
+  file and a GIF): "remove that completely". The page has no add button, no add sheet and no file
+  pickers; sounds are added by Midas as starters in the page. Edit (name, tags) and Delete stay.
+- **Fifth starter (founder, 2026-11-07):** "add why are you gay to the sound board as well". Key
+  `gay`, "Why Are You Gay", after Khatam. Phones already seeded with the first four copy in only
+  this one.
+- **Sixth starter (founder, 2026-11-08):** "just add the fkn sounds - hindhi one 'oh bhai maro
+  mujhe maro'". Key `maro`, "Bhai Maro Mujhe Maro", tags bhai, maro, mujhe, pakistan, cricket,
+  after Why Are You Gay: the 2019 World Cup Pakistan fan clip (4.5 s, checked by a Hindi
+  transcript: "मारो मुझे मारो"), with the fan's GIF. Phones already seeded with the first five copy in
+  only this one. More starters will come the same way ("we will add more later").
+- **Seventh starter (founder, 2026-11-08):** "add the happy happy happy cat thing". Key `cat`,
+  "Happy Happy Happy", tags happy, cat, dance, after Bhai Maro Mujhe Maro: the jumping kitten
+  clip (4.9 s, transcript "Happy, Happy, Happy!") with the kitten's GIF.
+- **Eighth starter (founder, 2026-11-08):** "add hindi 'Kuch Bhi' sound effect". Key `kuch`,
+  "Kuch Bhi", tags kuch, bhi, arnab, whatever, after Happy Happy Happy: Arnab Goswami's "कुछ भी! कुछ
+  भी!" (2.6 s, checked by a Hindi transcript) with his GIF.
+- **Icon: A8 Bruh bubble (founder, 2026-11-08):** "lets go with a8 now". A white speech bubble
+  saying BRUH on Teal, drawn by the shell (`SoundsBubbleArtwork` in `shell/Shared/SidekickIcon.swift`),
+  so it ships in **build 24** (`CURRENT_PROJECT_VERSION` 24). The manifest tile moves to Teal
+  `#30D5C8` / `#22958C` with `bubble.left.fill`, the fallback on builds before 24.
+- Waiting on the founder: the old man "what the fuck is going on here" clip (source not
+  identified).
+
 ### Plan additions, 2026-10-15: complaint first (founder)
 
 Midas starts from the person's problem, not from an app request. The first thing Midas asks a
@@ -1044,8 +1078,31 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **T6 (a) and (b) decided, and Reminders list delete (founder, 2026-11-30):** (a) *Contrast of every visible
+  colour:* when a repair (setting lane or code) changes any colour, every visible text and icon stays readable
+  against what it sits on, in light and dark mode. Built in the setting lane (`backend/src/repair-setting-contrast.ts`,
+  every Sidekick): each catalogue colour may say what it sits on (`on`), what fixed colours sit on it (`carries`) and
+  `contrast` text 4.5:1 or graphic 3:1; without `on`, text colours sit on the main background. Defaults chosen
+  2026-11-30: a stored colour applies to both modes, so both are checked; only pairs the write makes worse are
+  fixed (parts as built stay); a colour the person names is kept as named at 2:1 or more ("orange title" stays
+  orange, as Apple's own list titles), below that ("light yellow title" on white) it moves, same hue, to 4.5:1;
+  a part not asked for moves first, then a surface under it (details sheet, sheet rows, lists panel), never the
+  main background; when no colour reads at 4.5:1 in both modes, the best one reading at 3:1 in both, else the
+  phone's mode wins. Reminders and its demo copy name every part (circles, main colour and its white labels, top
+  button icons on the glass, Delete button label, switches) and get a new "Details sheet rows colour" setting
+  (the rows under the sheet's text). (b) *Nearest setting:* a request the settings cannot do exactly takes the
+  nearest setting, steadily, never a failure or a slow code run: the model is told the nearest (gradient or
+  rainbow is one colour, "only in my groceries list" is the part everywhere, "my water app" said here is this
+  app, "20 pixels" the nearest size, comic sans is chalkboard; "missing" only for what no setting comes near: a
+  new button, list, feature, layout, sound, animation, widget), and other notations are read the same way every
+  time (`repair-setting-nearest.ts`: "title.color", "#abc", "rgb()", colour names, "xxl", "20px", "150%", 700,
+  "Times New Roman"). Plain size words ("huge") stay the model's to map. Asked for what it already is ("normal
+  font please" when it is): "Already like that.", nothing goes to code. *List delete:* deleting a Reminders list
+  hides the list and every reminder in it, open and completed, as `hidden:` records (data kept, no restore UI:
+  "We don't need a way to bring back things that were hidden"); the page's ••• menu on a list has Delete List
+  ("Delete “Groceries”?" / Cancel / Delete), jess has `reminders.delete_list`; the same in reminder-test.
 - **Repair fixes from the 2026-11-28 break tests (founder, 2026-11-28, Reminders first):** two report-only agents
-  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) and (b) not yet decided (contrast of every visible colour;
+  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) and (b) decided 2026-11-30 (entry above: contrast of every visible colour;
   requests the settings cannot do exactly). (c) Multi-part requests: the agent makes a list of every asked change, builds all of them
   and checks each one is done before publishing; none is dropped silently. (d) Undo targets the right change:
   undo twice steps back, never re-applies; "undo the colour" undoes the colour; X after a change landed takes it
@@ -1226,6 +1283,162 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   reminder for medicine") is handed to jess as if said to jess, and repair mode closes. Setting and
   look requests go through the code lane until those lanes are built.
 
+### Plan additions, 2026-11-28: classic Sidekicks round; sharing; fewer clicks (founder)
+
+Round brief: `docs/briefs/classic-sidekicks-2026-11-28.md` (7 agents: study timer, daily progress,
+split bills, alarm, voice notes, recipes, grocery; each researched, primitive, clickable prototype,
+then founder picks before build). The process becomes a `create-sidekick` skill after the round.
+
+Founder decisions, 2026-11-28 (in the split-bills tab):
+
+- **Fewer clicks.** "Reduce the number of clicks." A product and design rule for every Sidekick
+  (section 4).
+- **Multiplayer and shareable by default.** One general sharing protocol for the platform; each
+  Sidekick may have its own way of sharing on top. First users: Split and Grocery. Later: chat
+  between the founder and a friend, and people's agents chatting with each other.
+- **Never show a link on screen.** The link is abstracted away.
+- **Sharing works by voice too**, not only by typing.
+- **Always a group underneath**, even for 2 people, but the word "group" never appears on screen.
+  "Add people" is always there. Fluid: the same 2 people can start another one with a third.
+- **Split: settling needs the receiver.** The payer marks paid, the receiver confirms "received";
+  only then is it settled.
+
+Protocol options and research: split-bills primitive `shell/people-protocol.md` (agreed with grocery).
+Build touches backend (sync/ops), SDK and shell: its own worktree `agent/sharing`.
+
+**Recipes, basic build (founder voice note, 2026-11-28).** Built on `agent/recipes` (dce179b), not
+merged. Steps as cards one after another; a timer button on any card that mentions a time (alarm
+reminder). No photos, no tags, no Cook Soon, no design picks: every left-off option is reachable
+through repair (`docs/primitives/recipes/repair.md`, `runner/agents/recipes.md`). In: servings
+scaling, Paste Text / Type It, Trash, Add to Groceries (writes `grocery-add:`, hand-off option A),
+widget (running timer, else 3 most recently cooked), "?" menu (Add Widget, How Recipes Works).
+Not in: Paste a Link (needs backend import, `shell/recipe-import.md`).
+
+**Study timer: build approved (founder, 2026-11-28).** "I saw the primitives, and they look good."
+Built from `docs/primitives/study-timer/` on `agent/study-timer`. Open: how tasks flow into the
+timer (today tracks live only in the timer, no link to To-Do).
+
+**Alarm: build approved (founder, 2026-11-28, after trying the prototype).** Decisions D1-D10 in
+`docs/briefs/alarm-sidekick.md` (`agent/alarm`): Next Alarm card; one-time alarms delete after
+ringing; no quick buttons; add/edit sheet laid out like Apple Clock; skip next; Plain look default;
+snooze length and snooze off per alarm (`snoozeMinutes`, 0 = no Snooze button; **shell change
+approved**); a sound per alarm: 8 built-in wake sounds composed in code (no licence) plus importing
+your own sound (**shell change**, `shell/Midas/Sounds/*.caf`, ~5 MB); wake puzzle not now, but
+repair must be able to build it on request (page-only). Shell: AlarmBooking, AlarmReminderShared,
+AlarmCountdownActivity, ReminderRecord, SidekickStoreChannel (`alarms` permission state for the
+page; request kinds `alarm.preview-sound`, `alarms.permission`). A shell change means a new app build.
+Built on `agent/alarm` 54b471a (not merged; all suites passed). Wake-puzzle follow-up alarms, when
+repair builds one, are `alarm.item` records with `role: "followup"`, not a separate type (one type
+per prefix). Not yet checked on a phone: AlarmKit playing an imported sound from Library/Sounds, and
+the skip-next path. Tile Amber `#FFBF00`.
+
+**Groceries: build approved (founder, 2026-11-28, in its tab).** Cook + Paper start, integrated
+scroll, repeat items, widget kept. Recipes hand-off stays option A (`grocery-add:` records grocery
+reads). Built on `agent/grocery`, not deployed.
+
+**Voice Notes: build approved (founder, 2026-11-28, in its tab: "you can start implementing").**
+Recording option B from the start: the Midas app records, so recording continues when the phone is
+locked or the page is closed, with a Live Activity and a Control Center "New Voice Note" control.
+Same voice pipeline as the rest of Midas ("We have the pipeline for voice. Just use the same
+pipeline."): the transcript comes from Apple's on-device recognizer (OnDeviceSpeechTranscriber);
+the title is the first 6 words of the transcript, no model. Picks: accent orange `#F76B15`, skip
+10 s (selectable), a playback speed menu 0.5x to 2x, swipe to delete. The page asks the shell to
+record with a new request kind `audio.record` (start / pause / resume / stop / cancel), so
+`ShellRequests.supportedKinds` gains `"audio.record"`, and it reads live state through a new store
+op `{op:"recorder"}`. The microphone purpose string stays as decided 2026-11-01. Contract:
+`docs/primitives/voice-notes/build-contract.md` (`agent/voice-notes`). A shell change means a new
+app build.
+
+**Daily Progress (founder, 2026-11-28, in its tab).** Daily Progress *reads* To-Do (`todo.item`)
+and the timer, read-only: "Daily Progress is just like a recording... it should be read-only."
+Tile colour Sage `#9CAF88` ("choose the basic color, and let us just send it out").
+
+**Cross-Sidekick write on a human tap (founder, 2026-11-28; changes section 3).** "Let us build so
+that other agents can also access and turn around data only when a human input is involved. As in,
+I click the study timer, and it checks the task in to-do as well." A Sidekick may write another
+Sidekick's record only as the direct result of a person's tap in it (a "shared writer"), never on
+its own. First use: the study timer reads to-dos and can tick them; a tick in the timer is a tick
+in To-Do. Background or agent-initiated cross-writes stay out. One shell piece (cross-read +
+write-on-tap) serves daily-progress, timer, recipes and grocery: brief
+`docs/primitives/daily-progress/shell/cross-sidekick-read.md` (`agent/daily-progress`).
+Consent sheet (founder, 2026-11-28): title "Connect Timer to To-Do", no Privacy Policy link on the
+sheet; Sidekick Access in Settings in Midas's own design with the real Sidekick icons; names never
+split across lines, centred and aligned under their tiles. Built on `agent/cross-sidekick`.
+
+**Split Bills: build approved (founder, 2026-11-29: "build the split bills now").** Prototype 2
+picks locked (2026-11-28, "it looks good. Let's finalize that"): one line adds an expense (typed or
+spoken); people, never "group", and the people named pick the tab; the net is the biggest thing on
+screen; a payment counts only when the person paid confirms ("Got It"); invites go through
+Messages, no link on screen; a web page for people without Midas; Undo, never a confirm; Kit A look.
+jess adds and controls everything by voice ("I want Jess to also be able to add and control
+stuff"): 15 tools, never moving money. Primitive `docs/primitives/split-bills/` (`agent/split-bills`
+761e286).
+
+**Invite links open Midas (founder, 2026-11-29: "Yes, put the two invite lines in").** The app's
+Associated Domains gain `applinks:` for the live and staging servers (both entitlements files), so a
+tapped invite opens the Midas app on the join screen instead of Safari. Needs a phone try.
+
+### Plan additions, 2026-11-28: first run, edit first (founder, 2026-11-23 and 2026-11-28)
+
+Replaces the "Onboarding" entry in "Plan additions, 2026-10-31: build 22" (Touch and Hold, the
+popup sign-in, the four teach cards). Mockup: `docs/mockups/onboarding-edit-first-2026-11-23.html`
+(final 2026-11-28). Approved to build for the next TestFlight build after 47 (founder, 2026-11-28:
+"this is the finalized product we need to build"). Build guideline and product decisions:
+`docs/briefs/first-run-edit-first.md`.
+
+1. **Reminders first.** A new install opens on a real Reminders Sidekick (the person's own; they keep
+   it). A card near the middle of the screen, where people look (founder, 2026-11-28): "Change This
+   Sidekick", "Swipe down with three fingers.", a small Sign In.
+2. **A real edit.** The three-finger swipe opens Edit; the ask is a font change ("Change the Font",
+   three font chips, or say it), raised toward the middle above the pill, in the same card as "Make It
+   Truly Yours": "Say", then "“Make the font handwritten”", big and bold, no "Change the Font" (founder,
+   2026-11-28). "Handwritten" is the Midas hand, the same face as the wordmark; every other word follows
+   `docs/DESIGN.md` (SF Pro, no gradients, no spring bounces; founder, 2026-11-28: "Use one design
+   language"). The pill is the same glass as
+   every other card (frosted, blurred, thin rule, soft shadow; founder, 2026-11-28: "Use the
+   Midas-style pill ... the glassy-look pill that everything else uses"). Send makes the change for
+   real.
+3. **Two choices, in the middle.** After the change: "Make It Truly Yours", "Change how any Sidekick
+   looks, what it says and what it does.", then two plain-text boxes side by side (no icons; founder,
+   2026-11-28): **Personalize More** (opens
+   Edit again; white, ink outline) and **Continue to Sign In** (black; founder, 2026-11-28: no "try it
+   out", no "play around", no "it's yours"; two options, left and right; colours swapped later that day
+   so Continue to Sign In is black everywhere).
+   **Playing around** (founder, 2026-11-28): after Personalize More the card does not come back after
+   later changes. A black **Continue to Sign In** button (same black as in the card) appears at the
+   top right the moment Personalize More is tapped and stays there, Edit included, under the page's own
+   top-right button; the three-finger hint plays once each time they return to the page. Tapping it goes to step 4. Not in `agent/first-run` yet (built before this decision).
+4. **Midas.** On Continue to Sign In, Reminders shrinks into its tile on the home grid, then the
+   Midas slab: "Midas", "Software with a personal touch".
+5. **Name, on the same card.** Right under the line, no extra Continue (founder, 2026-11-28): the
+   card hugs "Midas" and its line while it types (no empty space under it), then grows open and the
+   ask rises in line by line, "What should we call you?" in the Midas hand (the font of the Midas wordmark), field "Your name",
+   Continue, Sign In.
+6. **Passkey.** Continue raises Apple's passkey sheet, nothing more ("Save a passkey" is enough;
+   founder, 2026-11-28). "No passwords. Just passkey." is dropped: the sheet's words are Apple's.
+7. **Home, Jess first.** Straight to the Midas home, modernised (soft background with a faint Volt
+   glow, shadowed icons, glass initial). Jess and Make keep their own icons (founder, 2026-11-28:
+   "Don't change the icon of Jess"). Once, the home blurs, Jess's tile lifts with a Volt glow and a
+   glass card shows Jess doing things rather than saying so (founder, 2026-11-28: "I like this Jess
+   thing. Love it."): requests type into a bubble ("Remind me to call Mom at 6", "I just drank two
+   glasses", "Add milk to my list", "Make Reminders pink"), Jess thinks, the Sidekick that handles each
+   lights up with its name and a Volt check lands in the bubble. The point: for any task, go to Jess; it is Siri for every
+   Sidekick, never called Siri (founder, 2026-11-28). The line's key words carry the Volt
+   underline (J1: "Ask for anything."). Line open between J1 "Ask for anything. Jess
+   does it, in any Sidekick.", J2 "One place for everything you need done.", J3 "Say it once. Jess
+   handles the rest." Then OK; no other tap until OK.
+   Everywhere except the App Store listing, apps are called Sidekicks (founder, 2026-11-28).
+8. **Make: the founder's own work (2026-11-28).** Left out of this first run and its mockup ("I'll work
+   on it, but don't worry about make for now"). Earlier notes (remove the "Built by Hand" sheet; Make
+   becomes the Sidekick being made, `docs/ENHANCEMENTS.md` section 2) stand as his notes, not tasks.
+
+Final (founder, 2026-11-28): the choice card, the name ask, the passkey sheet and the Jess card.
+
+Defaults stated 2026-11-23, not overruled: a guest account before sign-in (passkey attached at step
+6); a font setting added to the fast settings lane; the AI consent sheet before the first Send; the
+mic prompt at the first swipe; a slow code-lane edit lets the flow move on and lands later; no skip
+except Sign In (VoiceOver gets a button); the Go Back, Make and Delete teach cards are dropped.
+
 ## 3. Scope for v0
 
 In:
@@ -1244,6 +1457,9 @@ Out (down the line, not v1 and not v2):
   Changed 2026-10-13 (founder): jess drives Sidekicks by voice, Reminders first (section 2,
   "Plan additions, 2026-10-13").
 - Cross-app writes or actions. The owning Sidekick is the only writer of its record types.
+  Changed 2026-11-28 (founder): reads with consent are in, and a write into another Sidekick's
+  records is in when it is the direct result of a person's tap (section 2, "Plan additions,
+  2026-11-28: classic Sidekicks round").
 - Siri exposure and MCP exposure of Sidekicks, and reaching the generator from an outside
   assistant. All need the manifest action layer first.
 - Outside service connectors (for example Gmail), device data connectors, widgets.
@@ -1269,6 +1485,15 @@ Out (down the line, not v1 and not v2):
 - **Personalizing an app must be as easy as installing one.** Growth is word of mouth: a
   Sidekick personal enough to one person gets shared with their friends.
 - **The happy place:** the app the user asked for after the request plus one edit.
+- **Fewest taps (founder, 2026-11-28: "reduce the number of fucking clicks").** For every Sidekick:
+  every main action takes 3 taps or fewer; defaults pre-filled; no confirm screens, Undo instead of
+  "are you sure".
+- **Never a link on screen (2026-11-28).** No URL or link is ever shown; sharing is picking a person,
+  and it goes through Messages.
+- **Voice too (2026-11-28).** Every action is reachable by voice and by an agent tool, not by text only.
+- **People, never "group" (2026-11-28).** Sharing always says "people", even for two; Add People is
+  always there; fluid (the same two can start a new one with a third).
+- **Midas flavour (2026-11-28).** Before designing a new Sidekick, study the built Sidekicks first.
 - **Few words on screen (2026-10-10).** Say the action and stop: "Import Apple Reminders", not a
   title plus two lines explaining it. Rules for every screen in the shell and every Sidekick,
   generated ones included: `docs/WRITING.md`.
@@ -1475,46 +1700,65 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 1baebbe, bb6fc41; tests `reminders-next7`, `reminders-circle-colour`, `reminders-next7-empty-days`.
 Built 2026-10-11; not yet tried on a phone.
 
+### Plan additions, 2026-11-30: build 47 fixes and picks (founder)
+
+Founder, 2026-11-30: "Merge T1, T2, T3 to the main for build 47", "each sidekick should have a repair
+agent on its own", and answers to the open list. All for build 47:
+
+- **Home tiles stop jiggling** when arranging ends (CONCERNS 27). **Sidekick pages never zoom** on a
+  double tap or fast taps: each page's viewport has `maximum-scale=1, user-scalable=no` and `html {
+  touch-action: manipulation; }`; every repair agent and Make's builder keep it (CONCERNS 26b).
+- **Every Sidekick has its own repair agent** (`runner/agents/<id>.md`), shared-data ones (Daily
+  Progress, Groceries) included.
+- **Daily Progress and Groceries ask for cross-Sidekick access after a tap**, like Timer.
+- **Lead settles minor picks** ("only the necessary ones you give"): Groceries swipe and
+  remove-recipe hide, Clear Cart stays a real delete; Groceries and Timer keep their own setting
+  names, Recipes gets look keys only; Daily Progress gets the current settings engine; Recipes Cherry,
+  Timer Tomato; Recipes' Add-to-Groceries records older than 30 days are cleared on open.
+- **Reminders (a) and (b) are built** (contrast of every visible colour; nearest setting).
+- **Deleting a Reminders list hides its reminders**, like Apple. No way to bring hidden things back.
+- **Privacy page** states the IP hash kept for new accounts (guest sign-up limit).
+- **Timer gets voice tools** for its break buttons.
+- **Recipes Paste a Link does not work for now**; later a pipeline for pasted links (YouTube).
+- **Migrations:** the second 0017 (`0017_spaces.sql`) becomes `0021_spaces.sql`.
+- **The Midas app tells a page every request kind it handles:** `ShellRequests.supportedKinds` lists
+  `space.invite`, `space.leave`, `space.report`, `space.remove` and `open.link` too.
+- **Founder retests build 47 as a new person:** Midas Test removed from the phone, installed fresh, new
+  account, first run from the start.
+
 ## 6. Current state and next steps
 
-### Open, 2026-11-30: build 47, every Sidekick on the new repair line, the classic four (lead session)
+### Open, 2026-11-30: build 47 on main (lead session)
 
-Where the code is (none of it is on `main` yet; main has only the dated decisions):
+State: the build 47 line (`agent/rollout-classic`) is merged into `main` with all suites green on the line:
+guard 42, backend 3382 + typecheck, shell 1637, midas-intel 31. It holds everything of `agent/rollout-all`
+(repair fixes of 2026-11-28, first run + guest limits, the 11-29 clean-up A-K, the real repair stage tag,
+every Sidekick on the new repair line) plus Recipes, Groceries, Timer and Daily Progress, and the founder's
+2026-11-30 decisions (section 2, "Plan additions, 2026-11-30: build 47 fixes and picks"): tiles stop
+jiggling, pages never zoom, every Sidekick has its own repair agent (`progress.md` added), the classic four's
+picks, T6 (a) and (b), Reminders list delete hides, the privacy page's IP-hash line, Timer's break voice tools,
+the request kinds list, migration `0017_spaces.sql` renamed `0021_spaces.sql`.
 
-| Branch | Holds | State |
-|---|---|---|
-| `agent/test-build-47` = `agent/rollout-all` (02cce46, pushed) | repair fixes of 2026-11-28, first run + guest limits, the 11-29 clean-up (A-K), the real repair stage tag, build 47 and the runner line merged into one line, all 10 Sidekicks on the new repair line | the founder archives Midas Test from it |
-| `agent/rollout-classic` (2649b11, not pushed) | the above + Recipes, Groceries, Timer, Daily Progress merged; all suites green | waits on the founder's 7 picks below, then the upgrade |
-| `runner/lanes-on-1a55606` | superseded by `agent/rollout-all` (which contains it) | no new work there |
+Staging (deployed 2026-11-29/30, before today's changes): migrations up to 0020 and the old-named 0017_spaces
+applied; Worker 7628792a; the 10 Sidekick bases deployed and assigned to every non-guest staging account.
+Live pages, copies, server and starter sets are untouched until the founder confirms. The Mac mini runner
+clone is on 02cce46 (serves live too).
 
-Staging (deployed 2026-11-29/30): migrations 0017_spaces, 0019, 0020 applied; Worker 7628792a; the 10
-Sidekick bases deployed; every non-guest staging account has all 10 and new staging sign-ups get them
-(`STAGING_EXTRA_SIDEKICK_IDS`, gated on `SERVE_TEST_APP`); guests unchanged; the founder's Reminder Test and
-Care Reminders copies refreshed. The Mac mini runner clone is on 02cce46 (it serves live too: live repairs
-use the new agent rules, founder answer 1). Live pages, copies, server and starter sets are untouched until
-the founder confirms.
+Next (founder):
+1. Before the next staging migrate, record the renamed migration as applied (`docs/DEPLOY.md` 3.1):
+   `cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "INSERT INTO d1_migrations (name) VALUES ('0021_spaces.sql')"`.
+2. Deploy today's changes to staging (server, every Sidekick page incl. the four new ones, the runner
+   clone to this line), per `docs/DEPLOY.md`.
+3. Archive Midas Test build 47 from `main`, upload, then retest as a new person: delete Midas Test from
+   the phone, install fresh, new account, first run from the start.
+4. Then set the minimum app build for Alarm, Voice Notes and Split, and try invite links on a phone.
 
-Waiting on the founder (2026-11-30, the classic four; lead's recommendation in brackets):
-1. Groceries deletes for real with no bin: all paths hide / swipe and remove-recipe hide, Clear Cart stays a
-   real delete / add a bin [swipe and remove-recipe hide].
-2. Daily Progress and Groceries ask for cross-Sidekick access on open: keep / ask after a tap like Timer /
-   one combined sheet [after a tap].
-3. Settings: Groceries and Timer keep their own key names / rename to the platform keys; Recipes gets look
-   keys only / also its repair-map options [own names; look keys only].
-4. Daily Progress' older engine copy: re-paste the current one / leave [re-paste].
-5. Tile colours outside the fixed eight (Recipes #E8553D, Timer #E8590C): Tomato both / Cherry Recipes +
-   Tomato Timer / keep [Cherry + Tomato].
-6. Recipes' Add-to-Groceries records never go away: clear ones older than 30 days on open / hide / leave
-   [clear after 30 days].
-7. Daily Progress has no repair agent of its own: shared agent / write progress.md [shared agent; add
-   Groceries' intel entries].
-
-Also open: Reminders items (a) contrast and (b) nearest setting; whether a deleted Reminders list hides its
-reminders; a way to bring hidden things back; the IP-hash line on the privacy page; Timer's 5 prototype
-picks and break buttons without a voice tool; Recipes' Paste a Link; Groceries sharing (shell side); none of
-the four tried on a phone; Alarm / Voice Notes / Split have no minimum app build; invite links need a phone
-try; `ShellRequests.supportedKinds` does not list the space and open.link kinds. Before main: rename the
-second 0017 migration (`0017_spaces.sql`), reconcile the docs, merge the line.
+Open, not decided or not built: Groceries' repeat-off on a waiting item still deletes (test-guardian kept it,
+like Clear Cart); plain size words ("huge") are the model's to map; other Sidekicks get only the text
+contrast check until their manifests say what each part sits on; a later Apple import may bring a hidden
+list back; Timer's 5 prototype picks; Recipes' Paste a Link (later, a link pipeline); Groceries sharing
+(shell side); personal copies made before today keep zooming until repaired; Boomi's Reminders copy in
+`copies/` keeps its old viewport.
 
 ### Open, 2026-11-08: Money on staging (agent/money)
 

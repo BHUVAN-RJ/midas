@@ -1,6 +1,7 @@
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import MidasShellTypes from "../../shell/sdk/shell-types.js";
 import MidasNativeTypes from "../../shell/sdk/native-types.js";
+import { sidekickBasePrefix, sidekickUserPrefix } from "./shared-helpers";
 
 // Server-side record checks (unified data plan, section 5, "Server"). /sync/push runs the same
 // validator the phone runs, against the schemas in the manifest of the Sidekick version that
@@ -15,7 +16,6 @@ import MidasNativeTypes from "../../shell/sdk/native-types.js";
 // shell/sdk/native-types.js and are checked after the shell types, before any manifest.
 
 const VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
-const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 type BucketLike = {
   get(key: string): Promise<{ json(): Promise<unknown> } | null>;
@@ -25,17 +25,6 @@ type TypesLookup = Map<string, VersionTypes>;
 
 export function isValidSidekickVersion(version: unknown): version is string {
   return typeof version === "string" && VERSION_PATTERN.test(version);
-}
-
-function userPrefix(sidekickId: string, userId: string): string {
-  if (!USER_ID_PATTERN.test(userId)) {
-    throw new Error("bad user id");
-  }
-  return `sidekicks/${sidekickId}/users/${userId}`;
-}
-
-function basePrefix(sidekickId: string): string {
-  return `sidekicks/${sidekickId}`;
 }
 
 async function readJson(bucket: BucketLike, key: string): Promise<unknown> {
@@ -48,11 +37,11 @@ async function readJson(bucket: BucketLike, key: string): Promise<unknown> {
 
 // The version the user runs now: their own pointer, else the base pointer. Null without either.
 async function currentVersion(bucket: BucketLike, sidekickId: string, userId: string): Promise<string | null> {
-  const ownPointer = (await readJson(bucket, `${userPrefix(sidekickId, userId)}/current.json`)) as { version?: unknown } | null;
+  const ownPointer = (await readJson(bucket, `${sidekickUserPrefix(sidekickId, userId)}/current.json`)) as { version?: unknown } | null;
   if (ownPointer !== null && typeof ownPointer.version === "string") {
     return ownPointer.version;
   }
-  const basePointer = (await readJson(bucket, `${basePrefix(sidekickId)}/current.json`)) as { version?: unknown } | null;
+  const basePointer = (await readJson(bucket, `${sidekickBasePrefix(sidekickId)}/current.json`)) as { version?: unknown } | null;
   if (basePointer !== null && typeof basePointer.version === "string") {
     return basePointer.version;
   }
@@ -68,7 +57,7 @@ function isTypesBlock(types: unknown): types is Record<string, unknown> {
 }
 
 async function typesOfVersion(bucket: BucketLike, sidekickId: string, userId: string, version: string): Promise<VersionTypes> {
-  const prefixes = [userPrefix(sidekickId, userId), basePrefix(sidekickId)];
+  const prefixes = [sidekickUserPrefix(sidekickId, userId), sidekickBasePrefix(sidekickId)];
   for (const prefix of prefixes) {
     const manifest = (await readJson(bucket, `${prefix}/${version}/manifest.json`)) as { types?: unknown } | null;
     if (manifest !== null && typeof manifest === "object") {

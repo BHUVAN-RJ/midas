@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { MAKE_INBOX_SIDEKICK_ID, makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
+import { boundStatement, sameBytes, sha256Bytes } from "./shared-helpers";
 
 // Account deletion carried out in code (founder, 2026-11-02; docs/briefs/account-deletion-2026-11-02.md).
 // A person asks in Settings (POST /account/delete-request, account.ts); the founder runs
@@ -69,29 +70,7 @@ export function isDeliveredAlert(result: string | null | undefined): boolean {
   return /^sent [1-9]/.test(result);
 }
 
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
-
 /* ---------- Tokens ---------- */
-
-async function sha256Bytes(text: string): Promise<Uint8Array> {
-  const encoded = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", encoded);
-  return new Uint8Array(digest);
-}
-
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index] ^ right[index];
-  }
-  return difference === 0;
-}
 
 // The header carries "<prefix><token>"; compared by hash so the time does not depend on the token.
 async function presentsToken(c: DeletionContext, prefix: string, configuredToken: string | undefined): Promise<boolean> {
@@ -170,7 +149,7 @@ function latestLiveSeqs(rows: InboxRow[]): number[] {
   return liveSeqs;
 }
 
-async function personReportIds(db: D1Database, userId: string): Promise<string[]> {
+export async function personReportIds(db: D1Database, userId: string): Promise<string[]> {
   const statement = boundStatement(db, "SELECT id FROM repair_reports WHERE user_id = ? ORDER BY id", userId);
   const result = await statement.all<{ id: string }>();
   const reportIds: string[] = [];
@@ -412,7 +391,7 @@ async function removeObjects(bucket: R2Bucket, keys: string[]): Promise<void> {
 }
 
 // R2 first: if it stops part way the request stays open and a second run finds the rest.
-async function removePersonObjects(env: DeletionBindings, objects: PersonObjects): Promise<void> {
+export async function removePersonObjects(env: DeletionBindings, objects: PersonObjects): Promise<void> {
   const files = env.FILES;
   if (files !== undefined) {
     await removeObjects(files, objects.files);
@@ -422,10 +401,10 @@ async function removePersonObjects(env: DeletionBindings, objects: PersonObjects
   await removeObjects(env.BUNDLES, objects.editFiles);
 }
 
-type LabelledStatement = { name: string; statement: D1PreparedStatement };
+export type LabelledStatement = { name: string; statement: D1PreparedStatement };
 
 // One batch, one transaction: children before parents (D1 enforces the foreign keys), users last.
-function personRowStatements(db: D1Database, userId: string): LabelledStatement[] {
+export function personRowStatements(db: D1Database, userId: string): LabelledStatement[] {
   return [
     { name: "repair_events", statement: boundStatement(db, "DELETE FROM repair_events WHERE report_id IN (SELECT id FROM repair_reports WHERE user_id = ?)", userId) },
     {

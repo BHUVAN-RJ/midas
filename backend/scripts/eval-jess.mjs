@@ -16,6 +16,9 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CANNOT_ACT_TOOL, GROW_TOOL, JESS_MODEL, REPAIR_TOOL, buildJessRequest, outcomeFromToolCall, parseSidekick, toolCallFromMessage, wireToolName } from "../src/jess.ts";
 import { normaliseTitle } from "../src/voice.ts";
+import { compareNumbers, formatMs, isRetryable, mapWithConcurrency, percentile, rate, selectCases } from "./eval-tools.mjs";
+
+export { percentile } from "./eval-tools.mjs";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const GOLDEN_PATH = new URL("./jess-golden.json", import.meta.url);
@@ -139,10 +142,6 @@ export function idealCallFor(goldenCase, context) {
 
 /* ---------- Scoring ---------- */
 
-function compareNumbers(first, second) {
-  return first - second;
-}
-
 // { every: "day", interval: 1 } equals { every: "day" }; weekdays in order
 function canonicalRepeat(repeat) {
   if (repeat === null || repeat === undefined) {
@@ -243,17 +242,6 @@ function costOf(usage) {
   return inputCost + outputCost;
 }
 
-function isRetryable(call) {
-  if (call.ok) {
-    return false;
-  }
-  if (call.error === "timeout" || call.error.startsWith("network")) {
-    return true;
-  }
-  const status = Number(call.error.replace("HTTP ", ""));
-  return status === 429 || status >= 500;
-}
-
 // One call to OpenRouter; never throws. Returns the tool call the model made, if any.
 async function callModelOnce({ context, reasoning, apiKey, fetchImpl, clock, model, timeoutMs }) {
   const body = buildJessRequest(context, { model, reasoning });
@@ -305,26 +293,6 @@ export async function callModel({ context, reasoning, apiKey, fetchImpl, clock, 
 
 /* ---------- The run ---------- */
 
-// Runs `worker` over `items` with at most `limit` in flight, keeping the input order
-async function mapWithConcurrency(items, limit, worker) {
-  const results = new Array(items.length);
-  let nextIndex = 0;
-  async function runLane() {
-    while (nextIndex < items.length) {
-      const index = nextIndex;
-      nextIndex += 1;
-      results[index] = await worker(items[index], index);
-    }
-  }
-  const lanes = [];
-  const laneCount = Math.max(1, Math.min(limit, items.length));
-  for (let lane = 0; lane < laneCount; lane += 1) {
-    lanes.push(runLane());
-  }
-  await Promise.all(lanes);
-  return results;
-}
-
 function resultFor(goldenCase, context, call) {
   let outcome;
   if (call.ok) {
@@ -362,22 +330,6 @@ export async function runEval({ golden, reasoning, apiKey, fetchImpl, clock = de
 }
 
 /* ---------- Summary and report ---------- */
-
-// Nearest-rank percentile of a list of numbers; null for an empty list
-export function percentile(values, fraction) {
-  if (values.length === 0) {
-    return null;
-  }
-  const sorted = [...values];
-  sorted.sort(compareNumbers);
-  const rank = Math.ceil(fraction * sorted.length);
-  const index = Math.min(sorted.length - 1, Math.max(0, rank - 1));
-  return sorted[index];
-}
-
-function rate(count, total) {
-  return total === 0 ? 0 : count / total;
-}
 
 function emptyKindCounts() {
   return { cases: 0, passes: 0, reasonMatches: 0 };
@@ -436,10 +388,6 @@ export function summarise(results) {
 
 function percent(fraction) {
   return (fraction * 100).toFixed(1) + "%";
-}
-
-function formatMs(milliseconds) {
-  return milliseconds === null ? "n/a" : Math.round(milliseconds) + " ms";
 }
 
 function describeOutcome(outcome) {
@@ -535,23 +483,6 @@ export function parseArgs(argv) {
     throw new Error("--timeout is a number of seconds");
   }
   return options;
-}
-
-function selectCases(golden, options) {
-  let cases = golden.cases;
-  if (options.only) {
-    const matching = [];
-    for (const goldenCase of cases) {
-      if (goldenCase.id.startsWith(options.only)) {
-        matching.push(goldenCase);
-      }
-    }
-    cases = matching;
-  }
-  if (options.limit) {
-    cases = cases.slice(0, options.limit);
-  }
-  return cases;
 }
 
 export async function main(argv, environment, fetchImpl) {

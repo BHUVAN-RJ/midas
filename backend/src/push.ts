@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { requireSession } from "./auth";
 import { apnsConfigFromEnv, sendApnsPush } from "./apns";
 import type { ApnsDevice, ApnsEnvironment, ApnsOutcome, FetchLike } from "./apns";
+import { boundStatement, readJsonBody, runAfterResponse, workerFetch } from "./shared-helpers";
 
 // Push for Make (founder, 2026-10-24; docs/briefs/make-contract.md section 4).
 // POST /push/register: the shell sends its APNs device token on every launch.
@@ -51,23 +52,6 @@ type DeviceRow = {
   bundle_id: string;
 };
 
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
-
-async function readJsonBody(c: PushContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (typeof body === "object" && body !== null) {
-      return body as Record<string, unknown>;
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
-
 // POST /push/register {token, env, bundleId} -> {ok:true}. A token seen before moves to this user
 // and is live again (a phone signed in as someone else, or a token APNs gave back).
 async function handleRegister(c: PushContext) {
@@ -101,10 +85,6 @@ async function handleRegister(c: PushContext) {
 }
 
 /* ---------- Sending events ---------- */
-
-function workerFetch(input: string, init: RequestInit): Promise<Response> {
-  return fetch(input, init);
-}
 
 // The fetch used to reach APNs: the test stand-in when one is bound, else the Worker's own.
 export function pushFetchFromEnv(env: { PUSH_FETCH?: unknown }): FetchLike {
@@ -229,22 +209,6 @@ export async function sendToUserDevices(db: D1Database, env: PushBindings, userI
   return describeTally(tally, devices.length);
 }
 
-// Runs work after the response, in waitUntil; without an execution context (a test that passes
-// none) it runs before the response instead.
-export async function runAfterResponse(c: Context, work: Promise<unknown>): Promise<void> {
-  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
-  try {
-    executionContext = c.executionCtx;
-  } catch {
-    executionContext = null;
-  }
-  if (executionContext === null) {
-    await work;
-    return;
-  }
-  executionContext.waitUntil(work);
-}
-
 // Sends each event in turn. One event failing never stops the others.
 export async function sendMakeEvents(db: D1Database, env: PushBindings, eventIds: string[], fetchImpl: FetchLike): Promise<void> {
   for (const eventId of eventIds) {
@@ -266,17 +230,7 @@ export async function sendMakeEventsAfterResponse(c: Context, eventIds: string[]
   const env = c.env as PushBindings;
   const fetchImpl = pushFetchFromEnv(env);
   const sending = sendMakeEvents(env.DB, env, eventIds, fetchImpl);
-  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
-  try {
-    executionContext = c.executionCtx;
-  } catch {
-    executionContext = null;
-  }
-  if (executionContext === null) {
-    await sending;
-    return;
-  }
-  executionContext.waitUntil(sending);
+  await runAfterResponse(c, sending);
 }
 
 export const pushRoutes = new Hono<PushEnv>();

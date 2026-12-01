@@ -1,0 +1,1308 @@
+{
+  "id": "progress",
+  "name": "Daily Progress",
+  "primitive": "daily-progress",
+  "icon": {
+    "symbol": "chart.pie.fill",
+    "background": "#9CAF88",
+    "backgroundDark": "#5E6E52"
+  },
+  "reads": [
+    "todo.item",
+    "timer.session",
+    "timer.track"
+  ],
+  "types": {
+    "goal:": {
+      "$type": "progress.goal",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "day",
+          "kind"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tick",
+              "amount",
+              "time"
+            ]
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "trackId": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "doneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "order": {
+            "type": "number"
+          },
+          "carriedFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "win": {
+            "type": "boolean"
+          },
+          "emoji": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "day:": {
+      "$type": "progress.day",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "of": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "pct": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "met": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "rest": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "reviewed": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "mood": {
+            "type": "string",
+            "enum": [
+              "😣",
+              "😕",
+              "😐",
+              "🙂",
+              "😄"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "streak": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "carryAsked": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "top": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "title"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "progress.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "cap": {
+            "type": "string",
+            "enum": [
+              "1",
+              "3",
+              "5",
+              "none"
+            ]
+          },
+          "counts": {
+            "type": "string",
+            "enum": [
+              "one",
+              "half",
+              "all"
+            ]
+          },
+          "unfinished": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "carry",
+              "drop"
+            ]
+          },
+          "visual": {
+            "type": "string",
+            "enum": [
+              "ring",
+              "bar",
+              "count"
+            ]
+          },
+          "streak": {
+            "type": "string",
+            "enum": [
+              "hide",
+              "quiet",
+              "show"
+            ]
+          },
+          "logYesterday": {
+            "type": "boolean"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "reviewTime": {
+            "type": "string",
+            "enum": [
+              "19:00",
+              "20:00",
+              "21:00",
+              "22:00"
+            ]
+          },
+          "todoLink": {
+            "type": "boolean"
+          },
+          "timerLink": {
+            "type": "boolean"
+          },
+          "celebrate": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "off"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "text.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rows.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "ring.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "help.show": {
+            "type": "boolean"
+          },
+          "tabs.show": {
+            "type": "boolean"
+          },
+          "dates.format": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "day-month",
+              "month-day",
+              "day-month-year",
+              "month-day-year",
+              "weekday-day-month",
+              "weekday-month-day",
+              "numeric-day-first",
+              "numeric-month-first"
+            ]
+          },
+          "restDays": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            }
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          }
+        }
+      }
+    },
+    "reminder:": {
+      "$type": "progress.reminder",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "at"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "format": "time-zone"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "type": "object",
+            "required": [
+              "every"
+            ],
+            "properties": {
+              "every": {
+                "type": "string",
+                "enum": [
+                  "day"
+                ]
+              }
+            }
+          },
+          "reminderType": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "timeSensitive",
+              "alarm"
+            ]
+          },
+          "listen": {
+            "type": "object",
+            "required": [
+              "key",
+              "field"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "goal": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "quietMinutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              }
+            }
+          },
+          "snoozedUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snoozes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "doneThrough": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastDoneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "description": "Daily goals: what I set out to do today and how far I got. Add a goal, tick it, log an amount or time, carry over what was left yesterday, add a win, rest a day, review the day with a face and a note, and hear today's or this week's progress.",
+    "rules": [
+      "A goal belongs to one day; without a day it is today's.",
+      "\"Physics 2h\" is a time goal of 120 minutes, \"Read 20 pages\" an amount goal, anything else a goal to tick.",
+      "Logging adds to an amount or time goal; reaching the target ticks it. Ticking twice never counts twice.",
+      "Carry over copies yesterday's goals that are not done onto today; yesterday stays as it was.",
+      "A win is something done that was not planned: it counts as done, never as missed.",
+      "To-dos and timer minutes are read from To-Do and Timer on the page; tick to-dos in To-Do."
+    ],
+    "notFor": [
+      "Adding or ticking to-dos (that is To-Do).",
+      "Starting or stopping a timer (that is Timer).",
+      "Habits that repeat every day by themselves."
+    ],
+    "examples": [
+      "Add physics for 2 hours",
+      "Goals for today: read 20 pages, call mum",
+      "Done with call mum",
+      "I read 10 pages",
+      "Not done with physics",
+      "Move physics to tomorrow",
+      "Carry over yesterday's goals",
+      "Add a win: fixed the bike",
+      "Today is a rest day",
+      "Review my day, it was good",
+      "How am I doing today?",
+      "How was my week?",
+      "Show days in a row"
+    ],
+    "tools": [
+      {
+        "name": "progress.add_goal",
+        "description": "Add a goal for today or another day, from the words said.",
+        "_meta": {
+          "midas/page-actions": [
+            "addFromField",
+            "add-track"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "day"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "The goal as said, e.g. \"Physics 2h\" or \"Read 20 pages\"."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.log",
+        "description": "Add to an amount or time goal, or set it.",
+        "_meta": {
+          "midas/page-actions": [
+            "log-plus",
+            "save-set"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day",
+            "amount",
+            "setTo"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "The goal's title, or enough of it to tell it apart."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "How much to add: units for an amount goal, minutes for a time goal; null when setting."
+            },
+            "setTo": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The new total when said (\"I'm at 30 pages\"), else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.complete",
+        "description": "Tick a goal as done.",
+        "_meta": {
+          "midas/page-actions": [
+            "tick",
+            "tick-yesterday"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "The goal's title, or enough of it to tell it apart."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.uncomplete",
+        "description": "Take the tick off a goal.",
+        "_meta": {
+          "midas/page-actions": [
+            "tick"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "The goal's title, or enough of it to tell it apart."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.edit",
+        "description": "Change a goal's title or target.",
+        "_meta": {
+          "midas/page-actions": [
+            "save-edit"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day",
+            "title",
+            "target"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "The goal's title, or enough of it to tell it apart."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The new title, else null."
+            },
+            "target": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The new target (units or minutes), else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.delete",
+        "description": "Delete a goal.",
+        "_meta": {
+          "midas/page-actions": [
+            "delete-goal"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "The goal's title, or enough of it to tell it apart."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.restore",
+        "description": "Bring back a goal deleted by mistake.",
+        "_meta": {
+          "midas/page-actions": [
+            "undo"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day"
+          ],
+          "properties": {
+            "goal": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The goal's title; null for the latest deleted."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.move",
+        "description": "Move a goal to another day.",
+        "_meta": {
+          "midas/page-actions": [
+            "move-tomorrow",
+            "move-up"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goal",
+            "day",
+            "to"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string",
+              "description": "The goal's title, or enough of it to tell it apart."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The new day as YYYY-MM-DD; null for tomorrow."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.carry_over",
+        "description": "Copy yesterday's goals that are not done onto today.",
+        "_meta": {
+          "midas/page-actions": [
+            "carry-all",
+            "save-carry"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "goals"
+          ],
+          "properties": {
+            "goals": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "description": "The goals to carry by title; null for all."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.add_win",
+        "description": "Add a win: something done that was not planned.",
+        "_meta": {
+          "midas/page-actions": [
+            "save-win"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "day"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "The win as said."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.review",
+        "description": "Review today: mark it reviewed, with a face and a note.",
+        "_meta": {
+          "midas/page-actions": [
+            "save-review"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mood",
+            "note"
+          ],
+          "properties": {
+            "mood": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "😣",
+                "😕",
+                "😐",
+                "🙂",
+                "😄",
+                null
+              ],
+              "description": "One of five faces from bad to great, when said, else null."
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A note on the day, else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.rest_day",
+        "description": "Make a day a rest day (it keeps the days in a row), or not.",
+        "_meta": {
+          "midas/page-actions": [
+            "rest-today"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "on",
+            "day"
+          ],
+          "properties": {
+            "on": {
+              "type": "boolean",
+              "description": "true for a rest day, false to undo."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "description": "The goal's day as YYYY-MM-DD; null for today."
+            }
+          }
+        }
+      },
+      {
+        "name": "progress.today",
+        "description": "Today's goals: what is done and what is not.",
+        "_meta": {
+          "midas/page-actions": [
+            "tab-today"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "progress.week",
+        "description": "This week: days that counted, goals done, timer minutes.",
+        "_meta": {
+          "midas/page-actions": [
+            "tab-week",
+            "open-day"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "progress.set_setting",
+        "description": "Change a setting or how the page looks.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings",
+            "set-option"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "cap",
+                "counts",
+                "unfinished",
+                "visual",
+                "streak",
+                "logYesterday",
+                "review",
+                "reviewTime",
+                "todoLink",
+                "timerLink",
+                "celebrate",
+                "theme",
+                "accent.colour",
+                "page.colour",
+                "text.colour",
+                "allText.colour",
+                "font.family",
+                "text.weight",
+                "title.weight",
+                "page.size",
+                "rows.size",
+                "ring.size",
+                "help.show",
+                "tabs.show",
+                "dates.format"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "One of the setting's choices; a colour as #RRGGBB; a size s, m, l or xl; on or off; a font (system, rounded, serif, mono, typewriter, handwriting, marker, chalkboard); a weight (auto, regular, medium, semibold, bold, heavy)."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "`goal:<id>` is the truth; `day:<YYYY-MM-DD>` (done, of, pct, met, top) is rebuilt from the goals and the read to-dos and timer minutes on every change and on open (14 days back; while a link that is on waits for its tap, only days with no summary yet). Never edit day numbers by hand.",
+      "Delete means hide (founder, 2026-11-29): a deleted goal keeps its record with deletedAt and Undo or progress.restore brings it back; never remove a goal: or day: record outright.",
+      "Day strings are local YYYY-MM-DD from the phone's date, never through toISOString or UTC.",
+      "A second tick never counts twice and keeps the first doneAt.",
+      "`reminder:review` is the one reminder: daily at reviewTime, `listen: { key: 'day:{today}', field: 'reviewed', goal: 1 }`, so it stays quiet once the day is reviewed. Deleted when review is off.",
+      "Daily Progress only reads other Sidekicks (To-Do `todo.item`, Timer `timer.session` and `timer.track`) through store.read and never writes them (founder 2026-11-28). It reads them only after a person's tap (Show To-Dos / Show Timer, tapping into Add Goal, a Timer-linked goal's chip, turning a link on in Make It Yours), never on open, on return or after a settings change (founder, 2026-11-30). Without store.read the page works with its own goals.",
+      "Carry over copies goals onto the new day with carriedFrom; the old day's goals stay as they were. With unfinished 'ask' nothing moves until the person taps.",
+      "The widget (`widget:today`) reads only `day:{today}`; `top` holds the first four goals because a widget source cannot filter on {today}.",
+      "Delete sets deletedAt and offers Undo; no confirm screens."
+    ]
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "cap",
+        "label": "Goals a day before Add Anyway",
+        "type": "choice",
+        "part": "add",
+        "values": [
+          "1",
+          "3",
+          "5",
+          "none"
+        ],
+        "default": "3"
+      },
+      {
+        "key": "counts",
+        "label": "A day counts when one, half or all goals are done",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "one",
+          "half",
+          "all"
+        ],
+        "default": "one"
+      },
+      {
+        "key": "unfinished",
+        "label": "Goals not done: ask, carry over or leave",
+        "type": "choice",
+        "part": "carry",
+        "values": [
+          "ask",
+          "carry",
+          "drop"
+        ],
+        "default": "ask"
+      },
+      {
+        "key": "visual",
+        "label": "Day progress as a ring, a bar or dots",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "ring",
+          "bar",
+          "count"
+        ],
+        "default": "ring"
+      },
+      {
+        "key": "streak",
+        "label": "Days in a row",
+        "type": "choice",
+        "part": "streak",
+        "values": [
+          "hide",
+          "quiet",
+          "show"
+        ],
+        "default": "hide"
+      },
+      {
+        "key": "logYesterday",
+        "label": "Yesterday button (tick what you forgot)",
+        "type": "show",
+        "part": "yesterday",
+        "default": true
+      },
+      {
+        "key": "review",
+        "label": "Evening review and its reminder",
+        "type": "show",
+        "part": "review",
+        "default": true
+      },
+      {
+        "key": "reviewTime",
+        "label": "Evening review reminder time",
+        "type": "choice",
+        "part": "review",
+        "values": [
+          "19:00",
+          "20:00",
+          "21:00",
+          "22:00"
+        ],
+        "default": "21:00"
+      },
+      {
+        "key": "todoLink",
+        "label": "Today's to-dos from To-Do",
+        "type": "show",
+        "part": "todos",
+        "default": true
+      },
+      {
+        "key": "timerLink",
+        "label": "Time goals from the Timer",
+        "type": "show",
+        "part": "timer",
+        "default": true
+      },
+      {
+        "key": "celebrate",
+        "label": "All done glow",
+        "type": "choice",
+        "part": "celebrate",
+        "values": [
+          "quiet",
+          "off"
+        ],
+        "default": "quiet"
+      },
+      {
+        "key": "theme",
+        "label": "Light, dark or as the phone",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "auto",
+          "light",
+          "dark"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Ring, ticks and buttons colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent",
+        "default": "#F26522"
+      },
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#0F1311"
+      },
+      {
+        "key": "text.colour",
+        "label": "Text colour",
+        "type": "colour",
+        "part": "text",
+        "selector": ":root",
+        "css": "--ink",
+        "default": "#151816",
+        "role": "text",
+        "darkDefault": "#E8EEEA",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink-2"
+        ],
+        "default": "#151816",
+        "darkDefault": "#E8EEEA",
+        "role": "text"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "title.weight",
+        "label": "Today and Week title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".top h1",
+        "default": "auto"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "rows.size",
+        "label": "Goal rows size",
+        "type": "size",
+        "part": "rows",
+        "selector": ".rows",
+        "default": "m"
+      },
+      {
+        "key": "ring.size",
+        "label": "Day ring size",
+        "type": "size",
+        "part": "ring",
+        "selector": ".dayhead",
+        "default": "m"
+      },
+      {
+        "key": "help.show",
+        "label": "Help (?) button",
+        "type": "show",
+        "part": "help",
+        "selector": ".help",
+        "default": true
+      },
+      {
+        "key": "tabs.show",
+        "label": "Today and Week tabs",
+        "type": "show",
+        "part": "tabs",
+        "selector": ".tabs",
+        "default": true
+      },
+      {
+        "key": "dates.format",
+        "label": "Date format",
+        "type": "dateFormat",
+        "part": "dates",
+        "default": "auto"
+      }
+    ]
+  }
+}

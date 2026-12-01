@@ -15,8 +15,13 @@ import SwiftUI
 
 extension ShellRequests {
     static let homeScreenWidgetKind = "home-screen.widget"
-    /// Every request kind this build carries out, as `{ op: "shell" }` lists them.
-    static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind]
+    /// Split's Settle (OpenLinkRequests.swift). Declared here, outside the main actor, so the list
+    /// below can name it; OpenLinkRequestCenter.kind is this value.
+    static let openLinkKind = "open.link"
+    /// Every request kind this build carries out, as `{ op: "shell" }` lists them. Sharing's
+    /// space.* kinds and open.link added (founder, 2026-11-30): ShellServices always wires both.
+    /// The alarm kinds are not here: they are listed only when the alarm part is wired.
+    static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind] + voiceNoteKinds + SpaceRequestKind.all + [openLinkKind]
 }
 
 /// Which gallery entry the sheet walks to: Sidekick (the asking Sidekick's widget) or Sidekicks
@@ -42,11 +47,36 @@ struct HomeScreenWidgetRequest: Identifiable, Equatable, Sendable {
 @MainActor
 struct ShellRequestDispatch {
     let homeScreen: HomeScreenWidgetCenter
+    /// Voice notes' `audio.record` requests (founder, 2026-11-28); nil in a shell without them.
+    var voiceNotes: VoiceNoteRecorder? = nil
     let remindersImport: AppleRemindersImportCenter
+    /// The Alarm Sidekick's requests (preview a sound, ask for alarms); nil leaves them to the
+    /// import, which marks them failed.
+    var alarmRequests: AlarmShellRequests? = nil
+    /// space.invite, space.leave, space.report, space.remove (docs/SHARING.md). Nil without sharing.
+    var spaces: SpaceRequestCenter? = nil
+    /// open.link: a payment app opened from a page (Split's Settle). Nil when not wired.
+    var openLinks: OpenLinkRequestCenter? = nil
 
     func handleRequestWritten(sidekickId: String, key: String, value: JSONValue) {
+        if let alarmRequests, AlarmShellRequests.claims(kind: value["kind"]?.stringValue) {
+            alarmRequests.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if let spaces, SpaceRequestCenter.handles(kind: value["kind"]?.stringValue) {
+            spaces.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if let openLinks, value["kind"]?.stringValue == OpenLinkRequestCenter.kind {
+            openLinks.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
         if value["kind"]?.stringValue == ShellRequests.homeScreenWidgetKind {
             homeScreen.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if value["kind"]?.stringValue == ShellRequests.audioRecordKind, let voiceNotes {
+            voiceNotes.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
             return
         }
         remindersImport.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
@@ -89,14 +119,8 @@ final class HomeScreenWidgetCenter {
 
     /// Writes the outcome into the request record (a patch: what the Sidekick put in it stays).
     private func finish(sidekickId: String, requestKey: String, status: String, extraFields: [String: JSONValue]) {
-        var patch: [String: JSONValue] = [
-            "status": .string(status),
-            "finishedAt": .string(ISO8601DateFormatter.deviceZone.string(from: now())),
-        ]
-        for (fieldName, fieldValue) in extraFields {
-            patch[fieldName] = fieldValue
-        }
-        try? RecordWriter(store: store).update(sidekickId: sidekickId, key: requestKey, patch: .object(patch))
+        ShellRequestRecord.finish(store: store, sidekickId: sidekickId, key: requestKey, status: status,
+                                  finishedAt: now(), extraFields: extraFields)
     }
 }
 

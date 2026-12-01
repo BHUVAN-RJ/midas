@@ -10,8 +10,6 @@ import { pathToFileURL } from "node:url";
 import { runnerEnvironment } from "./config.mjs";
 import { parallelArgsFor } from "./speed-trial.mjs";
 
-export const LIVE_ENVIRONMENT = "live";
-
 // Same rule as bundle-tools.mjs USER_ID_PATTERN: the id from the users table.
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const SIDEKICK_ID_PATTERN = /^[a-z0-9-]{1,40}$/;

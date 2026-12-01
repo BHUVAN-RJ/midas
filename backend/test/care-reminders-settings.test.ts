@@ -294,7 +294,8 @@ function allNodes(root: TreeNode): TreeNode[] {
 type Compound = { tag: string; classes: string[]; ids: string[]; notClasses: string[]; root: boolean };
 type Step = { compound: Compound; combinator: string };
 
-const COMPOUND_PART = /:not\(\.([\w-]+)\)|:root|\.([\w-]+)|#([\w-]+)|^([a-z][a-z0-9]*)/g;
+// A lone "*" (as in "body *", 2026-11-28 (f)) is the universal compound: it matches any element
+const COMPOUND_PART = /:not\(\.([\w-]+)\)|:root|\.([\w-]+)|#([\w-]+)|^([a-z][a-z0-9]*)|^\*$/g;
 
 function parseCompound(text: string): Compound {
   const compound: Compound = { tag: "", classes: [], ids: [], notClasses: [], root: false };
@@ -312,6 +313,7 @@ function parseCompound(text: string): Compound {
     } else if (part[4]) {
       compound.tag = part[4];
     }
+    // "*" adds no condition: an empty compound matches every element
   }
   // A selector this matcher does not understand fails the test instead of passing quietly
   expect(consumed, "selector part " + text).toBe(text);
@@ -600,6 +602,18 @@ describe("Care's page with the settings engine", () => {
       const value = records.get(key) as Value;
       expect(MidasRecordSchema.checkRecord(manifest.types, key, value), key).toBeNull();
     }
+  });
+
+  // Founder, 2026-11-28: check what seeding does, not which starters there are. A person who
+  // deleted every starter list must not get them back on the next open.
+  it("never seeds the starter lists again once seeded, so lists a person deleted stay deleted", async () => {
+    const records = new Map<string, Value>();
+    records.set("settings:seeded", { $type: "care.settings", at: "2026-10-01T00:00:00.000Z" });
+    await loadPage(records);
+    const listKeys = Array.from(records.keys()).filter(function isList(key) {
+      return key.startsWith("list:");
+    });
+    expect(listKeys).toEqual([]);
   });
 });
 

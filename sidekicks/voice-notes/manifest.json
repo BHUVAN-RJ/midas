@@ -1,0 +1,236 @@
+{
+  "id": "voice-notes",
+  "name": "Voice Notes",
+  "icon": { "symbol": "waveform", "background": "#F76B15", "backgroundDark": "#A8460A" },
+  "reads": [],
+  "types": {
+    "voice:": {
+      "$type": "voice.note",
+      "schema": {
+        "type": "object",
+        "required": ["recordedAt"],
+        "properties": {
+          "$type": { "type": "string" },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "timeZone": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "transcriptStatus": { "type": "string", "enum": ["recording", "done", "failed", "off"] },
+          "durationMs": { "type": "number", "minimum": 0, "maximum": 86400000 },
+          "file": { "type": "string", "pattern": "^file:[A-Za-z0-9_-]{1,64}$" },
+          "mime": { "type": "string", "maxLength": 64 },
+          "bytes": { "type": "number", "minimum": 0 },
+          "peaks": { "type": "string", "pattern": "^[0-9]{0,120}$" },
+          "transcript": { "type": "string", "maxLength": 48000 },
+          "segments": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "type": "object",
+              "required": ["t", "text"],
+              "properties": {
+                "t": { "type": "number", "minimum": 0 },
+                "d": { "type": "number", "minimum": 0 },
+                "text": { "type": "string", "maxLength": 2000 }
+              }
+            }
+          },
+          "transcriptFile": { "type": "string", "pattern": "^file:[A-Za-z0-9_-]{1,64}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "named": { "type": "boolean" },
+          "deletedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "voice.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": { "type": "string" },
+          "home": { "type": "string", "enum": ["list", "record"] },
+          "noteStyle": { "type": "string", "enum": ["audio", "text"] },
+          "titleFrom": { "type": "string", "enum": ["words", "date"] },
+          "quality": { "type": "string", "enum": ["voice", "music"] },
+          "speed": { "type": "number", "enum": [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] },
+          "skip": { "type": "integer", "enum": [5, 10, 15, 30] },
+          "deleted": { "type": "string", "enum": ["keep30", "now"] },
+          "theme": { "type": "string", "enum": ["auto", "light", "dark"] },
+          "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "page.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "text.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "allText.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "font.family": { "type": "string", "enum": ["system", "rounded", "serif", "mono", "typewriter", "handwriting", "marker", "chalkboard"] },
+          "text.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "page.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "title.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "title.weight": { "type": "string", "enum": ["auto", "regular", "medium", "semibold", "bold", "heavy"] },
+          "title.show": { "type": "boolean" },
+          "search.show": { "type": "boolean" },
+          "noteNames.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "rows.size": { "type": "string", "enum": ["s", "m", "l", "xl"] },
+          "help.show": { "type": "boolean" },
+          "toast.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+        }
+      }
+    }
+  },
+  "agent": {
+    "description": "Voice notes: list, find and read recorded notes and their transcripts, rename, delete and recover notes, and change how notes play and look.",
+    "rules": [
+      "Transcripts are the words as heard; never rewrite them.",
+      "A note's date never changes.",
+      "A note with no name shows the first 6 words said.",
+      "Deleted notes stay in Recently Deleted for 30 days unless delete is set to now.",
+      "Recording happens on the phone; open Voice Notes to record."
+    ],
+    "notFor": [
+      "Reminders and to-dos (use Reminders).",
+      "Meeting minutes with speaker names."
+    ],
+    "examples": [
+      "What did I say about the plumber?",
+      "Read my last voice note",
+      "List today's voice notes",
+      "Rename the last note Song idea",
+      "Delete that voice note",
+      "Bring back the note I deleted",
+      "Play voice notes at 1.5x",
+      "Skip 15 seconds"
+    ],
+    "tools": [
+      {
+        "name": "voice-notes.list",
+        "description": "List voice notes, newest first, optionally only one day's.",
+        "_meta": { "midas/page-actions": ["open-note"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["day", "limit"],
+          "properties": {
+            "day": { "type": ["string", "null"], "description": "YYYY-MM-DD in the phone's time zone, or null for all days." },
+            "limit": { "type": ["integer", "null"], "description": "How many notes at most (1 to 50); null for 10." }
+          }
+        }
+      },
+      {
+        "name": "voice-notes.search",
+        "description": "Find voice notes whose title or transcript contains the words, with the matching line.",
+        "_meta": { "midas/page-actions": ["search"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query"],
+          "properties": {
+            "query": { "type": "string", "description": "The words to look for." }
+          }
+        }
+      },
+      {
+        "name": "voice-notes.get",
+        "description": "Read one voice note: its title, date, length and transcript.",
+        "_meta": { "midas/page-actions": ["open-note"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "type": ["string", "null"], "description": "The note's id (from list or search), or null for the newest note." }
+          }
+        }
+      },
+      {
+        "name": "voice-notes.rename",
+        "description": "Rename a voice note. An empty title goes back to the first words said.",
+        "_meta": { "midas/page-actions": ["rename-note"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "title"],
+          "properties": {
+            "id": { "type": ["string", "null"], "description": "The note's id, or null for the newest note." },
+            "title": { "type": "string", "description": "The new title; empty for the automatic one." }
+          }
+        }
+      },
+      {
+        "name": "voice-notes.delete",
+        "description": "Delete a voice note (into Recently Deleted for 30 days, unless delete is set to now).",
+        "_meta": { "midas/page-actions": ["delete-note"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "type": ["string", "null"], "description": "The note's id, or null for the newest note." }
+          }
+        }
+      },
+      {
+        "name": "voice-notes.restore",
+        "description": "Bring back a voice note from Recently Deleted.",
+        "_meta": { "midas/page-actions": ["recover-note"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "type": ["string", "null"], "description": "The deleted note's id, or null for the most recently deleted." }
+          }
+        }
+      },
+      {
+        "name": "voice-notes.set_setting",
+        "description": "Change one setting: home (list or record), noteStyle (audio or text), titleFrom (words or date), quality (voice or music), speed (0.5 to 2), skip (5, 10, 15 or 30 seconds), deleted (keep30 or now), theme (auto, light, dark), accent (#RRGGBB); or how the page looks: a part's colour (#RRGGBB) or size (s, m, l, xl), show or hide a part (on or off), the font (system, rounded, serif, mono, typewriter, handwriting, marker, chalkboard), bold text (auto, regular, medium, semibold, bold, heavy).",
+        "_meta": { "midas/page-actions": ["set-option"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["field", "value"],
+          "properties": {
+            "field": { "type": "string", "enum": ["home", "noteStyle", "titleFrom", "quality", "speed", "skip", "deleted", "theme", "accent", "page.colour", "text.colour", "allText.colour", "font.family", "text.weight", "page.size", "title.colour", "title.size", "title.weight", "title.show", "search.show", "noteNames.colour", "rows.size", "help.show", "toast.colour"], "description": "The setting." },
+            "value": { "type": "string", "description": "The new value as text, e.g. \"1.5\", \"10\", \"dark\", \"#F76B15\"." }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "Recording is a request: the page writes `request:<id>` `{ kind: \"audio.record\", action, note, quality, status: \"pending\", createdAt }` (`sendRequest`) and reads the live recorder with `{ op: \"recorder\" }` (`pollRecorder`); keep both exactly as they are.",
+      "The fields the Midas app writes on a note (`transcriptStatus`, `durationMs`, `file`, `mime`, `bytes`, `peaks`, `transcript`, `segments`, `transcriptFile`) are kept as they are; the transcript is never rewritten and `recordedAt` never changes.",
+      "The title is the first 6 words said, computed on screen and never written, unless the person named the note or set Title to Date and Time.",
+      "Delete keeps the bin (founder, 2026-11-29): a deleted note goes to Recently Deleted (`deletedAt`) for 30 days, or with Deleted Notes set to Delete Now waits only for the Undo; keep both as they are."
+    ]
+  },
+  "settings": {
+    "entries": [
+      { "key": "home", "label": "Opens on (the list or Record)", "type": "choice", "part": "home", "values": ["list", "record"], "default": "list" },
+      { "key": "noteStyle", "label": "Note shows (audio or text)", "type": "choice", "part": "note", "values": ["audio", "text"], "default": "audio" },
+      { "key": "titleFrom", "label": "Title from (first words or date and time)", "type": "choice", "part": "titles", "values": ["words", "date"], "default": "words" },
+      { "key": "quality", "label": "Recording quality (voice or music)", "type": "choice", "part": "recording", "values": ["voice", "music"], "default": "voice" },
+      { "key": "speed", "label": "Playback speed", "type": "choice", "part": "playback", "values": [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], "default": 1 },
+      { "key": "skip", "label": "Skip back and forward (seconds)", "type": "choice", "part": "playback", "values": [5, 10, 15, 30], "default": 10 },
+      { "key": "deleted", "label": "Deleted notes (keep 30 days or delete now)", "type": "choice", "part": "deleted", "values": ["keep30", "now"], "default": "keep30" },
+      { "key": "theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
+      { "key": "accent", "label": "Main colour (Record button, links)", "type": "colour", "part": "accent", "default": "#F76B15" },
+      { "key": "page.colour", "label": "Background colour", "type": "colour", "part": "page", "selector": ":root", "css": "--paper", "default": "#FFFFFF", "role": "background", "darkDefault": "#000000" },
+      { "key": "text.colour", "label": "Text colour", "type": "colour", "part": "text", "selector": ":root", "css": "--ink", "default": "#1C1C1E", "role": "text", "darkDefault": "#F2F2F7", "follows": "allText.colour" },
+      { "key": "allText.colour", "label": "All text colour", "type": "colour", "part": "all-text", "selector": "body", "css": ["--ink", "--ink2"], "default": "#1C1C1E", "darkDefault": "#F2F2F7", "role": "text" },
+      { "key": "font.family", "label": "Font", "type": "font", "part": "font", "selector": "body", "default": "system" },
+      { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": "body, body *", "default": "auto" },
+      { "key": "page.size", "label": "Size of everything on the page", "type": "size", "part": "page", "selector": "#main", "default": "m" },
+      { "key": "title.colour", "label": "Big title colour", "type": "colour", "part": "title", "selector": ".h1", "css": "color", "default": "#1C1C1E", "role": "text", "darkDefault": "#F2F2F7", "follows": "allText.colour" },
+      { "key": "title.size", "label": "Big title size", "type": "size", "part": "title", "selector": ".h1", "default": "m" },
+      { "key": "title.weight", "label": "Big title weight (bold)", "type": "weight", "part": "title", "selector": ".h1", "default": "auto" },
+      { "key": "title.show", "label": "Big title", "type": "show", "part": "title", "selector": ".h1", "default": true },
+      { "key": "search.show", "label": "Search box", "type": "show", "part": "search", "selector": ".search", "default": true, "tools": ["voice-notes.search"] },
+      { "key": "noteNames.colour", "label": "Note names colour", "type": "colour", "part": "note-names", "selector": ".note-row .t", "css": "color", "default": "#1C1C1E", "role": "text", "darkDefault": "#F2F2F7", "follows": "allText.colour" },
+      { "key": "rows.size", "label": "Note rows size", "type": "size", "part": "rows", "selector": ".note-row", "default": "m" },
+      { "key": "help.show", "label": "Help (?) button", "type": "show", "part": "help", "selector": ".help", "default": true },
+      { "key": "toast.colour", "label": "Undo message colour", "type": "colour", "part": "toast", "selector": ":root", "css": "--toast", "default": "#1C1C1E" }
+    ]
+  }
+}

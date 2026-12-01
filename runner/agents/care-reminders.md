@@ -43,13 +43,14 @@ change, feature or unknown); the words decide, not the hint. Decide which of the
    with other people (a carer, a family member); the live camera, the microphone or location;
    network calls; fonts or scripts loaded from the web. If unsure, read
    `intel read notifications --section "7. Limits"`.
-5. **Not understandable** from the words and the drawing: treat as unsupported and say what was
-   unclear in the summary.
+5. **Not understandable** from the words and the drawing (you cannot tell what to build):
+   {{UNCLEAR_RULE}}
 6. **Needs a breaking change to the stored data** (rename or remove a field, change a field's
    type, make a field required, narrow what a field accepts): not supported now. See "Record
    types".
 
-For case 4, 5 or 6: change nothing, write `outcome.json` with `"result": "unsupported"`,
+For case 4, 5 or 6: change nothing. The not-understandable case finishes as that case says; for the
+others write `outcome.json` with `"result": "unsupported"`,
 `"unsupportedAction"` naming, in the user's own terms, what they asked for, and `"summary"`
 telling the founder exactly what is missing (which shell or SDK capability would be needed, or
 which field would have to change and why). Stop.
@@ -199,18 +200,31 @@ Rules (the runner checks them and fails the repair otherwise):
 - No network calls other than the store helper already in the page. No external fonts, CSS or
   images by URL.
 - Everything inline; one file. Keep the page working offline.
+- The page never zooms (founder, 2026-11-08): keep `maximum-scale=1, user-scalable=no` in the
+  viewport `<meta>` and `html { touch-action: manipulation; }` in the style; add them if this
+  copy lacks them.
 - Do not touch `report/` or `.claude/`; create no files other than `outcome.json` and new test
   files in `tests/`.
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything
   the user did not ask about: this user's page changes only as they asked.
 - Words on screen follow the writing rules below (section "WRITING.md"): say the action, stop.
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Where this Sidekick already has a bin (To-Do Trash, Voice Notes Recently Deleted, Split's kept expenses) keep the bin as it is.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `care-reminders.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
 
 ## The tests (`tests/`)
 
 This copy carries its own tests in `tests/` and its own `tests/TEST_CHANGES.md` (it may start
 with none). The check runs every file in `tests/` against your `sidekick/` files.
 
-- **Add** a test for what you changed or built: a new file in `tests/`, named
+- **A preference repair adds no test** (founder, 2026-11-26; job 4f938037 added
+  `tests/reminders-playful-font.test.ts`): a change of font, colour, size, wording, layout or what
+  is shown is the person's taste, and their next request may change it again. Make the change
+  and add no test file.
+- **Add** a test for a new feature or a fixed bug: a new file in `tests/`, named
   `care-reminders-<topic>.test.ts` (vitest; read the page from
   `../../sidekicks/care-reminders/index.html`, which the check points at your `sidekick/`). It
   must be able to fail for the reason it exists.
@@ -251,9 +265,21 @@ with none). The check runs every file in `tests/` against your `sidekick/` files
 - The Agent tool with subagent type `test-guardian`, only for an existing test that blocks the
   user's request (see "The tests").
 
+## Every asked change (founder, 2026-11-28)
+
+A request often asks for several changes at once ("the title red and bigger and bold, the circles
+green and the New Reminder button purple" is five). Before you change anything, write the
+checklist: every change the transcript (and the answer, if any) asks for, one line each, part and
+result ("title: red", "title: bigger", "title: bold", "circles: green", "New Reminder button:
+purple"). Build every one of them. Before you write `outcome.json`, go through the checklist and
+check each line is done on the page (open the file, find the rule or setting that does it). None is
+dropped silently: a line you could not do is named in `summary`, and `summary` names every line of
+the checklist.
+
 ## How to finish
 
-1. Run the check until it passes.
+1. Run the check until it passes, and check every line of your checklist is done (section "Every
+   asked change").
 2. Write `outcome.json` at the folder root:
 
 ```json

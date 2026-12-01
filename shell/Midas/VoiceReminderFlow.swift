@@ -192,12 +192,6 @@ final class VoiceReminderFlow {
         }
     }
 
-    /// The words are in and jess finishes in the background (router only): the screen's button
-    /// closes it instead of cancelling.
-    var finishesInBackground: Bool {
-        phase == .sending && dependencies.route != nil
-    }
-
     /// The Workdesk's button: Cancel while nothing has been said, Done once words are in
     /// (founder, 2026-10-22).
     var buttonTitle: String {
@@ -529,7 +523,7 @@ enum VoiceReminderCopy {
         case .done(let text, _, _, _):
             return text
         case .notDone:
-            return notDone
+            return card.notDoneLine ?? notDone
         case .sentToRepair:
             return card.takingDeeperLook == true ? takingDeeperLook : sentToRepair
         case .waitingForConnection:
@@ -585,8 +579,10 @@ enum VoiceReminderCopy {
                 return takingDeeperLook
             }
             return card.sidekickName ?? sidekickName
-        case .done, .notDone:
+        case .done:
             return card.sidekickName ?? ""
+        case .notDone:
+            return card.notDoneLine ?? card.sidekickName ?? ""
         }
     }
 
@@ -600,7 +596,8 @@ enum VoiceReminderCopy {
 
     /// Only Not Done has a button.
     static func cardActionTitle(_ card: JessResultCard) -> String? {
-        card.kind == .notDone ? tryAgain : nil
+        // A guest refusal would only be refused again: no Try Again
+        card.kind == .notDone && card.notDoneLine == nil ? tryAgain : nil
     }
 
     static func actionTitle(for kind: VoiceBanner.Kind) -> String? {

@@ -127,6 +127,8 @@ notification, or one repeating series of notifications.
 | `listen` | object, see 6.6 | no | Keeps the reminder quiet while a record of the same Sidekick says it is not needed: `{ key, field, goal, dayGoalField, quietMinutes }`. |
 | `slotsDone` | `{ "HH:MM": date string }` | no | Written by the shell when Done is tapped on one of an hourly item's times. |
 | `reminderType` | `"normal"`, `"timeSensitive"` or `"alarm"` | no; absent is `"timeSensitive"` | How loudly a timed item reaches its person (founder, 2026-10-24; not the record's `$type`). Normal: an Active notification, held by Focus and the Scheduled Summary. Time Sensitive: through Focus and the summary. Alarm: an AlarmKit alarm (iOS 26 and later) that rings through Silent and every Focus; declined, or an older iOS, it is a Time Sensitive notification. Records saved before the field existed are Time Sensitive. Every notification the item makes has its level, except an Alarm's early alerts and missed notice, which are Time Sensitive notifications. See 5. |
+| `snoozeMinutes` | whole number 0 to 60 | no; absent is 9 | Alarms only (Alarm Sidekick D7, founder 2026-11-28): how long Snooze on the ringing alarm counts down, the countdown card's "rings again at" and the `snoozedUntil` Snooze writes. `0` books the alarm without a Snooze button. Notifications keep their own Snooze buttons (5). |
+| `sound` | string: a bundled name or `"file:<id>"` | no | Alarms only (D8): the sound it rings with. Bundled (`shell/Midas/Sounds/<name>.caf`, made by us): `sunrise`, `chimes`, `marimba`, `birds`, `piano`, `classic`, `pulse`, `loud`. `"file:<id>"`: a file the page stored with `store.putFile`; the shell converts it once to CAF in `Library/Sounds`, cut to under 30 s, kept by its id. Absent, unknown, or an import that does not convert: `sunrise` for `$type` `alarm.item` and `alarm.followup`, iOS's default sound for every other type. |
 | anything else | any JSON | no | Kept as is by every writer. A Sidekick's own fields (list, colour) live in the same record, checked by the Sidekick's schema. |
 
 ### 4.3 Repeats
@@ -249,6 +251,8 @@ declared for note:1`. From the shell's own reminder check:
 - `reminder.listen.dayGoalField must be a field name`
 - `reminder.listen.quietMinutes must be a whole number from 0 to 1440`
 - `reminder.reminderType must be normal, timeSensitive or alarm`
+- `reminder.snoozeMinutes must be a whole number from 0 to 60`
+- `reminder.sound must be a string`
 
 Other store errors: `body is not JSON`, `missing op`, `unknown op <op>`, `missing key`,
 `missing value` (status 400), `could not save` (status 500).
@@ -273,11 +277,14 @@ Other store errors: `body is not JSON`, `missing op`, `unknown op <op>`, `missin
   An **Alarm** shows its title on iOS's ringing screen with Stop (drawn by iOS) and **Snooze**.
   Snooze starts **L7, the countdown card**: a Live Activity (`shell/MidasWidgets/AlarmCountdownActivity.swift`)
   on the Lock Screen and in the Dynamic Island with the title, "Reminders · rings again at 11:09
-  PM", the time left, **Done** and **Stop**; it rings again 9 minutes after Snooze. Done is the
-  notification's Done; Snooze writes `snoozedUntil` (or the time's own `snoozes` entry) 9 minutes
-  out, as the notification's Snooze does; Stop ends the alarm or the card and removes that
+  PM", the time left, **Done** and **Stop**; it rings again `snoozeMinutes` (9 unless the record
+  says) after Snooze. With `snoozeMinutes: 0` the ringing screen has Stop only. Done is the
+  notification's Done; Snooze writes `snoozedUntil` (or the time's own `snoozes` entry) the
+  length the alarm was booked with out, as the notification's Snooze does; Stop ends the alarm or the card and removes that
   pending snooze, nothing else. Changing the record from the page (Done, a new time, another
   level) ends a countdown whose snooze is gone.
+  The alarm rings with its `sound` (4.2); records of other Sidekicks without one ring with iOS's
+  default sound, as before.
   AlarmKit is asked for once, the first time an Alarm reminder needs booking. If the person
   turns Time Sensitive off for Midas in iOS Settings, those arrive as Active; Midas shows nothing.
 - **Buttons** (long-press or pull down on the notification), the same for every Sidekick:
@@ -289,6 +296,17 @@ Other store errors: `body is not JSON`, `missing op`, `unknown op <op>`, `missin
   | Snooze 1 hour | now + 1 hour, the same way |
   | Snooze until tomorrow | 9:00 the next morning, phone time, the same way |
 
+- **Alarm requests and permission (Alarm Sidekick, founder 2026-11-28).** A page has no audio and
+  no AlarmKit, so it asks the shell with request records (as `home-screen.widget`, docs/WIDGETS.md):
+
+  | Request `request:<id>` | The shell | Answer in the record |
+  |---|---|---|
+  | `{ kind: "alarm.preview-sound", sound, status: "pending" }` | plays the sound (bundled name or `file:<id>`) for up to 5 s, audio category `.playback` so it is heard with the Silent switch on | `status: "done"`; `"failed"` with `error` `missing sound`, `unknown sound` or `could not play` |
+  | `{ kind: "alarms.permission", status: "pending" }` | not asked yet: iOS's alarm question; declined: the app's page in Settings; allowed: nothing; then the engine re-plans if it changed | `status: "done"`, `alarms: <state after>`; before iOS 26 `"failed"`, `error: "unsupported"` |
+
+  `{ op: "shell" }` answers `alarms: "authorized" | "denied" | "notDetermined" | "unsupported"`
+  (AlarmKit's `authorizationState`; unsupported before iOS 26) and lists both kinds in `requests`,
+  so the page can say when alarms are off (declined alarms arrive as Time Sensitive notifications).
 - **Tapping** the notification opens the Sidekick that wrote the record.
 - While Midas is open, notifications still appear as banners.
 - The first time any Sidekick writes something that needs booking, Midas asks for notification
@@ -390,10 +408,15 @@ listen: {
   one alarm for its next occurrence and re-booked on each engine run. If Midas does not run
   before the one after, that one fires as a Time Sensitive missed notification. Each alarm's
   AlarmKit id is derived from its booking identifier (6.4). A side-button press stops every
-  ringing alarm (iOS).
+  ringing alarm (iOS). Deleting an alarm's record, or removing its Sidekick (its records leave the
+  phone), cancels its AlarmKit alarms on the next run, scheduled and counting down; one ringing at
+  that moment ends with Stop. Snooze length and sound are per alarm (4.2); AlarmKit has no volume
+  or fade-in, and plays a sound file only under 30 s. Whether AlarmKit plays a converted file from
+  `Library/Sounds` on a release iOS is not yet checked on a phone (bundled sounds are the reliable
+  path).
 - **Not built:** nag until done, L1 Passive, L4 Critical, layout F (Sidekick tile as a picture), a
   level picker in Care, per-Sidekick buttons,
-  custom snooze lengths, custom sounds, images, a badge count, repeat after completion,
+  custom snooze lengths and sounds for notifications (alarms have them, 4.2), images, a badge count, repeat after completion,
   notifications for other members of a shared group (server push, build 2).
 - **No remote push exists yet** (2026-10-24). It is being built with Make (founder, 2026-10-23 and
   24; `docs/briefs/make.md`): to the person only for a question card and for "built", to the founder
@@ -421,6 +444,7 @@ Run everything with `scripts/test-all.sh`. The notification system's tests, in
 | `ReminderListenTests` | `listen`: goal met quiets the rest of today and tomorrow comes back, the day's own goal, a page write or a widget tap quiets for `quietMinutes` and the repeating trigger returns after, an undo below the goal gives today back, a changed goal re-plans, a reminder without `listen` unchanged, bad `listen` refused. |
 | `UserNotificationBookingTests` | Exact-moment, repeating and immediate triggers; content, buttons and owner. |
 | `BackgroundRefreshConfigTests` | The Info.plist permits the refresh task and background fetch. |
+| `AlarmSidekickShellTests` | `snoozeMinutes` and `sound` read and checked; `sunrise` only for `alarm.item` / `alarm.followup`, iOS's default for every other type; bookings carry them (alarms only); `postAlert` per alarm, no Snooze button at 0, the named sound; Snooze writes the booked length; every bundled sound ships under 30 s; an import converted once, cut under 30 s, a bad one falls back; the preview and permission requests; `alarms` and the kinds in `op: "shell"`; a removed Sidekick's alarms cancelled, another's kept. |
 | `NotificationLevelsTests` | `reminderType` read and checked; levels per type; subtitle and "time · notes" body on every notification an item makes; alarms outside the 48, AlarmKit schedules for daily and weekly, one alarm at a time for other repeats; Time Sensitive fallback (declined, no AlarmKit) and missed notices; Snooze, Done and Stop on an alarm and its countdown; old engine state still loads; NSAlarmKitUsageDescription, Live Activities and the Time Sensitive entitlement. |
 
 Not yet checked on a real phone: a reminder two minutes ahead firing with Midas in the

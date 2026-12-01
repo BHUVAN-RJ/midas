@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { TESTS_FOLDER, TOOLS_FILE, USER_ID_PATTERN, pointerKeyFor, storePrefix, testFileKey, testsIndexKey } from "./bundle-tools.mjs";
-import { environmentFromArgs, positionalArgs } from "./environments.mjs";
+import { environmentFromArgs, positionalArgs, takeOption } from "./environments.mjs";
 import { captureWrangler, captureWranglerAsync, PARALLEL_WRANGLER_CALLS, runWithLimit } from "./wrangler.mjs";
 
 const USAGE = "usage: node scripts/fetch-sidekick-copy.mjs <sidekick-id> --env staging|live --user <user-id> --out <dir>";
@@ -16,16 +16,6 @@ const USAGE = "usage: node scripts/fetch-sidekick-copy.mjs <sidekick-id> --env s
 function stop(message) {
   console.error(message);
   process.exit(1);
-}
-
-function takeOption(args, name) {
-  const flagIndex = args.indexOf(`--${name}`);
-  if (flagIndex === -1) {
-    return null;
-  }
-  const value = args[flagIndex + 1];
-  args.splice(flagIndex, 2);
-  return value ?? "";
 }
 
 const commandArgs = process.argv.slice(2);

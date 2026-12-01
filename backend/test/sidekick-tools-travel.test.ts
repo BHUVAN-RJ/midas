@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import app from "../src/index";
 import { bundleContentHash, checkBundleFiles, planDeploy } from "../scripts/bundle-tools.mjs";
-import { buildJobFolder, isAllowedJobFile, presentSidekickFiles, readSidekickFiles, snapshotSidekickFiles } from "../../runner/lib/job-folder.mjs";
+import { buildJobFolder, isAllowedJobFile, presentSidekickFiles, snapshotSidekickFiles } from "../../runner/lib/job-folder.mjs";
 import { buildSandboxCheckout, gateProblems } from "../../runner/lib/check.mjs";
 import { expectedContentHash, stageDeployFolder } from "../../runner/lib/deploy.mjs";
 import { ASSET_NAMES } from "../../runner/lib/backend.mjs";
@@ -215,14 +215,13 @@ describe("the repair asset bundle.tools.js", () => {
 describe("the runner carries tools.js", () => {
   const job = { id: "job-tools", sidekickId: "reminders", kind: "change", bundleVersion: "v3", device: null, appVersion: null, createdAt: null, transcript: "make it bigger" };
 
-  it("writes tools.js into the job folder, allows it there, snapshots and reads it", () => {
+  it("writes tools.js into the job folder, allows it there and snapshots it", () => {
     const files = remindersFiles();
     const jobsRoot = mkdtempSync(join(tmpdir(), "tools-jobs-"));
     const jobFolder = buildJobFolder({ jobsRoot, job, bundle: files, assets: {} });
     expect(readFileSync(join(jobFolder, "sidekick", "tools.js"), "utf8")).toBe(files.toolsText);
     expect(isAllowedJobFile("sidekick/tools.js")).toBe(true);
     expect(presentSidekickFiles(jobFolder)).toEqual(["index.html", "manifest.json", "tools.js"]);
-    expect(readSidekickFiles(jobFolder)["tools.js"]).toBe(files.toolsText);
     const snapshot = join(jobsRoot, "before");
     snapshotSidekickFiles(jobFolder, snapshot);
     expect(readFileSync(join(snapshot, "tools.js"), "utf8")).toBe(files.toolsText);

@@ -8,10 +8,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { currentStoreHelper, refreshStoreHelper } from "../../backend/scripts/store-helper.mjs";
-import { ASSET_NAMES } from "./backend.mjs";
+import { ASSET_NAMES, RepairCancelled } from "./backend.mjs";
 import { agentEnvironment, buildClaudeArgs, linkAgentTools, runAgent } from "./agent.mjs";
-import { checkAfterPublish, checkBeforePublish, checkRepair, sandboxRootFor } from "./check.mjs";
-import { PUBLISH_FIRST, environmentOfBackendUrl, runnerEnvironment } from "./config.mjs";
+import { checkAfterPublish, checkBeforePublish, checkRepair, checkSidekick, sandboxRootFor } from "./check.mjs";
+import { PUBLISH_FIRST, environmentOfBackendUrl, laneSwitchOn, runnerEnvironment } from "./config.mjs";
 import { compareTests, fetchCopyTests, fetchCopyTestsThroughWorker, readTestsFolder, snapshotTests, writeAgentSettings, writeTestsFolder } from "./copy-tests.mjs";
 import { publishFix } from "./deploy.mjs";
 import { rerunPendingRequest } from "./jess-rerun.mjs";
@@ -20,8 +20,9 @@ import { macNotification } from "./notify.mjs";
 import { appendPersonNoteFromOutcome } from "./person-notes.mjs";
 import { readOutcome } from "./outcome.mjs";
 import { afterPublish, createStepTimer, flipToVersion, planVersion, publishFirst, rollBackVersion, timingsTable, uploadVersion } from "./publish-first.mjs";
-import { buildSystemPrompt } from "./prompt.mjs";
+import { ASK_RESULT, buildSystemPrompt, sortAnswerLine } from "./prompt.mjs";
 import { effortFor, isSpeedTrial, speedTrialPromptText } from "./speed-trial.mjs";
+import { STAGE_FINISHING, createAgentStreamWatcher, createStageReporter } from "./stage.mjs";
 
 // The page map for a speed-trial Sidekick (speed-trial.mjs), from the copy in the job folder.
 function speedTrialMapFor(jobFolder) {
@@ -147,6 +148,15 @@ export function checkSchemaChange({ manifestBeforeText, manifestAfterText, htmlA
   return manifestAfter;
 }
 
+// The person's records from the job's backend; a failure to read them fails the job.
+async function readReporterRecords(backend, job) {
+  try {
+    return await backend.listRecords(job.id);
+  } catch (error) {
+    throw new JobFailure("records unreadable", error.message);
+  }
+}
+
 // Every record the reporter has must pass the repaired copy's schema before it is published
 // (unified data plan, section 6), and the schema change must not clash with them (a new field a
 // record already holds, a key that would change type). Throws a JobFailure when they cannot be
@@ -185,14 +195,98 @@ export function refreshJobStoreHelper({ jobFolder, checkoutRoot }) {
   return refresh.status;
 }
 
-function startHeartbeat(backend, job, intervalMs, setIntervalImplementation = setInterval) {
+// onCancelled: the heartbeat was refused because the person cancelled (X on the tag).
+function startHeartbeat(backend, job, intervalMs, setIntervalImplementation = setInterval, onCancelled = () => {}) {
   const timer = setIntervalImplementation(function sendHeartbeat() {
-    backend.postStatus(job.id, "running").catch(function ignoreHeartbeatError() {});
+    backend.postStatus(job.id, "running").catch(function noteHeartbeatError(error) {
+      if (error instanceof RepairCancelled) {
+        onCancelled();
+      }
+    });
   }, intervalMs);
   if (typeof timer.unref === "function") {
     timer.unref();
   }
   return timer;
+}
+
+// ---- the person cancelled (X on the tag, founder 2026-11-22) ------------------------------------
+
+// How often a running job asks whether the person cancelled it. The heartbeat (5 minutes) would
+// also learn it, too late to stop the agent early.
+export const CANCEL_POLL_MS = 30_000;
+
+// Watches for the cancel while the job runs: every pollMs it asks the Worker (backend.isCancelled),
+// and the heartbeat reports a refused post through markCancelled. Either fires `signal`, which
+// stops the agent. stop() ends the watch.
+export function watchForCancel({ backend, job, pollMs = CANCEL_POLL_MS, setIntervalImplementation = setInterval }) {
+  const controller = new AbortController();
+  function markCancelled() {
+    if (!controller.signal.aborted) {
+      controller.abort();
+    }
+  }
+  let timer = null;
+  if (typeof backend.isCancelled === "function") {
+    timer = setIntervalImplementation(function askWhetherCancelled() {
+      backend.isCancelled(job.id).then(function abortWhenCancelled(cancelled) {
+        if (cancelled) {
+          markCancelled();
+        }
+      }, function ignoreCancelCheckError() {});
+    }, pollMs);
+    if (typeof timer?.unref === "function") {
+      timer.unref();
+    }
+  }
+  function stop() {
+    if (timer !== null) {
+      clearInterval(timer);
+    }
+  }
+  return { signal: controller.signal, markCancelled, stop };
+}
+
+// Asks the Worker now; throws RepairCancelled when the person cancelled. Called between steps and
+// right before anything is published.
+async function stopIfCancelled(backend, job, cancelWatch) {
+  if (cancelWatch.signal.aborted) {
+    throw new RepairCancelled(job.id);
+  }
+  if (typeof backend.isCancelled !== "function") {
+    return;
+  }
+  if (await backend.isCancelled(job.id)) {
+    cancelWatch.markCancelled();
+    throw new RepairCancelled(job.id);
+  }
+}
+
+// Whether a job that stopped was cancelled: the error says so, the watch saw it, or the Worker says
+// so now (a refused publish reads as a failure until asked).
+async function wasCancelled(error, backend, job, cancelWatch) {
+  if (error instanceof RepairCancelled || cancelWatch.signal.aborted) {
+    return true;
+  }
+  if (typeof backend.isCancelled !== "function") {
+    return false;
+  }
+  try {
+    return await backend.isCancelled(job.id);
+  } catch {
+    return false;
+  }
+}
+
+// A cancelled job publishes nothing and posts no failure: its work is kept in the log folder
+// (cancelled.json) and the job folder is removed. The founder sees a quiet Mac notice.
+async function finishCancelled({ job, jobFolder, logFolder, notify, stage }) {
+  writeFileSync(join(logFolder, "cancelled.json"), JSON.stringify({ reportId: job.id, stage, at: new Date().toISOString() }, null, 2));
+  if (jobFolder !== null) {
+    rmSync(jobFolder, { recursive: true, force: true });
+  }
+  await notify({ title: `Repair cancelled: ${job.sidekickId}`, body: `The person cancelled it (${stage}). Nothing was published.` });
+  return { status: "cancelled", jobFolder: null, logFolder, stage };
 }
 
 // The baseline the schema check compares against, for the agent's check tool: a read-only file in
@@ -301,10 +395,12 @@ function writeTimings(logFolder, timer) {
 async function publishRepairFirst({ deps, backend, settings, job, jobFolder, logFolder, snapshotFolder, recordsBefore, outcome, diff, testReport, copyTests, helperStatus, recordsCheck, environmentName, notify }) {
   const timer = createStepTimer();
   try {
-    const noteResult = await timer.time("person's notes line", async function appendNote() {
-      return appendPersonNoteFromOutcome({ jobFolder, reportId: job.id, now: deps.now ? deps.now() : new Date() });
-    });
-    writeFileSync(join(logFolder, "person-note.json"), JSON.stringify(noteResult, null, 2));
+    if (laneSwitchOn(settings, "personNotes")) {
+      const noteResult = await timer.time("person's notes line", async function appendNote() {
+        return appendPersonNoteFromOutcome({ jobFolder, reportId: job.id, now: deps.now ? deps.now() : new Date() });
+      });
+      writeFileSync(join(logFolder, "person-note.json"), JSON.stringify(noteResult, null, 2));
+    }
 
     let plan;
     try {
@@ -320,7 +416,10 @@ async function publishRepairFirst({ deps, backend, settings, job, jobFolder, log
       records: recordsBefore,
       // A stand-in for WebKit only in the runner's own tests (as for checkRepair)
       openPageImplementation: deps.openPageImplementation ?? settings.openPageImplementation,
+      // MIDAS_<ENV>_RUNNER_SHIELD off: the gate and the copy's tests before the flip, nothing after
+      withShield: laneSwitchOn(settings, "shield"),
     };
+    await stopIfCancelled(backend, job, deps.cancelWatch);
     const published = await publishFirst({
       timer,
       upload: function uploadNewVersion() {
@@ -329,7 +428,9 @@ async function publishRepairFirst({ deps, backend, settings, job, jobFolder, log
       checkBeforePublish: function checksThatProtectThePerson() {
         return checkBeforePublish({ ...checkInputs, runTests: deps.runTests });
       },
-      flip: function flipThePointer() {
+      flip: async function flipThePointer() {
+        // The last moment before the person sees it: a cancel stops the flip
+        await stopIfCancelled(backend, job, deps.cancelWatch);
         return flipToVersion({ backend, jobId: job.id, plan });
       },
     });
@@ -345,10 +446,18 @@ async function publishRepairFirst({ deps, backend, settings, job, jobFolder, log
       throw new JobFailure(published.reason, published.detail);
     }
 
-    await timer.time("status: live (the person is told)", async function markLive() {
-      await backend.postStatus(job.id, "fix_ready", { summary: outcome.summary });
-      await backend.postStatus(job.id, "deployed_live", { summary: outcome.summary, version: plan.version });
-    });
+    try {
+      await timer.time("status: live (the person is told)", async function markLive() {
+        await backend.postStatus(job.id, "fix_ready", { summary: outcome.summary });
+        await backend.postStatus(job.id, "deployed_live", { summary: outcome.summary, version: plan.version });
+      });
+    } catch (error) {
+      // Cancelled between the flip and "live": the person asked for nothing, so the copy goes back
+      if (error instanceof RepairCancelled) {
+        await rollBackVersion({ backend, jobId: job.id, plan, reason: "cancelled by the person" });
+      }
+      throw error;
+    }
 
     const after = await afterPublish({
       timer,
@@ -392,10 +501,41 @@ async function publishRepairFirst({ deps, backend, settings, job, jobFolder, log
   }
 }
 
+// Unclear code requests become a question, never a refusal (founder, 2026-11-23, job 08b4244b):
+// the agent's question and its 2-3 options go to the Worker, which turns the report into the
+// question card (lane ask_back); the person's pick comes back as a new claim of the same report with
+// sort.answer set. Nothing is published, so whatever the agent touched is dropped with the job folder.
+// A job that already carries the person's answer is never asked again ("a picked choice never
+// refused"): the agent was told so, and an ask anyway is a failure the founder sees.
+async function finishWithQuestion({ backend, job, jobFolder, logFolder, outcome, diff, notify, cancelWatch }) {
+  if (sortAnswerLine(job) !== null) {
+    throw new JobFailure("asked after an answer", `the job already carries the person's answer; the agent asked "${outcome.question}" again`);
+  }
+  await stopIfCancelled(backend, job, cancelWatch);
+  const askSummary = buildSummary({ job, jobFolder, outcome, diff, checkOutput: "", logFolder });
+  const optionLabels = outcome.options.map(optionLabelOf);
+  writeFileSync(join(logFolder, "summary.md"), `${askSummary}\n\nAsked: ${outcome.question} (${optionLabels.join(" / ")})\n`);
+  try {
+    await backend.askQuestion(job.id, { question: outcome.question, options: outcome.options, summary: outcome.summary });
+  } catch (error) {
+    if (error instanceof RepairCancelled) {
+      throw error;
+    }
+    throw new JobFailure("question not sent", error.message);
+  }
+  await notify({ title: `Asked: ${job.sidekickId}`, body: `${outcome.question} ${optionLabels.join(" / ")} · ${logFolder}/summary.md` });
+  return { status: "asked", jobFolder, logFolder, question: outcome.question, options: outcome.options };
+}
+
+function optionLabelOf(option) {
+  return option.label;
+}
+
 // deps: { backend, settings, runFetch?, runTests?, runDeploy?, readPointer?, agentCommand?, agentArgs?, notify?, now?,
 //         openPageImplementation? (the shield's page opener; settings.openPageImplementation, else WebKit) }
 // settings are the job's environment's (config.mjs settingsForEnvironment).
-export async function runJob(job, deps) {
+export async function runJob(job, jobDeps) {
+  let deps = jobDeps;
   const { backend, settings } = deps;
   const environmentName = jobEnvironment({ job, backend, settings });
   const notify = deps.notify ?? macNotification;
@@ -404,13 +544,28 @@ export async function runJob(job, deps) {
   mkdirSync(settings.jobsRoot, { recursive: true });
   writeFileSync(join(logFolder, "job.json"), JSON.stringify(job, null, 2));
 
-  await backend.postStatus(job.id, "running");
+  try {
+    await backend.postStatus(job.id, "running");
+  } catch (error) {
+    // Cancelled between the claim and the start: nothing was done
+    if (error instanceof RepairCancelled) {
+      return finishCancelled({ job, jobFolder: null, logFolder, notify, stage: "before it started" });
+    }
+    throw error;
+  }
   await notify({ title: `Repair request: ${job.sidekickId}`, body: `${job.kind}: ${job.transcript.slice(0, 120)}` });
-  const heartbeat = startHeartbeat(backend, job, settings.heartbeatIntervalMs, deps.setInterval);
+  // X on the tag (founder, 2026-11-22): the job learns of a cancel from its own check every 30 s and
+  // from a refused heartbeat; either stops the agent, and every step checks before it publishes.
+  const cancelWatch = watchForCancel({ backend, job, pollMs: settings.cancelPollMs ?? CANCEL_POLL_MS, setIntervalImplementation: deps.setInterval });
+  deps = { ...deps, cancelWatch };
+  const heartbeat = startHeartbeat(backend, job, settings.heartbeatIntervalMs, deps.setInterval, cancelWatch.markCancelled);
+  // The repair tag follows the real stage (founder, 2026-11-29): best effort, never fails the job
+  const stageReporter = createStageReporter({ backend, job, onCancelled: cancelWatch.markCancelled });
 
   let jobFolder = null;
   try {
     const { bundle, assets } = await downloadReport(backend, job);
+    await stopIfCancelled(backend, job, cancelWatch);
     checkCopyHasSchema(bundle.manifestText);
     const dataModules = await loadCheckoutDataModules(settings.checkoutRoot);
     jobFolder = buildJobFolder({ jobsRoot: settings.jobsRoot, job, bundle, assets });
@@ -429,15 +584,19 @@ export async function runJob(job, deps) {
     // The shield (repair lanes W1, founder D3) compares the copy before and after on the person's
     // own records: read them once before the agent and freeze them in the log folder, which the
     // agent cannot read; the agent's check tool gets the path through its environment.
-    let recordsBefore;
-    try {
-      recordsBefore = await backend.listRecords(job.id);
-    } catch (error) {
-      throw new JobFailure("records unreadable", error.message);
+    // MIDAS_<ENV>_RUNNER_SHIELD off (live by default, founder 2026-11-22): no shield, and the
+    // records are read after the agent, as before repair lanes.
+    const shieldOn = laneSwitchOn(settings, "shield");
+    let recordsBefore = null;
+    let recordsPath = null;
+    let shieldBeforeFolder = null;
+    if (shieldOn) {
+      recordsBefore = await readReporterRecords(backend, job);
+      recordsPath = join(logFolder, "records.json");
+      writeFileSync(recordsPath, JSON.stringify(recordsBefore));
+      chmodSync(recordsPath, 0o444);
+      shieldBeforeFolder = snapshotFolder;
     }
-    const recordsPath = join(logFolder, "records.json");
-    writeFileSync(recordsPath, JSON.stringify(recordsBefore));
-    chmodSync(recordsPath, 0o444);
     const testsBefore = readTestsFolder(jobFolder);
     snapshotTests(jobFolder, join(logFolder, "tests-before"));
 
@@ -446,12 +605,17 @@ export async function runJob(job, deps) {
     const manifestText = readFileSync(join(jobFolder, "sidekick", "manifest.json"), "utf8");
     const baselinePath = writeBaselineForCheckTool(logFolder, manifestText);
     const toolPaths = linkToolsForJob(settings);
-    // jobFolder: the one repair agent shows this person's notes (the copy's PERSON_NOTES.md) in its prompt.
-    const basePrompt = buildSystemPrompt({ job, reportFiles, manifestText, checkoutRoot: settings.checkoutRoot, jobFolder, ...toolPaths });
+    // jobFolder: the one repair agent shows this person's notes (the copy's PERSON_NOTES.md) in its
+    // prompt; only when MIDAS_<ENV>_RUNNER_NOTES is on.
+    const notesFolder = laneSwitchOn(settings, "personNotes") ? jobFolder : null;
+    // The person's ask-back answer joins the transcript only when MIDAS_<ENV>_RUNNER_SORT_ANSWER is on.
+    const promptJob = laneSwitchOn(settings, "sortAnswer") ? job : { ...job, sort: null };
+    const basePrompt = buildSystemPrompt({ job: promptJob, reportFiles, manifestText, checkoutRoot: settings.checkoutRoot, jobFolder: notesFolder, ...toolPaths });
     const systemPrompt = isSpeedTrial(job.sidekickId) ? basePrompt + speedTrialMapFor(jobFolder) : basePrompt;
     const systemPromptPath = join(logFolder, "system-prompt.md");
     writeFileSync(systemPromptPath, systemPrompt);
 
+    await stopIfCancelled(backend, job, cancelWatch);
     const effort = effortFor(job.sidekickId);
     const args = deps.agentArgs ?? buildClaudeArgs({ systemPromptPath, model: settings.model, maxTurns: settings.maxTurns, effort, ...toolPaths, ...agentPathLimits({ settings, jobFolder }) });
     const environment = agentEnvironment({
@@ -461,9 +625,12 @@ export async function runJob(job, deps) {
       checkoutRoot: settings.checkoutRoot,
       sidekickId: job.sidekickId,
       manifestBeforePath: baselinePath,
-      beforeFolder: snapshotFolder,
+      beforeFolder: shieldBeforeFolder,
       recordsPath,
     });
+    // Reads the agent's stream as it comes: edits under sidekick/ or tests/ and check runs become
+    // the tag's Editing… and Checking…
+    const agentStageWatcher = createAgentStreamWatcher({ jobFolder, checkToolPath: toolPaths.checkToolPath, onStage: stageReporter.report });
     const agentResult = await runAgent({
       command: deps.agentCommand ?? settings.claudeCommand,
       args,
@@ -471,8 +638,13 @@ export async function runJob(job, deps) {
       logPath: join(logFolder, "agent-stream.jsonl"),
       environment,
       timeoutMs: settings.jobTimeoutMs,
+      abortSignal: cancelWatch.signal,
+      onOutput: agentStageWatcher.write,
     });
     writeFileSync(join(logFolder, "agent-exit.json"), JSON.stringify(agentResult));
+    if (agentResult.aborted) {
+      throw new RepairCancelled(job.id);
+    }
     if (agentResult.timedOut) {
       throw new JobFailure("agent timed out", `${settings.jobTimeoutMs} ms`);
     }
@@ -502,6 +674,9 @@ export async function runJob(job, deps) {
       throw new JobFailure("test changed", testReport.problems.join("; "));
     }
 
+    if (outcome.result === ASK_RESULT) {
+      return await finishWithQuestion({ backend, job, jobFolder, logFolder, outcome, diff, notify, cancelWatch });
+    }
     if (outcome.result === "unsupported") {
       // The founder reads what is missing (the agent's summary) in summary.md and the Mac
       // notification; the backend gets the user's own words as detail (founder, 2026-10-13).
@@ -521,6 +696,9 @@ export async function runJob(job, deps) {
     if (diff.length === 0) {
       throw new JobFailure("no change", "agent reported a fix but changed nothing");
     }
+    // The agent is done with a fix: the checks, the upload and the flip are Finishing… on the tag.
+    // Not awaited: the post never holds the job up.
+    stageReporter.report(STAGE_FINISHING);
 
     const manifestAfter = checkSchemaChange({
       manifestBeforeText: manifestText,
@@ -528,10 +706,29 @@ export async function runJob(job, deps) {
       htmlAfter: readFileSync(join(jobFolder, "sidekick", "index.html"), "utf8"),
     });
 
-    // The runner's own records checks first, so a clash or a record that does not fit keeps its own
-    // reason ("schema not backward compatible", "records do not fit schema"); the shield's
-    // records-fit check repeats the second on the same records.
-    const recordsCheck = await checkReporterRecords({ records: recordsBefore, job, manifestBefore: JSON.parse(manifestText), manifestAfter, logFolder, modules: dataModules });
+    // Without the shield and without publish first (live's defaults, founder 2026-11-22) the steps
+    // are the runner's before repair lanes (1a55606): the gate and the copy's tests, then the
+    // person's records read and checked, then the wrangler publish below.
+    let check = null;
+    let recordsCheck;
+    if (!shieldOn && settings.publishMode !== PUBLISH_FIRST) {
+      check = await checkSidekick({ checkoutRoot: settings.checkoutRoot, sidekickId: job.sidekickId, jobFolder, runTests: deps.runTests });
+      writeFileSync(join(logFolder, "check-output.txt"), check.testOutput ?? "");
+      if (!check.ok) {
+        throw new JobFailure("check failed", check.problems.join("; "));
+      }
+      const recordsAfterAgent = await readReporterRecords(backend, job);
+      recordsCheck = await checkReporterRecords({ records: recordsAfterAgent, job, manifestBefore: JSON.parse(manifestText), manifestAfter, logFolder, modules: dataModules });
+    } else {
+      // The runner's own records checks first, so a clash or a record that does not fit keeps its
+      // own reason ("schema not backward compatible", "records do not fit schema"); the shield's
+      // records-fit check repeats the second on the same records.
+      if (recordsBefore === null) {
+        recordsBefore = await readReporterRecords(backend, job);
+      }
+      recordsCheck = await checkReporterRecords({ records: recordsBefore, job, manifestBefore: JSON.parse(manifestText), manifestAfter, logFolder, modules: dataModules });
+    }
+    await stopIfCancelled(backend, job, cancelWatch);
 
     // Publish first (W7, founder 2026-11-13): the person gets the fix once the checks that protect
     // them pass; the slow checks run after and roll the copy back when they fail.
@@ -540,31 +737,38 @@ export async function runJob(job, deps) {
     }
 
     // Gate, then the shield (core checks from the runner's checkout), then the copy's tests.
-    const check = await checkRepair({
-      checkoutRoot: settings.checkoutRoot,
-      sidekickId: job.sidekickId,
-      jobFolder,
-      beforeFolder: snapshotFolder,
-      records: recordsBefore,
-      runTests: deps.runTests,
-      // A stand-in for WebKit, from deps or settings, only in the runner's own tests; the real
-      // runner's settings (config.mjs) never carry one, so the shield opens pages in WebKit.
-      openPageImplementation: deps.openPageImplementation ?? settings.openPageImplementation,
-    });
-    if (check.shield) {
-      writeFileSync(join(logFolder, "shield.txt"), check.shield.report);
-    }
-    writeFileSync(join(logFolder, "check-output.txt"), check.testOutput ?? "");
-    if (!check.ok) {
-      throw new JobFailure("check failed", check.problems.join("; "));
+    if (check === null) {
+      check = await checkRepair({
+        checkoutRoot: settings.checkoutRoot,
+        sidekickId: job.sidekickId,
+        jobFolder,
+        beforeFolder: snapshotFolder,
+        records: recordsBefore,
+        runTests: deps.runTests,
+        // A stand-in for WebKit, from deps or settings, only in the runner's own tests; the real
+        // runner's settings (config.mjs) never carry one, so the shield opens pages in WebKit.
+        openPageImplementation: deps.openPageImplementation ?? settings.openPageImplementation,
+      });
+      if (check.shield) {
+        writeFileSync(join(logFolder, "shield.txt"), check.shield.report);
+      }
+      writeFileSync(join(logFolder, "check-output.txt"), check.testOutput ?? "");
+      if (!check.ok) {
+        throw new JobFailure("check failed", check.problems.join("; "));
+      }
     }
 
     // This person's notes (founder, 2026-11-13, D5): one dated line for this fix, added after the
     // test comparison (the agent may not touch the log) and before the publish, which carries it.
-    const noteResult = appendPersonNoteFromOutcome({ jobFolder, reportId: job.id, now: deps.now ? deps.now() : new Date() });
-    writeFileSync(join(logFolder, "person-note.json"), JSON.stringify(noteResult, null, 2));
+    // Only when MIDAS_<ENV>_RUNNER_NOTES is on (off for live by default, founder 2026-11-22).
+    if (laneSwitchOn(settings, "personNotes")) {
+      const noteResult = appendPersonNoteFromOutcome({ jobFolder, reportId: job.id, now: deps.now ? deps.now() : new Date() });
+      writeFileSync(join(logFolder, "person-note.json"), JSON.stringify(noteResult, null, 2));
+    }
 
     await backend.postStatus(job.id, "fix_ready", { summary: outcome.summary });
+    // The deploy below writes the bucket directly: the last check before the person sees it
+    await stopIfCancelled(backend, job, cancelWatch);
 
     // Publish to the reporter's live copy and check it landed (founder, 2026-10-13). The deploy
     // and its read-back are the runner's own code; the agent is finished by now.
@@ -596,6 +800,9 @@ export async function runJob(job, deps) {
     const jessRerun = await rerunAfterPublish({ backend, job, jobFolder, logFolder, now: deps.now });
     return { status: "deployed_live", jobFolder, logFolder, summary, version: published.version, jessRerun };
   } catch (error) {
+    if (await wasCancelled(error, backend, job, cancelWatch)) {
+      return finishCancelled({ job, jobFolder, logFolder, notify, stage: "while it ran" });
+    }
     const failure = error instanceof JobFailure ? error : new JobFailure("runner error", error.message);
     const failureRecord = { reason: failure.reason, detail: failure.detail };
     writeFileSync(join(logFolder, "failure.json"), JSON.stringify(failureRecord, null, 2));
@@ -609,5 +816,7 @@ export async function runJob(job, deps) {
     return { status: "failed", jobFolder, logFolder, reason: failure.reason, detail: failure.detail, missing: failure.missing };
   } finally {
     clearInterval(heartbeat);
+    cancelWatch.stop();
+    stageReporter.stop();
   }
 }

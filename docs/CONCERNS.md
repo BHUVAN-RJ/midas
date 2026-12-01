@@ -356,13 +356,17 @@ Apple "Urgent" cannot import as Alarm (EventKit does not expose the flag; PRODUC
 the runner clone pulled `c71a4c7..e9ea6ea` and restarted on 2026-10-30;
 `check-sandbox --agent` passed on it. Left open:
 
-- **Photo Reminders repair not resent yet.** Staging job `5700cf94` (Reminders, "add screenshots")
-  failed before the fix. Founder resends. If a sidebar test blocks it again, the new guardian
-  should accept; the job's `summary.md` shows it under "Changed by test-guardian". If it fails,
-  read that job's log in `~/Library/Logs/midas-runner/`.
-- **Live claims fail.** `runner.log` repeats `live: claim failed: 500` from before 2026-10-30
-  (staging claims work), so live repairs are not picked up. Not investigated. DEPLOY.md
-  troubleshooting: check live migrations and deploy.
+- **Photo Reminders repair: done (updated 2026-11-07).** Resent 2026-10-30 as staging job
+  `01ea4185`; result fixed, deployed. No test change was needed ("Changed by test-guardian: none").
+- **Live claims failed until about 2026-10-30 (updated 2026-11-07).** `runner.log` has 10
+  `live: claim failed: 500` lines, the last right after the 2026-10-30 restart (line 110). Live
+  jobs have been claimed since (`4c9ec881`, `dbc32614`, Reminders). Cause not investigated; close
+  if no new 500 appears.
+- **Wrong environment in failed-job summaries (found 2026-10-29, recorded 2026-11-07).**
+  `runner/lib/run-job.mjs:348` and `:355` (unsupported, no change) call `buildSummary` without
+  `environmentName`, so `summary.md` says the runner's default (`live`) for a staging job: job
+  `5700cf94` says "Environment: live", its `job.json` says staging. Fix: pass the job's
+  environment, as line 403 does. Lead session or a runner agent; not started.
 - **The test guard was not active in this session.** It started in `~/Desktop`, so Midas's
   `.claude/settings.json` (the PreToolUse hook) and the `test-guardian` subagent type did not
   load: guard-file and test edits were not blocked. The guard files were changed under the
@@ -451,6 +455,33 @@ repeating animation, so the rotation can keep swinging after `isOn` is false. Th
 jiggle stays. Also check that every way out of arranging (tap elsewhere, "Done", opening a tile,
 leaving the home screen) ends the jiggle, and add a test for it.
 
+**Fixed 2026-11-30 (branch `agent/tiles-zoom`, next build; founder: "Let's do T1"):** the jiggle is
+no longer a repeating animation. `HomeTileJiggle` works the angle out from the clock in a
+`TimelineView` that pauses when arranging ends, and the angle is then exactly 0. Done, a tap on the
+empty grid and leaving the home screen all stop arranging. Test:
+`shell/MidasTests/HomeTileJiggleStopsTests.swift`. Needs an app build to reach phones.
+
+## 26b. Sidekick pages zoom on a double tap and fast repeated taps (raised 2026-11-08, founder) — FIXED 2026-11-30
+
+Founder, 2026-11-08: pages zoom in on a double tap or several fast taps; wanted: pages never zoom.
+(Recorded on 2026-11-08 only in a local, uncommitted copy of this file; added here.)
+
+Fix (founder: "Let's do T2", 2026-11-30; branch `agent/tiles-zoom`): a page fix, because the shell
+injects no scripts (guideline 4.7.2) and so cannot turn off double-tap zoom itself. Every Sidekick
+page's viewport is now `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no,
+viewport-fit=cover`, and `html { touch-action: manipulation; }` is in its style. Every repair
+agent (shared and per-Sidekick) and `docs/MAKE-BUILDER.md` carry the rule, so repaired and new pages
+keep it. Tests: `backend/test/pages-never-zoom.test.ts` (pages, agents, Make);
+`shell/MidasTests/SidekickPagesNeverZoomTests.swift` (each page in the real web view stays at
+`visualViewport.scale` 1 when asked to zoom to 2x).
+
+Left open:
+- Reaches phones only with a Sidekick deploy (staging, then live, `docs/DEPLOY.md`). No app build
+  needed for this part.
+- Personal copies already made keep zooming until their next repair (the agent adds the rule) or
+  a refresh of the copy.
+- Pinch zoom is gone too. iOS's own Zoom (three-finger double tap) still works.
+
 ## 28. Edit (repair) check after the public TestFlight: findings (raised 2026-11-05, lead session)
 
 Founder asked whether Edit was stuck (friends said it was not working). Checked 2026-11-05 on the
@@ -500,3 +531,65 @@ and will make sure to add support for that".
   icons too.
 - **Status:** not designed or built. Founder will add support; design to be discussed first. Until
   then, Money's manifest fallback stays `dollarsign.circle.fill` (founder, 2026-11-09: "its fine").
+
+## 30. Sounds (soundboard): what the shell cannot do yet (raised 2026-11-07, Sounds build agent)
+
+Found building Sounds (`docs/briefs/soundboard-sidekick.md`). Each needs a shell change and an app
+build; Sounds ships without them.
+
+- **The widget cannot show a GIF or any image.** No widget piece draws a picture, so the Sounds
+  widget lists names only.
+- **Nothing outside the page can play a sound.** No widget tap and no jess tool makes sound; jess
+  can list, search, rename, tag and delete, not play.
+- **A `records` source lists by key, not by a field.** The widget's names come in key order
+  (`sound:boom`, `sound:bruh`, …), not the board's `order`.
+- **Sounds are muted on silent.** Web Audio in the page follows the ringer switch (accepted,
+  founder 2026-11-07: "dont really need" playing through silent).
+
+## 31. IMMEDIATE, before build 24 ships: app lock, outside-AI access, Sidekick-icon notifications (raised 2026-11-13, founder)
+
+The founder: "we need to add two more features before the 24 app update release." Recorded only;
+nothing built. The plan entry goes into `docs/PRODUCT.md` section 2 when the lead session merges
+this branch (worktrees do not edit PRODUCT.md).
+
+1. **Lock a Sidekick.** "Each mini app can be locked if there's some sensitive information on that
+   mini app. We can just lock them." Per Sidekick, the person's choice. Open points (no decision
+   yet): how it unlocks (Face ID / passcode), and whether a locked Sidekick still shows its widget,
+   its notification text, and answers jess or an outside agent.
+2. **Every outside AI can reach your Sidekicks and their data.** "Immediately give the option to
+   connect these apps or flows or sidekicks and the information/knowledge to every other AI
+   (Claude, Claude Code, ChatGPT, everything)." Midas acts as the single source of truth for
+   day-to-day stuff; an agent, with the person's permission, reads the data, analyzes it and gives
+   it back. Changes section 3 of `docs/PRODUCT.md`, which lists "MCP exposure of Sidekicks" as out
+   of scope. Already there: every Sidekick's tools are MCP-style (`manifest.json` agent block +
+   `tools.js`, founder 2026-10-21). Open points: the permission step per agent and per Sidekick,
+   read only or also write, and how a locked Sidekick (item 1) behaves.
+3. **Notifications show the Sidekick's icon; Midas is the secondary line.** "The main thing will be
+   the sidekick." This is Layout F from the 2026-10-24 plan addition (parked then), now going ahead.
+   Known from 2026-10-24: iOS shows the picture cropped to a circle, it needs the Communication
+   Notifications capability and `INSendMessageIntent`, and showing it on locally booked
+   notifications is unverified. The founder knows Apple meant this style for messages from people
+   ("Apple meant it for some other reason, but that is what is going to happen").
+
+## 32. First run, edit first: rough edges after the build (raised 2026-11-28, lead session)
+
+Branch `agent/first-run` (`d8ab026`), brief `docs/briefs/first-run-edit-first.md`. Found by the build
+agent; none fixed. Pick up after the simulator walk (PRODUCT.md section 6, "Open, 2026-11-28: first run").
+
+- **Shrink into the tile:** the Reminders page squashes unevenly as it shrinks into its 60 pt tile
+  (step 4). Mockup scales it evenly.
+- **Notifications prompt over Jess:** after the passkey, the iOS notifications permission prompt can
+  appear on top of the Jess spotlight (step 8). Not decided when to ask instead.
+- **No local server for Midas Test:** `shell/Midas/PlatformConfig.swift` accepts only the live and
+  staging hosts, so no build can be walked against a local Worker before staging has the routes.
+- **One flaky shell test:** `JessWorklogLinkTests.testThePastedHelperReadsTheFocusAndMarksTheRecordUnderTheRealCSP`
+  failed once on the branch (`"onScreen":false`), then passed in the guardian's full run and on main.
+  Not investigated.
+- **Mockup shot:** `/tmp/first-run-shots/mock-step7.png` caught the Midas card mid-fade; retake at about
+  650 ms when the walk is done.
+- **Choices the build agent made where the brief was open** (founder may overrule): someone signed in
+  before this build never sees the first run or Jess; an install that saw the old intro counts as done;
+  closing mid-run resumes at step 1, the choice card or the name card; an edit that comes back
+  "can't" counts as no change (back to step 1); Jess's row shows the person's own Sidekicks without
+  jess, Make or Inbox; Sign In from the first run discards the guest and still shows Jess once.
+- **Make** is the founder's own work (2026-11-28); untouched by this build.

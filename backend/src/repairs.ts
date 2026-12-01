@@ -4,11 +4,18 @@ import { requireSession } from "./auth";
 import { editFailedStatements, insertedEditEventId } from "./edit-failed";
 import type { EditFailedPlan } from "./edit-failed";
 import { isNativeSidekick } from "./make-sidekick";
-import { dropStaleQuestions, handleAnswer, replyFromStored, sortAndPlace } from "./repair-sort";
+import { dropStaleQuestions, handleAgentAsk, handleAnswer, handleGetLane, handleListAlerts, phoneContextFields, questionTextOf, replyFromStored, sortAndPlace, sortSafely } from "./repair-sort";
+import type { PhoneContextFields } from "./repair-sort";
 import { handleUndoSetting } from "./repair-setting";
+import { startRepairClock } from "./repair-timing";
+import type { RepairClock } from "./repair-timing";
+import { handleCancelRepair } from "./repair-cancel";
+import { handleSetStage } from "./repair-stage";
+import { guestRepairRefusal } from "./guest-accounts";
 import { sendMakeEventsAfterResponse } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
+import { boundStatement, readJsonBody, sameBytes, sha256Bytes } from "./shared-helpers";
 
 // Repair (founder, 2026-10-13; docs/briefs/repair-contract.md). A user scribbles in a Sidekick,
 // draws on the frozen screen and speaks; the shell posts the report here. Text and metadata go
@@ -123,6 +130,12 @@ type ReportRow = {
   sort_question: string | null;
   sort_answer: string | null;
   sort_message: string | null;
+  // The person tapped X on the tag (migration 0017); null otherwise.
+  cancelled_at?: string | null;
+  // What the running job is doing (migration 0020; founder, 2026-11-29); null otherwise.
+  stage?: string | null;
+  stage_at?: string | null;
+  stage_attempt?: number | null;
 };
 
 type EventRow = {
@@ -138,6 +151,8 @@ type EventRow = {
   client_report_id: string | null;
   result_kind: string | null;
   result_summary: string | null;
+  // 1 when the report went live before (a user deployed_live event): its later failure is a roll back
+  was_live?: number | null;
 };
 
 const textEncoder = new TextEncoder();
@@ -150,29 +165,7 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
-
 // ---- runner token --------------------------------------------------------------------------
-
-async function sha256Bytes(text: string): Promise<Uint8Array> {
-  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode(text));
-  return new Uint8Array(digest);
-}
-
-// Compares digests of equal length without stopping at the first difference.
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index] ^ right[index];
-  }
-  return difference === 0;
-}
 
 export async function isRunnerToken(c: RepairContext): Promise<boolean> {
   const configuredToken = c.env.REPAIR_RUNNER_TOKEN;
@@ -268,7 +261,13 @@ function reportFromRow(row: ReportRow) {
     assets: assetNames(row),
     // The lane and the person's answer to the ask-back card: the repair agent reads the answer
     // with the transcript (repair lanes, 2026-11-13).
-    sort: { status: row.sort_status, lane: row.lane, confidence: row.sort_confidence, model: row.sort_model, answer: row.sort_answer },
+    // question: the card's words, so the agent reads which question the answer is to (the repair
+    // agent's own question asks more than "What should it be?"; founder, 2026-11-23).
+    sort: { status: row.sort_status, lane: row.lane, confidence: row.sort_confidence, model: row.sort_model, answer: row.sort_answer, question: questionTextOf(row.sort_question) },
+    // Set when the person tapped X on the tag (founder, 2026-11-22): the runner stops the job and
+    // publishes nothing.
+    cancelledAt: row.cancelled_at ?? null,
+    cancelled: row.cancelled_at !== null && row.cancelled_at !== undefined,
   };
 }
 
@@ -324,6 +323,10 @@ type CleanReport = {
   screenshot: UploadedFile | null;
   drawing: UploadedFile | null;
   voiceError: string | null;
+  // The phone follows the lane itself (founder, 2026-11-22): the Worker answers before it sorts.
+  followsLane: boolean;
+  // Under the circle, light or dark, the page's colours (founder, 2026-11-26; migration 0018).
+  phoneContext: PhoneContextFields;
 };
 
 type Rejection = { error: string; status: 400 | 413 };
@@ -467,6 +470,8 @@ async function cleanReport(form: FormData): Promise<CleanReport | Rejection> {
     strokes,
     screenshot,
     drawing,
+    followsLane: form.get("laneFollow") === "1",
+    phoneContext: phoneContextFields(form),
   };
 }
 
@@ -478,8 +483,6 @@ async function existingReportForClientId(db: D1Database, userId: string, clientR
   const statement = boundStatement(db, "SELECT * FROM repair_reports WHERE user_id = ? AND client_report_id = ?", userId, clientReportId);
   return statement.first<ReportRow>();
 }
-
-type AssetPut = { key: string; put: Promise<unknown> };
 
 // Only the parts the phone sent are stored; a voice-only report has none.
 function putAssets(bucket: R2Bucket, reportId: string, report: CleanReport): { screenshotKey: string | null; drawingKey: string | null; strokesKey: string | null; puts: Promise<unknown>[] } {
@@ -512,9 +515,46 @@ function imageFileName(baseName: string, file: UploadedFile): string {
   return file.contentType === "image/jpeg" ? `${baseName}.jpg` : `${baseName}.png`;
 }
 
-// The row is written as `received` first, then the three objects, then the row becomes
-// `queued` with its keys. A crash between leaves a visible `received` row that no runner claims.
+// The Worker's execution context, or null where there is none (a test that passes none).
+function executionContextOf(c: RepairContext): { waitUntil(promise: Promise<unknown>): void } | null {
+  try {
+    return c.executionCtx;
+  } catch {
+    return null;
+  }
+}
+
+// The files are written and their keys put on the row; true when both went through. Never throws.
+async function storeAssets(c: RepairContext, reportId: string, report: CleanReport, clock: RepairClock): Promise<boolean> {
+  const { screenshotKey, drawingKey, strokesKey, puts } = putAssets(c.env.BUNDLES, reportId, report);
+  try {
+    await Promise.all(puts);
+    const storedAt = nowIso();
+    const storeKeys = boundStatement(
+      c.env.DB,
+      "UPDATE repair_reports SET screenshot_key = ?, drawing_key = ?, strokes_key = ?, updated_at = ? WHERE id = ?",
+      screenshotKey,
+      drawingKey,
+      strokesKey,
+      storedAt,
+      reportId,
+    );
+    await storeKeys.run();
+    clock.mark("assetsStored");
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`repair files for ${reportId} not stored: ${message}`);
+    return false;
+  }
+}
+
+// The row is written as `received` first (sort_status sorting), then the sort starts at once and
+// the files are written beside it (founder, 2026-11-26, decision h: the sort used to wait for the
+// screenshot upload to R2). A runner lane is placed only once the files are stored; a crash
+// between leaves a visible row that no runner claims.
 async function handleCreateReport(c: RepairContext) {
+  const clock = startRepairClock();
   const declaredLength = Number(c.req.header("Content-Length") ?? "0");
   if (declaredLength > MAX_REPORT_BYTES) {
     return c.json({ error: `report is over ${MAX_REPORT_BYTES} bytes` }, 413);
@@ -526,6 +566,7 @@ async function handleCreateReport(c: RepairContext) {
     return c.json({ error: "multipart form expected" }, 400);
   }
   const report = await cleanReport(form);
+  clock.mark("formRead");
   if (isRejection(report)) {
     return c.json({ error: report.error }, report.status);
   }
@@ -539,7 +580,18 @@ async function handleCreateReport(c: RepairContext) {
   }
   const alreadyStored = await existingReportForClientId(c.env.DB, userId, report.clientReportId);
   if (alreadyStored !== null) {
-    return c.json({ id: alreadyStored.id, status: alreadyStored.status, ...replyFromStored(alreadyStored) }, 200);
+    const storedReply = { id: alreadyStored.id, status: alreadyStored.status, ...replyFromStored(alreadyStored) };
+    // A phone that follows the lane learns whether the sort is still running
+    if (report.followsLane) {
+      return c.json({ ...storedReply, sortStatus: alreadyStored.sort_status }, 200);
+    }
+    return c.json(storedReply, 200);
+  }
+  // A guest repairs only Reminders, at most 5 times before saving (founder, 2026-11-28). A retry
+  // of a report already stored was answered above, so it never counts twice.
+  const guestRefusal = await guestRepairRefusal(c.env.DB, userId, report.sidekickId);
+  if (guestRefusal !== null) {
+    return c.json({ error: guestRefusal.error, reason: guestRefusal.reason }, guestRefusal.status);
   }
 
   const reportId = crypto.randomUUID();
@@ -547,8 +599,9 @@ async function handleCreateReport(c: RepairContext) {
   const insertRow = boundStatement(
     c.env.DB,
     `INSERT INTO repair_reports (id, user_id, sidekick_id, bundle_version, bundle_scope, kind, transcript, transcript_words,
-       typed_text, client_report_id, device, ios_version, app_version, app_build, status, sort_status, attempts, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 'sorting', 0, ?, ?)`,
+       typed_text, client_report_id, device, ios_version, app_version, app_build, status, sort_status, attempts, created_at, updated_at,
+       circled, appearance, current_colours)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 'sorting', 0, ?, ?, ?, ?, ?)`,
     reportId,
     userId,
     report.sidekickId,
@@ -565,6 +618,9 @@ async function handleCreateReport(c: RepairContext) {
     report.appBuild,
     createdAt,
     createdAt,
+    report.phoneContext.circled,
+    report.phoneContext.appearance,
+    report.phoneContext.currentColours,
   );
   try {
     await insertRow.run();
@@ -577,29 +633,53 @@ async function handleCreateReport(c: RepairContext) {
     return c.json({ error: "could not store the report, try again" }, 500);
   }
 
-  const { screenshotKey, drawingKey, strokesKey, puts } = putAssets(c.env.BUNDLES, reportId, report);
-  try {
-    await Promise.all(puts);
-  } catch {
-    return c.json({ error: "could not store the report, try again" }, 500);
-  }
-
-  const storedAt = nowIso();
-  const storeKeys = boundStatement(
-    c.env.DB,
-    "UPDATE repair_reports SET screenshot_key = ?, drawing_key = ?, strokes_key = ?, updated_at = ? WHERE id = ?",
-    screenshotKey,
-    drawingKey,
-    strokesKey,
-    storedAt,
-    reportId,
-  );
-  await storeKeys.run();
+  clock.mark("inserted");
 
   // Sorted before any runner can claim it (repair lanes, 2026-11-13; repair-sort.ts). A lane the
   // runner works on queues it with the founder's request_received event; the others do not.
-  const sortable = { id: reportId, user_id: userId, sidekick_id: report.sidekickId, transcript: report.transcript, typed_text: report.typedText };
-  const reply = await sortAndPlace(c, sortable, report.strokes, null);
+  const sortable = {
+    id: reportId,
+    user_id: userId,
+    sidekick_id: report.sidekickId,
+    transcript: report.transcript,
+    typed_text: report.typedText,
+    circled: report.phoneContext.circled,
+    appearance: report.phoneContext.appearance,
+    current_colours: report.phoneContext.currentColours,
+  };
+  // Send closes repair mode at once (founder, 2026-11-22): a phone that follows the lane gets the
+  // answer once the files are stored and the sort (with the setting lane) runs on after it. Without
+  // an execution context (tests) or for a phone that waits for the lane (builds before 43), the
+  // answer waits for the sort too. Either way the sort starts now, beside the file writes.
+  const executionContext = report.followsLane ? executionContextOf(c) : null;
+  let assetsStoredResult: (stored: boolean) => void = function notYet() {};
+  const assetsStored = new Promise<boolean>(function waitForAssets(resolve) {
+    assetsStoredResult = resolve;
+  });
+  const sortOptions = { clock, assetsStored };
+  if (executionContext !== null) {
+    executionContext.waitUntil(sortSafely(c, sortable, report.strokes, sortOptions));
+    const stored = await storeAssets(c, reportId, report, clock);
+    assetsStoredResult(stored);
+    if (!stored) {
+      return c.json({ error: "could not store the report, try again" }, 500);
+    }
+    return c.json({ id: reportId, status: "received", sortStatus: "sorting", lane: null }, 201);
+  }
+  const sorting = sortAndPlace(c, sortable, report.strokes, null, sortOptions);
+  // Seen as handled while the files are written; awaited (and thrown) below
+  sorting.catch(function handledBelow() {
+    return null;
+  });
+  const stored = await storeAssets(c, reportId, report, clock);
+  assetsStoredResult(stored);
+  if (!stored) {
+    await sorting.catch(function sortLeftToTheLaneRoute() {
+      return null;
+    });
+    return c.json({ error: "could not store the report, try again" }, 500);
+  }
+  const reply = await sorting;
   const sortedRow = await readReport(c.env.DB, reportId);
   const status = sortedRow === null ? "received" : sortedRow.status;
   return c.json({ id: reportId, status, ...reply }, 201);
@@ -801,15 +881,6 @@ async function handleListReportRecords(c: RepairContext) {
 
 // ---- runner: claim and status --------------------------------------------------------------
 
-async function readJsonBody(c: RepairContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 // A running job whose lease ran out MAX_ATTEMPTS times is failed, and the founder hears of it:
 // his event, an edit thread in his inbox and a push (edit-failed.ts).
 async function failExhaustedJobs(c: RepairContext, now: number) {
@@ -952,6 +1023,11 @@ async function handleSetStatus(c: RepairContext) {
   if (row === null) {
     return c.json({ error: "no such report" }, 404);
   }
+  // A cancelled repair (X on the tag, founder 2026-11-22): every status the runner posts, the
+  // heartbeat included, is refused with cancelled: true, so the job stops and publishes nothing.
+  if (row.cancelled_at !== null && row.cancelled_at !== undefined) {
+    return c.json({ error: "cancelled", cancelled: true }, 409);
+  }
   const allowed = ALLOWED_TRANSITIONS[row.status];
   if (allowed === undefined || !allowed.has(requestedStatus)) {
     return c.json({ error: `cannot go from ${row.status} to ${requestedStatus || "nothing"}` }, 409);
@@ -1011,7 +1087,8 @@ async function handleSetStatus(c: RepairContext) {
 // ---- events (founder, via the runner) and notices (user, via the shell) --------------------
 
 const EVENT_SELECT = `SELECT e.id, e.report_id, e.kind, e.created_at, r.sidekick_id, r.user_id, r.status, r.transcript, r.fail_reason,
-  r.client_report_id, r.result_kind, r.result_summary
+  r.client_report_id, r.result_kind, r.result_summary,
+  EXISTS (SELECT 1 FROM repair_events live WHERE live.report_id = e.report_id AND live.audience = 'user' AND live.kind = 'deployed_live') AS was_live
   FROM repair_events e JOIN repair_reports r ON r.id = e.report_id
   WHERE e.audience = ? AND e.delivered_at IS NULL`;
 
@@ -1061,9 +1138,17 @@ async function handleEventDelivered(c: RepairContext) {
   return c.body(null, 204);
 }
 
+// The words of a failure after the edit was live (rolled back, founder 2026-11-28, decision k)
+export const ROLLED_BACK_TEXT = "Couldn't keep that edit.";
+
 // The result kind of a user notice: the report's own, or (rows from before migration 0010) the
-// event's: deployed_live is fixed, failed is couldnt_fix.
+// event's: deployed_live is fixed, failed is couldnt_fix. A deployed_live event is always fixed: a
+// roll back later overwrites the report's result_kind, and that must not change what the live
+// event said (founder, 2026-11-28, decision k).
 export function noticeKind(eventKind: string, storedKind: string | null): ResultKind {
+  if (eventKind === "deployed_live") {
+    return "fixed";
+  }
   if (storedKind !== null && (RESULT_KINDS as readonly string[]).includes(storedKind)) {
     return storedKind as ResultKind;
   }
@@ -1079,16 +1164,22 @@ async function handleListNotices(c: RepairContext) {
   const notices = [];
   for (const row of result.results) {
     const kind = noticeKind(row.kind, row.result_kind);
-    notices.push({
+    // A failure after the edit went live: the edit was rolled back, and the phone says so
+    const rolledBack = row.kind === "failed" && Number(row.was_live ?? 0) === 1;
+    const notice: Record<string, unknown> = {
       id: row.id,
       reportId: row.report_id,
       clientReportId: row.client_report_id,
       sidekickId: row.sidekick_id,
       kind,
       summary: kind === "couldnt_fix" ? null : row.result_summary,
-      text: USER_RESULT_TEXT[kind],
+      text: rolledBack ? ROLLED_BACK_TEXT : USER_RESULT_TEXT[kind],
       createdAt: row.created_at,
-    });
+    };
+    if (rolledBack) {
+      notice.rolledBack = true;
+    }
+    notices.push(notice);
   }
   return c.json({ notices });
 }
@@ -1104,16 +1195,22 @@ async function handleNoticeSeen(c: RepairContext) {
 }
 
 export const repairRoutes = new Hono<RepairEnv>();
-// Fixed paths before /:id so "jobs", "events" and "notices" are never read as report ids.
+// Fixed paths before /:id so "jobs", "events", "notices" and "lanes" are never read as report ids.
 repairRoutes.post("/jobs/claim", requireRunner, handleClaim);
 repairRoutes.get("/events", requireRunner, handleListEvents);
 repairRoutes.post("/events/:id/delivered", requireRunner, handleEventDelivered);
+repairRoutes.get("/alerts", requireRunner, handleListAlerts);
 repairRoutes.get("/notices", requireSession, handleListNotices);
 repairRoutes.post("/notices/:id/seen", requireSession, handleNoticeSeen);
+repairRoutes.get("/lanes/:clientReportId", requireSession, handleGetLane);
 repairRoutes.post("/", requireSession, handleCreateReport);
 repairRoutes.get("/:id", requireRunnerOrSession, handleGetReport);
 repairRoutes.get("/:id/assets/:name", requireRunnerOrSession, handleGetAsset);
 repairRoutes.get("/:id/records", requireRunner, handleListReportRecords);
 repairRoutes.post("/:id/status", requireRunner, handleSetStatus);
+// The repair tag follows the real stage (founder, 2026-11-29): editing, checking, finishing
+repairRoutes.post("/:id/stage", requireRunner, handleSetStage);
 repairRoutes.post("/:id/answer", requireSession, handleAnswer);
+repairRoutes.post("/:id/ask", requireRunner, handleAgentAsk);
 repairRoutes.post("/:id/undo", requireSession, handleUndoSetting);
+repairRoutes.post("/:clientReportId/cancel", requireSession, handleCancelRepair);

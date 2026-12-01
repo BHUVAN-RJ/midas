@@ -7,6 +7,14 @@
 //   POST /repairs/<id>/jess-rerun       -> the routed re-run of a pending jess request (200) or
 //                                          none (204) (jess grows the Sidekick, 2026-10-21)
 //   POST /repairs/<id>/jess-rerun/ops   -> { status: "done", ops } | { status: "failed", reason }
+//   GET  /repairs/<id>                 -> the report; { cancelled: true } once the person tapped X
+//                                          on the tag (founder, 2026-11-22)
+//   POST /repairs/<id>/ask              -> { lane: "ask_back", question }: the agent could not tell
+//                                          what to build; the phone shows the question card
+//                                          (founder, 2026-11-23)
+//   POST /repairs/<id>/stage            -> { id, stage }: what the job is doing now (editing,
+//                                          checking, finishing), for the repair tag (founder,
+//                                          2026-11-29)
 //   GET  /repairs/jess-reruns           -> { reports: [{ id, userId, sidekickId, kind }] }: live
 //                                          reports a jess request still waits on (an edit the
 //                                          founder made by hand; founder 2026-11-02)
@@ -26,6 +34,34 @@ export const ASSET_NAMES = {
 // no_change (founder, 2026-10-23): the agent found nothing to change; the backend stores it as
 // failed with result kind already_there, so the user sees "Already There", never "failed".
 export const STATUSES = ["received", "queued", "running", "fix_ready", "deployed_live", "failed", "no_change"];
+
+// The stages the runner may post (founder, 2026-11-29). "reading" is never posted: the Worker says
+// reading for a running job that has posted nothing yet.
+export const POSTED_STAGES = ["editing", "checking", "finishing"];
+
+// The person tapped X on the repair tag (founder, 2026-11-22): the Worker answers 409
+// { cancelled: true } to every status post and publish of the report. The job stops, publishes
+// nothing and posts no failure.
+export class RepairCancelled extends Error {
+  constructor(reportId) {
+    super(`repair ${reportId} was cancelled by the person`);
+    this.reportId = reportId;
+  }
+}
+
+// A 409 that says the report was cancelled. Reads the body of a copy, so the caller can still read it.
+async function isCancelledReply(response) {
+  if (response.status !== 409) {
+    return false;
+  }
+  let body;
+  try {
+    body = await response.clone().json();
+  } catch {
+    return false;
+  }
+  return body !== null && typeof body === "object" && body.cancelled === true;
+}
 
 function pickFirstDefined(source, keys) {
   for (const key of keys) {
@@ -119,6 +155,9 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     const body = JSON.stringify({ status, ...extra });
     const headers = { ...authorizationHeader, "Content-Type": "application/json" };
     const response = await fetchImplementation(statusUrl, { method: "POST", headers, body });
+    if (await isCancelledReply(response)) {
+      throw new RepairCancelled(reportId);
+    }
     if (!response.ok) {
       throw new Error(`status ${status} failed: ${response.status}`);
     }
@@ -235,6 +274,9 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
 
   async function postPublish(reportId, step, body) {
     const response = await postJson(`/repairs/${encodeURIComponent(reportId)}/publish/${step}`, body);
+    if (await isCancelledReply(response)) {
+      throw new RepairCancelled(reportId);
+    }
     if (!response.ok) {
       throw new Error(`publish ${step} failed: ${response.status}${await errorSuffix(response)}`);
     }
@@ -269,5 +311,76 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     return reply;
   }
 
-  return { environment, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests };
+  // The agent could not tell what to build (founder, 2026-11-23): the question and its 2-3 options
+  // go to the phone as the question card, and the job ends without publishing. Resolves the
+  // Worker's reply; 409 cancelled throws RepairCancelled, any other refusal throws with its words.
+  async function askQuestion(reportId, { question, options, summary }) {
+    const response = await postJson(`/repairs/${encodeURIComponent(reportId)}/ask`, { question, options, summary });
+    if (await isCancelledReply(response)) {
+      throw new RepairCancelled(reportId);
+    }
+    if (!response.ok) {
+      throw new Error(`ask failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    return response.json();
+  }
+
+  // POST /repairs/<id>/stage -> { stage }: what the job is doing now (founder, 2026-11-29).
+  // "stored" when the Worker took it, "refused" for any other answer it gave, "missing" when the
+  // Worker has no such route (404, a Worker from before it). Cancelled throws RepairCancelled;
+  // a network error throws as it is (the stage reporter swallows both kinds).
+  async function postStage(reportId, stage) {
+    if (!POSTED_STAGES.includes(stage)) {
+      throw new Error(`unknown stage "${stage}"`);
+    }
+    const response = await postJson(`/repairs/${encodeURIComponent(reportId)}/stage`, { stage });
+    if (await isCancelledReply(response)) {
+      throw new RepairCancelled(reportId);
+    }
+    if (response.status === 404) {
+      return "missing";
+    }
+    return response.ok ? "stored" : "refused";
+  }
+
+  // True once the person cancelled the repair (X on the tag). A Worker without the field, or one
+  // that cannot be reached now, reads as not cancelled: the status posts still catch it.
+  async function isCancelled(reportId) {
+    try {
+      const response = await fetchImplementation(`${baseUrl}/repairs/${encodeURIComponent(reportId)}`, { headers: authorizationHeader });
+      if (!response?.ok) {
+        return false;
+      }
+      const reply = await response.json();
+      return reply !== null && typeof reply === "object" && reply.cancelled === true;
+    } catch {
+      return false;
+    }
+  }
+
+  // The founder's data-loss alerts not shown yet (founder, 2026-11-26; GET /repairs/alerts). A Worker
+  // without the route reads "alerts" as a report id (400 or 404): it has none.
+  async function listAlerts() {
+    const response = await fetchImplementation(`${baseUrl}/repairs/alerts`, { headers: authorizationHeader });
+    if (response.status === 404 || response.status === 400) {
+      return [];
+    }
+    if (!response.ok) {
+      throw new Error(`alerts failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    const reply = await response.json();
+    if (reply === null || typeof reply !== "object" || !Array.isArray(reply.alerts)) {
+      throw new Error("alerts reply has no alerts list");
+    }
+    return reply.alerts;
+  }
+
+  async function markEventDelivered(eventId) {
+    const response = await fetchImplementation(`${baseUrl}/repairs/events/${encodeURIComponent(eventId)}/delivered`, { method: "POST", headers: authorizationHeader });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`event delivered failed: ${response.status}`);
+    }
+  }
+
+  return { environment, isCancelled, listAlerts, markEventDelivered, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion, postStage };
 }

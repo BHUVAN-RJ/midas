@@ -7,6 +7,8 @@
 // Any failed check returns "not-done" with the reason and the transcript, never a half-saved
 // reminder (founder, 2026-10-15: no Confirm mode).
 
+import { isPlainObject } from "./shared-helpers.ts";
+
 export const VOICE_MODEL = "deepseek/deepseek-v4-flash";
 
 // The prompt's day table: today plus the next 13 days, so the model looks dates up.
@@ -429,10 +431,6 @@ export function buildReplySchema(lists: VoiceList[]) {
 }
 
 /* ---------- Checking the reply's shape (the model is not trusted to follow the schema) ---------- */
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isIntegerOrNull(value: unknown): boolean {
   return value === null || Number.isInteger(value);

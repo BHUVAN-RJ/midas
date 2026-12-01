@@ -162,7 +162,13 @@ final class HomeScreenWidgetSheetTests: XCTestCase {
         for kind in reply.body["requests"]?.arrayValue ?? [] {
             kinds.append(kind.stringValue ?? "")
         }
-        XCTAssertEqual(kinds, ["import.apple-reminders", "home-screen.widget"])
+        // "audio.record" added: Voice Notes build approved (founder, 2026-11-28), docs/PRODUCT.md.
+        // space.* and "open.link" added: "The Midas app tells a page every request kind it handles"
+        // (founder, 2026-11-30), docs/PRODUCT.md.
+        XCTAssertEqual(kinds, [
+            "import.apple-reminders", "home-screen.widget", "audio.record",
+            "space.invite", "space.leave", "space.report", "space.remove", "open.link",
+        ])
     }
 
     // MARK: The widget it shows

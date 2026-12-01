@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { requireSession } from "./auth";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
+import { boundStatement, readJsonBody } from "./shared-helpers";
 
 // Repair asked for where it is not available (founder, 2026-10-24; docs/briefs/make-contract.md
 // section 6). The three-finger swipe on Make, Inbox or jess shows "Repair not available for this
@@ -23,23 +24,6 @@ type BlockedContext = Context<BlockedEnv>;
 
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const MAX_APP_FIELD_LENGTH = 40;
-
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
-
-async function readJsonBody(c: BlockedContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (typeof body === "object" && body !== null) {
-      return body as Record<string, unknown>;
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
 
 // An optional short text field: null when absent, the text when it fits, undefined when it does not.
 function optionalAppField(value: unknown): string | null | undefined {

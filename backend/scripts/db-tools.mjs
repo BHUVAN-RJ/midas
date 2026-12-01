@@ -55,6 +55,29 @@ export function assignmentCountsSql(sidekickId) {
   return `SELECT (SELECT COUNT(*) FROM users) AS users, COUNT(CASE WHEN removed_at IS NULL THEN 1 END) AS active, COUNT(removed_at) AS removed FROM assignments WHERE sidekick_id = ${sidekickLiteral}`;
 }
 
+// Every account but guests (names starting "~guest-", src/guest-accounts.ts GUEST_NAME_PREFIX)
+// gets the Sidekick (founder, 2026-11-29 answer 4, staging): a new row, or a row the person deleted
+// comes back (removed_at cleared, placed at the end like a new one, as make.ts does for a rebuilt
+// Sidekick). A row already on the home keeps its place.
+export const GUEST_NAME_LIKE = "~guest-%";
+
+export function assignToEveryoneButGuestsSql(sidekickId, assignedAt) {
+  const sidekickLiteral = sqlLiteral(sidekickId);
+  const timeLiteral = sqlLiteral(assignedAt.toISOString());
+  const guestLiteral = sqlLiteral(GUEST_NAME_LIKE);
+  return `INSERT INTO assignments (user_id, sidekick_id, assigned_at) SELECT id, ${sidekickLiteral}, ${timeLiteral} FROM users WHERE name NOT LIKE ${guestLiteral} ON CONFLICT(user_id, sidekick_id) DO UPDATE SET removed_at = NULL, assigned_at = excluded.assigned_at WHERE assignments.removed_at IS NOT NULL`;
+}
+
+// Accounts but guests, how many of them have the Sidekick on their home, and how many guests have it
+export function assignmentCountsButGuestsSql(sidekickId) {
+  const sidekickLiteral = sqlLiteral(sidekickId);
+  const guestLiteral = sqlLiteral(GUEST_NAME_LIKE);
+  const accounts = `(SELECT COUNT(*) FROM users WHERE name NOT LIKE ${guestLiteral}) AS accounts`;
+  const active = `(SELECT COUNT(*) FROM assignments JOIN users ON users.id = assignments.user_id WHERE assignments.sidekick_id = ${sidekickLiteral} AND assignments.removed_at IS NULL AND users.name NOT LIKE ${guestLiteral}) AS active`;
+  const guests = `(SELECT COUNT(*) FROM assignments JOIN users ON users.id = assignments.user_id WHERE assignments.sidekick_id = ${sidekickLiteral} AND assignments.removed_at IS NULL AND users.name LIKE ${guestLiteral}) AS guests`;
+  return `SELECT ${accounts}, ${active}, ${guests}`;
+}
+
 // Rows from `wrangler d1 execute --json` output: an array with one result set per statement.
 export function rowsFromWranglerJson(outputText) {
   const resultSets = JSON.parse(outputText);

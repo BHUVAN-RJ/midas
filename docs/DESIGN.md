@@ -21,6 +21,20 @@ choice in it needs one. The screen's main actions keep the attention. Applies to
 Sidekicks Midas builds and repaired Sidekicks. First use: Water's "?" menu (`docs/PRODUCT.md`,
 "Water's help menu").
 
+## 1b. Sidekick rules: fewest taps, no links, voice, people (founder, 2026-11-28)
+
+For every Sidekick, generated ones included (also `docs/PRODUCT.md` section 4):
+
+- **Fewest taps (founder, 2026-11-28: "reduce the number of fucking clicks").** For every Sidekick:
+  every main action takes 3 taps or fewer; defaults pre-filled; no confirm screens, Undo instead of
+  "are you sure".
+- **Never a link on screen (2026-11-28).** No URL or link is ever shown; sharing is picking a person,
+  and it goes through Messages.
+- **Voice too (2026-11-28).** Every action is reachable by voice and by an agent tool, not by text only.
+- **People, never "group" (2026-11-28).** Sharing always says "people", even for two; Add People is
+  always there; fluid (the same two can start a new one with a third).
+- **Midas flavour (2026-11-28).** Before designing a new Sidekick, study the built Sidekicks first.
+
 ## 2. Colour
 
 ### 2.1 Shell palette (light)
@@ -99,8 +113,8 @@ the repair rim, tag and pen in both modes; only the ink line under it is light m
 ## 3. Type
 
 - **The hand.** The wordmark and the icon are handwritten. Until the founder's own handwriting is
-  traced (a written sheet is pending), the hand is Caveat Bold, SIL Open Font Licence, included in
-  `shell/icon-source/`. It appears in exactly three places: the icon, the wordmark on the welcome
+  traced (a written sheet is pending), the hand is Caveat Bold, SIL Open Font Licence, included as
+  `shell/Midas/Fonts/Caveat-Bold.ttf`. It appears in exactly three places: the icon, the wordmark on the welcome
   screen, and the home screen title. Nowhere else.
 - **Everything else is SF Pro**, the system font, at system sizes. No serif, no second display face.
 - **Sidekick names** on the home grid are SF Pro, not the hand. Sidekick pages are built by the
@@ -221,7 +235,7 @@ midas-intel `docs/prototypes/brand/` (with live links in its README); research i
    held in reserve. Dark mode defined now, ships later.
 6. **Icon shipped** the same day: written "Midas" in Caveat Bold as a placeholder for the founder's
    own hand, black on white, with dark and tinted variants. The handwriting sheet is still pending;
-   when it arrives, trace it, replace the font in `shell/icon-source/`, regenerate, and keep this
+   when it arrives, trace it, replace the font in `shell/Midas/Fonts/Caveat-Bold.ttf`, regenerate, and keep this
    file's section 4 true.
 
 What stays open: the founder's handwriting sheet; which existing

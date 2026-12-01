@@ -12,6 +12,7 @@ import type { RepairEnv } from "./repairs";
 import { currentAgentListing } from "./sidekicks";
 import { MAX_OPS_PER_PUSH, cleanOp, insertOpsStatement } from "./sync";
 import type { CleanOp } from "./sync";
+import { isPlainObject, readJsonObjectBody } from "./shared-helpers";
 
 // jess grows the Sidekick, the re-run (founder 2026-10-21: in the backend, not on the phone).
 // Right after the runner publishes a repair to the reporter's own copy and marks it deployed_live,
@@ -54,19 +55,6 @@ const MAX_REASON_LENGTH = 200;
 // The runner is the one asking: no phone, no app build
 const RUNNER_APP = { version: null, build: null, ios: null, device: "runner" };
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function readJsonBody(c: RerunContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    return isPlainObject(body) ? body : {};
-  } catch {
-    return {};
-  }
-}
-
 // The pending request's own words and time, with its one Sidekick as the user gets it now
 async function rerunContext(c: RerunContext, pending: PendingRow, sentContext: unknown): Promise<JessContext> {
   const listing = await currentAgentListing(c.env.BUNDLES, pending.sidekick_id, pending.user_id);
@@ -88,7 +76,7 @@ async function handleRerun(c: RerunContext) {
   if (!growEnabled(c.env)) {
     return c.body(null, 204);
   }
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   const startedAt = Date.now();
   const createdAt = new Date(startedAt).toISOString();
   const pending = await claimPendingForReport(c.env.DB, reportId, createdAt);
@@ -177,7 +165,7 @@ async function handleRerunOps(c: RerunContext) {
   if (!REPORT_ID_PATTERN.test(reportId)) {
     return c.json({ error: "bad report id" }, 400);
   }
-  const body = await readJsonBody(c);
+  const body = await readJsonObjectBody(c);
   if (typeof body.pendingId !== "string" || typeof body.version !== "string" || typeof body.text !== "string") {
     return c.json({ error: "pendingId, version and text are required" }, 400);
   }

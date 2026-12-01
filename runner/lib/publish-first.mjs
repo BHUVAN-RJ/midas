@@ -12,7 +12,7 @@
 // Every step is timed (createStepTimer) and the times go to timings.json in the job's log folder.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { loadBundleTools } from "./bundle-tools-loader.mjs";
 
 const TOOLS_FILE = "tools.js";
 const TESTS_FOLDER = "tests";
@@ -61,11 +61,6 @@ export function timingsTable(steps) {
 }
 
 // ---- the new version ---------------------------------------------------------------------------
-
-async function loadBundleTools(checkoutRoot) {
-  const bundleToolsPath = join(checkoutRoot, "backend", "scripts", "bundle-tools.mjs");
-  return import(pathToFileURL(bundleToolsPath).href);
-}
 
 // The job's tests as deploy-sidekick.mjs --dir reads them: every file in tests/ but the index
 function jobTestFiles(jobFolder) {

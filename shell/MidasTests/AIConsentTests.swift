@@ -3,7 +3,8 @@ import XCTest
 @testable import Midas
 
 // AI consent (Apple guideline 5.1.2(i); founder, 2026-11-02; docs/mockups/ai-consent-2026-11-02.html):
-// "Allow AI?" once after the four teaching cards (A1), and again at each jess or Edit use after
+// "Allow AI?" once on home if not answered before (A1; the first run asks before the first Send,
+// founder 2026-11-28), and again at each jess or Edit use after
 // Not Now (D1); the AI switch in Settings; nothing goes to jess or Edit's servers before Allow.
 
 /// A transcriber that never hears anything; the jess screen only has to open.
@@ -132,39 +133,40 @@ final class AIConsentTests: XCTestCase {
         XCTAssertEqual(makeCenter().answer, .notAsked)
     }
 
-    // MARK: A1: once, after the four cards
+    // MARK: A1: once on home, if not answered already (first run, edit first, founder 2026-11-28:
+    // the consent sheet normally shows before the first Send; home is the fallback)
 
     func testScreenShowsOnlyOnHomeUntilAnswered() {
         XCTAssertTrue(AIConsentRules.showsOnboardingScreen(stage: .home, answer: .notAsked))
         XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: .home, answer: .allowed))
         XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: .home, answer: .declined))
-        for stage in [OnboardingStage.checking, .cannotConnect, .intro, .welcome, .teach] {
+        for stage in [OnboardingStage.checking, .cannotConnect, .startingGuest, .firstRun, .welcome] {
             XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: stage, answer: .notAsked), "\(stage) must not show Allow AI?")
         }
     }
 
-    func testNewUserSeesItAfterTheCardsThenHome() {
-        let progress = OnboardingProgress(memory: OnboardingMemory(defaults: defaults))
+    func testGuestWhoSavedThePasskeyReachesHomeAndSeesItOnlyIfNotAnswered() {
+        let progress = OnboardingProgress(memory: FirstRunMemory(defaults: defaults))
         let center = makeCenter()
-        progress.finishIntro()
-        progress.noteAuthState(.signedIn(user))
-        let cardsStage = progress.stage(for: .signedIn(user))
-        XCTAssertEqual(cardsStage, .teach)
-        XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: cardsStage, answer: center.answer), "not before the cards")
-        progress.finishTeach()
-        let afterCards = progress.stage(for: .signedIn(user))
-        XCTAssertTrue(AIConsentRules.showsOnboardingScreen(stage: afterCards, answer: center.answer))
+        let guest = MidasUser(id: "g", name: "~guest-g", isGuest: true)
+        let firstRunStage = progress.stage(for: .signedIn(guest))
+        XCTAssertEqual(firstRunStage, .firstRun)
+        XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: firstRunStage, answer: center.answer), "not over the first run")
+        progress.noteAuthState(from: .signedIn(guest), to: .signedIn(user))
+        let homeStage = progress.stage(for: .signedIn(user))
+        XCTAssertEqual(homeStage, .home)
+        XCTAssertTrue(AIConsentRules.showsOnboardingScreen(stage: homeStage, answer: center.answer))
         center.decline()
-        XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: afterCards, answer: center.answer), "Not Now goes home too")
+        XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: homeStage, answer: center.answer), "Not Now goes home too")
     }
 
     func testUserSignedInBeforeThisBuildSeesItOnce() {
-        let progress = OnboardingProgress(memory: OnboardingMemory(defaults: defaults))
-        progress.noteAuthState(.signedIn(user))
+        let progress = OnboardingProgress(memory: FirstRunMemory(defaults: defaults))
+        progress.noteAuthState(from: .checking, to: .signedIn(user))
         let stage = progress.stage(for: .signedIn(user))
         XCTAssertTrue(AIConsentRules.showsOnboardingScreen(stage: stage, answer: makeCenter().answer))
         makeCenter().allow()
-        let relaunched = OnboardingProgress(memory: OnboardingMemory(defaults: defaults))
+        let relaunched = OnboardingProgress(memory: FirstRunMemory(defaults: defaults))
         XCTAssertFalse(AIConsentRules.showsOnboardingScreen(stage: relaunched.stage(for: .signedIn(user)), answer: makeCenter().answer))
     }
 

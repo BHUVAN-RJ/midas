@@ -1,5 +1,6 @@
 import { MAKE_INBOX_PUSH_TITLE, MAKE_INBOX_SIDEKICK_ID, makeFounderUserId } from "./make-sidekick";
 import { copyOpStatement, makeEventStatement, personRecordOpId, pushBodyText, userName } from "./make";
+import { boundStatement, cutToLength, userExists } from "./shared-helpers";
 
 // An edit that could not be made (build 22, founder 2026-10-31; docs/briefs/edit-failed-contract.md).
 // The person sees "Check back in some time." (repairs.ts USER_RESULT_TEXT.couldnt_fix). The founder
@@ -45,11 +46,6 @@ export type EditFailedPlan = {
 
 type FounderBindings = { MAKE_FOUNDER_USER_ID?: string };
 
-function boundStatement(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  const prepared = db.prepare(sql);
-  return prepared.bind(...params);
-}
-
 /* ---------- Ids ---------- */
 
 // edit-<the report id without dashes>: 37 characters, inside the Make id pattern. A phone's own
@@ -89,17 +85,9 @@ export function askedText(report: FailedReport): string {
   return `${spoken}\n${typed}`;
 }
 
-function cut(text: string, limit: number): string {
-  const characters = Array.from(text);
-  if (characters.length <= limit) {
-    return text;
-  }
-  return `${characters.slice(0, limit - 1).join("")}…`;
-}
-
 export function editThreadTitle(report: FailedReport): string {
   const firstLine = askedText(report).split("\n")[0];
-  return cut(`${report.sidekick_id}: ${firstLine}`, MAX_TITLE_LENGTH);
+  return cutToLength(`${report.sidekick_id}: ${firstLine}`, MAX_TITLE_LENGTH);
 }
 
 export function jobLink(reportId: string): string {
@@ -108,24 +96,18 @@ export function jobLink(reportId: string): string {
 
 // The one message of the thread: what was asked, why it failed, the job.
 export function editThreadMessage(report: FailedReport, cause: FailureCause): string {
-  const detail = cause.detail === null || cause.detail.trim().length === 0 ? "" : `: ${cut(cause.detail.trim(), MAX_DETAIL_LENGTH)}`;
+  const detail = cause.detail === null || cause.detail.trim().length === 0 ? "" : `: ${cutToLength(cause.detail.trim(), MAX_DETAIL_LENGTH)}`;
   const lines = [
     `Could not edit ${report.sidekick_id}.`,
-    `Asked: ${cut(askedText(report), MAX_ASKED_IN_MESSAGE)}`,
+    `Asked: ${cutToLength(askedText(report), MAX_ASKED_IN_MESSAGE)}`,
     `Why: ${cause.reason}${detail}`,
     `Job: ${jobLink(report.id)}`,
     `Report: ${report.id}`,
   ];
-  return cut(lines.join("\n"), MAX_MESSAGE_LENGTH);
+  return cutToLength(lines.join("\n"), MAX_MESSAGE_LENGTH);
 }
 
 /* ---------- The founder's alert ---------- */
-
-async function userExists(db: D1Database, userId: string): Promise<boolean> {
-  const statement = boundStatement(db, "SELECT 1 AS found FROM users WHERE id = ?", userId);
-  const row = await statement.first();
-  return row !== null;
-}
 
 // The statements that open the edit thread in the founder's inbox and queue his push, or null when
 // no founder is set on this server (or the id names no user): the failure is then stored alone.

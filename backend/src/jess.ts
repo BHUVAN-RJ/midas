@@ -1,6 +1,7 @@
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import { VOICE_MODEL, buildDayTable, instantToWallClock, isRealTimeZone, resolveReply } from "./voice.ts";
 import type { ModelReply, ResolvedReminder, VoiceContext } from "./voice.ts";
+import { isPlainObject } from "./shared-helpers.ts";
 
 // The jess router (midas-intel docs/plans/2026-10-21-jess-router-brief.md, founder 2026-10-21):
 // one spoken sentence goes to the right Sidekick and becomes one call of one of its tools. The
@@ -105,6 +106,9 @@ export type JessNotDoneReason =
   | "still-cannot-act"
   // Deleted on the Workdesk while the model answered (jess-cancel.ts, founder 2026-11-02)
   | "deleted"
+  // A guest asked for a repair it may not file (guest-accounts.ts, founder 2026-11-28)
+  | "guest-reminders-only"
+  | "guest-repair-limit"
   | (typeof CANNOT_ACT_REASONS)[number]
   // From the when, as resolveReply words them
   | "when-not-confident"
@@ -122,10 +126,6 @@ export type JessOutcome =
   | { status: "not-done"; reason: JessNotDoneReason; transcript: string };
 
 /* ---------- Checking a Sidekick's agent block ---------- */
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function stringList(value: unknown): string[] | null {
   if (!Array.isArray(value)) {

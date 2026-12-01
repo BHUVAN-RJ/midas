@@ -30,8 +30,24 @@ export const TEMPLATE_BY_SIDEKICK = {
   todo: "todo",
   // Founder, 2026-11-02: Reminder Test, the demo copy of Reminders (its own type and tool names).
   "reminder-test": "reminder-test",
+  // Founder, 2026-11-07: Sounds (soundboard), a personal Sidekick, gets its repair agent with it.
+  soundboard: "soundboard",
   // Founder, 2026-11-08: Money (expenses in USD, receipts from the page or from jess's camera).
   money: "money",
+  // Founder, 2026-11-28: Alarm (docs/briefs/alarm-sidekick.md; the wake puzzle, D9, is built by it).
+  alarm: "alarm",
+  // Founder, 2026-11-29: Split ("build the split bills now"; classic Sidekicks round, shared tabs).
+  "split-bills": "split-bills",
+  // Founder, 2026-11-28: Voice Notes (build approved; the Midas app records, the page shows it).
+  "voice-notes": "voice-notes",
+  // Founder, 2026-11-28: Recipes is built basic and "we can repair and finalize it later".
+  recipes: "recipes",
+  // Founder, 2026-11-28: Groceries (classic Sidekicks round, docs/primitives/grocery/).
+  grocery: "grocery",
+  // Founder, 2026-11-28: Timer (study timer) is built basic; the rest is added through repair.
+  timer: "timer",
+  // Founder, 2026-11-30 (pick 7): every Sidekick has a repair agent of its own; Daily Progress too.
+  progress: "progress",
 };
 
 export function templateNameForSidekick(sidekickId) {
@@ -138,7 +154,63 @@ export function transcriptWithAnswer(job) {
   if (answerLine === null) {
     return words;
   }
-  return `${words}\n\n${answerLine}`;
+  return `${words}\n\n${answerLine}\n\n${PICKED_ANSWER_RULE}`;
+}
+
+// A picked card answer is never "not understandable" (founder, 2026-11-22, job d82c7640: To-Do
+// "Make this different" + picked "Other layout" came back unsupported as unclear).
+export const PICKED_ANSWER_RULE =
+  "They picked that answer from choices Midas offered them, so it is not unclear: choose the most " +
+  "likely concrete change that fits their answer and the part they circled, make it, and say in the " +
+  "summary which change you picked. Undo is there if it is not what they meant. Unsupported only if " +
+  "the page truly cannot do it (case 6), never because the request is vague.";
+
+// Unclear code requests become a question, never a refusal (founder, 2026-11-23, job 08b4244b:
+// Reminders "That I can move around everywhere" came back unsupported because the agent could not
+// tell what to move, though it listed the likely changes itself). The agent finishes with result
+// "ask"; the runner posts the question and the phone shows it as the question card.
+export const ASK_RESULT = "ask";
+// The card's option kinds: the sort's guess ids (backend repair-sort-model.ts GUESSES), which pick
+// the card's picture. The backend checks each label with isConcreteLabel.
+export const ASK_OPTION_KINDS = ["move", "smaller", "bigger", "remove", "other_colour", "other_words", "other_icon", "other_layout"];
+export const ASK_QUESTION_MAX_CHARACTERS = 40;
+
+function inBackticksText(text) {
+  return `\`${text}\``;
+}
+
+const ASK_KIND_LIST = ASK_OPTION_KINDS.map(inBackticksText).join(", ");
+
+// The not-understandable case when the job carries no answer yet. The label rules are the sort's
+// card rules (CARD_OPTIONS_RULE), so the agent's options read like Haiku's.
+export const UNCLEAR_ASK_RULE =
+  "do not refuse it. This includes a request to add something with no drawing and no named place " +
+  '("Can you add more emojis on the screen", staging job 844c1160, 2026-11-23): not knowing where it goes is this case, never ' +
+  'unsupported; the options then name concrete places for it ("Emoji on Each View Title", "An Emoji for Each Reminder"). ' +
+  "Ask instead: change nothing and write `outcome.json` as " +
+  '`{ "result": "ask", "question": "...", "options": [{ "label": "...", "kind": "..." }], "summary": "..." }`, then stop. ' +
+  `\`question\`: one short question naming the part, at most ${ASK_QUESTION_MAX_CHARACTERS} characters, e.g. "What should move?". ` +
+  "`options`: 2 or 3 concrete changes this page could make for what they said and drew, the likeliest first; each one a " +
+  "change a person can picture and that you could make without asking again. " +
+  'Label: 2 to 4 words, at most 24 characters, Title Case, no period, e.g. "Drag to Reorder", "Move to Another Day", "Smaller Rows", "Red Title". ' +
+  'A colour change names the colour. Never a category such as "Other Layout", "A Different Icon", "Other Words", "Other Colour" or "Change It". ' +
+  `\`kind\`: the closest of ${ASK_KIND_LIST}. ` +
+  "`summary`: for the founder, what was unclear. The phone shows the question as a card; their pick comes back as a new job " +
+  "with their answer after the transcript. Unsupported is only for what the page truly cannot do (the cases here that say " +
+  "not supported), never because the words are vague.";
+
+// A job that already carries the person's answer is never asked again (founder, 2026-11-22: "a
+// picked choice never refused"; 2026-11-23: the pick goes back to code as a picked answer).
+export const UNCLEAR_ANSWERED_RULE =
+  "not possible here: they already answered a question from Midas (the line after the transcript), so the request " +
+  'is not unclear. Make the most likely concrete change that fits their answer. Never write `"result": "ask"` for this job.';
+
+// The not-understandable case for this job: ask, or, once answered, never ask again.
+export function unclearRuleFor(job) {
+  if (sortAnswerLine(job) === null) {
+    return UNCLEAR_ASK_RULE;
+  }
+  return UNCLEAR_ANSWERED_RULE;
 }
 
 // The report fields every repair prompt shows.
@@ -155,6 +227,7 @@ function reportValues({ job, reportFiles, intelToolPath, checkToolPath }) {
     BUNDLE_VERSION: job.bundleVersion ?? "unknown",
     REPORT_FILES: reportFiles.join(", "),
     TRANSCRIPT: transcriptWithAnswer(job),
+    UNCLEAR_RULE: unclearRuleFor(job),
   };
 }
 

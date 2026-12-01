@@ -71,12 +71,14 @@ function writtenValue(outcome: Outcome, key: string) {
   return op ? op.value : undefined;
 }
 
-function opKeys(outcome: Outcome) {
-  const keys: string[] = [];
-  for (const op of outcome.ops || []) {
-    keys.push(op.op + " " + op.key);
-  }
-  return keys;
+// Delete means hide (founder, 2026-11-28 (e); 2026-11-29 answer (2)): the whole record from baseRecords()
+// is kept in hidden:<key with ":" as "-"> before its record is removed
+function hideOp(key: string) {
+  const record = baseRecords().find(function isKey(candidate) {
+    return candidate.key === key;
+  })!;
+  const hiddenKey = "hidden:" + key.replace(":", "-");
+  return { op: "set", key: hiddenKey, value: { $type: "care.hidden", hiddenAt: NOW, key, value: record.value } };
 }
 
 function expectSchemaValid(outcome: Outcome) {
@@ -241,9 +243,10 @@ describe("care-reminders.edit and delete", () => {
     expectRefused(call("edit", { item: "Dentist", title: "Dentist", when: null, everyHours: null }), "nothing-to-change");
   });
 
-  it("deletes one reminder", () => {
+  it("deletes one reminder: its record goes to hidden: first, then reminder: is removed", () => {
     const outcome = call("delete", { item: "Drink water" });
-    expect(opKeys(outcome)).toEqual(["delete reminder:iwater001"]);
+    expectSchemaValid(outcome);
+    expect(outcome.ops).toEqual([hideOp("reminder:iwater001"), { op: "delete", key: "reminder:iwater001" }]);
   });
 });
 
@@ -267,9 +270,14 @@ describe("care-reminders lists and their alerts", () => {
     expect(value.createdAt).toBe("2026-10-01T00:00:00.000Z");
   });
 
-  it("deletes a list and every reminder in it", () => {
+  it("deletes a list and every reminder in it: each record goes to hidden: first, then is removed", () => {
     const outcome = call("delete_list", { list: "appointments" });
-    expect(opKeys(outcome)).toEqual(["delete reminder:identist1", "delete reminder:ieyes0001", "delete list:appointments"]);
+    expectSchemaValid(outcome);
+    expect(outcome.ops).toEqual([
+      hideOp("reminder:identist1"), { op: "delete", key: "reminder:identist1" },
+      hideOp("reminder:ieyes0001"), { op: "delete", key: "reminder:ieyes0001" },
+      hideOp("list:appointments"), { op: "delete", key: "list:appointments" },
+    ]);
   });
 
   it("adds an alert to a list and to each of its reminders", () => {

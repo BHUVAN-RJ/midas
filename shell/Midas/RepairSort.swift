@@ -24,6 +24,9 @@ enum RepairLane: String, Codable, Equatable, Sendable, CaseIterable {
     case setting
     case look
     case code
+    /// "Undo that" / "go back" (founder, 2026-11-26 (e)): the Worker put the last setting back;
+    /// the tag says "Undone".
+    case undo
 
     init(serverValue: String?) {
         guard let serverValue, let known = RepairLane(rawValue: serverValue) else {
@@ -34,11 +37,13 @@ enum RepairLane: String, Codable, Equatable, Sendable, CaseIterable {
     }
 }
 
-/// One guess on the question card: a picture and a word or two.
+/// One guess on the question card: a word or two. The card draws text only (founder,
+/// 2026-11-26 (i): "keep the layout, but let's not add symbols... just give text"); `icon` is
+/// still read so an older reply decodes.
 struct RepairQuestionOption: Codable, Equatable, Sendable, Identifiable {
     let id: String
     let label: String
-    /// An SF Symbol name; a short text (an emoji) is drawn as text; nil or unknown draws a plain mark.
+    /// An SF Symbol name or a short text; empty or missing is fine. Not drawn.
     let icon: String?
 }
 
@@ -46,6 +51,9 @@ struct RepairQuestionOption: Codable, Equatable, Sendable, Identifiable {
 struct RepairQuestion: Codable, Equatable, Sendable {
     let text: String
     let options: [RepairQuestionOption]
+    /// When the Worker drops the card unanswered (ISO 8601), when the server says; the phone
+    /// then uses it instead of its own 2-minute clock (founder, 2026-11-26 (j)).
+    var expiresAt: String? = nil
 }
 
 /// One setting the setting lane changed (repair lanes W5, 2026-11-13): its key and the words the
@@ -69,6 +77,31 @@ struct RepairSortReply: Equatable, Sendable {
     let message: String?
     /// Lane `setting` done in the Worker (W5): the changes made. Nil when the lane went up to code.
     var setting: RepairSettingResult? = nil
+    /// False while the Worker is still sorting (`sortStatus` "sorting") or when the reply carried
+    /// no lane at all: the tag then follows the lane (founder, 2026-11-22).
+    var laneKnown: Bool = true
+    /// The sort's state: "sorting", "asking", "dropped" (the card waited 2 minutes) or "sorted". Nil
+    /// on replies that do not say.
+    var sortStatus: String? = nil
+    /// The settings the setting lane changed, for the tag's "Changed: <label>" (founder,
+    /// 2026-11-26 (c)). Nil when the server does not say.
+    var changed: [RepairSettingChange]? = nil
+    /// When a question's card is dropped (ISO 8601), when the server says it beside the question.
+    var expiresAt: String? = nil
+    /// The server refused a guest's repair (founder, 2026-11-28): the tag shows its line. Nil on
+    /// every other reply.
+    var guestRefusal: GuestRefusal? = nil
+    /// What the runner is doing (founder, 2026-11-29, the repair tag follows the real stage). Nil
+    /// when the server sent null (not running), a word the phone does not know, or no key.
+    var stage: RepairRunnerStage? = nil
+    /// The reply carried the `stage` key, null or not: a Worker that knows the real stage. False on
+    /// an older Worker, whose replies leave the stage as it was.
+    var stageSent: Bool = false
+
+    /// The reply standing in for a guest refusal: the lane is known, nothing was filed.
+    static func guestRefused(_ refusal: GuestRefusal) -> RepairSortReply {
+        RepairSortReply(id: nil, lane: .shellCant, question: nil, message: refusal.text, laneKnown: true, guestRefusal: refusal)
+    }
 }
 
 extension RepairSortReply: Decodable {
@@ -78,26 +111,82 @@ extension RepairSortReply: Decodable {
         case question
         case message
         case setting
+        case sortStatus
+        case changed
+        case expiresAt
+        case stage
     }
 
     // Lenient: today's Worker answers { id, status } with no lane, which reads as `code`; a
     // question that does not decode is left out (and the rules then send the report up to code)
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let rawLane = try? container.decodeIfPresent(String.self, forKey: .lane)
+        let rawLane = (try? container.decodeIfPresent(String.self, forKey: .lane)) ?? nil
+        let sortStatus = (try? container.decodeIfPresent(String.self, forKey: .sortStatus)) ?? nil
+        // Still sorting, or no lane given: the lane is not known yet
+        let laneKnown = rawLane != nil && sortStatus != RepairSortStatus.sorting
+        // The key itself tells a Worker that sends the real stage from an older one
+        let stageSent = container.contains(.stage)
+        let rawStage = (try? container.decodeIfPresent(String.self, forKey: .stage)) ?? nil
+        let stage = rawStage.flatMap(RepairRunnerStage.init(rawValue:))
         self.init(
             id: try? container.decodeIfPresent(String.self, forKey: .id),
-            lane: RepairLane(serverValue: rawLane ?? nil),
+            lane: RepairLane(serverValue: rawLane),
             question: try? container.decodeIfPresent(RepairQuestion.self, forKey: .question),
             message: try? container.decodeIfPresent(String.self, forKey: .message),
-            setting: try? container.decodeIfPresent(RepairSettingResult.self, forKey: .setting)
+            setting: try? container.decodeIfPresent(RepairSettingResult.self, forKey: .setting),
+            laneKnown: laneKnown,
+            sortStatus: sortStatus,
+            changed: try? container.decodeIfPresent([RepairSettingChange].self, forKey: .changed),
+            expiresAt: (try? container.decodeIfPresent(String.self, forKey: .expiresAt)) ?? nil,
+            stage: stage,
+            stageSent: stageSent
         )
+    }
+
+    /// When the question's card is dropped: the server's time beside the question or on it; nil
+    /// when the server does not say or the time does not read.
+    var questionExpiry: Date? {
+        let raw = expiresAt ?? question?.expiresAt
+        return RepairSortReply.isoDate(raw)
+    }
+
+    /// The first setting the lane changed, for "Changed: <label>".
+    var firstChangedLabel: String? {
+        guard let first = changed?.first else {
+            return nil
+        }
+        let label = first.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return label.isEmpty ? nil : label
+    }
+
+    /// An ISO 8601 time, with or without fractions of a second.
+    static func isoDate(_ raw: String?) -> Date? {
+        guard let raw else {
+            return nil
+        }
+        let withFractions = ISO8601DateFormatter()
+        withFractions.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFractions.date(from: raw) {
+            return date
+        }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: raw)
     }
 
     /// Reads a reply body; nil when it is not JSON at all.
     static func decode(_ data: Data) -> RepairSortReply? {
         try? JSONDecoder().decode(RepairSortReply.self, from: data)
     }
+}
+
+/// The sort states the Worker names (backend/src/repair-sort.ts).
+enum RepairSortStatus {
+    static let sorting = "sorting"
+    static let asking = "asking"
+    static let dropped = "dropped"
+    static let sorted = "sorted"
 }
 
 /// What came of an answer to the card.
@@ -171,7 +260,9 @@ enum RepairSortDecision: Equatable, Sendable {
 /// The words of the three new lanes (docs/WRITING.md; founder's words, mockup
 /// docs/mockups/repair-ask-back-2026-11-08.html, columns "A · Cards", "Not a request", "Shell can't").
 enum RepairAskBackCopy {
-    static let oneQuestion = "One question"
+    /// The same words as the tag's "1 question" after the layer closed: one word per state
+    /// everywhere (founder, 2026-11-26 (j); docs/WRITING.md 12, numbers as numerals).
+    static let oneQuestion = RepairLaneCopy.oneQuestion
     static let orSayIt = "Or say it…"
     static let question = "What should it be?"
     static let notARequest = "Say or draw what to change."
@@ -180,14 +271,9 @@ enum RepairAskBackCopy {
 
 /// Times for the three lanes.
 enum RepairAskBackSpec {
-    /// The sort answers in about 3 s; the Worker's worst case is about 12 s (Jev 6 s, then Haiku
-    /// 6 s; W2 hand-back, 2026-11-13). Past this the phone stops waiting and closes as an edit (up
-    /// a lane). The upload goes on by itself.
-    static let sortWaitSeconds: Double = 15
-    /// The upload and the answer's own network time-out, above the phone's wait.
+    /// The upload's and the answer's network time-out, above the sort's worst case (about 12 s:
+    /// Jev 6 s, then Haiku 6 s; W2 hand-back, 2026-11-13).
     static let requestTimeoutSeconds: Double = 30
-    /// The dark sheet stays this long, then repair mode closes (mockup: 6.4 s → 10.5 s).
-    static let shellCantSeconds: Double = 4
     /// At most three guesses on the card.
     static let maxOptions = 3
     /// The card and the sheet rise 40 pt and fade in over 350 ms (mockup `.qcard`, `.sheet`).
@@ -211,7 +297,7 @@ enum RepairSortRules {
             return .listen(message: message)
         case .shellCant:
             return .shellCant(shellCantMessage(reply.message))
-        case .jessCommand, .setting, .look, .code:
+        case .jessCommand, .setting, .look, .code, .undo:
             return .close
         }
     }
@@ -256,6 +342,24 @@ enum RepairSortRules {
             return .option(picked.id)
         }
         return .text(trimmedWords)
+    }
+
+    /// What the tag reads from an answer sent after the layer closed (founder, 2026-11-22). The
+    /// answer route's reply has no id: the card's report id is put in, so Undo finds it. A card
+    /// dropped before the answer (410) reads as a dropped ask_back: the tag goes quietly. A failure
+    /// gives nil: the tag asks the lane route.
+    static func answerReply(_ outcome: RepairAnswerOutcome, repairId: String) -> RepairSortReply? {
+        switch outcome {
+        case .sorted(let reply):
+            guard let reply else {
+                return nil
+            }
+            return RepairSortReply(id: reply.id ?? repairId, lane: reply.lane, question: reply.question, message: reply.message, setting: reply.setting, laneKnown: reply.laneKnown, sortStatus: reply.sortStatus, changed: reply.changed, expiresAt: reply.expiresAt)
+        case .dropped:
+            return RepairSortReply(id: repairId, lane: .askBack, question: nil, message: nil, laneKnown: true, sortStatus: RepairSortStatus.dropped)
+        case .failed:
+            return nil
+        }
     }
 
     /// jess_command (the lead's default, 2026-11-13): the person's words go to jess exactly as if

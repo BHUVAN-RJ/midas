@@ -125,7 +125,6 @@ final class RepairUndoClearPillTests: XCTestCase {
     }
 
     func testThePillsAreFrostedAndFollowTheStrokes() throws {
-        XCTAssertTrue(RepairMiniPillStyle.usesMaterial)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let canvas = try String(contentsOf: root.appending(path: "Midas/RepairCanvasView.swift"), encoding: .utf8)
         XCTAssertTrue(canvas.contains(".regularMaterial"), "Undo and Clear must be frosted")

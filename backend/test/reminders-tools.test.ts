@@ -111,7 +111,7 @@ describe("Reminders tools: the files agree", () => {
       verbs.push(tool.name.slice("reminders.".length));
     }
     expect(Object.keys(tools.handlers).sort()).toEqual(verbs.sort());
-    expect(verbs.sort()).toEqual(["add", "complete", "create_list", "delete", "edit", "move", "move_list", "set_setting", "uncomplete"]);
+    expect(verbs.sort()).toEqual(["add", "complete", "create_list", "delete", "delete_list", "edit", "move", "move_list", "set_setting", "uncomplete"]);
   });
 
   it("carries the page's RemindersLogic character for character", () => {
@@ -285,10 +285,18 @@ describe("reminders.edit and move", () => {
 });
 
 describe("reminders.delete", () => {
-  it("deletes a reminder record", () => {
+  // Delete means hide (founder, 2026-11-28): the whole record goes to hidden: first, then
+  // reminder: is removed, so the person no longer sees it and nothing is lost
+  it("hides a reminder: its record goes to hidden: first, then reminder: is removed", () => {
+    const original = baseRecords().find(function isCallMom(record) {
+      return record.key === "reminder:callmom00001";
+    });
     const outcome = call("delete", { item: "Call Mom" });
     expectSchemaValid(outcome);
-    expect(outcome.ops).toEqual([{ op: "delete", key: "reminder:callmom00001" }]);
+    expect(outcome.ops).toEqual([
+      { op: "set", key: "hidden:reminder-callmom00001", value: { $type: "reminders.hidden", hiddenAt: NOW, key: "reminder:callmom00001", value: original!.value } },
+      { op: "delete", key: "reminder:callmom00001" },
+    ]);
     expect(outcome.result.text).toBe("Deleted Call Mom");
   });
 

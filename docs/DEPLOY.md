@@ -82,6 +82,22 @@ cd ~/Desktop/Midas/midas/backend && npx wrangler d1 migrations list midas-stagin
   stop and do not deploy the server (2026-10-23: the server went out without `0010` and staging
   repairs returned 500 until it was applied).
 
+**One-off, staging only, before the first `migrate.mjs` after the sharing migration rename
+(founder, 2026-11-30).** The sharing migration was `0017_spaces.sql`; it is now `0021_spaces.sql`
+(two migrations had number 0017). Wrangler remembers applied migrations by file name, in the
+`d1_migrations` table, and staging already applied it as `0017_spaces.sql`. Without this step,
+wrangler would run it again as `0021_spaces.sql` and stop at `table spaces already exists`.
+
+```
+cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "SELECT name FROM d1_migrations WHERE name IN ('0017_spaces.sql', '0021_spaces.sql')"
+cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "INSERT INTO d1_migrations (name) VALUES ('0021_spaces.sql')"
+```
+
+- Run the second line only if the first shows `0017_spaces.sql` and not `0021_spaces.sql`.
+- Then the 3.1 commands as usual; `0021_spaces.sql` is no longer listed as waiting.
+- Live needs nothing: it never applied `0017_spaces.sql`, so it applies `0017_repair_cancel.sql`
+  to `0021_spaces.sql` in number order.
+
 ### 3.2 Server
 
 ```
@@ -126,9 +142,21 @@ cd ~/Library/Application\ Support/midas-runner/midas && ls runner/agents/ && gre
 
 - The clone must have no local changes (`git status` empty), or the pull stops.
 - One runner serves live and staging. After the restart the log shows
-  `polling live ...` and `polling staging ...` and, a minute later, no `claim failed: 500`.
+  `serving live ... (publish: wrangler)` and `serving staging ... (publish: first)` and, a minute
+  later, no `claim failed: 500`.
 - If live still runs an older server than the runner expects, a live job can get stuck. Update
   live soon after, or hold the runner restart until live is deployed too.
+- Repair-lanes switches, one per environment in `~/.midas-runner/env` (founder, 2026-11-22). Live
+  defaults keep the 1a55606 behaviour; staging gets repair lanes. Only the founder's go for live
+  changes a live value.
+  - `MIDAS_<ENV>_RUNNER_PUBLISH`: `first` or `wrangler` (live `wrangler`, staging `first`).
+  - `MIDAS_<ENV>_REPAIR_AGENT`: `per-sidekick` or `shared` (both `per-sidekick`).
+  - `MIDAS_<ENV>_RUNNER_SHIELD`: `on` or `off`, the core checks (live `off`, staging `on`).
+  - `MIDAS_<ENV>_RUNNER_NOTES`: `on` or `off`, this person's notes line (live `off`, staging `on`).
+  - `MIDAS_<ENV>_RUNNER_SORT_ANSWER`: `on` or `off`, the ask-back answer in the agent's transcript
+    (live `off`, staging `on`).
+  - After the restart the log shows one `runner: <env> shield on|off, notes on|off, sort answer
+    on|off` line per environment.
 
 ### 3.5 App (only if `shell/` changed)
 

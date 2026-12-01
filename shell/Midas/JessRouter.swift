@@ -43,6 +43,9 @@ final class JessRouteContext {
     var isCancelled = false
     /// A photo from jess's camera, JPEG (founder, 2026-11-02); sent with the words.
     var photo: Data?
+    /// The server's line for a not-done guest repair (guest-repair-limit or guest-reminders-only,
+    /// founder 2026-11-28), for the card in place of "Not Done". Nil otherwise.
+    var notDoneLine: String?
 
     init(requestId: String) {
         self.requestId = requestId
@@ -165,6 +168,8 @@ final class JessRouter {
             if reason == Self.modelUnreachableReason {
                 return .cutOff(transcript: transcript)
             }
+            // A guest's repair the server refused: its words on the card
+            JessRouteContext.current?.notDoneLine = GuestRefusal.jessLine(forReason: reason)
             return notDone
         case .unreachable:
             return .cutOff(transcript: transcript)

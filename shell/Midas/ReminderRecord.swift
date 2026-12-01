@@ -98,6 +98,15 @@ struct ReminderRecord: Equatable, Sendable {
     var quietUntil: Date? = nil
     /// Normal, Time Sensitive (the default) or Alarm (founder, 2026-10-24).
     var reminderType: ReminderType = .fallback
+    /// Alarms only (Alarm Sidekick D7, founder 2026-11-28): how long Snooze counts down; 0 books
+    /// the alarm without a Snooze button.
+    var snoozeMinutes: Int = AlarmRing.defaultSnoozeMinutes
+    /// Alarms only (D8): the sound it rings with, resolved (`AlarmRing.sound`): a bundled name,
+    /// `file:<id>`, or nil for iOS's default sound.
+    var alarmSound: String? = nil
+    /// The sound to ring when `alarmSound` cannot be played (an imported file that does not
+    /// convert): the record type's default.
+    var alarmFallbackSound: String? = nil
 
     /// Parses a stored record into a reminder the engine can book. Returns nil for anything
     /// `validationError` would reject, and for an item without `at` (an undated reminder, kept
@@ -126,6 +135,10 @@ struct ReminderRecord: Equatable, Sendable {
         record.snoozes = parseDateMap(value["snoozes"])
         record.listen = ReminderListen.parse(value["listen"])
         record.reminderType = parseReminderType(value["reminderType"])
+        record.snoozeMinutes = AlarmRing.snoozeMinutes(from: value)
+        let recordType = value["$type"]?.stringValue
+        record.alarmSound = AlarmRing.sound(requested: value["sound"]?.stringValue, recordType: recordType)
+        record.alarmFallbackSound = AlarmRing.defaultSound(recordType: recordType)
         return record
     }
 
@@ -225,6 +238,15 @@ struct ReminderRecord: Equatable, Sendable {
                 return "reminder.reminderType must be normal, timeSensitive or alarm"
             }
         }
+        if let snoozeValue = value["snoozeMinutes"], snoozeValue != .null {
+            guard let minutes = snoozeValue.numberValue, minutes == minutes.rounded(), minutes >= 0,
+                  minutes <= Double(AlarmRing.maximumSnoozeMinutes) else {
+                return "reminder.snoozeMinutes must be a whole number from 0 to \(AlarmRing.maximumSnoozeMinutes)"
+            }
+        }
+        if let soundValue = value["sound"], soundValue != .null, soundValue.stringValue == nil {
+            return "reminder.sound must be a string"
+        }
         if let repeatValue = value["repeat"], repeatValue != .null {
             return repeatValidationError(repeatValue)
         }
@@ -310,6 +332,62 @@ struct ReminderRecord: Equatable, Sendable {
         let secondsText = Date.ISO8601FormatStyle().format(Date(timeIntervalSince1970: wholeSeconds))
         let withoutZone = secondsText.hasSuffix("Z") ? String(secondsText.dropLast()) : secondsText
         return withoutZone + String(format: ".%03dZ", milliseconds)
+    }
+}
+
+/// How an Alarm reminder rings (Alarm Sidekick, founder 2026-11-28, decisions D7 and D8;
+/// docs/briefs/alarm-sidekick.md section 2). Read from the `reminder:` record for every Sidekick;
+/// only the defaults differ by record type, so every other Sidekick's alarms ring as before.
+enum AlarmRing {
+    /// Snooze counts down 9 minutes when the record does not say (Apple's Reminders, the mockup).
+    static let defaultSnoozeMinutes = 9
+    static let maximumSnoozeMinutes = 60
+    /// The sounds the app ships (shell/Midas/Sounds/<name>.caf, made by us, no licence).
+    static let bundledSoundNames = ["sunrise", "chimes", "marimba", "birds", "piano", "classic", "pulse", "loud"]
+    /// The Alarm Sidekick's sound when its record names none, or one this build does not know.
+    static let alarmSidekickDefaultSound = "sunrise"
+    /// Record types that get `alarmSidekickDefaultSound`; every other type keeps iOS's default.
+    static let alarmSidekickRecordTypes: Set<String> = ["alarm.item", "alarm.followup"]
+    static let importedSoundPrefix = "file:"
+
+    /// `snoozeMinutes` from a stored value; absent (or not a whole number in range) is 9.
+    static func snoozeMinutes(from value: JSONValue?) -> Int {
+        guard let minutes = value?["snoozeMinutes"]?.numberValue, minutes == minutes.rounded(), minutes >= 0,
+              minutes <= Double(maximumSnoozeMinutes) else {
+            return defaultSnoozeMinutes
+        }
+        return Int(minutes)
+    }
+
+    static func snoozeSeconds(minutes: Int) -> TimeInterval {
+        TimeInterval(minutes * 60)
+    }
+
+    /// The record type's own sound: `sunrise` for the Alarm Sidekick, nil (iOS's default) else.
+    static func defaultSound(recordType: String?) -> String? {
+        guard let recordType, alarmSidekickRecordTypes.contains(recordType) else {
+            return nil
+        }
+        return alarmSidekickDefaultSound
+    }
+
+    /// The sound a record rings with: a bundled name or an imported `file:<id>` as asked; anything
+    /// else (absent, unknown name) is the record type's default.
+    static func sound(requested: String?, recordType: String?) -> String? {
+        if let requested, bundledSoundNames.contains(requested) || importedFileId(of: requested) != nil {
+            return requested
+        }
+        return defaultSound(recordType: recordType)
+    }
+
+    /// "file:abc12345" -> "abc12345"; nil for a bundled name. The id rule is FileStore's.
+    static func importedFileId(of sound: String) -> String? {
+        guard sound.hasPrefix(importedSoundPrefix) else {
+            return nil
+        }
+        let fileId = String(sound.dropFirst(importedSoundPrefix.count))
+        let isValidId = fileId.range(of: #"^[A-Za-z0-9_-]{8,64}$"#, options: .regularExpression) != nil
+        return isValidId ? fileId : nil
     }
 }
 

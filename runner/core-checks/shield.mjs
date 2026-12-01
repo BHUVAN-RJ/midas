@@ -15,7 +15,7 @@
 // Preferences (colour, wording, position, show or hide) never become checks (D3).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { loadBundleTools } from "../lib/bundle-tools-loader.mjs";
 import { checkPageOpens, checkWidgetRecords } from "./page-check.mjs";
 import { ALL_STEP_KINDS, STEP_KIND_OPEN, STEP_KIND_VIEWS, STEP_KIND_WIDGET, openPage } from "./page-open.mjs";
 import { checkPrimitiveBlocks } from "./primitive-blocks.mjs";
@@ -62,11 +62,6 @@ export const PART_CHECK_IDS = {
 export const SLOW_PAGE_PROGRAMS = 3;
 
 const PAGE_ACTIONS_KEY = "midas/page-actions";
-
-async function loadBundleTools(checkoutRoot) {
-  const bundleToolsPath = join(checkoutRoot, "backend", "scripts", "bundle-tools.mjs");
-  return import(pathToFileURL(bundleToolsPath).href);
-}
 
 function parsedManifest(manifestText) {
   try {

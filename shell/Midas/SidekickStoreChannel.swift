@@ -10,12 +10,19 @@ typealias ReservedRecordValidator = @MainActor (JSONValue) -> String?
 ///
 /// Requests: {"op":"set","key":k,"value":v} | {"op":"get","key":k} | {"op":"delete","key":k}
 ///           | {"op":"query","prefix":p} | {"op":"update","key":k,"patch":p} (JSON Merge Patch)
-///           | {"op":"shell"}: what this build can do, `{ requests: [kinds] }`; an older build
-///             answers "unknown op shell" (docs/WIDGETS.md, "Add to Home Screen")
+///           | {"op":"shell"}: what this build can do, `{ requests: [kinds], alarms? }`; an older
+///             build answers "unknown op shell" (docs/WIDGETS.md, "Add to Home Screen"; `alarms`
+///             is AlarmKit's permission, AlarmShellRequests.swift)
 ///           | {"op":"widget-placed"}: `{ placed: true|false }`, whether this Sidekick's widget is on
 ///             the Home Screen (async: `handleAsync`; HomeScreenWidgetPlacement.swift)
+///           | {"op":"read","type":t}: `{ records: [{key, value, sidekick}] }`, other Sidekicks'
+///             records of a `$type` in this one's manifest `reads`, after "Connect" (async)
+///           | {"op":"update-shared","sidekick":s,"key":k,"patch":p}: `{ value }`, another
+///             Sidekick's record changed right after a finger tap (async; CrossSidekickAccess.swift)
 ///           | {"op":"focus"}: `{ focus: {key, op, before?} | null }`, the record a jess work log
 ///             card opened this Sidekick at, given once (JessChangeLink.swift)
+///           | {"op":"recorder"}: `{ recorder: null | {note, state, elapsedMs, level, text} }`, this
+///             Sidekick's voice note while it records (VoiceNoteRecorder.swift); never writes
 /// Replies:  {"ok":true} plus "value" (get, update) or "records":[{"key","value"}] (query);
 ///           {"ok":false,"error":message} with status 400 on a bad request or a value that does
 ///           not fit its record type (the store's write gate refused it; nothing was written).
@@ -37,13 +44,23 @@ final class SidekickStoreChannel {
     var fileStore: FileStore?
     /// Fetches a file the phone does not have (a reinstall); nil means local files only.
     var fileTransfer: FileTransfer?
+    /// Answers `recorder` for the asking Sidekick: its live voice note, or null (Voice Notes,
+    /// founder 2026-11-28). Nil answers null.
+    var recorderStatus: (@MainActor (_ sidekickId: String) -> JSONValue)?
+
     /// Told about every `request:` record a Sidekick writes (shell requests, e.g. importing Apple
     /// Reminders). The Sidekick id comes from the origin, so a request can only ask for itself.
     var requestObserver: (@MainActor (_ sidekickId: String, _ key: String, _ value: JSONValue) -> Void)?
     /// Answers `widget-placed`; nil answers "not placed".
     var widgetPlacement: HomeScreenWidgetPlacement?
+    /// The alarm requests (preview a sound, ask for alarms) and AlarmKit's permission for
+    /// `{ op: "shell" }`; nil in a channel without them, which then lists neither.
+    var alarmRequests: AlarmShellRequests?
 
     static let widgetPlacedOperation = "widget-placed"
+
+    /// Answers `read` and `update-shared` (CrossSidekickServices sets it); nil answers "unknown op".
+    var crossSidekick: CrossSidekickAccess?
 
     /// The change a Workdesk card opens each Sidekick at, until its page asks once.
     private var pendingFocus: [String: JessChange] = [:]
@@ -82,11 +99,13 @@ final class SidekickStoreChannel {
         case "update":
             return handleUpdate(sidekickId: sidekickId, request: request)
         case "shell":
-            return Self.success(Self.shellCapabilities())
+            return Self.success(Self.shellCapabilities(alarmRequests: alarmRequests))
         case "focus":
             // Given once: a reload or the next open shows the page as usual
             let focus = pendingFocus.removeValue(forKey: sidekickId)
             return Self.success(["focus": focus?.json ?? .null])
+        case "recorder":
+            return Self.success(["recorder": recorderStatus?(sidekickId) ?? .null])
         default:
             return Self.failure("unknown op \(operation)")
         }
@@ -98,7 +117,10 @@ final class SidekickStoreChannel {
         guard let request = try? JSONDecoder().decode(JSONValue.self, from: requestBody) else {
             return false
         }
-        return request["op"]?.stringValue == widgetPlacedOperation
+        guard let operation = request["op"]?.stringValue else {
+            return false
+        }
+        return operation == widgetPlacedOperation || crossSidekickOperations.contains(operation)
     }
 
     /// `handle`, plus the ops that wait: `widget-placed`.
@@ -106,11 +128,54 @@ final class SidekickStoreChannel {
         guard Self.needsAsyncReply(requestBody: requestBody) else {
             return handle(sidekickId: sidekickId, requestBody: requestBody)
         }
+        if let crossSidekickReply = await handleCrossSidekick(sidekickId: sidekickId, requestBody: requestBody) {
+            return crossSidekickReply
+        }
         guard let widgetPlacement else {
             return Self.success(["placed": .bool(false)])
         }
         let isPlaced = await widgetPlacement.isPlaced(sidekickId: sidekickId)
         return Self.success(["placed": .bool(isPlaced)])
+    }
+
+    // MARK: Cross-Sidekick (founder, 2026-11-28; CrossSidekickAccess.swift)
+
+    static let crossSidekickOperations: Set<String> = ["read", "update-shared"]
+
+    /// `read` and `update-shared`, which may wait on the "Connect" sheet; nil for any other op.
+    private func handleCrossSidekick(sidekickId: String, requestBody: Data) async -> Reply? {
+        guard let request = try? JSONDecoder().decode(JSONValue.self, from: requestBody),
+              let operation = request["op"]?.stringValue, Self.crossSidekickOperations.contains(operation) else {
+            return nil
+        }
+        guard let crossSidekick else {
+            return Self.failure("unknown op \(operation)")
+        }
+        let crossReply: CrossSidekickReply
+        if operation == "read" {
+            crossReply = await crossSidekick.read(readerId: sidekickId, request: request)
+        } else {
+            crossReply = await crossSidekick.updateShared(readerId: sidekickId, request: request)
+        }
+        switch crossReply {
+        case .records(let records):
+            return Self.success(["records": .array(records)])
+        case .value(let value):
+            return Self.success(["value": value])
+        case .refused(let reason):
+            return Self.failure(reason)
+        }
+    }
+
+    /// The checks a page's own write gets, for a value written into another Sidekick.
+    func crossSidekickValueProblem(key: String, value: JSONValue) -> String? {
+        if let validationError = reservedValidationError(key: key, value: value) {
+            return validationError
+        }
+        if RecordSync.valueByteCount(value) > Self.maxValueBytes {
+            return "value is over \(Self.maxValueBytes) bytes"
+        }
+        return nil
     }
 
     private func handleSet(sidekickId: String, request: JSONValue) -> Reply {
@@ -272,13 +337,22 @@ final class SidekickStoreChannel {
         return key
     }
 
-    /// The request kinds this build carries out, for a page that hides what an older build lacks.
-    static func shellCapabilities() -> [String: JSONValue] {
+    /// The request kinds this build carries out, for a page that hides what an older build lacks,
+    /// and, with the alarm requests wired, AlarmKit's permission (`alarms`, Alarm Sidekick gap 1).
+    static func shellCapabilities(alarmRequests: AlarmShellRequests? = nil) -> [String: JSONValue] {
+        var kindNames = ShellRequests.supportedKinds
+        if alarmRequests != nil {
+            kindNames.append(contentsOf: ShellRequests.alarmKinds)
+        }
         var kinds: [JSONValue] = []
-        for kind in ShellRequests.supportedKinds {
+        for kind in kindNames {
             kinds.append(.string(kind))
         }
-        return ["requests": .array(kinds)]
+        var capabilities: [String: JSONValue] = ["requests": .array(kinds)]
+        if let alarmRequests {
+            capabilities["alarms"] = .string(alarmRequests.permissionState.rawValue)
+        }
+        return capabilities
     }
 
     private static func success(_ fields: [String: JSONValue]) -> Reply {

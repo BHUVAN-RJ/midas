@@ -4,6 +4,7 @@ import { accountRoutes, alertFounder } from "./account";
 import { accountDeletionRoutes, remindOpenDeletions } from "./account-deletion";
 import { authRoutes, handleAppleAppSiteAssociation, requireSession } from "./auth";
 import { filesRoutes } from "./files";
+import { removeStaleGuests } from "./guest-accounts";
 import { jessRerunRoutes } from "./jess-rerun";
 import { jessRoutes } from "./jess-route";
 import { makeRoutes } from "./make";
@@ -13,6 +14,7 @@ import { repairBlockedRoutes } from "./repair-blocked";
 import { repairPublishRoutes } from "./repair-publish";
 import { repairRoutes } from "./repairs";
 import { sidekickRoutes } from "./sidekicks";
+import { guestRoutes, inviteRoutes, spaceRoutes } from "./spaces";
 import { syncRoutes } from "./sync";
 import { voiceRoutes } from "./voice-route";
 
@@ -115,13 +117,28 @@ app.route("/account", accountRoutes);
 app.route("/account-deletions", accountDeletionRoutes);
 app.route("/push", pushRoutes);
 app.route("/make", makeRoutes);
+// Sharing (founder, 2026-11-28; docs/SHARING.md): spaces for members, invites, web guests.
+app.route("/spaces", spaceRoutes);
+app.route("/invites", inviteRoutes);
+app.route("/", guestRoutes);
 
 // The daily cron (a "triggers.crons" entry in wrangler.jsonc): an account deletion alert that
-// reached no phone is sent again, and the founder is reminded on day 6 of the 7.
+// reached no phone is sent again, and the founder is reminded on day 6 of the 7. Guests never
+// saved and older than 7 days are removed (founder, 2026-11-28; guest-accounts.ts). One job
+// failing never stops the other.
 async function handleScheduled(_controller: ScheduledController, env: Bindings, executionContext: ExecutionContext): Promise<void> {
-  const reminding = remindOpenDeletions(env, Date.now(), alertFounder);
-  executionContext.waitUntil(reminding);
-  await reminding;
+  const nowMs = Date.now();
+  const reminding = remindOpenDeletions(env, nowMs, alertFounder);
+  const cleaning = removeStaleGuests(env, nowMs);
+  const both = Promise.allSettled([reminding, cleaning]);
+  executionContext.waitUntil(both);
+  const outcomes = await both;
+  for (const outcome of outcomes) {
+    if (outcome.status === "rejected") {
+      const message = outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      console.error(`daily cron job failed: ${message}`);
+    }
+  }
 }
 
 const worker = { fetch: app.fetch, request: app.request, scheduled: handleScheduled };

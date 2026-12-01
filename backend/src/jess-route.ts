@@ -10,8 +10,10 @@ import { PENDING_ID_PATTERN, growEnabled, growRepairTranscript, insertPendingSta
 import { claimRequest, keepAnswer, normalizedRequestId, reopenRequest } from "./jess-requests";
 import { DELETED_REASON, cancelJessWork, isRequestDeleted, parseCancelBody } from "./jess-cancel";
 import { queueVoiceRepair } from "./repairs";
+import { guestRepairRefusal } from "./guest-accounts";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing } from "./sidekicks";
-import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, voiceCallSettings, openRouterErrorText } from "./voice-route";
+import { MAX_TRANSCRIPT_LENGTH, MODEL_ATTEMPTS, OPENROUTER_URL, openRouterErrorText, shortText } from "./voice-route";
+import { isPlainObject, runAfterResponse } from "./shared-helpers";
 
 // jess's prompt carries every Sidekick's tools, so DeepSeek takes longer than for a reminder alone:
 // 4 s per attempt timed out on staging (2026-10-22). 8 s per attempt, two attempts.
@@ -58,7 +60,6 @@ type JessVariables = { userId: string };
 type JessEnv = { Bindings: JessBindings; Variables: JessVariables };
 type JessHonoContext = Context<JessEnv>;
 
-const MAX_SHORT_FIELD_LENGTH = 80;
 const MAX_REASON_LENGTH = 200;
 const LOG_ID_PATTERN = /^[0-9a-f-]{36}$/;
 const PHONE_OUTCOMES = new Set(["applied", "refused", "failed"]);
@@ -87,17 +88,6 @@ function parsePhoto(value: unknown): JessPhoto | undefined | null {
 type ModelStep = { step: "model"; attempt: number; ms: number; error: string | null };
 type CheckStep = { step: "check"; ms: number };
 type LogStep = ModelStep | CheckStep;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function shortText(value: unknown): string | null {
-  if (typeof value !== "string" || value.length === 0) {
-    return null;
-  }
-  return value.slice(0, MAX_SHORT_FIELD_LENGTH);
-}
 
 // The request body checked field by field; null when it cannot be used at all. Entries that are
 // not a Sidekick id are left out rather than failing the whole request.
@@ -342,20 +332,6 @@ export async function writeJessLogSafely(db: D1Database, entry: JessLogEntry): P
   }
 }
 
-async function scheduleAfterReply(c: JessHonoContext, work: Promise<void>): Promise<void> {
-  let executionContext: { waitUntil(promise: Promise<unknown>): void } | null = null;
-  try {
-    executionContext = c.executionCtx;
-  } catch {
-    executionContext = null;
-  }
-  if (executionContext !== null) {
-    executionContext.waitUntil(work);
-    return;
-  }
-  await work;
-}
-
 /* ---------- The routes ---------- */
 
 function versionOf(sidekicks: JessSidekick[], sidekickId: string): string | null {
@@ -478,6 +454,14 @@ async function handleJess(c: JessHonoContext) {
   if (files && requestId !== null && (await isRequestDeleted(c.env.DB, userId, requestId))) {
     run.outcome = { status: "not-done", reason: DELETED_REASON, transcript: parsed.context.transcript };
   }
+  // A guest's repair through jess has the same limits as one from the repair layer (founder,
+  // 2026-11-28): Reminders only, at most 5 before the account is saved
+  if (run.outcome.status === "repair" || run.outcome.status === "grow") {
+    const guestRefusal = await guestRepairRefusal(c.env.DB, userId, run.outcome.sidekickId);
+    if (guestRefusal !== null) {
+      run.outcome = { status: "not-done", reason: guestRefusal.reason, transcript: parsed.context.transcript };
+    }
+  }
   if (run.outcome.status === "repair") {
     reportId = await queueVoiceRepair(c.env.DB, {
       userId,
@@ -524,7 +508,7 @@ async function handleJess(c: JessHonoContext) {
   }
   const entry: JessLogEntry = { logId, userId, createdAt, parsed, run, reportId, pendingId, totalMs: Date.now() - startedAt };
   const response = c.json(reply);
-  await scheduleAfterReply(c, writeJessLogSafely(c.env.DB, entry));
+  await runAfterResponse(c, writeJessLogSafely(c.env.DB, entry));
   return response;
 }
 

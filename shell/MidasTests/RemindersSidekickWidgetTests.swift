@@ -233,22 +233,4 @@ final class RemindersNativeWidgetRetiredTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(atPath: shellFolder.appending(path: removedFile).path), "\(removedFile) is gone")
         }
     }
-
-    func testTheOldWidgetsFilesAreRemovedAtLaunch() throws {
-        let container = FileManager.default.temporaryDirectory.appending(path: "retired-widget-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: container) }
-        let keptName = "widget-sidekick-widgets.json"
-        for fileName in RetiredRemindersWidgetFiles.fileNames + [keptName] {
-            try Data("{}".utf8).write(to: container.appending(path: fileName))
-        }
-        RetiredRemindersWidgetFiles.remove(container: container)
-        for fileName in RetiredRemindersWidgetFiles.fileNames {
-            XCTAssertFalse(FileManager.default.fileExists(atPath: container.appending(path: fileName).path), "\(fileName) removed")
-        }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: container.appending(path: keptName).path), "the Sidekick widget's file stays")
-        XCTAssertEqual(RetiredRemindersWidgetFiles.fileNames, ["widget-reminders-today.json", "widget-reminders-ticks.json", "widget-reminders-pages.json"])
-        let servicesSource = try String(contentsOf: shellFolder.appending(path: "Midas/ShellServices.swift"), encoding: .utf8)
-        XCTAssertTrue(servicesSource.contains("RetiredRemindersWidgetFiles.remove()"), "the app removes them at launch")
-    }
 }

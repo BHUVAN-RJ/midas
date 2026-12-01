@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { requireRunner, sweepBeforeClaim } from "./repairs";
 import type { RepairEnv } from "./repairs";
+import { readJsonBody, sha256Hex } from "./shared-helpers";
 
 // Publish first (founder, 2026-11-13; docs/briefs/repair-lanes.md W7). The runner publishes a
 // repaired copy through the Worker instead of one `wrangler r2` process per file (about 1.5-3 s
@@ -77,15 +78,6 @@ function basePrefix(target: ReportTarget): string {
   return `sidekicks/${target.sidekickId}`;
 }
 
-async function readJsonBody(c: PublishContext): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 async function readJsonObject(bucket: R2Bucket, key: string): Promise<Record<string, unknown> | null> {
   const stored = await bucket.get(key);
   if (stored === null) {
@@ -112,9 +104,9 @@ async function reportTarget(c: PublishContext, allowedStatuses: Set<string>): Pr
   if (!REPORT_ID_PATTERN.test(reportId)) {
     return c.json({ error: "bad report id" }, 400);
   }
-  const statement = c.env.DB.prepare("SELECT id, user_id, sidekick_id, status FROM repair_reports WHERE id = ?");
+  const statement = c.env.DB.prepare("SELECT id, user_id, sidekick_id, status, cancelled_at FROM repair_reports WHERE id = ?");
   const boundStatement = statement.bind(reportId);
-  const row = await boundStatement.first<{ id: string; user_id: string; sidekick_id: string; status: string }>();
+  const row = await boundStatement.first<{ id: string; user_id: string; sidekick_id: string; status: string; cancelled_at: string | null }>();
   if (row === null) {
     return c.json({ error: "no such report" }, 404);
   }
@@ -122,7 +114,13 @@ async function reportTarget(c: PublishContext, allowedStatuses: Set<string>): Pr
   if (!USER_ID_PATTERN.test(row.user_id) || !SIDEKICK_ID_PATTERN.test(row.sidekick_id)) {
     return c.json({ error: "report names no valid user copy" }, 409);
   }
-  if (!allowedStatuses.has(row.status)) {
+  // The person tapped X on the tag (founder, 2026-11-22): nothing is published for a cancelled
+  // repair. Only a roll back still goes through, for a pointer flipped just before the cancel.
+  const isCancelled = row.cancelled_at !== null && row.cancelled_at !== undefined;
+  if (isCancelled && allowedStatuses !== ROLLBACK_STATUSES) {
+    return c.json({ error: "report is cancelled", cancelled: true }, 409);
+  }
+  if (!allowedStatuses.has(row.status) && !isCancelled) {
     return c.json({ error: `report is ${row.status}` }, 409);
   }
   return { id: row.id, userId: row.user_id, sidekickId: row.sidekick_id, status: row.status };
@@ -180,16 +178,6 @@ export function cleanFiles(rawFiles: unknown): CleanFile[] | string {
     return `the files are over ${MAX_PUBLISH_BYTES} bytes`;
   }
   return files;
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hexParts: string[] = [];
-  for (const byte of new Uint8Array(digest)) {
-    hexParts.push(byte.toString(16).padStart(2, "0"));
-  }
-  return hexParts.join("");
 }
 
 // bundle-tools.mjs bundleContentHash, the same bytes in the same order: each part's length (in

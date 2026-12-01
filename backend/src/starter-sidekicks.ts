@@ -18,3 +18,20 @@ export function starterAssignedAt(signUpIso: string, listIndex: number): string 
   const staggered = new Date(signUpMs + listIndex);
   return staggered.toISOString();
 }
+
+// Staging only (founder, 2026-11-29, "Every Sidekick moves to the new repair line, staging first",
+// answer 4): a new full account on staging also gets every other Sidekick, after the starters. Given
+// at passkey sign-up and when a guest saves its passkey, never to a guest (guests stay as they
+// are). The Worker gives them only where SERVE_TEST_APP is "true" (staging); live is unchanged.
+// Existing staging accounts get them from scripts/assign-sidekicks-to-everyone.mjs.
+export const STAGING_EXTRA_SIDEKICK_IDS: readonly string[] = ["reminder-test", "soundboard", "money", "care-reminders", "alarm", "voice-notes", "split-bills"];
+
+// Whether this Worker is the staging one (it serves the Midas Test app)
+export function givesStagingExtras(environment: { SERVE_TEST_APP?: string } | undefined): boolean {
+  return environment?.SERVE_TEST_APP === "true";
+}
+
+// The assigned_at for the staging extra at listIndex: after every starter, one millisecond apart
+export function stagingExtraAssignedAt(signUpIso: string, listIndex: number): string {
+  return starterAssignedAt(signUpIso, STARTER_SIDEKICK_IDS.length + listIndex);
+}

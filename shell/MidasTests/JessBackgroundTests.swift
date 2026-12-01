@@ -250,13 +250,11 @@ final class JessBackgroundTimeTests: XCTestCase {
 
         flow.request()
         await flow.startListening()
-        XCTAssertFalse(flow.finishesInBackground, "while listening the way out is Cancel")
         transcriber.say("add bananas")
         transcriber.end(.silence)
         await waitUntil { route.isHolding }
 
         XCTAssertEqual(flow.phase, .sending)
-        XCTAssertTrue(flow.finishesInBackground)
         XCTAssertEqual(VoiceReminderCopy.close, "Close")
         XCTAssertEqual(time.begun, 1, "background time asked for once the words are in")
         XCTAssertEqual(time.openTokens.count, 1)

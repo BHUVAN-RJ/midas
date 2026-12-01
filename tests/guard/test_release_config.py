@@ -112,6 +112,9 @@ class ReleaseConfigTests(unittest.TestCase):
         self.assertEqual(sorted(domains), sorted([
             f"webcredentials:{LIVE_DOMAIN}",
             f"webcredentials:{STAGING_DOMAIN}",
+            # Invite links open Midas (founder, 2026-11-29), docs/PRODUCT.md.
+            f"applinks:{LIVE_DOMAIN}",
+            f"applinks:{STAGING_DOMAIN}",
         ]))
         for domain in domains:
             self.assertNotIn("mode=", domain)
