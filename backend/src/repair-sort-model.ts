@@ -285,12 +285,18 @@ export const CARD_OPTIONS_RULE =
   'Never a category such as "Other Layout", "A Different Icon", "Other Words", "Other Colour" or "Change It". ' +
   "kind: the closest guess id from the list above. For any other lane, options is [].";
 
+// Behaviour settings feed the setting lane (founder, 2026-12-01): a change to how the app works
+// that one of the listed settings already does is setting, not code. Haiku only; Jev's lanes keep
+// their benchmarked wording.
+export const BEHAVIOUR_SETTING_RULE =
+  'A change to how the app works that one of these settings already does ("put new ones at the top" when there is an order setting) is setting, not code.';
+
 function settingLabelLines(input: SortInput): string {
   const labels = input.settingLabels ?? [];
   if (labels.length === 0) {
     return "";
   }
-  return `\n\nWhat this app lets a person change now: ${labels.join("; ")}.`;
+  return `\n\nWhat this app lets a person change now: ${labels.join("; ")}. ${BEHAVIOUR_SETTING_RULE}`;
 }
 
 // Follow-ups to the last repair (founder, 2026-11-26, decision e). Only sent with a last repair.

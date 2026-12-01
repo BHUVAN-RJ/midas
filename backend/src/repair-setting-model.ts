@@ -118,7 +118,7 @@ export const LAST_CHANGE_RULE =
 export const EVERY_PART_RULE =
   'First list in "asked" every change their words ask for, one per part and kind ("the title red and bigger" is two: title red, title bigger). ' +
   'Then give a change for every one of them; never leave one out. An asked change no setting here can do goes in "missing", ' +
-  "but only when no setting of that kind comes near it (a new button, list, feature, layout, behaviour, sound, animation or widget); " +
+  "but only when no setting of that kind comes near it (a new button, list, feature, layout, sound, animation or widget, or a way of working no setting here offers); " +
   "a look a setting comes near takes the nearest setting.";
 // T6 (b), founder 2026-11-30: requests the settings cannot do exactly take the nearest setting, the
 // same way every time, never nothing and never a slow code run (the 2026-11-28 break test examples).
@@ -131,6 +131,21 @@ export const NEAREST_RULE =
   "(comic sans is chalkboard, times is serif, courier is typewriter, arial is system); a shade name is the nearest #RRGGBB; " +
   '"see-through", "glow" or "shadow" on a colour is that colour. When what they ask for is already how it looks, answer that value unchanged.';
 export const DARK_RULE = "Darker in dark mode, where the background is already near black, means a deeper main colour, never a lighter background.";
+// Behaviour settings (founder, 2026-12-01: "each Sidekick should have behavior-side settings ...
+// they feed the setting lane, so those repairs need no code job"): a choice that changes how the
+// app works is picked from the person's words like a colour is.
+export const BEHAVIOUR_RULE =
+  "Some settings change how the app works, not how it looks (an order, a default, a unit, what counts, when it resets): " +
+  'words about how it works pick that setting\'s value like any other ("put new ones at the top" is newest first, "sort them by name" is A to Z, ' +
+  '"new ones at the bottom" is oldest first).';
+
+// True when the catalogue has a setting the page's own code reads (a choice): the behaviour rule
+// is only sent then
+function hasChoiceSetting(catalogue: SettingsCatalogue): boolean {
+  return catalogue.entries.some(function isChoice(entry) {
+    return entry.type === "choice";
+  });
+}
 
 function appearanceText(look: PageLook): string {
   if (look.appearance === "dark") {
@@ -172,7 +187,7 @@ function lastChangeText(lastChange: SettingLastChange | null | undefined): strin
 export function buildSettingPrompt(request: SettingRequest): string {
   const look = request.look ?? NO_LOOK;
   return (
-    `A person using the "${request.sidekickName}" app asked to change how it looks.\n` +
+    `A person using the "${request.sidekickName}" app asked to change how it looks or how it works.\n` +
     `Their words: "${request.words}"\n` +
     `They circled: ${request.drawing}\n` +
     circledText(look) +
@@ -185,7 +200,9 @@ export function buildSettingPrompt(request: SettingRequest): string {
     "Date formats: day-month 13 Nov, month-day Nov 13, day-month-year 13 Nov 2026, month-day-year Nov 13, 2026, " +
     "weekday-day-month Thu 13 Nov, weekday-month-day Thu, Nov 13, numeric-day-first 13/11/2026, numeric-month-first 11/13/2026, auto as built. " +
     `${VAGUE_WORDS_RULE} ${EMPTY_ONLY_RULE}\n` +
-    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n${NEAREST_RULE}\n${EVERY_PART_RULE}\n\n` +
+    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n${NEAREST_RULE}\n${EVERY_PART_RULE}\n` +
+    (hasChoiceSetting(request.catalogue) ? `${BEHAVIOUR_RULE}\n` : "") +
+    "\n" +
     'Answer only JSON: {"asked": ["..."], "changes": [{"key": "...", "value": ...}], "missing": ["..."]}'
   );
 }
