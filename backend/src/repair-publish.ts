@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { claimableBuildExists } from "./make-build";
+import type { MakeBuildBindings } from "./make-build";
 import { requireRunner, sweepBeforeClaim } from "./repairs";
 import type { RepairEnv } from "./repairs";
 import { readJsonBody, sha256Hex } from "./shared-helpers";
@@ -446,6 +448,10 @@ async function handleWaitForJob(c: PublishContext) {
   const deadline = Date.now() + waitSeconds * 1000;
   while (true) {
     if (await claimableJobExists(c.env.DB, Date.now())) {
+      return c.json({ ready: true });
+    }
+    // A Make build job waits too (staging only, founder 2026-11-30; make-build.ts)
+    if (await claimableBuildExists(c.env as MakeBuildBindings, Date.now())) {
       return c.json({ ready: true });
     }
     const remainingMs = deadline - Date.now();

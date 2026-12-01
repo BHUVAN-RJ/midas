@@ -178,6 +178,71 @@ cd ~/Desktop/Midas/midas/shell && xcodegen generate
   `job <id> on staging` then `deployed_live` or `no_change`. For a new Sidekick, send one repair
   from it; `failed: runner error` means the runner step (3.4) was skipped.
 
+### 3.7 Make builds the Sidekick itself (staging only, founder 2026-11-30)
+
+Make asks 2-3 question cards, then the runner builds the Sidekick with the create-sidekick skill,
+deploys it to that person only and the thread shows Built (`backend/src/make-build.ts`,
+`runner/lib/make-build.mjs`). Staging only: live keeps the founder-by-hand flow. No app change.
+
+Needs, in this order:
+
+1. The create-sidekick skill and `backend/scripts/check-sidekick.mjs` on `main` (the other build
+   agent's work) before the runner clone is pulled: a build job without them fails with
+   "agent could not build it" or "check failed".
+2. Migration `0022_make_builds.sql` (3.1 applies it):
+
+   ```
+   cd ~/Desktop/Midas/midas/backend && node scripts/migrate.mjs --env staging
+   cd ~/Desktop/Midas/midas/backend && npx wrangler d1 migrations list midas-staging --remote --env staging
+   ```
+
+3. The Worker switch: `"MAKE_AUTO_BUILD": "on"` in the **staging** `vars` of
+   `backend/wrangler.jsonc` (the lead adds it on merge; never in the top-level, live `vars`). Check,
+   then deploy the server (3.2):
+
+   ```
+   cd ~/Desktop/Midas/midas/backend && grep -n MAKE_AUTO_BUILD wrangler.jsonc
+   cd ~/Desktop/Midas/midas/backend && npx wrangler secret list --env staging
+   cd ~/Desktop/Midas/midas/backend && npx wrangler deploy --env staging
+   ```
+
+   - The grep must show it once, on the `staging` vars line.
+   - The secret list must show `OPENROUTER_API_KEY` (the question cards' model; repair's sort
+     already uses it). Without it Make skips the cards and builds from the person's words alone.
+4. The runner (3.4): pull the clone and restart. Nothing to add to `~/.midas-runner/env`:
+   `MIDAS_STAGING_RUNNER_MAKE` defaults to `on`, `MIDAS_LIVE_RUNNER_MAKE` to `off`. Leave
+   `MIDAS_LIVE_RUNNER_MAKE` unset until the founder says live.
+
+   ```
+   cd ~/Library/Application\ Support/midas-runner/midas && git status --short && git pull --ff-only origin main && git log --oneline -1
+   cd ~/Library/Application\ Support/midas-runner/midas && ls .claude/skills/create-sidekick/SKILL.md backend/scripts/new-sidekick.mjs backend/scripts/check-sidekick.mjs
+   launchctl kickstart -k gui/$(id -u)/com.midas.repair-runner
+   tail -30 ~/Library/Logs/midas-runner/runner.log
+   ```
+
+   - The `ls` line must list all three files.
+   - The log must show `runner: staging Make builds on` and `runner: live Make builds off`.
+5. Try it in Midas Test: Make, New Request, say a problem. Within seconds a question card; answer
+   each; the request turns Building, then Built with the new tile. The runner log shows
+   `build <id> on staging` and `build <id> built` (or `failed: <reason>`).
+6. Where the time went: the runner's table, and the server's stored timings (`questionsMs`,
+   `queueWaitMs`, `setupMs`, `agentMs`, `checkMs`, `deployMs`, `runnerTotalMs`, `reportMs`):
+
+   ```
+   cd ~/Library/Application\ Support/midas-runner && cat log/build-<id>/timings.md
+   cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "SELECT name, status, fail_reason, timings, created_at FROM make_builds ORDER BY created_at DESC LIMIT 5"
+   ```
+
+A failed build: the person reads "Couldn't build this yet. Check back in some time." in the
+thread, the request goes back to Looking, and the founder gets an Inbox push
+(`<name>: <Sidekick> build failed: <reason>`); the runner's `log/build-<id>/failure.json` has the
+detail. The founder takes it from there by hand, as before.
+
+Turning it off on staging: remove `MAKE_AUTO_BUILD` from the staging vars and deploy the server
+(3.2), or set `MIDAS_STAGING_RUNNER_MAKE=off` in `~/.midas-runner/env` and restart the runner (jobs
+then wait, queued). Live: migration 0022 is applied there by 4's `migrate.mjs` like any other
+(the table stays empty); nothing else changes until the founder says live.
+
 ## 4. Live (founder)
 
 Same order, after staging is tried.

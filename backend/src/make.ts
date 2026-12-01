@@ -151,7 +151,7 @@ async function storedOps(db: D1Database, userId: string, sidekickId: string, key
   return ops;
 }
 
-async function latestStoredValue(db: D1Database, userId: string, sidekickId: string, key: string): Promise<Record<string, unknown> | null> {
+export async function latestStoredValue(db: D1Database, userId: string, sidekickId: string, key: string): Promise<Record<string, unknown> | null> {
   const ops = await storedOps(db, userId, sidekickId, key);
   if (ops.length === 0) {
     return null;
@@ -380,7 +380,7 @@ export function copyOpStatement(db: D1Database, opId: string, targetUserId: stri
   );
 }
 
-type MakeEvent = {
+export type MakeEvent = {
   id: string;
   audience: "person" | "founder";
   userId: string;
@@ -799,14 +799,14 @@ async function handleMakeFile(c: MakeContext) {
   return c.json({ id: fileId, ref: fileReference(fileId) }, status);
 }
 
-type CardInput = {
+export type CardInput = {
   personUserId: string;
   requestId: string;
   cardId: string;
   value: Record<string, unknown>;
 };
 
-function cleanCardInput(body: Record<string, unknown>, sentAt: string): CardInput | { error: string } {
+export function cleanCardInput(body: Record<string, unknown>, sentAt: string): CardInput | { error: string } {
   const personUserId = body.userId;
   if (typeof personUserId !== "string" || !USER_ID_PATTERN.test(personUserId)) {
     return { error: "bad userId" };
@@ -888,11 +888,23 @@ async function handleMakeCard(c: MakeContext) {
     return c.json({ error: fileProblem }, 400);
   }
 
+  const insertedEventId = await storeMakeCard(c.env.DB, founderId, input, sentAt);
+  if (insertedEventId !== null) {
+    await sendMakeEventsAfterResponse(c, [insertedEventId]);
+  }
+  return c.json({ cardId: input.cardId });
+}
+
+// Writes a checked card to the person (op mkcard-<cardId>-p) and to the founder's inbox (op
+// mkcard-<cardId>-f) with its push event, in one batch. Returns the event id when the batch stored
+// the event now (the caller pushes it), null when the same card was stored before. Also used by
+// Make's automatic build (make-build.ts) for the cards the question model writes.
+export async function storeMakeCard(db: D1Database, founderId: string, input: CardInput, sentAt: string): Promise<string | null> {
   const personKey = `card:${input.requestId}:${input.cardId}`;
   const inboxKey = `card:${input.personUserId}:${input.requestId}:${input.cardId}`;
   const inboxValue = { ...input.value, userId: input.personUserId };
-  const personStatement = copyOpStatement(c.env.DB, `mkcard-${input.cardId}-p`, input.personUserId, MAKE_SIDEKICK_ID, personKey, input.value, null, sentAt);
-  const inboxStatement = copyOpStatement(c.env.DB, `mkcard-${input.cardId}-f`, founderId, MAKE_INBOX_SIDEKICK_ID, inboxKey, inboxValue, null, sentAt);
+  const personStatement = copyOpStatement(db, `mkcard-${input.cardId}-p`, input.personUserId, MAKE_SIDEKICK_ID, personKey, input.value, null, sentAt);
+  const inboxStatement = copyOpStatement(db, `mkcard-${input.cardId}-f`, founderId, MAKE_INBOX_SIDEKICK_ID, inboxKey, inboxValue, null, sentAt);
   const event: MakeEvent = {
     id: `card:${input.cardId}`,
     audience: "person",
@@ -903,13 +915,10 @@ async function handleMakeCard(c: MakeContext) {
     title: MAKE_SENDER_NAME,
     body: cardPushBody(input.value),
   };
-  const eventStatement = makeEventStatement(c.env.DB, event, sentAt);
-  const batchResults = await c.env.DB.batch([personStatement, inboxStatement, eventStatement]);
+  const eventStatement = makeEventStatement(db, event, sentAt);
+  const batchResults = await db.batch([personStatement, inboxStatement, eventStatement]);
   const eventChanges = batchResults[2]?.meta?.changes ?? 0;
-  if (eventChanges > 0) {
-    await sendMakeEventsAfterResponse(c, [event.id]);
-  }
-  return c.json({ cardId: input.cardId });
+  return eventChanges > 0 ? event.id : null;
 }
 
 export const makeRoutes = new Hono<MakeEnv>();

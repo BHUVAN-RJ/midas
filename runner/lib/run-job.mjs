@@ -20,7 +20,7 @@ import { macNotification } from "./notify.mjs";
 import { appendPersonNoteFromOutcome } from "./person-notes.mjs";
 import { readOutcome } from "./outcome.mjs";
 import { afterPublish, createStepTimer, flipToVersion, planVersion, publishFirst, rollBackVersion, timingsTable, uploadVersion } from "./publish-first.mjs";
-import { ASK_RESULT, buildSystemPrompt, sortAnswerLine } from "./prompt.mjs";
+import { ASK_RESULT, buildSystemPrompt, readMadeAgent, sortAnswerLine } from "./prompt.mjs";
 import { effortFor, isSpeedTrial, speedTrialPromptText } from "./speed-trial.mjs";
 import { STAGE_FINISHING, createAgentStreamWatcher, createStageReporter } from "./stage.mjs";
 
@@ -610,7 +610,9 @@ export async function runJob(job, jobDeps) {
     const notesFolder = laneSwitchOn(settings, "personNotes") ? jobFolder : null;
     // The person's ask-back answer joins the transcript only when MIDAS_<ENV>_RUNNER_SORT_ANSWER is on.
     const promptJob = laneSwitchOn(settings, "sortAnswer") ? job : { ...job, sort: null };
-    const basePrompt = buildSystemPrompt({ job: promptJob, reportFiles, manifestText, checkoutRoot: settings.checkoutRoot, jobFolder: notesFolder, ...toolPaths });
+    // A Sidekick Make built has its own repair agent in its copy's tests/ (founder, 2026-11-30)
+    const madeAgentText = readMadeAgent(jobFolder);
+    const basePrompt = buildSystemPrompt({ job: promptJob, reportFiles, manifestText, checkoutRoot: settings.checkoutRoot, jobFolder: notesFolder, madeAgentText, ...toolPaths });
     const systemPrompt = isSpeedTrial(job.sidekickId) ? basePrompt + speedTrialMapFor(jobFolder) : basePrompt;
     const systemPromptPath = join(logFolder, "system-prompt.md");
     writeFileSync(systemPromptPath, systemPrompt);

@@ -10,6 +10,7 @@ import { rerunHandFixed } from "../lib/hand-fixed-rerun.mjs";
 import { showDataLossAlerts } from "../lib/data-loss-alerts.mjs";
 import { prepareShield } from "../lib/check.mjs";
 import { claimFromEnvironments, runLoop, sleepMs, waitFromEnvironments } from "../lib/loop.mjs";
+import { DEFAULT_BUILD_TIMEOUT_MS, claimBuildsThenRepairs, createBuildClient, makeBuildSwitchesFromEnv, runBuildJob } from "../lib/make-build.mjs";
 import { runJob } from "../lib/run-job.mjs";
 import { requireWorkingSandbox } from "../lib/sandbox.mjs";
 
@@ -76,17 +77,43 @@ if (anyEnvironmentRunsShield(settings)) {
 }
 console.log(`runner: jobs in ${settings.jobsRoot}`);
 
+// Make builds the Sidekick itself (founder, 2026-11-30): build jobs are claimed only from the
+// environments whose MIDAS_<ENV>_RUNNER_MAKE is on (staging by default, never live by default).
+const makeBuildSwitches = makeBuildSwitchesFromEnv(process.env);
+const buildClients = [];
+for (const environmentEntry of settings.environments) {
+  const buildsOn = makeBuildSwitches[environmentEntry.name] === true;
+  console.log(`runner: ${environmentEntry.name} Make builds ${buildsOn ? "on" : "off"}`);
+  if (buildsOn) {
+    buildClients.push(createBuildClient({ baseUrl: environmentEntry.backendUrl, token: environmentEntry.runnerToken, environment: environmentEntry.name }));
+  }
+}
+const buildTimeoutText = process.env.MIDAS_RUNNER_BUILD_TIMEOUT_MS;
+const buildTimeoutMs = buildTimeoutText ? Number.parseInt(buildTimeoutText, 10) : DEFAULT_BUILD_TIMEOUT_MS;
+
 // Before claiming (at most every 10 minutes), the folders of deleted accounts are removed
 const claimJob = claimAfterForgetting({
-  claimJob: claimFromEnvironments({ backends, onError: logError }),
+  claimJob: claimBuildsThenRepairs({ buildClients, claimRepair: claimFromEnvironments({ backends, onError: logError }), onError: logError }),
   backends,
   settings,
   onError: logError,
 });
 
+function runOneBuild(claimed) {
+  const { job, buildClient } = claimed;
+  console.log(`runner: build ${job.id} on ${job.environment} (${job.sidekickId}, user ${job.userId})`);
+  const jobSettings = { ...settingsForEnvironment(settings, job.environment), buildTimeoutMs };
+  return runBuildJob(job, { buildClient, settings: jobSettings }).then(function logBuildResult(result) {
+    console.log(`runner: build ${job.id} ${result.status}${result.reason ? `: ${result.reason}` : ""}`);
+  });
+}
+
 await runLoop({
   claimJob,
   runJob: function runOneJob(claimed) {
+    if (claimed.kind === "build") {
+      return runOneBuild(claimed);
+    }
     const { job, backend } = claimed;
     console.log(`runner: job ${job.id} on ${job.environment} (${job.sidekickId}, user ${job.userId})`);
     const jobSettings = settingsForEnvironment(settings, job.environment);

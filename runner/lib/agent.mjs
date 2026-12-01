@@ -155,8 +155,10 @@ export const REPAIR_USER_MESSAGE = [
 // user message is short and points at the report. check-sandbox.mjs passes its own message.
 // effort, when given, is passed as --effort (speed trial, runner/lib/speed-trial.mjs); null keeps
 // the CLI's default.
-export function buildClaudeArgs({ systemPromptPath, model, maxTurns, effort = null, intelToolPath, checkToolPath, noEditPaths = [], noReadPaths = [], userMessage = REPAIR_USER_MESSAGE }) {
-  const allowed = agentAllowedTools({ intelToolPath, checkToolPath });
+// extraAllowedTools: allow rules beyond the repair agent's, for Make's build agent only (the
+// create-sidekick skill's scripts and the checkout it reads; make-build.mjs). Empty for repairs.
+export function buildClaudeArgs({ systemPromptPath, model, maxTurns, effort = null, intelToolPath, checkToolPath, noEditPaths = [], noReadPaths = [], userMessage = REPAIR_USER_MESSAGE, extraAllowedTools = [] }) {
+  const allowed = [...agentAllowedTools({ intelToolPath, checkToolPath }), ...extraAllowedTools];
   const denied = [...AGENT_DENIED_TOOLS, ...jobPathRules({ noEditPaths, noReadPaths })];
   const effortArgs = effort === null ? [] : ["--effort", effort];
   return [

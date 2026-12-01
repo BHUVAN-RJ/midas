@@ -50,6 +50,27 @@ export const TEMPLATE_BY_SIDEKICK = {
   progress: "progress",
 };
 
+// A Sidekick Make built for one person (founder, 2026-11-30) has its own repair agent, written by
+// the build (agent.md) and stored with the person's copy as tests/REPAIR_AGENT.md (runner
+// make-build.mjs). Every repair of it uses that file from then on. A Sidekick in
+// TEMPLATE_BY_SIDEKICK keeps its runner/agents/<id>.md: a copy's file never replaces a built-in
+// Sidekick's agent.
+export const MADE_AGENT_FILE = "REPAIR_AGENT.md";
+
+// The made Sidekick's own agent from the job's tests/, or null when the copy has none (or it is
+// empty).
+export function readMadeAgent(jobFolder) {
+  if (typeof jobFolder !== "string") {
+    return null;
+  }
+  const agentPath = join(jobFolder, "tests", MADE_AGENT_FILE);
+  if (!existsSync(agentPath)) {
+    return null;
+  }
+  const text = readFileSync(agentPath, "utf8");
+  return text.trim().length === 0 ? null : text;
+}
+
 export function templateNameForSidekick(sidekickId) {
   if (!Object.hasOwn(TEMPLATE_BY_SIDEKICK, sidekickId)) {
     return null;
@@ -549,11 +570,63 @@ function buildPerSidekickPrompt({ job, reportFiles, manifestText, checkoutRoot, 
   return fillPlaceholders(template, values);
 }
 
-// Returns the prompt text. A Sidekick with its own file gets it unless the mode is "shared";
-// every other Sidekick gets the one agent, which throws only when the copy has no usable manifest.
+// The made Sidekick's own agent (madeAgentText, tests/REPAIR_AGENT.md of the copy), filled with
+// the same values as the one agent's template. When the file does not place the person's words
+// ({{TRANSCRIPT}}), the request is added after it, so the agent always reads what to change.
+export const MADE_AGENT_REQUEST_SECTION = [
+  "",
+  "## The request",
+  "",
+  "Report {{REPORT_ID}} ({{KIND}}), {{REPORTED_AT}}, on {{DEVICE}}, app {{APP_VERSION}}, copy {{BUNDLE_VERSION}}.",
+  "Files in report/: {{REPORT_FILES}}. {{DRAWING_NOTE}}",
+  "",
+  "The person said:",
+  "",
+  "{{TRANSCRIPT}}",
+  "",
+  "{{UNCLEAR_RULE}}",
+  "",
+  "The copy's record types:",
+  "",
+  "{{TYPES}}",
+  "",
+  "Check your work with `node {{CHECK_TOOL}}`. End by writing outcome.json.",
+  "",
+].join("\n");
+
+export function buildMadeAgentPrompt({ job, reportFiles, manifestText, madeAgentText, checkoutRoot = REPO_ROOT, intelToolPath = INTEL_TOOL_PATH, checkToolPath = CHECK_TOOL_PATH, jobFolder = null, personNotesText = null }) {
+  const sidekickId = job.sidekickId;
+  const manifest = parseCopyManifest(manifestText, sidekickId);
+  let notesText = personNotesText;
+  if (notesText === null && jobFolder !== null) {
+    notesText = readPersonNotes(jobFolder);
+  }
+  const values = {
+    ...reportValues({ job, reportFiles, intelToolPath, checkToolPath }),
+    ...sharedDocValues(checkoutRoot),
+    SIDEKICK_ID: sidekickId,
+    SIDEKICK_NAME: typeof manifest.name === "string" ? manifest.name : sidekickId,
+    SIDEKICK_ABOUT: sidekickAboutText(manifest, sidekickId),
+    PERSON_NOTES: personNotesForPrompt(notesText ?? ""),
+    TYPES: typesText(manifestText),
+    SETTINGS: settingsText(manifest),
+  };
+  const placesRequest = madeAgentText.includes("{{TRANSCRIPT}}");
+  const template = placesRequest ? madeAgentText : `${madeAgentText.trimEnd()}\n${MADE_AGENT_REQUEST_SECTION}`;
+  return fillTemplateOnce(template, values);
+}
+
+// Returns the prompt text. A Sidekick with its own file gets it unless the mode is "shared"; a
+// Sidekick Make built gets its own agent (madeAgentText, whatever the mode); every other Sidekick
+// gets the one agent, which throws only when the copy has no usable manifest.
 // Without agentMode, the mode comes from the variables for the job's environment (job.environment,
 // set by the backend client that claimed it).
-export function buildSystemPrompt({ job, reportFiles, manifestText, checkoutRoot = REPO_ROOT, intelToolPath = INTEL_TOOL_PATH, checkToolPath = CHECK_TOOL_PATH, jobFolder = null, personNotesText = null, agentMode = null }) {
+export function buildSystemPrompt({ job, reportFiles, manifestText, checkoutRoot = REPO_ROOT, intelToolPath = INTEL_TOOL_PATH, checkToolPath = CHECK_TOOL_PATH, jobFolder = null, personNotesText = null, agentMode = null, madeAgentText = null }) {
+  const isBuiltIn = templateNameForSidekick(job.sidekickId) !== null;
+  const hasMadeAgent = typeof madeAgentText === "string" && madeAgentText.trim().length > 0;
+  if (!isBuiltIn && hasMadeAgent) {
+    return buildMadeAgentPrompt({ job, reportFiles, manifestText, madeAgentText, checkoutRoot, intelToolPath, checkToolPath, jobFolder, personNotesText });
+  }
   const mode = agentMode ?? repairAgentMode(process.env, job.environment ?? null);
   if (usesSharedAgent(job.sidekickId, mode)) {
     return buildSharedRepairPrompt({ job, reportFiles, manifestText, checkoutRoot, intelToolPath, checkToolPath, jobFolder, personNotesText });
