@@ -423,6 +423,8 @@ export function personRowStatements(db: D1Database, userId: string): LabelledSta
     { name: "passkeys", statement: boundStatement(db, "DELETE FROM passkeys WHERE user_id = ?", userId) },
     { name: "auth_challenges", statement: boundStatement(db, "DELETE FROM auth_challenges WHERE user_id = ?", userId) },
     { name: "make_events", statement: boundStatement(db, "DELETE FROM make_events WHERE user_id = ? OR about_user_id = ?", userId, userId) },
+    // Make's automatic builds (0022, 2026-11-30): the row names the person's Sidekick, so it goes too
+    { name: "make_builds", statement: boundStatement(db, "DELETE FROM make_builds WHERE user_id = ?", userId) },
     { name: "account_deletion_requests", statement: boundStatement(db, "DELETE FROM account_deletion_requests WHERE user_id = ?", userId) },
     { name: "users", statement: boundStatement(db, "DELETE FROM users WHERE id = ?", userId) },
   ];

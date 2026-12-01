@@ -26,7 +26,7 @@
     "staging": {
       "name": "midas-api-staging",
       "triggers": { "crons": ["0 15 * * *"] },
-      "vars": { "RP_ID": "midas-api-staging.midas-backend.workers.dev", "SERVE_TEST_APP": "true", "MAKE_FOUNDER_USER_ID": "9-GAkqjLqjvn6Hyr9-AbTg" },
+      "vars": { "RP_ID": "midas-api-staging.midas-backend.workers.dev", "SERVE_TEST_APP": "true", "MAKE_FOUNDER_USER_ID": "9-GAkqjLqjvn6Hyr9-AbTg", "MAKE_AUTO_BUILD": "on" },
       "d1_databases": [
         {
           "binding": "DB",
