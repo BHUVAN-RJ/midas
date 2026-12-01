@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { requireSession } from "./auth";
 import { copyMakeFiles, insertedEventIds, makeCopyStatements, makeOpProblem } from "./make";
+import { runMakeBuildStepsAfterResponse } from "./make-build";
 import { isMakeSidekick } from "./make-sidekick";
 import { sendMakeEventsAfterResponse } from "./push";
 import { isValidSidekickVersion, makeRecordChecker } from "./record-types";
@@ -22,6 +23,9 @@ type SyncBindings = {
   APNS_KEY_P8?: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
+  // Make builds the Sidekick itself (staging only, founder 2026-11-30; make-build.ts).
+  MAKE_AUTO_BUILD?: string;
+  OPENROUTER_API_KEY?: string;
 };
 
 type SyncVariables = {
@@ -230,6 +234,9 @@ async function handlePush(c: SyncContext) {
       const eventIds = insertedEventIds(makePlan, batchResults, 1);
       await sendMakeEventsAfterResponse(c, eventIds);
     }
+    // Make builds the Sidekick itself where it is on (staging): a new request gets its question
+    // cards, an answer the next card or the build job. After the ops are stored, never before.
+    await runMakeBuildStepsAfterResponse(c, c.get("userId"), cleanOps);
   }
   const accepted: string[] = [];
   for (const op of cleanOps) {

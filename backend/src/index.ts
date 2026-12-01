@@ -8,6 +8,7 @@ import { removeStaleGuests } from "./guest-accounts";
 import { jessRerunRoutes } from "./jess-rerun";
 import { jessRoutes } from "./jess-route";
 import { makeRoutes } from "./make";
+import { makeBuildRoutes } from "./make-build";
 import { publicPageRoutes } from "./public-pages";
 import { pushRoutes } from "./push";
 import { repairBlockedRoutes } from "./repair-blocked";
@@ -39,6 +40,9 @@ type Bindings = {
   // Account deletion (founder, 2026-11-02): the founder's script presents it
   // (wrangler secret put ACCOUNT_DELETION_TOKEN); without it the deletion routes answer 401.
   ACCOUNT_DELETION_TOKEN?: string;
+  // Make builds the Sidekick itself (founder, 2026-11-30): "on" in staging's vars only; unset on
+  // live keeps Make the founder-by-hand flow (make-build.ts).
+  MAKE_AUTO_BUILD?: string;
 };
 
 type AppContext = Context<{ Bindings: Bindings }>;
@@ -116,6 +120,8 @@ app.route("/account", accountRoutes);
 // Carrying out a deletion: the founder's script and the runner only (account-deletion.ts)
 app.route("/account-deletions", accountDeletionRoutes);
 app.route("/push", pushRoutes);
+// The runner's build jobs (staging only, founder 2026-11-30), beside the founder's Make routes
+app.route("/make", makeBuildRoutes);
 app.route("/make", makeRoutes);
 // Sharing (founder, 2026-11-28; docs/SHARING.md): spaces for members, invites, web guests.
 app.route("/spaces", spaceRoutes);
