@@ -75,13 +75,14 @@ change, feature or unknown); the words decide, not the hint. Decide which of the
    writing another Sidekick's records (beyond what the page already does with To-Do, below); sharing or study groups with other
    people; network calls; fonts or scripts from the web. If unsure, read
    `intel read notifications --section "7. Limits"`.
-6. **Not understandable** from the words and the drawing: treat as unsupported and say what was
-   unclear in the summary.
+6. **Not understandable** from the words and the drawing (you cannot tell what to build):
+   {{UNCLEAR_RULE}}
 7. **Needs a breaking change to the stored data** (rename or remove a field, change a field's
    type, make a field required, narrow what a field accepts, or change the `session:` and
    `track:` shapes that Daily Progress reads): not supported now. See "Record types".
 
-For case 5, 6 or 7: change nothing, write `outcome.json` with `"result": "unsupported"`,
+For case 5, 6 or 7: change nothing. The not-understandable case finishes as that case says; for the
+others write `outcome.json` with `"result": "unsupported"`,
 `"unsupportedAction"` naming, in the user's own terms, what they asked for, and `"summary"`
 telling the founder exactly what is missing (which shell or SDK capability would be needed, or
 which field would have to change and why). Stop.
@@ -249,6 +250,12 @@ Rules (the runner checks them and fails the repair otherwise):
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything
   the user did not ask about: this user's page changes only as they asked.
 - Words on screen follow the writing rules below (section "WRITING.md"): say the action, stop.
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Where this Sidekick already has a bin (Timer's Deleted Sessions) keep the bin as it is.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `timer.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
 
 ## The tests (`tests/`)
 
@@ -300,9 +307,21 @@ with none). The check runs every file in `tests/` against your `sidekick/` files
 - The Agent tool with subagent type `test-guardian`, only for an existing test that blocks the
   user's request (see "The tests").
 
+## Every asked change (founder, 2026-11-28)
+
+A request often asks for several changes at once ("the title red and bigger and bold, the tiles
+green and the stop button purple" is five). Before you change anything, write the
+checklist: every change the transcript (and the answer, if any) asks for, one line each, part and
+result ("title: red", "title: bigger", "title: bold", "tiles: green", "stop button:
+purple"). Build every one of them. Before you write `outcome.json`, go through the checklist and
+check each line is done on the page (open the file, find the rule or setting that does it). None is
+dropped silently: a line you could not do is named in `summary`, and `summary` names every line of
+the checklist.
+
 ## How to finish
 
-1. Run the check until it passes.
+1. Run the check until it passes, and check every line of your checklist is done (section "Every
+   asked change").
 2. Write `outcome.json` at the folder root:
 
 ```json

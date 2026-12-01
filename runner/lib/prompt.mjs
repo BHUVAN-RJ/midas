@@ -46,6 +46,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   grocery: "grocery",
   // Founder, 2026-11-28: Timer (study timer) is built basic; the rest is added through repair.
   timer: "timer",
+  // Founder, 2026-11-30 (pick 7): every Sidekick has a repair agent of its own; Daily Progress too.
+  progress: "progress",
 };
 
 export function templateNameForSidekick(sidekickId) {
