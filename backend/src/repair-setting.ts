@@ -37,7 +37,7 @@ export type SettingReply = { changes: SettingReplyChange[] };
 
 export type SettingOutcome =
   | { applied: true; changes: SettingChange[]; version: string; latencyMs: number; costUsd: number }
-  | { applied: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
+  | { applied: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit; alreadySet?: true };
 
 type CopyManifest = { version: string; manifest: Record<string, unknown> };
 
@@ -305,6 +305,9 @@ export async function runSettingLane(env: SettingBindings, input: SettingLaneInp
     const failed: SettingOutcome = { applied: false, reason: mapping.reason, latencyMs: mapping.latencyMs, costUsd: mapping.costUsd };
     if (mapping.limit !== undefined) {
       failed.limit = mapping.limit;
+    }
+    if (mapping.alreadySet === true) {
+      failed.alreadySet = true;
     }
     return failed;
   }

@@ -329,6 +329,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .alert-message { margin-top: 3px; font-size: 13px; line-height: 17px; word-wrap: break-word; }
 .alert-btn { display: block; width: 100%; height: 44px; border: 0; border-top: 0.5px solid var(--sep); background: none; color: var(--blue); font-size: 17px; font-weight: 600; cursor: pointer; }
 .alert-btn:active { background: var(--fill2); }
+/* Two buttons side by side: Cancel, then the destructive one in red */
+.alert-btns { display: flex; }
+.alert-btns .alert-btn + .alert-btn { border-left: 0.5px solid var(--sep); }
+.alert-btn.plain { font-weight: 400; }
+.alert-btn.destructive { color: var(--red); }
+.pop-menu button.destructive { color: var(--red); }
 .progress-track { margin: 14px 4px 2px; height: 4px; border-radius: 2px; background: var(--fill2); overflow: hidden; }
 .progress-fill { height: 100%; width: 0; background: var(--blue); border-radius: 2px; transition: width 0.15s linear; }
 
@@ -1346,7 +1352,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","role":"background","darkDefault":"#000000"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":":root","css":"--label","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":".screen","css":["--label","--label2"],"default":"#000000","darkDefault":"#FFFFFF","role":"text"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":".screen","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":".screen, .screen *","default":"auto"},{"key":"accent.colour","label":"Main colour (buttons and links)","type":"colour","part":"accent","selector":":root","css":"--blue","default":"#007AFF","darkDefault":"#0A84FF"},{"key":"page.size","label":"Size of the reminder list","type":"size","part":"page","selector":".content","default":"m"},{"key":"title.colour","label":"List title colour","type":"colour","part":"title","selector":".large-title","css":"color","default":"#007AFF","role":"text","darkDefault":"#0A84FF"},{"key":"title.size","label":"List title size","type":"size","part":"title","selector":".large-title","default":"m"},{"key":"title.weight","label":"List title weight (bold)","type":"weight","part":"title","selector":".large-title","default":"auto"},{"key":"title.show","label":"List title","type":"show","part":"title","selector":".large-title","default":true},{"key":"subtitle.colour","label":"Date under the title colour","type":"colour","part":"subtitle","selector":".title-sub","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"subtitle.show","label":"Date under the title","type":"show","part":"subtitle","selector":".title-sub","default":true},{"key":"reminderText.colour","label":"Reminder text colour","type":"colour","part":"reminder-text","selector":".row-title, .row-input","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"reminderText.size","label":"Reminder text size","type":"size","part":"reminder-text","selector":".row-title, .row-input","default":"m"},{"key":"rows.size","label":"Reminder rows size","type":"size","part":"rows","selector":".row","default":"m"},{"key":"notes.colour","label":"Notes under a reminder colour","type":"colour","part":"notes","selector":".row-notes","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"notes.show","label":"Notes under a reminder","type":"show","part":"notes","selector":".row-notes","default":true},{"key":"dateLine.colour","label":"Date and time under each reminder colour","type":"colour","part":"date-line","selector":".row-date, .row-time","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"dateLine.size","label":"Date and time under each reminder size","type":"size","part":"date-line","selector":".row-date, .row-time","default":"m"},{"key":"dateLine.show","label":"Date and time under each reminder","type":"show","part":"date-line","selector":".row-date, .row-time","default":true},{"key":"late.colour","label":"Past due date colour","type":"colour","part":"late","selector":".row-date .late, .row-date.late, .pastdue-view .row-date","css":"color","default":"#FF3B30","role":"text","darkDefault":"#FF453A"},{"key":"circles.colour","label":"Checkbox circles colour","type":"colour","part":"circles","selector":".circle","css":"--c","default":"#007AFF","darkDefault":"#0A84FF"},{"key":"circles.size","label":"Checkbox circles size","type":"size","part":"circles","selector":".circle-hit","default":"m"},{"key":"circles.show","label":"Checkbox circles","type":"show","part":"circles","selector":".circle-hit","default":true,"tools":["reminders.complete","reminders.uncomplete"]},{"key":"infoButton.show","label":"Details (i) button","type":"show","part":"info-button","selector":".info-btn","default":true},{"key":"sections.colour","label":"Section headings colour","type":"colour","part":"sections","selector":".section-head","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"sections.size","label":"Section headings size","type":"size","part":"sections","selector":".section-head","default":"m"},{"key":"dayHeadings.colour","label":"Day headings colour (Next 7 Days)","type":"colour","part":"day-headings","selector":".day-name","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"dayHeadings.size","label":"Day headings size (Next 7 Days)","type":"size","part":"day-headings","selector":".day-header","default":"m"},{"key":"dayDates.show","label":"Dates next to the day headings","type":"show","part":"day-dates","selector":".day-date","default":true},{"key":"newButton.colour","label":"New Reminder button colour","type":"colour","part":"new-button","selector":".new-btn","css":"color","default":"#007AFF","role":"text","darkDefault":"#0A84FF"},{"key":"newButton.size","label":"New Reminder button size","type":"size","part":"new-button","selector":".new-btn","default":"m"},{"key":"newButton.show","label":"New Reminder button","type":"show","part":"new-button","selector":".new-btn","default":true},{"key":"topButtons.colour","label":"Top buttons colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"background-color","default":"#FFFFFF","darkDefault":"#2C2C2E"},{"key":"topButtons.textColour","label":"Top buttons icon colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"color","default":"#000000","darkDefault":"#FFFFFF"},{"key":"topButtons.size","label":"Top buttons size","type":"size","part":"top-buttons","selector":".navbar .glass-btn","default":"m"},{"key":"drawer.colour","label":"Lists panel background colour","type":"colour","part":"drawer","selector":".nav-panel","css":"--bg","default":"#FFFFFF","darkDefault":"#000000"},{"key":"listsHeading.size","label":"Lists heading size","type":"size","part":"lists-heading","selector":".nav-title-big","default":"m"},{"key":"listRows.size","label":"Lists in the Lists panel size","type":"size","part":"list-rows","selector":".nav-row","default":"m"},{"key":"listCounts.colour","label":"Counts in the Lists panel colour","type":"colour","part":"list-counts","selector":".nav-count","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"listCounts.show","label":"Counts in the Lists panel","type":"show","part":"list-counts","selector":".nav-count","default":true},{"key":"addList.show","label":"Add List button","type":"show","part":"add-list","selector":".add-list-btn","default":true,"tools":["reminders.create_list"]},{"key":"nextHint.show","label":"Next list name when pulling up","type":"show","part":"next-hint","selector":".next-hint","default":true},{"key":"deleteButton.colour","label":"Swipe Delete button colour","type":"colour","part":"delete-button","selector":".btn-delete","css":"background-color","default":"#FF3B30","darkDefault":"#FF453A"},{"key":"sheet.colour","label":"Details sheet background colour","type":"colour","part":"sheet","selector":":root","css":"--sheet-bg","default":"#F2F2F7","darkDefault":"#1C1C1E"},{"key":"switches.colour","label":"Switches colour","type":"colour","part":"switches","selector":".switch.on","css":"background-color","default":"#34C759","darkDefault":"#30D158"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","role":"background","darkDefault":"#000000"},{"key":"text.colour","on":["page.colour","drawer.colour","sheet.colour","sheetRows.colour"],"label":"Text colour","type":"colour","part":"text","selector":":root","css":"--label","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"allText.colour","on":["page.colour","drawer.colour","sheet.colour","sheetRows.colour"],"label":"All text colour","type":"colour","part":"all-text","selector":".screen","css":["--label","--label2"],"default":"#000000","darkDefault":"#FFFFFF","role":"text"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":".screen","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":".screen, .screen *","default":"auto"},{"key":"accent.colour","on":["page.colour","drawer.colour","sheet.colour","sheetRows.colour"],"contrast":"graphic","carries":["#FFFFFF"],"label":"Main colour (buttons and links)","type":"colour","part":"accent","selector":":root","css":"--blue","default":"#007AFF","darkDefault":"#0A84FF"},{"key":"page.size","label":"Size of the reminder list","type":"size","part":"page","selector":".content","default":"m"},{"key":"title.colour","on":["page.colour"],"label":"List title colour","type":"colour","part":"title","selector":".large-title","css":"color","default":"#007AFF","role":"text","darkDefault":"#0A84FF"},{"key":"title.size","label":"List title size","type":"size","part":"title","selector":".large-title","default":"m"},{"key":"title.weight","label":"List title weight (bold)","type":"weight","part":"title","selector":".large-title","default":"auto"},{"key":"title.show","label":"List title","type":"show","part":"title","selector":".large-title","default":true},{"key":"subtitle.colour","on":["page.colour"],"label":"Date under the title colour","type":"colour","part":"subtitle","selector":".title-sub","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"subtitle.show","label":"Date under the title","type":"show","part":"subtitle","selector":".title-sub","default":true},{"key":"reminderText.colour","on":["page.colour"],"label":"Reminder text colour","type":"colour","part":"reminder-text","selector":".row-title, .row-input","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"reminderText.size","label":"Reminder text size","type":"size","part":"reminder-text","selector":".row-title, .row-input","default":"m"},{"key":"rows.size","label":"Reminder rows size","type":"size","part":"rows","selector":".row","default":"m"},{"key":"notes.colour","on":["page.colour"],"label":"Notes under a reminder colour","type":"colour","part":"notes","selector":".row-notes","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"notes.show","label":"Notes under a reminder","type":"show","part":"notes","selector":".row-notes","default":true},{"key":"dateLine.colour","on":["page.colour"],"label":"Date and time under each reminder colour","type":"colour","part":"date-line","selector":".row-date, .row-time","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"dateLine.size","label":"Date and time under each reminder size","type":"size","part":"date-line","selector":".row-date, .row-time","default":"m"},{"key":"dateLine.show","label":"Date and time under each reminder","type":"show","part":"date-line","selector":".row-date, .row-time","default":true},{"key":"late.colour","on":["page.colour"],"label":"Past due date colour","type":"colour","part":"late","selector":".row-date .late, .row-date.late, .pastdue-view .row-date","css":"color","default":"#FF3B30","role":"text","darkDefault":"#FF453A"},{"key":"circles.colour","on":["page.colour"],"contrast":"graphic","label":"Checkbox circles colour","type":"colour","part":"circles","selector":".circle","css":"--c","default":"#007AFF","darkDefault":"#0A84FF"},{"key":"circles.size","label":"Checkbox circles size","type":"size","part":"circles","selector":".circle-hit","default":"m"},{"key":"circles.show","label":"Checkbox circles","type":"show","part":"circles","selector":".circle-hit","default":true,"tools":["reminders.complete","reminders.uncomplete"]},{"key":"infoButton.show","label":"Details (i) button","type":"show","part":"info-button","selector":".info-btn","default":true},{"key":"sections.colour","on":["page.colour"],"label":"Section headings colour","type":"colour","part":"sections","selector":".section-head","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"sections.size","label":"Section headings size","type":"size","part":"sections","selector":".section-head","default":"m"},{"key":"dayHeadings.colour","on":["page.colour"],"label":"Day headings colour (Next 7 Days)","type":"colour","part":"day-headings","selector":".day-name","css":"color","default":"#000000","role":"text","darkDefault":"#FFFFFF","follows":"allText.colour"},{"key":"dayHeadings.size","label":"Day headings size (Next 7 Days)","type":"size","part":"day-headings","selector":".day-header","default":"m"},{"key":"dayDates.show","label":"Dates next to the day headings","type":"show","part":"day-dates","selector":".day-date","default":true},{"key":"newButton.colour","on":["page.colour"],"label":"New Reminder button colour","type":"colour","part":"new-button","selector":".new-btn","css":"color","default":"#007AFF","role":"text","darkDefault":"#0A84FF"},{"key":"newButton.size","label":"New Reminder button size","type":"size","part":"new-button","selector":".new-btn","default":"m"},{"key":"newButton.show","label":"New Reminder button","type":"show","part":"new-button","selector":".new-btn","default":true},{"key":"topButtons.colour","on":[],"label":"Top buttons colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"background-color","default":"#FFFFFF","darkDefault":"#2C2C2E"},{"key":"topButtons.textColour","on":["topButtons.colour"],"contrast":"graphic","label":"Top buttons icon colour","type":"colour","part":"top-buttons","selector":".navbar .glass-btn","css":"color","default":"#000000","darkDefault":"#FFFFFF"},{"key":"topButtons.size","label":"Top buttons size","type":"size","part":"top-buttons","selector":".navbar .glass-btn","default":"m"},{"key":"drawer.colour","label":"Lists panel background colour","type":"colour","part":"drawer","selector":".nav-panel","css":"--bg","default":"#FFFFFF","darkDefault":"#000000"},{"key":"listsHeading.size","label":"Lists heading size","type":"size","part":"lists-heading","selector":".nav-title-big","default":"m"},{"key":"listRows.size","label":"Lists in the Lists panel size","type":"size","part":"list-rows","selector":".nav-row","default":"m"},{"key":"listCounts.colour","on":["drawer.colour"],"label":"Counts in the Lists panel colour","type":"colour","part":"list-counts","selector":".nav-count","css":"color","default":"#8A8A8E","role":"text","darkDefault":"#8D8D93","follows":"allText.colour"},{"key":"listCounts.show","label":"Counts in the Lists panel","type":"show","part":"list-counts","selector":".nav-count","default":true},{"key":"addList.show","label":"Add List button","type":"show","part":"add-list","selector":".add-list-btn","default":true,"tools":["reminders.create_list"]},{"key":"nextHint.show","label":"Next list name when pulling up","type":"show","part":"next-hint","selector":".next-hint","default":true},{"key":"deleteButton.colour","on":[],"carries":["#FFFFFF"],"label":"Swipe Delete button colour","type":"colour","part":"delete-button","selector":".btn-delete","css":"background-color","default":"#FF3B30","darkDefault":"#FF453A"},{"key":"sheet.colour","label":"Details sheet background colour","type":"colour","part":"sheet","selector":":root","css":"--sheet-bg","default":"#F2F2F7","darkDefault":"#1C1C1E"},{"key":"sheetRows.colour","label":"Details sheet rows colour","type":"colour","part":"sheet-rows","selector":":root","css":"--sheet-cell","default":"#FFFFFF","darkDefault":"#2C2C2E"},{"key":"switches.colour","on":["sheetRows.colour"],"contrast":"graphic","carries":["#FFFFFF"],"label":"Switches colour","type":"colour","part":"switches","selector":".switch.on","css":"background-color","default":"#34C759","darkDefault":"#30D158"},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
 
 // The reminders rules, kept pure: no page, no store, no clock. "Now" and the time zone are always
 // passed in, so the same code runs in the page and in the tests (Node's vm).
@@ -4601,11 +4607,102 @@ var RemindersSettingsDates = (function createRemindersSettingsDates() {
     const screenRect = byId('screen').getBoundingClientRect();
     const top = anchorRect.bottom - screenRect.top + 6;
     const right = Math.max(8, screenRect.right - anchorRect.right);
+    // A list's own ••• menu also deletes it, as in Apple Reminders (founder, 2026-11-30)
+    const ownList = anchor.dataset.action === 'menu' ? state.lists[state.view] : null;
+    const deleteListHtml = ownList ? '<button type="button" class="destructive" data-action="delete-list">Delete List</button>' : '';
     layer.innerHTML = '<div class="pop-menu" style="top:' + top + 'px; right:' + right + 'px">' +
       '<button type="button" data-action="bring-in">Import Apple Reminders' + svgIcon('trayDown', 20) + '</button>' +
-      '<button type="button" data-action="bring-in-file">Import File' + svgIcon('trayDown', 20) + '</button></div>';
+      '<button type="button" data-action="bring-in-file">Import File' + svgIcon('trayDown', 20) + '</button>' + deleteListHtml + '</div>';
     layer.classList.add('open');
     state.menuOpen = true;
+  }
+
+  /* ---------- Delete a list: hidden with every reminder in it (founder, 2026-11-30) ---------- */
+
+  // Delete List? / Cancel / Delete (docs/WRITING.md rule 8). Shown over any queued alert.
+  function confirmDeleteList(listId) {
+    const list = state.lists[listId];
+    if (!list) {
+      return;
+    }
+    const layer = byId('alert-layer');
+    alertShown = true;
+    layer.innerHTML = '<div class="alert-card"><div class="alert-text"><div class="alert-title">Delete “' + escapeHtml(list.name) + '”?</div></div>' +
+      '<div class="alert-btns"><button type="button" class="alert-btn plain" data-action="delete-list-cancel">Cancel</button>' +
+      '<button type="button" class="alert-btn destructive" data-action="delete-list-confirm" data-id="' + escapeHtml(listId) + '">Delete</button></div></div>';
+    layer.classList.add('open');
+  }
+
+  function listItemsOf(pool, listId) {
+    const found = [];
+    for (const item of pool) {
+      if ((item.list || null) === listId) {
+        found.push(item);
+      }
+    }
+    return found;
+  }
+
+  // Hidden first, removed after: every reminder of the list (open ones from reminder:, completed
+  // ones from history:) and the list go to hidden: records before anything is taken away, so a
+  // failed write never loses them; then the order forgets the list
+  function listDeletionTask(listId, openItems, historyItems) {
+    return async function hideListRecords() {
+      const nowIso = new Date().toISOString();
+      const listKey = 'list:' + listId;
+      const storedOpen = [];
+      for (const item of openItems) {
+        const existing = item.recordKey ? await store.get(item.recordKey) : null;
+        if (existing) {
+          await store.set(Logic.hiddenKey('reminder', Logic.idFromKey(item.recordKey)), Logic.hiddenRecord(item.recordKey, existing, nowIso));
+          storedOpen.push(item.recordKey);
+        }
+      }
+      // Completed reminders share history: records; each record is read and written once
+      const historyLeft = {};
+      for (const item of historyItems) {
+        if (!historyLeft[item.historyKey]) {
+          const record = await store.get(item.historyKey);
+          historyLeft[item.historyKey] = { record: record, items: record && Array.isArray(record.items) ? record.items.slice() : [] };
+        }
+        const left = historyLeft[item.historyKey];
+        const index = indexOfId(left.items, item.id);
+        if (index !== -1) {
+          await store.set(Logic.hiddenKey('reminder', item.id), Logic.hiddenRecord(item.historyKey, left.items[index], nowIso));
+          left.items.splice(index, 1);
+        }
+      }
+      const listValue = await store.get(listKey);
+      if (listValue) {
+        await store.set(Logic.hiddenKey('list', listId), Logic.hiddenRecord(listKey, listValue, nowIso));
+      }
+      for (const recordKey of storedOpen) {
+        await store.delete(recordKey);
+      }
+      for (const historyKey of Object.keys(historyLeft)) {
+        await writeHistoryItems(historyKey, historyLeft[historyKey].record, historyLeft[historyKey].items);
+      }
+      await store.delete(listKey);
+    };
+  }
+
+  function deleteListFromMenu(listId) {
+    if (!state.lists[listId]) {
+      return;
+    }
+    const openItems = listItemsOf(state.items, listId);
+    const historyItems = listItemsOf(state.history, listId);
+    for (const item of openItems.concat(historyItems)) {
+      removeItemLocally(item);
+    }
+    delete state.lists[listId];
+    const orderIndex = state.order.indexOf(listId);
+    if (orderIndex !== -1) {
+      state.order.splice(orderIndex, 1);
+    }
+    enqueueWrite(listDeletionTask(listId, openItems, historyItems));
+    enqueueWrite(saveSidebarOrderTask());
+    switchView('today');
   }
 
   function closeMenu() {
@@ -6927,7 +7024,10 @@ var RemindersSettingsDates = (function createRemindersSettingsDates() {
 
   function handleOverlayClick(target, element, action) {
     if (target.closest('#alert-layer')) {
-      if (action === 'alert-ok') {
+      if (action === 'alert-ok' || action === 'delete-list-cancel') {
+        showNextAlert();
+      } else if (action === 'delete-list-confirm') {
+        deleteListFromMenu(element.dataset.id);
         showNextAlert();
       }
       return true;
@@ -6937,6 +7037,10 @@ var RemindersSettingsDates = (function createRemindersSettingsDates() {
         requestPhoneImport();
       } else if (action === 'bring-in-file') {
         chooseBringInFile();
+      } else if (action === 'delete-list') {
+        const listId = state.view;
+        closeMenu();
+        confirmDeleteList(listId);
       } else {
         closeMenu();
       }

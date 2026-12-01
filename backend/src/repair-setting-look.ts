@@ -1,6 +1,8 @@
 import MidasSettings from "../../shell/sdk/midas-settings.js";
 import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/sdk/midas-settings.js";
 import { isPlainObject } from "./shared-helpers.ts";
+// A cycle (the contrast module uses the colour maths below); only functions cross it
+import { readableEverywhere } from "./repair-setting-contrast.ts";
 
 // What the setting lane knows about the page as the person sees it (founder, 2026-11-26, decisions b
 // and c; docs/PRODUCT.md). Build 46: the founder's phone is in dark mode, and the lane read the
@@ -222,12 +224,6 @@ function entriesWithRole(catalogue: SettingsCatalogue, role: "background" | "tex
   return found;
 }
 
-function isFollowed(catalogue: SettingsCatalogue, key: string): boolean {
-  return catalogue.entries.some(function followsKey(entry) {
-    return entry.follows === key;
-  });
-}
-
 export function changesBackground(catalogue: SettingsCatalogue, changes: Array<{ key: string }>): boolean {
   const backgroundKeys = entriesWithRole(catalogue, "background").map(function keyOf(entry) {
     return entry.key;
@@ -242,42 +238,14 @@ export function isTextColour(catalogue: SettingsCatalogue, key: string): boolean
   return entry !== null && entry.type === "colour" && entry.role === "text";
 }
 
-// The text colours to change with a background change so every text stays readable: each text
-// colour the request did not set, checked on the new background. A text colour that follows another
-// while unset is left to that one. The colour others follow (Reminders' "All text colour") becomes
-// plain black or white; the rest keep their hue, darker or lighter.
+// The colours to change with a colour change so every text and part stays readable, in light and
+// dark mode (T6 a, founder 2026-11-30): the extra changes of readableEverywhere
+// (repair-setting-contrast.ts), which also covers circles, buttons, sheets and named colours. The
+// colour others follow (Reminders' "All text colour") becomes plain black or white; the rest keep
+// their hue, darker or lighter.
 export function readableChanges(catalogue: SettingsCatalogue, record: Record<string, unknown> | null, look: PageLook, changes: ChangeLike[]): ChangeLike[] {
-  if (!changesBackground(catalogue, changes)) {
-    return [];
-  }
-  const shown = valuesShown(catalogue, record, look);
-  const after: Record<string, SettingValue> = { ...shown };
-  for (const change of changes) {
-    after[change.key] = change.value;
-  }
-  const background = entriesWithRole(catalogue, "background")[0];
-  const backgroundColour = String(after[background.key]);
-  const changedKeys = changes.map(function keyOf(change) {
-    return change.key;
-  });
-  const extra: ChangeLike[] = [];
-  for (const entry of entriesWithRole(catalogue, "text")) {
-    if (changedKeys.includes(entry.key)) {
-      continue;
-    }
-    const stored = storedValue(entry, record);
-    const leftToFollowed = stored === null && typeof entry.follows === "string" && MidasSettings.entryFor(catalogue, entry.follows) !== null;
-    if (leftToFollowed) {
-      continue;
-    }
-    const colour = String(after[entry.key]);
-    if (!COLOUR_PATTERN.test(colour) || contrastRatio(colour, backgroundColour) >= READABLE_CONTRAST) {
-      continue;
-    }
-    const readable = isFollowed(catalogue, entry.key) ? plainTextOn(backgroundColour) : readableOn(colour, backgroundColour);
-    extra.push({ key: entry.key, label: entry.label, value: readable, previous: stored });
-  }
-  return extra;
+  const result = readableEverywhere(catalogue, record, look, changes);
+  return result.changes.slice(changes.length);
 }
 
 // A text colour on :root that another stored entry overrides for the whole page (Reminders'

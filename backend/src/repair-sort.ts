@@ -256,6 +256,9 @@ export const NOTHING_MORE_TO_UNDO_TEXT = "Nothing more to undo.";
 // Said when "even bigger" finds the part already at its largest size (founder, 2026-11-28, h).
 export const ALREADY_BIGGEST_TEXT = "Already the biggest size.";
 export const ALREADY_SMALLEST_TEXT = "Already the smallest size.";
+// Said when the nearest setting is how the page already looks (T6 b, founder 2026-11-30): "normal
+// font please" when it is normal is not a slow code run.
+export const ALREADY_LIKE_THAT_TEXT = "Already like that.";
 
 type Placement = {
   lane: Lane;
@@ -304,6 +307,9 @@ export function placementAfterSetting(outcome: SettingOutcome): Placement {
   if (outcome.limit !== undefined) {
     const message = outcome.limit === "biggest" ? ALREADY_BIGGEST_TEXT : ALREADY_SMALLEST_TEXT;
     return { lane: "not_a_request", status: "received", sortStatus: "sorted", question: null, message, setting: null };
+  }
+  if (outcome.alreadySet === true) {
+    return { lane: "not_a_request", status: "received", sortStatus: "sorted", question: null, message: ALREADY_LIKE_THAT_TEXT, setting: null };
   }
   return { lane: FALLBACK_LANE, status: "queued", sortStatus: "sorted", question: null, message: null, setting: null };
 }
