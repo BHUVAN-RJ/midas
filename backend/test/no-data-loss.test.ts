@@ -89,7 +89,7 @@ describe("the scanners catch what they exist for", () => {
   });
 
   it("allows account deletion's exact statements in src/account-deletion.ts only (founder, 2026-11-02)", () => {
-    expect(ACCOUNT_DELETION_DELETES).toHaveLength(17);
+    expect(ACCOUNT_DELETION_DELETES).toHaveLength(18);
     for (const statement of ACCOUNT_DELETION_DELETES) {
       const code = `boundStatement(db, "${statement}", userId)`;
       expect(workerCodeViolations(code, ACCOUNT_DELETION_FILE)).toEqual([]);

@@ -32,6 +32,8 @@ export const ACCOUNT_DELETION_DELETES = [
   "DELETE FROM passkeys WHERE user_id = ?",
   "DELETE FROM auth_challenges WHERE user_id = ?",
   "DELETE FROM make_events WHERE user_id = ? OR about_user_id = ?",
+  // Make builds (0022, founder 2026-11-30; docs/PRODUCT.md "Delete Account removes a person's Make builds too")
+  "DELETE FROM make_builds WHERE user_id = ?",
   "DELETE FROM account_deletion_requests WHERE user_id = ?",
   "DELETE FROM users WHERE id = ?",
   "DELETE FROM ops WHERE user_id = ? AND sidekick_id = ? AND seq IN (SELECT value FROM json_each(?))",

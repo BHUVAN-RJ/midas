@@ -7,6 +7,28 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-01: account deletion's exact delete list gains make_builds, merge-make worktree, branch merge/make-auto (ACCEPTED)
+
+- Asked by: the lead session (merge/make-auto), 2026-12-01.
+- Tests: backend/test/helpers/sql-safety.ts `ACCOUNT_DELETION_DELETES`; backend/test/no-data-loss.test.ts "allows account
+  deletion's exact statements ..." (length pin); backend/test/account-deletion.test.ts `seedPerson`, `everythingButPerson`
+  and "removes every row and object of theirs ...".
+- Reason: docs/PRODUCT.md "Plan additions, 2026-11-30: Make builds the Sidekick itself; the create-sidekick skill
+  (founder)": "Delete Account removes a person's Make builds too (`make_builds` rows, which name their Sidekick), as the
+  privacy page promises for all their data" (commit 54f68a3); table from migration 0022 (a4dad2c); code 41d5151.
+- Change: `"DELETE FROM make_builds WHERE user_id = ?"` added to the exact allowed list after make_events; the length pin
+  17 -> 18. seedPerson now seeds one make_builds row per person (look-alikes too); the carry-out case expects
+  `make_builds: 1` among the removed counts and checks the person's row is gone; `make_builds` joins the "nothing else is
+  touched" snapshot so other people's rows are proven untouched. Nothing widened; the statement is still matched exactly.
+- Proof: (1) deleted the make_builds line from src/account-deletion.ts: carry-out case failed (missing "make_builds": 1)
+  and "account deletion's deletes are in src/account-deletion.ts, and only there" failed. (2) widened it to
+  `WHERE user_id = ? OR 1 = 1`: carry-out, "other people (look-alike ids too) ... stay exactly as they were" and "the
+  Worker deletes only a used sign-in challenge ..." failed. File restored from a copy both times.
+- Not covered (code, not test): the preview and post-deletion check (`countPersonData` queries) do not count make_builds,
+  so the preview does not show these rows and the "all zero" check cannot see them. Left for the lead.
+- Suite: backend 3442 passed, 1 failed (runner-cancel "the watch stops a long agent soon after the cancel", ENOENT on
+  agent-exit.json; fails alone too, not from this change); typecheck clean; guard 42 OK.
+
 ## 2026-11-30: shell/MidasTests/HomeScreenWidgetSheetTests.swift testThePageCanAskWhetherThisBuildHasTheSheet, platform-fixes worktree, branch agent/platform-fixes (ACCEPTED)
 
 - Asked by: the platform-fixes agent (build 47 line), 2026-11-30.

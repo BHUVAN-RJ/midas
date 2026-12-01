@@ -228,6 +228,16 @@ async function seedPerson(env: TestEnv, userId: string): Promise<{ reportId: str
     userId,
     TIME,
   );
+  // A Make build of theirs (0022, founder 2026-11-30): the row names their Sidekick
+  env.DB.execute(
+    "INSERT INTO make_builds (id, user_id, request_id, status, name, sidekick_id, created_at, updated_at) VALUES (?, ?, ?, 'built', 'Gym log', ?, ?, ?)",
+    `mb-${userId}`,
+    userId,
+    requestKey,
+    `gym-${requestKey}`,
+    TIME,
+    TIME,
+  );
   // The founder's inbox copies: two live keys and one key deleted earlier
   seedOp(env, `inb-${userId}-1`, FOUNDER, "make-inbox", `person:${userId}`, { $type: "make.person", name: NAMES[userId] });
   seedOp(env, `inb-${userId}-2`, FOUNDER, "make-inbox", `req:${userId}:${requestKey}`, { $type: "make.request", text: "a gym log" });
@@ -290,7 +300,7 @@ async function countsVia(env: TestEnv, userId: string) {
 function everythingButPerson(env: TestEnv, reportId: string): unknown {
   const tables = [
     "users", "passkeys", "sessions", "auth_challenges", "assignments", "sidekick_removals", "voice_logs", "jess_requests",
-    "jess_pending_requests", "repair_reports", "repair_events", "repair_blocked", "push_devices", "make_events",
+    "jess_pending_requests", "repair_reports", "repair_events", "repair_blocked", "push_devices", "make_events", "make_builds",
   ];
   const snapshot: Record<string, unknown> = {};
   for (const table of tables) {
@@ -383,8 +393,9 @@ describe("carry-out: all of the person's data goes", () => {
     expect(body.deleted).toBe(true);
     expect(body.allZero).toBe(true);
     expect(totalOf(body.check)).toBe(0);
-    const expectedRemoved = { ...expected, account_deletion_requests: 1 };
+    const expectedRemoved = { ...expected, make_builds: 1, account_deletion_requests: 1 };
     expect(body.counts).toEqual(expectedRemoved);
+    expect(env.DB.query("SELECT COUNT(*) AS count FROM make_builds WHERE user_id = ?", PERSON)).toEqual([{ count: 0 }]);
 
     expect(env.DB.query("SELECT COUNT(*) AS count FROM users WHERE id = ?", PERSON)).toEqual([{ count: 0 }]);
     expect(env.DB.query("SELECT COUNT(*) AS count FROM ops WHERE user_id = ?", PERSON)).toEqual([{ count: 0 }]);
