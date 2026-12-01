@@ -593,3 +593,12 @@ agent; none fixed. Pick up after the simulator walk (PRODUCT.md section 6, "Open
   "can't" counts as no change (back to step 1); Jess's row shows the person's own Sidekicks without
   jess, Make or Inbox; Sign In from the first run discards the guest and still shows Jess once.
 - **Make** is the founder's own work (2026-11-28); untouched by this build.
+
+## 33. Runner timing tests fail under load; one fails even alone (raised 2026-12-01, lead session)
+
+- `runner-cancel.test.ts` "the watch stops a long agent soon after the cancel" fails about 2 runs in 3 when
+  run alone, on main's code too (checked 2026-12-01 on the build 47 line); error: agent-exit.json not found.
+  A timing race in the test or the runner's cancel watch. Changing the test goes through test-guardian.
+- With the machine busy (load ~25-30, from browsers), the full backend run fails 15-31 runner and repair
+  tests that all pass file by file. The runner tests rely on short real timers.
+- Make (2026-11-30): a failed build tells the person only by the line in the thread, no push.
