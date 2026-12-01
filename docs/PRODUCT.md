@@ -1752,6 +1752,8 @@ right now", and asked to bring the build time from minutes toward 2 minutes.
 - **Each made Sidekick has its own repair agent**, written by the build, used by repair from then on.
 - **Staging only** (a per-environment switch, off on live) until the founder says live. No app change:
   build 47's Make screens are used as they are.
+- **Delete Account removes a person's Make builds too** (`make_builds` rows, which name their Sidekick),
+  as the privacy page promises for all their data (lead, 2026-11-30, under the founder's Make decision).
 
 ## 6. Current state and next steps
 
