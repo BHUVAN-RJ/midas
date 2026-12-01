@@ -125,6 +125,15 @@ changes a Sidekick (repair now, the generator later) updates the agent block, `t
 tests in the same change; removing a feature removes its tool (CONCERNS §15). jess routes to these
 tools; adding a Sidekick never rewires the router.
 
+## Every Sidekick is repair-ready (founder, 2026-12-01)
+
+Any agent that builds or changes a Sidekick (Make, a create-sidekick skill, repair agents, upgrades)
+reads `docs/SIDEKICK-REPAIR-READY.md` first and builds to it, so looks (colours, fonts, the Midas hand,
+bold, size, title, showing or hiding a part) are quick changes through the settings engine, not code
+repairs: the engine block pasted unchanged, a full catalogue, colours with roles, no hard-coded
+styles, delete means hide unless the app has a bin, a runner agent with the shared rules, and the
+platform tests listing the Sidekick. Its done checks are part of "done".
+
 ## Old record formats are quarantined (founder, 2026-10-20)
 
 Only the unified data format (JSON records with `$type`, schemas in each Sidekick's
