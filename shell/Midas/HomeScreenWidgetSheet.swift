@@ -15,8 +15,13 @@ import SwiftUI
 
 extension ShellRequests {
     static let homeScreenWidgetKind = "home-screen.widget"
-    /// Every request kind this build carries out, as `{ op: "shell" }` lists them.
-    static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind] + voiceNoteKinds
+    /// Split's Settle (OpenLinkRequests.swift). Declared here, outside the main actor, so the list
+    /// below can name it; OpenLinkRequestCenter.kind is this value.
+    static let openLinkKind = "open.link"
+    /// Every request kind this build carries out, as `{ op: "shell" }` lists them. Sharing's
+    /// space.* kinds and open.link added (founder, 2026-11-30): ShellServices always wires both.
+    /// The alarm kinds are not here: they are listed only when the alarm part is wired.
+    static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind] + voiceNoteKinds + SpaceRequestKind.all + [openLinkKind]
 }
 
 /// Which gallery entry the sheet walks to: Sidekick (the asking Sidekick's widget) or Sidekicks

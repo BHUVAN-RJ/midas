@@ -13,7 +13,7 @@ import UIKit
 
 @MainActor
 final class OpenLinkRequestCenter {
-    static let kind = "open.link"
+    static let kind = ShellRequests.openLinkKind
     /// The hosts a page may open: Venmo, Cash App and PayPal, nothing else.
     static let allowedHosts: Set<String> = ["venmo.com", "cash.app", "paypal.com", "www.paypal.com", "paypal.me"]
 
