@@ -141,7 +141,15 @@ What they mean:
   below). `reminderType` follows the End Alert setting; `snoozeMinutes: 0` (no Snooze on a
   timer's end). The page and the tools keep it in step with the session (`outsideOps`): written
   on start, moved on resume and +5, deleted on pause and stop.
-- `settings:self` (`timer.settings`): every option in Settings and the preset it came from.
+- `settings:self` (`timer.settings`): every option in Settings and the preset it came from
+  (Timer's own keys, answered by its own `timer.set_setting`), and the look keys the settings
+  engine writes (`page.colour`, `allText.colour`, `font.family`, `text.weight`, `page.size`, ...).
+  `settingsRecord` keeps the look keys when an own setting or a preset changes.
+- `pomodoro:self` (`timer.pomodoro`): the pomodoro between focus rounds: `round`, `trackId` or
+  `todo`, `awaitingBreak` (a focus ended, Start Break shows), `isLong`, `breakEndsAt` and
+  `breakSec` while the break runs, `breakOver`; absent when no pomodoro is on. The page writes it
+  on every change (`savePomo`); the tools `timer.start_break`, `timer.skip_break` and
+  `timer.end_pomodoro` (the Start Break, Skip / Focus and Stop buttons) work on it.
 - `running:self` (`timer.running`): the running session for the widget (title, emoji, colour,
   `startedAt`, `endsAt`, `pausedAt`); absent when nothing runs.
 - `total:<YYYY-MM-DD>` (`timer.total`): that day's total and per-track totals for the widget.

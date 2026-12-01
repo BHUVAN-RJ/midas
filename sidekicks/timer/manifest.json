@@ -3,10 +3,12 @@
   "name": "Timer",
   "icon": {
     "symbol": "timer",
-    "background": "#E8590C",
-    "backgroundDark": "#A8400A"
+    "background": "#FF6347",
+    "backgroundDark": "#B34532"
   },
-  "reads": ["todo.item"],
+  "reads": [
+    "todo.item"
+  ],
   "primitive": "study-timer",
   "types": {
     "track:": {
@@ -312,6 +314,105 @@
               8,
               "off"
             ]
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "cards.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "text.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "clock.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "clock.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "tabs.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "toast.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
           }
         }
       }
@@ -469,6 +570,67 @@
           }
         }
       }
+    },
+    "pomodoro:": {
+      "$type": "timer.pomodoro",
+      "schema": {
+        "type": "object",
+        "required": [
+          "round"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "trackId": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "todo": {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "sidekick": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              }
+            }
+          },
+          "awaitingBreak": {
+            "type": "boolean"
+          },
+          "isLong": {
+            "type": "boolean"
+          },
+          "breakEndsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "breakSec": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 5400
+          },
+          "breakOver": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "agent": {
@@ -479,7 +641,9 @@
       "A stop under 10 seconds is not saved.",
       "Deleted sessions stay for 30 days and can be restored.",
       "Time past midnight is saved on each day it fell on.",
-      "A to-do is ticked only by the person's Done tap on the timer page or in To-Do; no tool ticks it."
+      "A to-do is ticked only by the person's Done tap on the timer page or in To-Do; no tool ticks it.",
+      "Pomodoro: start_break, skip_break and end_pomodoro work only between focus rounds (a focus ended, no timer running), as the page shows them; the round and the break are in pomodoro:self.",
+      "Settings: startMode, lengths, alerts, face, theme, accent and the other Timer options are Timer's own (set_setting with field); the look keys (.colour, .size, font.family, .weight) go through the settings engine."
     ],
     "notFor": [
       "Reminders or alarms at a time of day, not tied to a timer.",
@@ -501,7 +665,11 @@
       "Make a track for Spanish with 1 hour a day",
       "Use pomodoro",
       "Turn the end alert off",
-      "I'm still studying, keep the timer"
+      "I'm still studying, keep the timer",
+      "Start my break",
+      "Skip the break",
+      "Stop the pomodoro",
+      "Make the background light blue"
     ],
     "tools": [
       {
@@ -639,6 +807,51 @@
         "_meta": {
           "midas/page-actions": [
             "keep-going"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "timer.start_break",
+        "description": "Start the pomodoro break after a focus round ends.",
+        "_meta": {
+          "midas/page-actions": [
+            "start-break"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "timer.skip_break",
+        "description": "Skip the pomodoro break, or end it, and start the next focus round.",
+        "_meta": {
+          "midas/page-actions": [
+            "skip-break"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {}
+        }
+      },
+      {
+        "name": "timer.end_pomodoro",
+        "description": "Stop the pomodoro between focus rounds.",
+        "_meta": {
+          "midas/page-actions": [
+            "end-pomodoro"
           ]
         },
         "inputSchema": {
@@ -981,7 +1194,7 @@
       },
       {
         "name": "timer.set_setting",
-        "description": "Change one setting.",
+        "description": "Change one setting, or how the page looks.",
         "_meta": {
           "midas/page-actions": [
             "set-option"
@@ -1011,13 +1224,27 @@
                 "goals",
                 "dayStarts",
                 "weekStarts",
-                "forgotHours"
+                "forgotHours",
+                "page.colour",
+                "cards.colour",
+                "text.colour",
+                "allText.colour",
+                "font.family",
+                "text.weight",
+                "page.size",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "clock.colour",
+                "clock.size",
+                "tabs.size",
+                "toast.colour"
               ],
               "description": "Which setting."
             },
             "value": {
               "type": "string",
-              "description": "The new value as text: startMode countdown|stopwatch|pomodoro; defaultMin 25|45|60|90; overtime count|stop; autoNext true|false; endAlert timeSensitive|alarm|off; endSound bell|chime|soft|off; face digits|ring|drain|minimal; showSeconds true|false; theme auto|light|dark; accent #E8590C|#2F6FEB|#2F9E6A|#8B5CF6|#D9483B|#0EA5A4; goals true|false; dayStarts 00:00|04:00; weekStarts mon|sun; forgotHours 2|4|8|off."
+              "description": "The new value as text: startMode countdown|stopwatch|pomodoro; defaultMin 25|45|60|90; overtime count|stop; autoNext true|false; endAlert timeSensitive|alarm|off; endSound bell|chime|soft|off; face digits|ring|drain|minimal; showSeconds true|false; theme auto|light|dark; accent a colour #RRGGBB; goals true|false; dayStarts 00:00|04:00; weekStarts mon|sun; forgotHours 2|4|8|off; or how the page looks: a part's .colour #RRGGBB, a .size s|m|l|xl, font.family system|rounded|serif|mono|typewriter|handwriting|marker|chalkboard, a .weight auto|regular|medium|semibold|bold|heavy."
             }
           }
         }
@@ -1059,7 +1286,311 @@
       "A running session has no `endedAt` and no `durationSec`; a stopped one has both. Daily Progress reads `session:` and `track:` and counts `durationSec` of sessions without `deletedAt`, by `dayKey` and `trackId`: never change what those fields mean.",
       "A session past the day's start (midnight, or \"Day Starts\") is saved as one record per day (`session:<id>`, `session:<id>-1`, ...). A stop under 10 seconds is not saved.",
       "`reminder:timer-<sessionId>` is the running countdown's end alert, with `snoozeMinutes: 0`. `outsideOps` keeps it, `running:self` and `total:<day>` in step with the sessions after every change; the tools use the same function.",
-      "To-Do is read only. A to-do is ticked only by the person's Done tap on a to-do's timer (`finishTodo`, through `todoBridge`), never on open, on a timer, by a tool or to tidy up (founder, 2026-11-28). To-Do is read only after a tap (opening the track picker, choosing a to-do), never on open: the first read shows the shell's Allow sheet. The tick is the first thing the Done tap sends (the shell takes it only within 1.5 s of the tap). A shell that cannot read To-Do shows no To-Do rows and the timer works."
+      "To-Do is read only. A to-do is ticked only by the person's Done tap on a to-do's timer (`finishTodo`, through `todoBridge`), never on open, on a timer, by a tool or to tidy up (founder, 2026-11-28). To-Do is read only after a tap (opening the track picker, choosing a to-do), never on open: the first read shows the shell's Allow sheet. The tick is the first thing the Done tap sends (the shell takes it only within 1.5 s of the tap). A shell that cannot read To-Do shows no To-Do rows and the timer works.",
+      "Pomodoro: the round and the break live in `pomodoro:self` (`pomoRecord` / `pomoFrom`); the page writes it on every change (`savePomo`) and the break tools (`timer.start_break`, `timer.skip_break`, `timer.end_pomodoro`) work on it. Keep them in step.",
+      "Make It Yours: Timer's options (startMode, lengths, alerts, face, theme, accent and the rest) are its own settings (its own set_setting); the settings engine draws the look keys, and `settingsRecord` keeps them when an own setting or a preset changes. Delete keeps the bin (founder, 2026-11-30): a deleted session keeps `deletedAt` in Deleted Sessions and goes after 30 days, as it does now; a track is archived, never removed."
+    ]
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "startMode",
+        "label": "Start as (countdown, stopwatch or pomodoro)",
+        "type": "choice",
+        "part": "timer",
+        "values": [
+          "countdown",
+          "stopwatch",
+          "pomodoro"
+        ],
+        "default": "countdown"
+      },
+      {
+        "key": "defaultMin",
+        "label": "Length (minutes)",
+        "type": "choice",
+        "part": "timer",
+        "values": [
+          25,
+          45,
+          60,
+          90
+        ],
+        "default": 60
+      },
+      {
+        "key": "overtime",
+        "label": "At zero (keep counting or stop)",
+        "type": "choice",
+        "part": "timer",
+        "values": [
+          "count",
+          "stop"
+        ],
+        "default": "count"
+      },
+      {
+        "key": "autoNext",
+        "label": "Pomodoro breaks (on tap or by themselves)",
+        "type": "choice",
+        "part": "pomodoro",
+        "values": [
+          false,
+          true
+        ],
+        "default": false
+      },
+      {
+        "key": "endAlert",
+        "label": "End alert (banner, alarm or off)",
+        "type": "choice",
+        "part": "end",
+        "values": [
+          "timeSensitive",
+          "alarm",
+          "off"
+        ],
+        "default": "timeSensitive"
+      },
+      {
+        "key": "endSound",
+        "label": "End sound",
+        "type": "choice",
+        "part": "end",
+        "values": [
+          "bell",
+          "chime",
+          "soft",
+          "off"
+        ],
+        "default": "bell"
+      },
+      {
+        "key": "face",
+        "label": "Clock face (digits, ring, drain, minimal)",
+        "type": "choice",
+        "part": "clock",
+        "values": [
+          "digits",
+          "ring",
+          "drain",
+          "minimal"
+        ],
+        "default": "digits"
+      },
+      {
+        "key": "showSeconds",
+        "label": "Seconds on the clock",
+        "type": "choice",
+        "part": "clock",
+        "values": [
+          true,
+          false
+        ],
+        "default": true
+      },
+      {
+        "key": "theme",
+        "label": "Appearance (light or dark)",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "auto",
+          "light",
+          "dark"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "accent",
+        "label": "Main colour (Start, chips, links)",
+        "type": "colour",
+        "part": "accent",
+        "default": "#E8590C"
+      },
+      {
+        "key": "goals",
+        "label": "Goal rings",
+        "type": "choice",
+        "part": "goals",
+        "values": [
+          true,
+          false
+        ],
+        "default": true
+      },
+      {
+        "key": "dayStarts",
+        "label": "Day starts (midnight or 4 AM)",
+        "type": "choice",
+        "part": "days",
+        "values": [
+          "00:00",
+          "04:00"
+        ],
+        "default": "00:00"
+      },
+      {
+        "key": "weekStarts",
+        "label": "Week starts (Monday or Sunday)",
+        "type": "choice",
+        "part": "days",
+        "values": [
+          "mon",
+          "sun"
+        ],
+        "default": "mon"
+      },
+      {
+        "key": "forgotHours",
+        "label": "Still Going? after (hours)",
+        "type": "choice",
+        "part": "still-going",
+        "values": [
+          2,
+          4,
+          8,
+          "off"
+        ],
+        "default": 4
+      },
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": "body",
+        "css": "--bg",
+        "default": "#FAF8F5",
+        "role": "background",
+        "darkDefault": "#12100E"
+      },
+      {
+        "key": "cards.colour",
+        "label": "Cards and buttons colour",
+        "type": "colour",
+        "part": "cards",
+        "selector": "body",
+        "css": "--card",
+        "default": "#FFFFFF",
+        "darkDefault": "#1E1B18"
+      },
+      {
+        "key": "text.colour",
+        "label": "Text colour",
+        "type": "colour",
+        "part": "text",
+        "selector": "body",
+        "css": "--ink",
+        "default": "#1C1A18",
+        "role": "text",
+        "darkDefault": "#F3EEE8",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#1C1A18",
+        "darkDefault": "#F3EEE8",
+        "role": "text"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#1C1A18",
+        "role": "text",
+        "darkDefault": "#F3EEE8",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "clock.colour",
+        "label": "Clock digits colour",
+        "type": "colour",
+        "part": "clock",
+        "selector": ".digits",
+        "css": "color",
+        "default": "#1C1A18",
+        "role": "text",
+        "darkDefault": "#F3EEE8",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "clock.size",
+        "label": "Clock size",
+        "type": "size",
+        "part": "clock",
+        "selector": ".face",
+        "default": "m"
+      },
+      {
+        "key": "tabs.size",
+        "label": "Tab bar size",
+        "type": "size",
+        "part": "tabs",
+        "selector": ".tabs",
+        "default": "m"
+      },
+      {
+        "key": "toast.colour",
+        "label": "Undo message colour",
+        "type": "colour",
+        "part": "toast",
+        "selector": "body",
+        "css": "--toast",
+        "default": "#1C1A18",
+        "darkDefault": "#F3EEE8"
+      }
     ]
   }
 }
