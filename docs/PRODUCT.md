@@ -1477,6 +1477,45 @@ Built 2026-10-11; not yet tried on a phone.
 
 ## 6. Current state and next steps
 
+### Open, 2026-11-30: build 47, every Sidekick on the new repair line, the classic four (lead session)
+
+Where the code is (none of it is on `main` yet; main has only the dated decisions):
+
+| Branch | Holds | State |
+|---|---|---|
+| `agent/test-build-47` = `agent/rollout-all` (02cce46, pushed) | repair fixes of 2026-11-28, first run + guest limits, the 11-29 clean-up (A-K), the real repair stage tag, build 47 and the runner line merged into one line, all 10 Sidekicks on the new repair line | the founder archives Midas Test from it |
+| `agent/rollout-classic` (2649b11, not pushed) | the above + Recipes, Groceries, Timer, Daily Progress merged; all suites green | waits on the founder's 7 picks below, then the upgrade |
+| `runner/lanes-on-1a55606` | superseded by `agent/rollout-all` (which contains it) | no new work there |
+
+Staging (deployed 2026-11-29/30): migrations 0017_spaces, 0019, 0020 applied; Worker 7628792a; the 10
+Sidekick bases deployed; every non-guest staging account has all 10 and new staging sign-ups get them
+(`STAGING_EXTRA_SIDEKICK_IDS`, gated on `SERVE_TEST_APP`); guests unchanged; the founder's Reminder Test and
+Care Reminders copies refreshed. The Mac mini runner clone is on 02cce46 (it serves live too: live repairs
+use the new agent rules, founder answer 1). Live pages, copies, server and starter sets are untouched until
+the founder confirms.
+
+Waiting on the founder (2026-11-30, the classic four; lead's recommendation in brackets):
+1. Groceries deletes for real with no bin: all paths hide / swipe and remove-recipe hide, Clear Cart stays a
+   real delete / add a bin [swipe and remove-recipe hide].
+2. Daily Progress and Groceries ask for cross-Sidekick access on open: keep / ask after a tap like Timer /
+   one combined sheet [after a tap].
+3. Settings: Groceries and Timer keep their own key names / rename to the platform keys; Recipes gets look
+   keys only / also its repair-map options [own names; look keys only].
+4. Daily Progress' older engine copy: re-paste the current one / leave [re-paste].
+5. Tile colours outside the fixed eight (Recipes #E8553D, Timer #E8590C): Tomato both / Cherry Recipes +
+   Tomato Timer / keep [Cherry + Tomato].
+6. Recipes' Add-to-Groceries records never go away: clear ones older than 30 days on open / hide / leave
+   [clear after 30 days].
+7. Daily Progress has no repair agent of its own: shared agent / write progress.md [shared agent; add
+   Groceries' intel entries].
+
+Also open: Reminders items (a) contrast and (b) nearest setting; whether a deleted Reminders list hides its
+reminders; a way to bring hidden things back; the IP-hash line on the privacy page; Timer's 5 prototype
+picks and break buttons without a voice tool; Recipes' Paste a Link; Groceries sharing (shell side); none of
+the four tried on a phone; Alarm / Voice Notes / Split have no minimum app build; invite links need a phone
+try; `ShellRequests.supportedKinds` does not list the space and open.link kinds. Before main: rename the
+second 0017 migration (`0017_spaces.sql`), reconcile the docs, merge the line.
+
 ### Open, 2026-11-08: Money on staging (agent/money)
 
 State: Money and the photo handover ("Plan additions, 2026-11-08") built on `agent/money`, on

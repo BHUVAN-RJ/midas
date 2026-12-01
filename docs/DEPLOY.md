@@ -113,14 +113,16 @@ A Sidekick deployed here for the first time: 3.4 is not optional. Do it now, in 
 
 ```
 cd ~/Library/Application\ Support/midas-runner/midas && git status --short && git pull --ff-only origin main && git log --oneline -1
+# While the build line is not on main yet (2026-11-30: agent/rollout-all), follow that branch instead:
+# cd ~/Library/Application\ Support/midas-runner/midas && git fetch ~/Desktop/Midas/midas-worktrees/<worktree> <branch> && git merge --ff-only FETCH_HEAD && git log --oneline -1
 launchctl kickstart -k gui/$(id -u)/com.midas.repair-runner
 tail -20 ~/Library/Logs/midas-runner/runner.log
 cd ~/Library/Application\ Support/midas-runner/midas && ls runner/agents/ && grep -n '<id>' runner/lib/prompt.mjs
 ```
 
 - The last line must list `<id>.md` and show the `<id>` entry in `TEMPLATE_BY_SIDEKICK`
-  for every Sidekick deployed in 3.3. If either is missing, the runner answers that Sidekick's
-  repairs with `no repair agent for Sidekick "<id>"`.
+  for every Sidekick deployed in 3.3. A Sidekick with no file of its own is repaired by the one
+  shared agent (`runner/agents/repair.md`, 2026-11-13 D5), so check that is what was meant.
 
 - The clone must have no local changes (`git status` empty), or the pull stops.
 - One runner serves live and staging. After the restart the log shows
