@@ -129,9 +129,13 @@ describe("recipes: the files agree", () => {
 
   it("tools.js carries the page's RecipesLogic block, character for character", () => {
     const blocks = copiedBlocks(toolsText);
-    expect(blocks.length).toBe(1);
-    expect(blocks[0].text).toContain("var RecipesLogic = (function createRecipesLogic() {");
-    expect(html).toContain(blocks[0].text);
+    // Two copied blocks: the settings engine and RecipesLogic (Recipes joins the new repair line with look settings, founder 2026-11-30, pick 3)
+    expect(blocks.length).toBe(2);
+    expect(blocks[0].text.startsWith("// Midas settings engine for Sidekicks")).toBe(true);
+    expect(blocks[1].text).toContain("var RecipesLogic = (function createRecipesLogic() {");
+    for (const block of blocks) {
+      expect(html).toContain(block.text);
+    }
   });
 
   it("has a tool for every verb and a handler for every tool, page actions named in the page", () => {
@@ -148,7 +152,7 @@ describe("recipes: the files agree", () => {
   });
 
   it("declares only its own record types, with no photo, tags or Cook Soon fields (founder, 2026-11-28)", () => {
-    expect(Object.keys(manifest.types).sort()).toEqual(["grocery-add:", "recent:", "recipe:", "reminder:"]);
+    expect(Object.keys(manifest.types).sort()).toEqual(["grocery-add:", "recent:", "recipe:", "reminder:", "settings:"]);
     const recipeFields = Object.keys(manifest.types["recipe:"].schema.properties);
     for (const field of ["photo", "tags", "cookSoon", "favorite"]) {
       expect(recipeFields).not.toContain(field);

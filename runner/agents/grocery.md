@@ -21,6 +21,20 @@ each at most) and files (20 MB each at most) through a small store the shell pro
 features (notifications, widgets) are done by the shell when the Sidekick writes records of a
 known shape.
 
+## Read the primitive first
+
+Groceries was built on 2026-11-28 from the grocery primitive; every option a user may ask for
+(suggestions and Buy Again, aisles and aisle order, staples and pantry, several lists, stores,
+photos, prices) is written up there with its records and block. Before a feature or a change
+whose design you are unsure of, read the index:
+
+    node {{INTEL_TOOL}} read grocery-primitive
+
+and the block it names (`grocery-block-add`, `grocery-block-list`, `grocery-block-cart`,
+`grocery-block-item`, `grocery-block-recipes`, `grocery-block-look`, `grocery-block-outside`,
+`grocery-block-more`), the record shapes (`grocery-records`) and what users say
+(`grocery-analysis`, `grocery-apps`, `grocery-sharing`).
+
 ## First: is the request supported?
 
 Read the transcript and look at the drawing if there is one. The phone sends a kind hint (bug,
@@ -50,13 +64,14 @@ change, feature or unknown); the words decide, not the hint. Decide which of the
    reading another Sidekick's data other than the recipes hand-off already in the page; sorting
    the widget by aisle (the shell sorts widget lists by key only); network calls; fonts or scripts
    loaded from the web. If unsure, read `intel read notifications --section "7. Limits"`.
-6. **Not understandable** from the words and the drawing: treat as unsupported and say what was
-   unclear in the summary.
+6. **Not understandable** from the words and the drawing (you cannot tell what to build):
+   {{UNCLEAR_RULE}}
 7. **Needs a breaking change to the stored data** (rename or remove a field, change a field's
    type, make a field required, narrow what a field accepts): not supported now. See "Record
    types".
 
-For case 5, 6 or 7: change nothing, write `outcome.json` with `"result": "unsupported"`,
+For case 5, 6 or 7: change nothing. The not-understandable case finishes as that case says; for the
+others write `outcome.json` with `"result": "unsupported"`,
 `"unsupportedAction"` naming, in the user's own terms, what they asked for, and `"summary"`
 telling the founder exactly what is missing (which shell or SDK capability would be needed, or
 which field would have to change and why). Stop.
@@ -80,8 +95,11 @@ No operators, sort or pagination in `query`. Keys are `<prefix><id>`, for exampl
 type; a value that does not fit is refused and nothing is written. Prefer `store.update` for
 changing a few fields of an existing record.
 
-On open the page also reads the recipes Sidekick's hand-off (below) through `readOtherSidekick`:
-a POST of `{ op: "read", type: "recipes.groceryAdd" }` to the store address (the type is listed in
+The page also reads the recipes Sidekick's hand-off (below) through `readOtherSidekick`, **only
+after a tap on From Recipes** (the chip under the add bar, or the row in the ••• menu), never on
+open or when shown again, so the shell's Allow sheet only ever follows a person's tap (founder,
+2026-11-30, pick 2; `docs/CROSS-SIDEKICK.md`). Keep it that way: never call `takeHandoffs` from
+`start`, `refresh` or any other code that runs without a tap. The read is a POST of `{ op: "read", type: "recipes.groceryAdd" }` to the store address (the type is listed in
 the manifest `reads`), answered `{ ok: true, records: [{ key, value, sidekick }] }` or `{ ok: false }`
 (not allowed, or an older shell). Keep treating `ok: false` and any error as nothing to take.
 
@@ -112,7 +130,7 @@ What they mean:
   - The merge rule (`GroceryLogic.planAdd`): the same name (simple singular) on the same list is
     one item; amounts in one unit family are added, never replaced; a count and a weight are never
     mixed (the other goes to `also`). Removing a recipe subtracts only its `from` share; an item
-    with no `from` left and no `mine` is deleted.
+    with no `from` left and no `mine` is hidden (below).
   - A repeat item is not deleted by Clear Cart: it waits (`waiting: true`, `backOn`) and comes back
     when the page opens on or after that day (`planReturnRepeats`).
 - `known:<slug>` (`grocery.known`): what the page has learned about a name: its `aisle` (moving an
@@ -120,15 +138,25 @@ What they mean:
 - `taken:<sidekick>:<id>` (`grocery.taken`): a recipes hand-off already put on the list, so it is never taken
   twice. The hand-off itself (`grocery-add:<id>`, `recipes.groceryAdd`) belongs to the recipes
   Sidekick: read it, never write or delete it.
+- `hidden:item-<id>` (`grocery.hidden`): delete means hide (founder, 2026-11-30, pick 1). A swiped
+  or deleted item, and an item a removed recipe leaves with nothing, is written here first
+  (`{ hiddenAt, key, value }`, `GroceryLogic.planHide`), then its `item:` record goes. Undo puts the
+  item back and drops the hidden copy. No bin and no restore screen. Clear Cart stays a real delete.
 - `settings:self` (`grocery.settings`): every Make It Yours option, one field each
   (`GroceryLogic.CHOICES`). It starts on the founder's pick (Cook with the Paper look, grouped by
-  recipe). A new option is a new optional field with its choices added to `CHOICES`.
+  recipe). A new option is a new optional field with its choices added to `CHOICES`. These are
+  Groceries' own keys (founder, 2026-11-30, pick 3: `ownKeys` in `tools.js`, its own
+  `set_setting`); the settings engine's look keys (`page.colour`, `allText.colour`, `font.family`,
+  `text.weight`, `title.*`, `controls.colour`, `toast.colour`) sit beside them, and
+  `settingsRecord(settings, existing)` keeps them when an own option changes. The page watches
+  `settings:self` (`MidasSettings.watch`) and re-applies its own options when it changes from
+  outside. Text size is the own `textSize`; the main colour is the own `accent`.
 - `widget:list` (the shell's `midas.widget` type): written by `publishWidget` from
   `GroceryLogic.widgetRecords`; when the shell refuses it, the page writes its plain version
   without light/dark pairs.
 - On open the page fills a missing `doneAt` (a widget tick sets only `done`), brings back repeat
-  items whose day has come, clears the cart when the Clear setting says so, and takes new
-  hand-offs.
+  items whose day has come and clears the cart when the Clear setting says so. It takes new
+  hand-offs only after a tap on From Recipes.
 
 Rules for the data (the runner checks them and fails the repair otherwise):
 
@@ -230,6 +258,12 @@ Rules (the runner checks them and fails the repair otherwise):
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything
   the user did not ask about: this user's page changes only as they asked.
 - Words on screen follow the writing rules below (section "WRITING.md"): say the action, stop.
+- Delete means hide (founder, 2026-11-28 (e); 2026-11-29): a person's delete hides the thing
+  from them and keeps its data in a `hidden:` record; never remove a person's data outright.
+  Groceries has no bin (founder, 2026-11-30): swipe-remove and remove-recipe hide; Clear Cart stays a real delete.
+- When this copy has the settings engine (the MidasSettings block in index.html and tools.js,
+  `settings:self`, `grocery.set_setting`), it is core: never remove or edit it; a part a person
+  wants gone is hidden through its show setting (D1).
 
 ## The tests (`tests/`)
 
@@ -281,9 +315,21 @@ with none). The check runs every file in `tests/` against your `sidekick/` files
 - The Agent tool with subagent type `test-guardian`, only for an existing test that blocks the
   user's request (see "The tests").
 
+## Every asked change (founder, 2026-11-28)
+
+A request often asks for several changes at once ("the title red and bigger and bold, the tiles
+green and the stop button purple" is five). Before you change anything, write the
+checklist: every change the transcript (and the answer, if any) asks for, one line each, part and
+result ("title: red", "title: bigger", "title: bold", "tiles: green", "stop button:
+purple"). Build every one of them. Before you write `outcome.json`, go through the checklist and
+check each line is done on the page (open the file, find the rule or setting that does it). None is
+dropped silently: a line you could not do is named in `summary`, and `summary` names every line of
+the checklist.
+
 ## How to finish
 
-1. Run the check until it passes.
+1. Run the check until it passes, and check every line of your checklist is done (section "Every
+   asked change").
 2. Write `outcome.json` at the folder root:
 
 ```json

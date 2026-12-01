@@ -121,9 +121,12 @@ describe("Timer bundle", () => {
 
   it("carries the page's TimerLogic block", () => {
     const blocks = copiedBlocks(toolsText);
-    expect(blocks.length).toBe(1);
-    expect(blocks[0].text).toContain("var TimerLogic");
-    expect(html).toContain(blocks[0].text);
+    // TimerLogic is one of the copied blocks, beside the settings engine (Timer joins the new repair line, founder 2026-11-30)
+    const logicBlocks = blocks.filter(function isTimerLogicBlock(block: { text: string }) {
+      return block.text.includes("var TimerLogic");
+    });
+    expect(logicBlocks.length).toBe(1);
+    expect(html).toContain(logicBlocks[0].text);
   });
 });
 

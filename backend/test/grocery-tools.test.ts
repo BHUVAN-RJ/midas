@@ -110,8 +110,13 @@ describe("grocery: the bundle passes the deploy gate", () => {
 
   it("carries the page's own logic, refused once the page changes it", () => {
     const blocks = copiedBlocks(toolsText);
-    expect(blocks.length).toBe(1);
-    expect(html.includes(blocks[0].text as string)).toBe(true);
+    // Two copied blocks: the settings engine and GroceryLogic (the classic four join the new repair line, founder 2026-11-30)
+    expect(blocks.length).toBe(2);
+    expect((blocks[0].text as string).startsWith("// Midas settings engine for Sidekicks")).toBe(true);
+    expect((blocks[1].text as string).startsWith("var GroceryLogic = (function createGroceryLogic() {")).toBe(true);
+    for (const block of blocks) {
+      expect(html.includes(block.text as string)).toBe(true);
+    }
     const changedPage = html.replace("const TRIP_MS = 2 * 3600000;", "const TRIP_MS = 3 * 3600000;");
     expect(changedPage).not.toBe(html);
     expect(sidekickToolsProblems(manifest, toolsText, changedPage, "grocery").join(" ")).toContain("no longer matches index.html");
@@ -169,9 +174,14 @@ describe("grocery: tools", () => {
     expectRefused(call("edit", { name: "Milk", newName: null, qty: null, unit: null, note: null, aisle: null, repeat: null }), "nothing-to-change");
   });
 
-  it("remove deletes one item", () => {
+  it("remove hides one item: the hidden: copy first, then the item leaves (founder, 2026-11-30, pick 1)", () => {
     const outcome = call("remove", { name: "bread" });
-    expect(outcome.ops).toEqual([{ op: "delete", key: "item:d" }]);
+    expectWritesFit(outcome);
+    const bread = baseRecords()[3].value;
+    expect(outcome.ops).toEqual([
+      { op: "set", key: "hidden:item-d", value: { $type: "grocery.hidden", hiddenAt: NOW, key: "item:d", value: bread } },
+      { op: "delete", key: "item:d" },
+    ]);
     expect(outcome.result.text).toBe("Deleted Bread");
   });
 

@@ -1497,7 +1497,18 @@ var ProgressLogic = (function createProgressLogic() {
 //               "turned off" while it is off (D1: the code and the tool stay)
 //   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
 //   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
 // An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
 //
 // Every value lives in one record, settings:self, next to anything else the page keeps there.
 // The page:
@@ -1519,12 +1530,34 @@ var MidasSettings = (function createMidasSettings() {
   'use strict';
 
   var RECORD_KEY = 'settings:self';
-  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice'];
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
   var SIZES = ['s', 'm', 'l', 'xl'];
   // How much each size scales a part; m is the page as drawn
   var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
   // auto: the page's own format, as built
   var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
   var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
   var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
   var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
@@ -1581,6 +1614,29 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'choice') {
       return Array.isArray(entry.values) ? entry.values : [];
     }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
     return null;
   }
 
@@ -1625,9 +1681,9 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.values !== undefined) {
       var listFits = Array.isArray(entry.values) && entry.values.length > 0;
       if (!listFits || entry.type === 'colour' || entry.type === 'show') {
-        problems.push(where + '.values must be a list, for size, dateFormat and choice only');
-      } else if (entry.type === 'size' || entry.type === 'dateFormat') {
-        var known = entry.type === 'size' ? SIZES : DATE_FORMATS;
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
         for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
           if (known.indexOf(entry.values[valueIndex]) === -1) {
             problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
@@ -1642,11 +1698,29 @@ var MidasSettings = (function createMidasSettings() {
     if (!defaultFits) {
       problems.push(where + '.default must be one of its values');
     }
+    problems = problems.concat(contrastFieldProblems(entry, where));
     if (entry.tools !== undefined) {
       var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
       if (!toolsFit) {
         problems.push(where + '.tools is a list, for show only');
       }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
     }
     return problems;
   }
@@ -1809,7 +1883,30 @@ var MidasSettings = (function createMidasSettings() {
     if (entry.type === 'show') {
       return value === false ? entry.selector + ' { display: none !important; }' : '';
     }
+    if (entry.type === 'font') {
+      return fontRuleFor(entry.selector, value);
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
+    }
     return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
   }
 
   // The style sheet for the stored settings. A setting left at its default draws nothing, so the
@@ -2058,8 +2155,15 @@ var MidasSettings = (function createMidasSettings() {
     RECORD_KEY: RECORD_KEY,
     TYPES: TYPES,
     SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
     SIZE_ZOOM: SIZE_ZOOM,
     DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
     catalogueProblems: catalogueProblems,
     entryFor: entryFor,
     allowedValues: allowedValues,
@@ -2080,7 +2184,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"cap","label":"Goals a day before Add Anyway","type":"choice","part":"add","values":["1","3","5","none"],"default":"3"},{"key":"counts","label":"A day counts when one, half or all goals are done","type":"choice","part":"day","values":["one","half","all"],"default":"one"},{"key":"unfinished","label":"Goals not done: ask, carry over or leave","type":"choice","part":"carry","values":["ask","carry","drop"],"default":"ask"},{"key":"visual","label":"Day progress as a ring, a bar or dots","type":"choice","part":"day","values":["ring","bar","count"],"default":"ring"},{"key":"streak","label":"Days in a row","type":"choice","part":"streak","values":["hide","quiet","show"],"default":"hide"},{"key":"logYesterday","label":"Yesterday button (tick what you forgot)","type":"show","part":"yesterday","default":true},{"key":"review","label":"Evening review and its reminder","type":"show","part":"review","default":true},{"key":"reviewTime","label":"Evening review reminder time","type":"choice","part":"review","values":["19:00","20:00","21:00","22:00"],"default":"21:00"},{"key":"todoLink","label":"Today's to-dos from To-Do","type":"show","part":"todos","default":true},{"key":"timerLink","label":"Time goals from the Timer","type":"show","part":"timer","default":true},{"key":"celebrate","label":"All done glow","type":"choice","part":"celebrate","values":["quiet","off"],"default":"quiet"},{"key":"theme","label":"Light, dark or as the phone","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"accent.colour","label":"Ring, ticks and buttons colour","type":"colour","part":"accent","selector":":root","css":"--accent","default":"#F26522"},{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":":root","css":"--ink","default":"#151816"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"rows.size","label":"Goal rows size","type":"size","part":"rows","selector":".rows","default":"m"},{"key":"ring.size","label":"Day ring size","type":"size","part":"ring","selector":".dayhead","default":"m"},{"key":"help.show","label":"Help (?) button","type":"show","part":"help","selector":".help","default":true},{"key":"tabs.show","label":"Today and Week tabs","type":"show","part":"tabs","selector":".tabs","default":true},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"cap","label":"Goals a day before Add Anyway","type":"choice","part":"add","values":["1","3","5","none"],"default":"3"},{"key":"counts","label":"A day counts when one, half or all goals are done","type":"choice","part":"day","values":["one","half","all"],"default":"one"},{"key":"unfinished","label":"Goals not done: ask, carry over or leave","type":"choice","part":"carry","values":["ask","carry","drop"],"default":"ask"},{"key":"visual","label":"Day progress as a ring, a bar or dots","type":"choice","part":"day","values":["ring","bar","count"],"default":"ring"},{"key":"streak","label":"Days in a row","type":"choice","part":"streak","values":["hide","quiet","show"],"default":"hide"},{"key":"logYesterday","label":"Yesterday button (tick what you forgot)","type":"show","part":"yesterday","default":true},{"key":"review","label":"Evening review and its reminder","type":"show","part":"review","default":true},{"key":"reviewTime","label":"Evening review reminder time","type":"choice","part":"review","values":["19:00","20:00","21:00","22:00"],"default":"21:00"},{"key":"todoLink","label":"Today's to-dos from To-Do","type":"show","part":"todos","default":true},{"key":"timerLink","label":"Time goals from the Timer","type":"show","part":"timer","default":true},{"key":"celebrate","label":"All done glow","type":"choice","part":"celebrate","values":["quiet","off"],"default":"quiet"},{"key":"theme","label":"Light, dark or as the phone","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"accent.colour","label":"Ring, ticks and buttons colour","type":"colour","part":"accent","selector":":root","css":"--accent","default":"#F26522"},{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","role":"background","darkDefault":"#0F1311"},{"key":"text.colour","label":"Text colour","type":"colour","part":"text","selector":":root","css":"--ink","default":"#151816","role":"text","darkDefault":"#E8EEEA","follows":"allText.colour"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink-2"],"default":"#151816","darkDefault":"#E8EEEA","role":"text"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"title.weight","label":"Today and Week title weight (bold)","type":"weight","part":"title","selector":".top h1","default":"auto"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"rows.size","label":"Goal rows size","type":"size","part":"rows","selector":".rows","default":"m"},{"key":"ring.size","label":"Day ring size","type":"size","part":"ring","selector":".dayhead","default":"m"},{"key":"help.show","label":"Help (?) button","type":"show","part":"help","selector":".help","default":true},{"key":"tabs.show","label":"Today and Week tabs","type":"show","part":"tabs","selector":".tabs","default":true},{"key":"dates.format","label":"Date format","type":"dateFormat","part":"dates","default":"auto"}]};
 /* copied from index.html: end */
 
 // The settings engine's set_setting, and "turned off" for a hidden feature's tool (repair lanes W5)

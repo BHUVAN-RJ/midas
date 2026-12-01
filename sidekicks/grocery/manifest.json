@@ -16,7 +16,8 @@
       "An item is named by its name; copy it from the items listed. Two items that fit the words: do not act.",
       "Amounts are added to what is already on the list; use edit only when the person says to change the amount.",
       "Recipes are named as listed; removing one takes only that recipe's share.",
-      "Several lists, stores and sharing are not offered."
+      "Several lists, stores and sharing are not offered.",
+      "Make It Yours: preset, look, theme, accent, textSize, group, aisleOrder, qtyStyle, showSources, doneGoes, clearCart, tickSound, add, suggest, swipeRight and swipeLeft are Groceries' own settings (its own set_setting); the settings engine draws the look keys, and `settingsRecord` keeps them when an own setting changes. Delete means hide (founder, 2026-11-30): remove and remove_recipe write a `hidden:item-<id>` record (`GroceryLogic.planHide`: where it was and what it held) before the item leaves the list, and the page's Undo drops that copy; there is no bin. Clear Cart stays a real delete. Recipes' hand-off is read only after a tap on From Recipes, never on open."
     ],
     "notFor": [
       "Cooking steps and recipes themselves: the recipes Sidekick, when the user has one.",
@@ -275,7 +276,7 @@
       },
       {
         "name": "grocery.remove",
-        "description": "Delete an item from the list (the page can undo it).",
+        "description": "Delete an item from the list (it is hidden from the person; the data is kept; the page can undo it).",
         "_meta": {
           "midas/page-actions": [
             "delete-item"
@@ -297,7 +298,7 @@
       },
       {
         "name": "grocery.remove_recipe",
-        "description": "Take one recipe's ingredients off the list; items also wanted for something else keep that amount.",
+        "description": "Take one recipe's ingredients off the list; items also wanted for something else keep that amount, items left with nothing are hidden (the data is kept).",
         "_meta": {
           "midas/page-actions": [
             "remove-recipe"
@@ -349,7 +350,7 @@
       },
       {
         "name": "grocery.set_setting",
-        "description": "Change how the list looks or behaves (Make It Yours).",
+        "description": "Change how the list looks or behaves (Make It Yours), or a part's colour, the font, bold text.",
         "_meta": {
           "midas/page-actions": [
             "set-setting"
@@ -380,7 +381,17 @@
                 "add",
                 "suggest",
                 "swipeRight",
-                "swipeLeft"
+                "swipeLeft",
+                "page.colour",
+                "text.colour",
+                "greyText.colour",
+                "allText.colour",
+                "controls.colour",
+                "font.family",
+                "text.weight",
+                "title.colour",
+                "title.weight",
+                "toast.colour"
               ],
               "description": "The option."
             },
@@ -389,7 +400,7 @@
                 "string",
                 "boolean"
               ],
-              "description": "preset basic/paper/store/cook; look clean/paper/cards; theme auto/light/dark; accent #30A46C/#2F6FEB/#E5484D/#F76B15/#8E4EC6; textSize s/m/l/xl; group recipe/aisle/added/az; qtyStyle before/after; showSources true/false; doneGoes cart/strike/hide; clearCart manual/trip/day; tickSound off/pop/ding; add bar/fab; suggest true/false; swipeRight cart/none; swipeLeft delete/none."
+              "description": "preset basic/paper/store/cook; look clean/paper/cards; theme auto/light/dark; accent #30A46C/#2F6FEB/#E5484D/#F76B15/#8E4EC6; textSize s/m/l/xl; group recipe/aisle/added/az; qtyStyle before/after; showSources true/false; doneGoes cart/strike/hide; clearCart manual/trip/day; tickSound off/pop/ding; add bar/fab; suggest true/false; swipeRight cart/none; swipeLeft delete/none; or how the page looks: a part's .colour #RRGGBB, font.family system/rounded/serif/mono/typewriter/handwriting/marker/chalkboard, a .weight auto/regular/medium/semibold/bold/heavy."
             }
           }
         }
@@ -625,6 +636,34 @@
         }
       }
     },
+    "hidden:": {
+      "$type": "grocery.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
     "settings:": {
       "$type": "grocery.settings",
       "schema": {
@@ -747,9 +786,357 @@
               "delete",
               "none"
             ]
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "text.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "greyText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "controls.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "toast.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
           }
         }
       }
     }
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "preset",
+        "label": "Preset (Basic, Paper, Store or Cook)",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "basic",
+          "paper",
+          "store",
+          "cook",
+          "custom"
+        ],
+        "default": "custom"
+      },
+      {
+        "key": "look",
+        "label": "Look (Clean, Paper or Cards)",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "clean",
+          "paper",
+          "cards"
+        ],
+        "default": "paper"
+      },
+      {
+        "key": "theme",
+        "label": "Appearance (light or dark)",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "auto",
+          "light",
+          "dark"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "accent",
+        "label": "Main colour (ticks, add button, recipe names)",
+        "type": "colour",
+        "part": "accent",
+        "default": "#30A46C"
+      },
+      {
+        "key": "textSize",
+        "label": "Text size",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "s",
+          "m",
+          "l",
+          "xl"
+        ],
+        "default": "m"
+      },
+      {
+        "key": "group",
+        "label": "Group by (recipe, aisle, order added, A to Z)",
+        "type": "choice",
+        "part": "list",
+        "values": [
+          "recipe",
+          "aisle",
+          "added",
+          "az"
+        ],
+        "default": "recipe"
+      },
+      {
+        "key": "qtyStyle",
+        "label": "Amount before or after the name",
+        "type": "choice",
+        "part": "rows",
+        "values": [
+          "before",
+          "after"
+        ],
+        "default": "before"
+      },
+      {
+        "key": "showSources",
+        "label": "Recipe names on items",
+        "type": "choice",
+        "part": "rows",
+        "values": [
+          true,
+          false
+        ],
+        "default": true
+      },
+      {
+        "key": "doneGoes",
+        "label": "Ticked items (to the cart, stay struck, hide)",
+        "type": "choice",
+        "part": "cart",
+        "values": [
+          "cart",
+          "strike",
+          "hide"
+        ],
+        "default": "cart"
+      },
+      {
+        "key": "clearCart",
+        "label": "Clear Cart (by hand, 2 hours after, next day)",
+        "type": "choice",
+        "part": "cart",
+        "values": [
+          "manual",
+          "trip",
+          "day"
+        ],
+        "default": "manual"
+      },
+      {
+        "key": "tickSound",
+        "label": "Tick sound",
+        "type": "choice",
+        "part": "sound",
+        "values": [
+          "off",
+          "pop",
+          "ding"
+        ],
+        "default": "off"
+      },
+      {
+        "key": "add",
+        "label": "Adding (bar or button)",
+        "type": "choice",
+        "part": "add",
+        "values": [
+          "bar",
+          "fab"
+        ],
+        "default": "bar"
+      },
+      {
+        "key": "suggest",
+        "label": "Suggestions and Buy Again",
+        "type": "choice",
+        "part": "add",
+        "values": [
+          true,
+          false
+        ],
+        "default": true
+      },
+      {
+        "key": "swipeRight",
+        "label": "Swipe right does",
+        "type": "choice",
+        "part": "gestures",
+        "values": [
+          "cart",
+          "none"
+        ],
+        "default": "cart"
+      },
+      {
+        "key": "swipeLeft",
+        "label": "Swipe left does",
+        "type": "choice",
+        "part": "gestures",
+        "values": [
+          "delete",
+          "none"
+        ],
+        "default": "delete"
+      },
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": "body",
+        "css": [
+          "--bg",
+          "--card"
+        ],
+        "default": "#FBF8F1",
+        "role": "background",
+        "darkDefault": "#1B1913"
+      },
+      {
+        "key": "text.colour",
+        "label": "Text colour",
+        "type": "colour",
+        "part": "text",
+        "selector": "body",
+        "css": "--ink",
+        "default": "#2B2620",
+        "role": "text",
+        "darkDefault": "#F1ECE2",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "greyText.colour",
+        "label": "Grey text colour (headings, notes, amounts after)",
+        "type": "colour",
+        "part": "grey-text",
+        "selector": "body",
+        "css": "--ink2",
+        "default": "#6E655A",
+        "role": "text",
+        "darkDefault": "#B4AC9F",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#2B2620",
+        "darkDefault": "#F1ECE2",
+        "role": "text"
+      },
+      {
+        "key": "controls.colour",
+        "label": "Add bar, chips and menu colour",
+        "type": "colour",
+        "part": "controls",
+        "selector": "body",
+        "css": "--raised",
+        "default": "#F1EBDD",
+        "darkDefault": "#2A261D"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": "h1",
+        "css": "color",
+        "default": "#2B2620",
+        "role": "text",
+        "darkDefault": "#F1ECE2",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": "h1",
+        "default": "auto"
+      },
+      {
+        "key": "toast.colour",
+        "label": "Undo message colour",
+        "type": "colour",
+        "part": "toast",
+        "selector": "body",
+        "css": "--toast",
+        "default": "#1C1C1E",
+        "darkDefault": "#3A3A3C"
+      }
+    ]
   }
 }
