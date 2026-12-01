@@ -7,6 +7,24 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-11-30: backend/test/progress-tools.test.ts "reads ... through the manifest and writes only its own types", merge of agent/daily-progress (e3b5cdd) into agent/rollout-classic, rollout-classic worktree (ACCEPTED)
+
+- Asked by: the merge agent for the classic Sidekicks rollout (worktree `rollout-classic`, branch agent/rollout-classic), 2026-11-30.
+- Reason: docs/PRODUCT.md "Plan additions, 2026-11-28", "Daily Progress (founder, 2026-11-28, in its tab)":
+  "Daily Progress *reads* To-Do (`todo.item`) and the timer, read-only". The `[]` pin was a placeholder until the
+  deploy gate took `$type` names (agent/cross-sidekick; backend/scripts/bundle-tools.mjs isRecordType), as the branch
+  hand-off says (docs/primitives/daily-progress/recipe.md section 4, "Open at merge (2026-11-29)"). Merge ordered by
+  founder 2026-11-30 (origin/main afe8470 docs/PRODUCT.md, "Recipes, Grocery, Daily Progress and Timer join the new
+  repair line"). `todo.item`, `timer.session`, `timer.track` are all declared `$type`s in the To-Do and Timer manifests.
+- Change: test name "reads nothing through the manifest yet ..." -> "reads To-Do and the Timer through the manifest
+  ...", and `expect(manifest.reads).toEqual([])` -> `toEqual(["todo.item", "timer.session", "timer.track"])`. Exact
+  list, not widened; the "writes only progress.* types" loop unchanged.
+- Proof: sidekicks/progress/manifest.json `reads` set back to `[]`: test failed, "expected [] to deeply equal
+  [ 'todo.item', 'timer.session', …(1) ]". Set to the three plus `money.expense`: test failed, "expected [ 'todo.item',
+  'timer.session', …(2) ] to deeply equal [ 'todo.item', 'timer.session', …(1) ]". Manifest restored byte-for-byte
+  (cmp with a copy). File after: 13/13 pass. Full suite not run by the guardian at the merge agent's request (simulator
+  suite in use); the merge agent runs it.
+
 ## 2026-11-30: merge conflict in TEST_CHANGES.md only, merge of agent/grocery (b559499) into agent/rollout-classic, rollout-classic worktree (ACCEPTED; log only, no test edited; kept every entry from both sides, newest first)
 
 - Asked by: the merge agent for the classic Sidekicks rollout (worktree `rollout-classic`, branch agent/rollout-classic), 2026-11-30.
