@@ -23,6 +23,20 @@ the same change as the page:
 7. **The page never zooms** (founder, 2026-11-08, CONCERNS 26): the viewport `<meta>` has
    `maximum-scale=1, user-scalable=no` and the style has `html { touch-action: manipulation; }`,
    so a double tap or a burst of taps never zooms the page.
+8. **Settings are checked** (founder, 2026-12-01): every part the page draws has a colour and a
+   size setting, and a show setting where it can be hidden (a row's title, note, each row action's
+   `<verb>-button`, every class in the APP STYLE rules); and the Sidekick has 1-3 behaviour settings
+   (a `choice` its SidekickLogic reads with `setting(records, '<key>')` and that changes what the
+   view or a plan returns). `backend/scripts/check-sidekick.mjs` fails it otherwise
+   (`sidekick-settings-check.mjs`), and the copy's core test checks the same. The scaffold ships
+   the row parts' settings and `rows.order`. Behaviour settings go through the setting lane like
+   look settings ("put new ones at the top").
+9. **The fill-in** (founder, 2026-12-01; staging only): after Built, the runner fills the same copy
+   in, in the background, with `.claude/skills/create-sidekick/FILL-IN.md`: bounded research, the
+   copy's primitives in `tests/PRIMITIVES.md` (its repair agent reads them first), every part's
+   settings, behaviour settings, a new test file, the check. It publishes only on top of the
+   version it started from (one redo if a repair landed, then it stops). The person is not told.
+   Deploying it: `docs/DEPLOY.md` 3.7.1.
 
 The deploy gate checks the manifest (`backend/scripts/bundle-tools.mjs`, `validateManifest`):
 `icon.backgroundDark`, when given, must be a colour.

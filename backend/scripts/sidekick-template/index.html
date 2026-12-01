@@ -54,7 +54,10 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); z-index: 30; background: var(--toast); color: var(--toast-ink); border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
 .toast button { color: var(--accent); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-/* APP STYLE (the Sidekick's own look goes here) */
+/* APP STYLE (the Sidekick's own look goes here). Every class a rule below names is a part the page
+   draws: check-sidekick.mjs wants a settings entry for its colour and its size (part or selector
+   naming the class), and a show entry where it can be hidden. A class that only marks a state
+   (done, late, active) is listed instead, e.g. "not a part: done, active", in a comment of its own. */
 </style>
 </head>
 <body>
@@ -82,6 +85,10 @@ var SidekickLogic = (function createSidekickLogic() {
   // Bump when widgetRecord() changes, so the page writes it again
   const WIDGET_VERSION = 1;
   const DAY_MS = 86400000;
+  // Every setting lives in settings:self (manifest.json "settings"). The look ones are drawn by the
+  // settings engine; a key this block reads (setting(records, '<key>')) is a behaviour setting: it
+  // changes what the Sidekick does, and check-sidekick.mjs checks that it changes a result.
+  const SETTINGS_KEY = 'settings:self';
 
   /* ---------- The add form: one field per input of the add tool ---------- */
   // type: 'text' | 'number' | 'date' | 'choice' (with values). A field left empty is null.
@@ -91,7 +98,7 @@ var SidekickLogic = (function createSidekickLogic() {
   const ADD_LABEL = 'Add';
   const EMPTY_TEXT = 'No Items';
   // "How @@NAME_JS_TEXT@@ Works": a few short lines (docs/WRITING.md)
-  const HOW = ['Add something at the top.', 'Remove takes it off the list. Undo brings it back.'];
+  const HOW = ['Type in the box and tap Add.', 'Remove takes it off the list. Undo brings it back.'];
 
   /* ---------- Small helpers ---------- */
 
@@ -162,6 +169,31 @@ var SidekickLogic = (function createSidekickLogic() {
     return { refused: 'not-found', text: 'Not Found' };
   }
 
+  /* ---------- Behaviour settings ---------- */
+
+  // A setting's value as the person set it, else its default (the engine checks it is allowed).
+  // MidasSettings and SETTINGS_CATALOGUE are the settings engine's, pasted above this block in the
+  // page and in tools.js.
+  function setting(records, key) {
+    const values = MidasSettings.valuesFrom(SETTINGS_CATALOGUE, recordValue(records, SETTINGS_KEY));
+    return values[key];
+  }
+
+  function byNewest(first, second) {
+    return String(second.value.createdAt).localeCompare(String(first.value.createdAt));
+  }
+
+  function byOldest(first, second) {
+    return String(first.value.createdAt).localeCompare(String(second.value.createdAt));
+  }
+
+  function byName(first, second) {
+    return String(first.value.name).localeCompare(String(second.value.name), undefined, { sensitivity: 'base' });
+  }
+
+  // rows.order: where new items go (newest first puts them at the top, oldest first at the bottom)
+  const ROW_ORDERS = { newest: byNewest, oldest: byOldest, az: byName };
+
   /* ---------- Plans: one per action, named by the tool's verb ---------- */
 
   function add(records, input, now) {
@@ -193,9 +225,8 @@ var SidekickLogic = (function createSidekickLogic() {
   // rows: [{ key, title, note, late, actions: [{ action, label, primary }] }], in the order shown
   function view(records, now) {
     const items = itemsOf(records);
-    items.sort(function byNewest(first, second) {
-      return String(second.value.createdAt).localeCompare(String(first.value.createdAt));
-    });
+    const order = setting(records, 'rows.order');
+    items.sort(ROW_ORDERS[order] || byNewest);
     const rows = [];
     for (const item of items) {
       rows.push({ key: item.key, title: item.value.name, note: '', late: false, actions: [{ action: 'remove', label: 'Remove', primary: false }] });
@@ -313,12 +344,15 @@ var SidekickLogic = (function createSidekickLogic() {
   // One call (at least) for every tool; each record written must fit manifest.json "types".
   const SAMPLES = {
     now: '2026-11-30T18:00:00.000Z',
+    // Enough records that every behaviour setting shows a difference (here: three orders)
     records: [
-      { key: 'item:a1', value: { $type: SIDEKICK_ID + '.item', name: 'First', createdAt: '2026-11-29T18:00:00.000Z' } }
+      { key: 'item:a1', value: { $type: SIDEKICK_ID + '.item', name: 'Milk', createdAt: '2026-11-28T18:00:00.000Z' } },
+      { key: 'item:a2', value: { $type: SIDEKICK_ID + '.item', name: 'Bread', createdAt: '2026-11-29T18:00:00.000Z' } },
+      { key: 'item:a3', value: { $type: SIDEKICK_ID + '.item', name: 'Apples', createdAt: '2026-11-27T18:00:00.000Z' } }
     ],
     calls: [
-      { tool: 'add', input: { name: 'Second' } },
-      { tool: 'remove', input: { name: 'First' } }
+      { tool: 'add', input: { name: 'Eggs' } },
+      { tool: 'remove', input: { name: 'Milk' } }
     ]
   };
 
@@ -328,6 +362,7 @@ var SidekickLogic = (function createSidekickLogic() {
     HIDDEN_PREFIX: HIDDEN_PREFIX,
     GLANCE_KEY: GLANCE_KEY,
     WIDGET_KEY: WIDGET_KEY,
+    SETTINGS_KEY: SETTINGS_KEY,
     WIDGET_VERSION: WIDGET_VERSION,
     DAY_MS: DAY_MS,
     FORM: FORM,
@@ -336,6 +371,7 @@ var SidekickLogic = (function createSidekickLogic() {
     PLANS: PLANS,
     SAMPLES: SAMPLES,
     findItem: findItem,
+    setting: setting,
     view: view,
     glance: glance,
     widgetRecord: widgetRecord,
@@ -714,7 +750,19 @@ var SidekickApp = (function runSidekickPage() {
     render();
   }
 
+  function readSettingsRecord() {
+    return store.get(Logic.SETTINGS_KEY);
+  }
+
+  // A setting changed (by voice, a setting repair, another device): behaviour settings change
+  // what view() returns, so read again and redraw. The engine draws the look settings itself.
+  async function redrawForSettings() {
+    await readAll();
+    render();
+  }
+
   async function start() {
+    MidasSettings.watch({ catalogue: SETTINGS_CATALOGUE, read: readSettingsRecord, onChange: redrawForSettings });
     document.addEventListener('click', onClick);
     document.addEventListener('submit', onSubmit);
     document.addEventListener('focusout', onFocusOut);

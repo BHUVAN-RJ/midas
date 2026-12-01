@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import MidasShellTypes from "../../shell/sdk/shell-types.js";
 import { checkBundleFiles, loadToolsScript } from "../scripts/bundle-tools.mjs";
-import { currentSettingsEngine, findEngineBlock } from "../scripts/settings-engine-tools.mjs";
+import { currentSettingsEngine, findEngineBlock, MidasSettings } from "../scripts/settings-engine-tools.mjs";
+import { behaviourEntries, loadToolsSteady, logicTextOf, partProblems } from "../scripts/sidekick-settings-check.mjs";
 
 const SIDEKICK_ID = "@@ID@@";
 const folder = new URL(`../../sidekicks/${SIDEKICK_ID}/`, import.meta.url);
@@ -150,6 +151,52 @@ describe(`${SIDEKICK_ID}: the plumbing every Sidekick keeps`, () => {
     expect(answer.refused).toBeUndefined();
     for (const change of answer.ops ?? []) {
       expect(writeProblem(change.key, change.value)).toBeNull();
+    }
+  });
+
+  it("every part it draws has its settings (founder, 2026-12-01)", () => {
+    const steady = loadToolsSteady(toolsText);
+    if (!("tools" in steady)) {
+      throw new Error(steady.problem);
+    }
+    expect(partProblems({ html, catalogue: manifest.settings, tools: steady.tools })).toEqual([]);
+  });
+
+  it("has behaviour settings, and each one changes what it shows or does (founder, 2026-12-01)", () => {
+    const steady = loadToolsSteady(toolsText);
+    if (!("tools" in steady)) {
+      throw new Error(steady.problem);
+    }
+    const steadyTools = steady.tools;
+    const behaviours = behaviourEntries(manifest.settings, logicTextOf(toolsText));
+    expect(behaviours.length, "no behaviour setting SidekickLogic reads").toBeGreaterThan(0);
+    // Everything the Sidekick shows and answers on SAMPLES with settings:self holding this value
+    function resultsWith(key: string, value: unknown): string {
+      const others = sampleRecords().filter(function isNotSettings(record: { key: string }) {
+        return record.key !== "settings:self";
+      });
+      const records = [...others, { key: "settings:self", value: { [key]: value } }];
+      const answers: unknown[] = [];
+      for (const call of logic.SAMPLES.calls) {
+        answers.push(steadyTools.handlers[call.tool](call.input, records, logic.SAMPLES.now));
+      }
+      return JSON.stringify({ view: steadyTools.logic.view(records, logic.SAMPLES.now), answers });
+    }
+    for (const entry of behaviours) {
+      const asBuilt = resultsWith(entry.key, entry.default);
+      const changing: unknown[] = [];
+      for (const value of MidasSettings.allowedValues(entry) ?? []) {
+        if (value !== entry.default && resultsWith(entry.key, value) !== asBuilt) {
+          changing.push(value);
+        }
+      }
+      expect(changing.length, `${entry.key}: no value changes the view or a tool's answer`).toBeGreaterThan(0);
+      // The tool sets it, and the setting is stored where the logic reads it
+      const answer: Answer = tools.handlers.set_setting({ key: entry.key, value: changing[0] }, sampleRecords(), logic.SAMPLES.now);
+      expect(answer.refused, entry.key).toBeUndefined();
+      for (const change of answer.ops ?? []) {
+        expect(writeProblem(change.key, change.value), entry.key).toBeNull();
+      }
     }
   });
 

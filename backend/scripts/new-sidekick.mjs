@@ -16,7 +16,8 @@
 //   tests/<id>-core.test.ts the plumbing every made Sidekick keeps (never edited by the build)
 //   agent.md                its own repair agent (the runner/agents/*.md placeholders and rules)
 //
-// --sync copies the page's SidekickLogic block into tools.js again after the build changed it.
+// --sync copies the page's SidekickLogic block into tools.js again after the build changed it, and
+// manifest.json's settings catalogue into the page, tools.js, the settings type and set_setting.
 // The output passes the deploy gate as it is; "FILL:" lines mark what the build still writes.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -97,7 +98,27 @@ export function lighterColour(colour) {
 
 /* ---------- The settings catalogue every made Sidekick starts with ---------- */
 
-// Look keys only (the parts the template draws); the build adds entries for its own parts
+// The look of every part the template draws (each row's title, note and Remove button get colour,
+// size and, where they can be hidden, show: check-sidekick.mjs names a row's parts row-title,
+// row-note and <verb>-button) and one behaviour setting, rows.order, read by SidekickLogic.view
+// (founder, 2026-12-01: every part has its settings; every Sidekick has behaviour settings). The
+// build adds entries for its own parts and 1 to 3 behaviour settings of its own.
+export const ROW_ORDER_SETTING = { key: "rows.order", label: "Order of the list (newest first, oldest first or A to Z)", type: "choice", part: "rows", values: ["newest", "oldest", "az"], default: "newest" };
+
+export function rowPartEntries(accent) {
+  const removeButton = '.row .act[data-action="remove"]';
+  return [
+    { key: "rowTitle.colour", label: "Row title colour", type: "colour", part: "row-title", selector: ".row .t", css: "color", default: "#1C1C1E", role: "text", darkDefault: "#F5F5F7", follows: "allText.colour" },
+    { key: "rowTitle.size", label: "Row title size", type: "size", part: "row-title", selector: ".row .t", default: "m" },
+    { key: "rowNote.colour", label: "Note under each row colour", type: "colour", part: "row-note", selector: ".row .n", css: "color", default: "#6E6E73", role: "text", darkDefault: "#98989F" },
+    { key: "rowNote.size", label: "Note under each row size", type: "size", part: "row-note", selector: ".row .n", default: "m" },
+    { key: "rowNote.show", label: "Note under each row", type: "show", part: "row-note", selector: ".row .n", default: true },
+    { key: "removeButton.colour", label: "Remove button colour", type: "colour", part: "remove-button", selector: removeButton, css: "color", default: accent, darkDefault: lighterColour(accent) },
+    { key: "removeButton.size", label: "Remove button size", type: "size", part: "remove-button", selector: removeButton, default: "m" },
+    { key: "removeButton.show", label: "Remove button", type: "show", part: "remove-button", selector: removeButton, default: true },
+  ];
+}
+
 export function baseCatalogue(accent) {
   return {
     entries: [
@@ -114,6 +135,8 @@ export function baseCatalogue(accent) {
       { key: "rows.colour", label: "Rows colour", type: "colour", part: "rows", selector: ":root", css: "--card", default: "#F7F7F8", darkDefault: "#1C1C1E" },
       { key: "undoBar.colour", label: "Undo bar colour", type: "colour", part: "undo-bar", selector: ":root", css: "--toast", default: "#1C1C1E", darkDefault: "#F5F5F7" },
       { key: "undoBar.textColour", label: "Undo bar text colour", type: "colour", part: "undo-bar", selector: ":root", css: "--toast-ink", default: "#FFFFFF", darkDefault: "#000000" },
+      ...rowPartEntries(accent),
+      { ...ROW_ORDER_SETTING },
     ],
   };
 }
@@ -396,22 +419,61 @@ export function scaffoldSidekick({ sidekickId, name, outFolder, like = null, ico
   return { files: written, gate, like: likeLines };
 }
 
-// Copies the page's SidekickLogic into tools.js. Returns { changed }.
+// The manifest's settings catalogue carried everywhere it lives: the settings: type's fields, the
+// set_setting tool's key list, and the engine block in the page and in tools.js (the core test
+// wants all of them to match manifest.json "settings"). Returns { html, toolsText, manifestText }.
+export function withCatalogueEverywhere({ html, toolsText, manifestText }) {
+  const manifest = JSON.parse(manifestText);
+  const catalogue = manifest.settings;
+  const catalogueProblems = MidasSettings.catalogueProblems(catalogue);
+  if (catalogueProblems.length > 0) {
+    throw new Error(`manifest.json settings: ${catalogueProblems.join("; ")}`);
+  }
+  const nextManifest = manifestWithSettings(manifest, catalogue);
+  const tools = nextManifest.agent?.tools;
+  if (Array.isArray(tools)) {
+    const settingToolName = `${manifest.id}.set_setting`;
+    for (let index = 0; index < tools.length; index += 1) {
+      if (tools[index]?.name === settingToolName) {
+        tools[index] = setSettingTool(manifest.id, catalogue);
+      }
+    }
+  }
+  const page = pageWithEngine(html, catalogue);
+  if (page.status === "no-store-helper") {
+    throw new Error("index.html has no store helper to put the settings engine after");
+  }
+  const toolsWithCatalogue = toolsWithEngine(toolsText, manifest.id, catalogue);
+  if (toolsWithCatalogue.status === "no-export") {
+    throw new Error("tools.js does not end with its MidasSidekickTools export");
+  }
+  return { html: page.html, toolsText: toolsWithCatalogue.toolsText, manifestText: `${JSON.stringify(nextManifest, null, 2)}\n` };
+}
+
+// Copies the page's SidekickLogic into tools.js, and the manifest's settings catalogue into the
+// manifest's settings type and set_setting tool, the page and tools.js. Returns { changed }.
 export function syncTools(outFolder) {
   const pagePath = join(outFolder, "sidekick", "index.html");
   const toolsPath = join(outFolder, "sidekick", "tools.js");
+  const manifestPath = join(outFolder, "sidekick", "manifest.json");
   const html = readFileSync(pagePath, "utf8");
   const toolsText = readFileSync(toolsPath, "utf8");
-  const logicText = logicBlockOf(html);
+  const manifestText = readFileSync(manifestPath, "utf8");
+  const synced = withCatalogueEverywhere({ html, toolsText, manifestText });
+  const logicText = logicBlockOf(synced.html);
   if (logicText === null) {
     throw new Error("index.html has no SidekickLogic block between copied markers");
   }
-  const next = toolsWithLogic(toolsText, logicText);
-  if (next === toolsText) {
-    return { changed: false };
+  const nextTools = toolsWithLogic(synced.toolsText, logicText);
+  let changed = false;
+  const writes = [[pagePath, html, synced.html], [toolsPath, toolsText, nextTools], [manifestPath, manifestText, synced.manifestText]];
+  for (const [path, before, after] of writes) {
+    if (after !== before) {
+      writeFileSync(path, after);
+      changed = true;
+    }
   }
-  writeFileSync(toolsPath, next);
-  return { changed: true };
+  return { changed };
 }
 
 /* ---------- Command line ---------- */

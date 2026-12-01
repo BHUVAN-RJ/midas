@@ -40,6 +40,13 @@ into the tool `@@ID@@.<verb>`; you never edit anything else in it. After you cha
 `SidekickLogic` in the page, copy the whole block again into `tools.js` between its markers. The
 check fails while they differ.
 
+## Read first: this copy's primitives
+
+When `tests/PRIMITIVES.md` exists (Make's fill-in writes it after the build, founder 2026-12-01),
+read it before anything else: every option people ask of this kind of app, with its fields, the
+plan or tool that does it and the setting that covers it. Build a request the way it says; when the
+request is an option it lists as a setting, set the setting instead of writing code.
+
 ## First: is the request supported?
 
 Read the transcript and look at the drawing if there is one. The phone sends a kind hint (bug,
@@ -154,6 +161,13 @@ tool, `@@ID@@.<verb>`, and runs `PLANS[verb]`.
 - The settings engine (the MidasSettings block in index.html and tools.js, `settings:self`,
   `@@ID@@.set_setting`) is core: never remove or edit it; a part a person wants gone is hidden
   through a show setting.
+- Settings are checked (founder, 2026-12-01): every part the page draws has a settings entry for
+  its colour and its size, and a show entry where it can be hidden (a row's parts are `row-title`,
+  `row-note` and `<verb>-button`; a class in the APP STYLE rules is a part unless a
+  `/* not a part: <class> */` comment lists it as a state). The Sidekick keeps at least one
+  behaviour setting: a `choice` entry SidekickLogic reads with `setting(records, '<key>')` that
+  changes what it shows or does. A new part gets its entries; a new "which way should it work"
+  option is a behaviour setting, not a fixed choice in code.
 - The widget keeps working: a change to what the page shows or to its records updates `glance` and
   `widgetRecord` in the same change (bump `WIDGET_VERSION`).
 

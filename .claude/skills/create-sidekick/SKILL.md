@@ -9,6 +9,8 @@ Founder, 2026-11-30 (`docs/PRODUCT.md`, "Plan additions, 2026-11-30: Make builds
 itself"): Make asks 2-3 questions, then builds a working Sidekick and deploys it once its tests and
 the deploy gate pass. **Write only the Sidekick's own logic.** No web research, no primitive docs, no
 prototype, no design picks, no questions back. Small first; repair grows it later.
+Once it ships, Make's fill-in job does the research and the primitives on the same copy in the
+background (founder, 2026-12-01): `FILL-IN.md` beside this file.
 
 `<repo>` below is the Midas checkout holding this skill (`.claude/skills/create-sidekick/` is in it).
 
@@ -51,6 +53,13 @@ By hand (no brief.json): pick a slug id (`<words>-<6 hex>`), a name, and `--out`
    - `glance` (what the widget lists; usually the first rows of `view`, unchanged) and
      `widgetRecord` (small at least; bump `WIDGET_VERSION` when it changes);
    - `SAMPLES`: records of every type and **one call per tool**; the core test runs them all.
+     Give it enough records that each behaviour setting shows a difference (three items in
+     different orders, a late one and an on-time one).
+   - **1-3 behaviour settings** (founder, 2026-12-01): what the person would want to work another
+     way: order, defaults, units, what counts, when it resets, where new items go. Each is a
+     `choice` entry in the catalogue, read in SidekickLogic with `setting(records, '<key>')` and
+     changing what `view` or a plan returns. The scaffold's `rows.order` is one; keep it while the
+     page is a list, replace it when it is not.
    Leave `SidekickApp`, the store helper and the settings engine alone unless the page is not a list.
    Never put `fetch(`, `store.` calls, `import`, `require` or `eval` inside SidekickLogic (tools.js
    gets a copy and the gate refuses them there).
@@ -62,13 +71,25 @@ By hand (no brief.json): pick a slug id (`<words>-<6 hex>`), a name, and `--out`
    one per plan, `_meta: { "midas/page-actions": ["<verb>"] }`, strict `inputSchema` (every
    property in `required`, optional ones `["string","null"]` / `["integer","null"]`,
    `"additionalProperties": false`; no min/max/pattern, handlers check those). Keep `set_setting`.
+   **`settings`: every part has its settings** (founder, 2026-12-01). A row's parts are
+   `row-title` (colour, size), `row-note` (colour, size, show) and one `<verb>-button` per row
+   action (colour, size, show; `mark_done` is `mark-done-button`): copy the scaffold's
+   `removeButton.*` entries for each new verb (selector `.row .act[data-action="<verb>"]`). Each
+   class you style after the `APP STYLE` marker gets a colour and a size entry (`part` the class,
+   or a `selector` naming it) and a show entry when it can be hidden; a class that only marks a
+   state goes in a `/* not a part: done, late */` comment. The behaviour settings above go here too
+   (`"type": "choice"`, `values`, `default`, a label in the person's words). After editing
+   `settings`, paste the same catalogue into the page and tools.js: `node <repo>/backend/scripts/new-sidekick.mjs --sync --out .`
+   does it.
 6. **One test file.** Write `tests/<id>-logic.test.ts` once (template: `logic-test-template.md`
    beside this file): the behaviour the person asked for, through the tools, able to fail for that
    reason. Never edit `tests/<id>-core.test.ts`.
 7. **agent.md.** Replace its two `FILL:` lines: what it does (one sentence) and one line per record
    prefix.
 8. **Check until ok.** `node <repo>/backend/scripts/check-sidekick.mjs .` prints
-   `{ ok, gate, tests: { passed, failed, output }, unfilled, ms }`. Fix the cause and run again.
+   `{ ok, gate, settings, tests: { passed, failed, output }, unfilled, ms }`. `settings` names a
+   part without its settings, a missing behaviour setting, or one that changes nothing. Fix the
+   cause and run again.
 9. **outcome.json.** `{ "status": "built", "name": "<Name>", "line": "<what it does>" }`. If you
    cannot get ok (the shell cannot do what is asked, see "Not supported"), write
    `{ "status": "failed", "name", "line", "reason" }` and stop.
@@ -88,8 +109,11 @@ By hand (no brief.json): pick a slug id (`<words>-<6 hex>`), a name, and `--out`
 - [ ] Widget: small size at least, answers one question, has an empty state (never "Open Midas");
       Add Widget stays in the "?" menu.
 - [ ] Icon: `icon.symbol`, `background`, `backgroundDark` (same hue, deeper; scaffold derives it).
-- [ ] Settings catalogue kept (`manifest.json` `settings`, the engine in page and tools.js); add an
-      entry only for a part you drew with its own class.
+- [ ] Settings catalogue kept (`manifest.json` `settings`, the engine in page and tools.js).
+- [ ] Every part the page draws has its settings: colour and size, show where it can be hidden
+      (row title, note, each action button, each APP STYLE class).
+- [ ] 1-3 behaviour settings, each read by SidekickLogic and changing a result (the core test and
+      the check prove it).
 - [ ] Typed text is never lost (the scaffold's form does it; a new text field goes in `FORM`).
 - [ ] Words follow `docs/WRITING.md`: say the action, stop. Buttons a verb ("Water", "Add"),
       Title Case; results past tense ("Watered Fern"); empty state a short headline ("No Plants");
