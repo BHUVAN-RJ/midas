@@ -1755,6 +1755,31 @@ right now", and asked to bring the build time from minutes toward 2 minutes.
 - **Delete Account removes a person's Make builds too** (`make_builds` rows, which name their Sidekick),
   as the privacy page promises for all their data (lead, 2026-11-30, under the founder's Make decision).
 
+### Plan additions, 2026-12-01: Make fills a made Sidekick in after it ships; settings are checked; behaviour settings (founder)
+
+Founder, 2026-12-01: "once you build and give the app, then do the research and then populate all these
+features. There's a slight chance that the user may ask for repair immediately after ... that's a risk we
+are willing to take ... spawn another agent to do this repair and populate everything, and, in the
+background, connect the stuff for that immediately so that things do speed up." And: "it has to check
+that it did. Setting should be given. And we need behavior settings ... Each sidekick should have
+behavior-side settings."
+
+- **Fill-in job after the build:** once Make's build is deployed and the person has it, the runner starts
+  a second job on the same copy in the background: research what people ask of this kind of app, write the
+  copy's primitives (every likely option with its fields, the plan/tool to add and the setting that covers
+  it), add the settings below, wire the repair agent to read the primitives, run the check and publish a
+  new version of the copy. The person is not told; the thread already says Built.
+- **A repair that arrives during the fill-in** is the accepted risk: the fill-in publishes only on top of
+  the copy it started from; if the copy moved (a repair landed), it redoes its work on the new copy once,
+  otherwise it stops and logs.
+- **Settings are checked, not hoped for:** the check fails when a part the page draws has no setting
+  (colour and size at least, show/hide where it can be hidden), or when the Sidekick has no behaviour
+  settings. Behaviour settings change what the Sidekick does or which way it does it (order, defaults,
+  units, what counts, when it resets), not only how it looks; each one must be read by the logic and
+  tested to change the result. They feed the setting lane, so those repairs need no code job.
+- **Each Sidekick has behaviour settings**, made and built-in alike; the 14 built-in ones are a separate
+  round (founder to say when).
+
 ## 6. Current state and next steps
 
 ### Open, 2026-11-30: build 47 on main (lead session)
