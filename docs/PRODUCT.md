@@ -1623,6 +1623,32 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 1baebbe, bb6fc41; tests `reminders-next7`, `reminders-circle-colour`, `reminders-next7-empty-days`.
 Built 2026-10-11; not yet tried on a phone.
 
+### Plan additions, 2026-11-30: build 47 fixes and picks (founder)
+
+Founder, 2026-11-30: "Merge T1, T2, T3 to the main for build 47", "each sidekick should have a repair
+agent on its own", and answers to the open list. All for build 47:
+
+- **Home tiles stop jiggling** when arranging ends (CONCERNS 27). **Sidekick pages never zoom** on a
+  double tap or fast taps: each page's viewport has `maximum-scale=1, user-scalable=no` and `html {
+  touch-action: manipulation; }`; every repair agent and Make's builder keep it (CONCERNS 26b).
+- **Every Sidekick has its own repair agent** (`runner/agents/<id>.md`), shared-data ones (Daily
+  Progress, Groceries) included.
+- **Daily Progress and Groceries ask for cross-Sidekick access after a tap**, like Timer.
+- **Lead settles minor picks** ("only the necessary ones you give"): Groceries swipe and
+  remove-recipe hide, Clear Cart stays a real delete; Groceries and Timer keep their own setting
+  names, Recipes gets look keys only; Daily Progress gets the current settings engine; Recipes Cherry,
+  Timer Tomato; Recipes' Add-to-Groceries records older than 30 days are cleared on open.
+- **Reminders (a) and (b) are built** (contrast of every visible colour; nearest setting).
+- **Deleting a Reminders list hides its reminders**, like Apple. No way to bring hidden things back.
+- **Privacy page** states the IP hash kept for new accounts (guest sign-up limit).
+- **Timer gets voice tools** for its break buttons.
+- **Recipes Paste a Link does not work for now**; later a pipeline for pasted links (YouTube).
+- **Migrations:** the second 0017 (`0017_spaces.sql`) becomes `0021_spaces.sql`.
+- **The Midas app tells a page every request kind it handles:** `ShellRequests.supportedKinds` lists
+  `space.invite`, `space.leave`, `space.report`, `space.remove` and `open.link` too.
+- **Founder retests build 47 as a new person:** Midas Test removed from the phone, installed fresh, new
+  account, first run from the start.
+
 ## 6. Current state and next steps
 
 ### Open, 2026-11-28: first run, edit first (agent/first-run; lead session)
