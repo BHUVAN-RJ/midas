@@ -280,6 +280,7 @@
           "nextHint.show": { "type": "boolean" },
           "deleteButton.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "sheet.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "sheetRows.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "switches.colour": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
           "dates.format": {
             "type": "string",
@@ -375,7 +376,8 @@
       "Move pay rent to my bills list",
       "Change call Mom to Friday at 5",
       "Make a new list called Travel",
-      "Put my Work list at the top"
+      "Put my Work list at the top",
+      "Delete my Groceries list"
     ],
     "tools": [
       {
@@ -1005,6 +1007,24 @@
         }
       },
       {
+        "name": "reminder-test.delete_list",
+        "description": "Delete one of the person's own lists and every reminder in it (they are hidden from the person; the data is kept). Built-in views are not lists.",
+        "_meta": { "midas/page-actions": ["delete-list-confirm"] },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "list"
+          ],
+          "properties": {
+            "list": {
+              "type": "string",
+              "description": "The list, as listed."
+            }
+          }
+        }
+      },
+      {
         "name": "reminder-test.set_setting",
         "description": "Change how the page looks: a part's colour or size, show or hide a part, the font, bold text, the date format.",
         "_meta": { "midas/page-actions": ["drawSettings"] },
@@ -1063,6 +1083,7 @@
                 "nextHint.show",
                 "deleteButton.colour",
                 "sheet.colour",
+                "sheetRows.colour",
                 "switches.colour",
                 "dates.format"
               ],
@@ -1102,6 +1123,7 @@
       },
       {
         "key": "text.colour",
+        "on": ["page.colour", "drawer.colour", "sheet.colour", "sheetRows.colour"],
         "label": "Text colour",
         "type": "colour",
         "part": "text",
@@ -1114,6 +1136,7 @@
       },
       {
         "key": "allText.colour",
+        "on": ["page.colour", "drawer.colour", "sheet.colour", "sheetRows.colour"],
         "label": "All text colour",
         "type": "colour",
         "part": "all-text",
@@ -1127,6 +1150,9 @@
       { "key": "text.weight", "label": "Text weight (bold)", "type": "weight", "part": "text-weight", "selector": ".screen, .screen *", "default": "auto" },
       {
         "key": "accent.colour",
+        "on": ["page.colour", "drawer.colour", "sheet.colour", "sheetRows.colour"],
+        "contrast": "graphic",
+        "carries": ["#FFFFFF"],
         "label": "Main colour (buttons and links)",
         "type": "colour",
         "part": "accent",
@@ -1139,6 +1165,7 @@
       { "key": "page.theme", "label": "Appearance (light or dark)", "type": "choice", "part": "page", "values": ["auto", "light", "dark"], "default": "auto" },
       {
         "key": "title.colour",
+        "on": ["page.colour"],
         "label": "List title colour",
         "type": "colour",
         "part": "title",
@@ -1153,6 +1180,7 @@
       { "key": "title.show", "label": "List title", "type": "show", "part": "title", "selector": ".large-title", "default": true },
       {
         "key": "subtitle.colour",
+        "on": ["page.colour"],
         "label": "Date under the title colour",
         "type": "colour",
         "part": "subtitle",
@@ -1166,6 +1194,7 @@
       { "key": "subtitle.show", "label": "Date under the title", "type": "show", "part": "subtitle", "selector": ".title-sub", "default": true },
       {
         "key": "reminderText.colour",
+        "on": ["page.colour"],
         "label": "Reminder text colour",
         "type": "colour",
         "part": "reminder-text",
@@ -1180,6 +1209,7 @@
       { "key": "rows.size", "label": "Reminder rows size", "type": "size", "part": "rows", "selector": ".row", "default": "m" },
       {
         "key": "notes.colour",
+        "on": ["page.colour"],
         "label": "Notes under a reminder colour",
         "type": "colour",
         "part": "notes",
@@ -1193,6 +1223,7 @@
       { "key": "notes.show", "label": "Notes under a reminder", "type": "show", "part": "notes", "selector": ".row-notes", "default": true },
       {
         "key": "dateLine.colour",
+        "on": ["page.colour"],
         "label": "Date and time under each reminder colour",
         "type": "colour",
         "part": "date-line",
@@ -1214,6 +1245,7 @@
       { "key": "dateLine.show", "label": "Date and time under each reminder", "type": "show", "part": "date-line", "selector": ".row-date, .row-time", "default": true },
       {
         "key": "late.colour",
+        "on": ["page.colour"],
         "label": "Past due date colour",
         "type": "colour",
         "part": "late",
@@ -1225,6 +1257,8 @@
       },
       {
         "key": "circles.colour",
+        "on": ["page.colour"],
+        "contrast": "graphic",
         "label": "Checkbox circles colour",
         "type": "colour",
         "part": "circles",
@@ -1246,6 +1280,7 @@
       { "key": "infoButton.show", "label": "Details (i) button", "type": "show", "part": "info-button", "selector": ".info-btn", "default": true },
       {
         "key": "sections.colour",
+        "on": ["page.colour"],
         "label": "Section headings colour",
         "type": "colour",
         "part": "sections",
@@ -1259,6 +1294,7 @@
       { "key": "sections.size", "label": "Section headings size", "type": "size", "part": "sections", "selector": ".section-head", "default": "m" },
       {
         "key": "dayHeadings.colour",
+        "on": ["page.colour"],
         "label": "Day headings colour (Next 7 Days)",
         "type": "colour",
         "part": "day-headings",
@@ -1273,6 +1309,7 @@
       { "key": "dayDates.show", "label": "Dates next to the day headings", "type": "show", "part": "day-dates", "selector": ".day-date", "default": true },
       {
         "key": "newButton.colour",
+        "on": ["page.colour"],
         "label": "New Reminder button colour",
         "type": "colour",
         "part": "new-button",
@@ -1286,6 +1323,7 @@
       { "key": "newButton.show", "label": "New Reminder button", "type": "show", "part": "new-button", "selector": ".new-btn", "default": true },
       {
         "key": "topButtons.colour",
+        "on": [],
         "label": "Top buttons colour",
         "type": "colour",
         "part": "top-buttons",
@@ -1296,6 +1334,8 @@
       },
       {
         "key": "topButtons.textColour",
+        "on": ["topButtons.colour"],
+        "contrast": "graphic",
         "label": "Top buttons icon colour",
         "type": "colour",
         "part": "top-buttons",
@@ -1319,6 +1359,7 @@
       { "key": "listRows.size", "label": "Lists in the Lists panel size", "type": "size", "part": "list-rows", "selector": ".nav-row", "default": "m" },
       {
         "key": "listCounts.colour",
+        "on": ["drawer.colour"],
         "label": "Counts in the Lists panel colour",
         "type": "colour",
         "part": "list-counts",
@@ -1342,6 +1383,8 @@
       { "key": "nextHint.show", "label": "Next list name when pulling up", "type": "show", "part": "next-hint", "selector": ".next-hint", "default": true },
       {
         "key": "deleteButton.colour",
+        "on": [],
+        "carries": ["#FFFFFF"],
         "label": "Swipe Delete button colour",
         "type": "colour",
         "part": "delete-button",
@@ -1361,7 +1404,20 @@
         "darkDefault": "#1C1C1E"
       },
       {
+        "key": "sheetRows.colour",
+        "label": "Details sheet rows colour",
+        "type": "colour",
+        "part": "sheet-rows",
+        "selector": ":root",
+        "css": "--sheet-cell",
+        "default": "#FFFFFF",
+        "darkDefault": "#2C2C2E"
+      },
+      {
         "key": "switches.colour",
+        "on": ["sheetRows.colour"],
+        "contrast": "graphic",
+        "carries": ["#FFFFFF"],
         "label": "Switches colour",
         "type": "colour",
         "part": "switches",

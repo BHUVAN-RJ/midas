@@ -363,6 +363,19 @@ check each line is done on the page (open the file, find the rule or setting tha
 dropped silently: a line you could not do is named in `summary`, and `summary` names every line of
 the checklist.
 
+## Every colour stays readable (founder, 2026-11-30)
+
+When your change sets or changes any colour, every visible text and icon must stay readable against
+what it sits on, in light mode and in dark mode (the page's `@media (prefers-color-scheme: dark)`
+colours): not only the main text on the background, also checkbox circles, buttons and their labels,
+icons, sheets and their rows, panels, and the colour the person named. Aim for 4.5:1 for text and
+3:1 for icons and parts (WCAG). A colour the person names is kept as named while it reads at 2:1 or
+more; below that use the same hue, darker or lighter, until it reads. Change the parts the person
+did not name first (a sheet under white text goes dark), never their background. When you add a
+colour setting, give it `"on"` (the colour keys or `#RRGGBB` it sits on), `"carries"` (fixed colours
+drawn on it, such as a white label) and `"contrast"` (`text` or `graphic`) in the `settings` block, so
+later setting changes keep it readable too.
+
 ## How to finish
 
 1. Run the check until it passes, and check every line of your checklist is done (section "Every

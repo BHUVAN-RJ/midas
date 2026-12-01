@@ -21,6 +21,32 @@ the test can still fail for the reason it exists.
   \"open.link\"]\")". File restored from a copy (git status clean for app code).
 - Suite: shell (Midas scheme, Midas Sim 2) 1637 tests, 0 failures. Backend and guard suites not run by the guardian.
 
+## 2026-11-30: backend/test/repair-setting-route.test.ts "a value the catalogue does not offer", reminders-t6 worktree (REFUSED)
+
+- Asked by: the lead session for T6 (worktree `reminders-t6`, branch agent/reminders-t6, build 47 line), 2026-11-30.
+- Change asked for: stop requiring the code lane when the model answers a plain size word ("huge") for `amount.size`;
+  take the nearest offered size instead, keep code only for what no setting comes near.
+- Reason refused: the dated decision this rests on says the opposite for this exact case. docs/PRODUCT.md "T6 (a) and
+  (b) decided ... (founder, 2026-11-30)", (b): "Plain size words ("huge") stay the model's to map." The Worker reads
+  only notations ("xxl", "20px", "150%"; backend/src/repair-setting-nearest.ts line 19: "Plain words for sizes
+  ("huge") are the model's to map, not read here"). The model is told the nearest rule and must answer an offered
+  value; a raw "huge" coming back is a value the catalogue does not offer, and the test pins that it is not written.
+  The test passes on the T6 code as committed (98f7ace). Item (g) of "Repair fixes from the 2026-11-28 break tests"
+  ("bigger" picks a setting) is met by the model mapping, not by the Worker accepting an unoffered value.
+- Evidence that would change the answer: a dated founder decision that the Worker itself maps plain size words, and
+  code that does it; the test would then be changed to assert the mapped offered value is written (not loosened).
+
+## 2026-11-30: backend/test/reminders-tools.test.ts and backend/test/reminder-test-tools.test.ts "has a handler for every tool and a tool for every handler", reminders-t6 worktree (ACCEPTED)
+
+- Asked by: the lead session for T6 (worktree `reminders-t6`, branch agent/reminders-t6), 2026-11-30.
+- Reason: docs/PRODUCT.md "T6 (a) and (b) decided, and Reminders list delete (founder, 2026-11-30)": "jess has
+  `reminders.delete_list`; the same in reminder-test." Added in commit 98f7ace (manifests and tools.js of both).
+- Change: pinned verb list gains "delete_list" in both files. Exact list, nothing widened.
+- Proof: renamed `delete_list` to `drop_list` in both manifests (copies kept): both tests failed ("expected [ 'add',
+  'complete', …(8) ] to deeply equal [ 'add', 'complete', …(8) ]"), and the deploy-gate tools check failed too.
+  Manifests restored (cmp identical). Backend `npm test` after: 270 files, 3254 tests pass (before: these two failed,
+  plus runner-cancel "the watch stops a long agent soon after the cancel" once, ENOENT agent-exit.json; it passed on rerun).
+
 ## 2026-11-30: backend/test/progress-tools.test.ts "reads ... through the manifest and writes only its own types", merge of agent/daily-progress (e3b5cdd) into agent/rollout-classic, rollout-classic worktree (ACCEPTED)
 
 - Asked by: the merge agent for the classic Sidekicks rollout (worktree `rollout-classic`, branch agent/rollout-classic), 2026-11-30.

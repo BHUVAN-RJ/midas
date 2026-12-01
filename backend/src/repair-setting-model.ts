@@ -1,7 +1,9 @@
 import MidasSettings from "../../shell/sdk/midas-settings.js";
 import type { SettingEntry, SettingValue, SettingsCatalogue } from "../../shell/sdk/midas-settings.js";
 // (.ts on the import: scripts/setting-bench.mjs loads this file with plain node)
-import { NO_LOOK, changesBackground, isTextColour, readableChanges, shadowingKey, valuesShown } from "./repair-setting-look.ts";
+import { NO_LOOK, changesBackground, isTextColour, shadowingKey, valuesShown } from "./repair-setting-look.ts";
+import { readableEverywhere } from "./repair-setting-contrast.ts";
+import { nearestKey, nearestValue } from "./repair-setting-nearest.ts";
 import type { PageLook } from "./repair-setting-look.ts";
 import { isPlainObject, openRouterCostOf } from "./shared-helpers.ts";
 export type { CircledPart, PageLook } from "./repair-setting-look.ts";
@@ -50,10 +52,11 @@ export type SettingChange = { key: string; label: string; value: SettingValue; p
 // limit: the part is already at its largest or smallest size ("even bigger" at xl; founder,
 // 2026-11-28 h): the person is told so, nothing goes to code.
 export type SizeLimit = "biggest" | "smallest";
+export const ALREADY_SET = "already set";
 
 export type SettingMapping =
   | { ok: true; changes: SettingChange[]; latencyMs: number; costUsd: number }
-  | { ok: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit };
+  | { ok: false; reason: string; latencyMs: number; costUsd: number; limit?: SizeLimit; alreadySet?: true };
 
 /* ---------- The prompt ---------- */
 
@@ -94,7 +97,9 @@ export const EMPTY_ONLY_RULE = 'Answer {"changes": []} only when the app has no 
 // Founder, 2026-11-26 (decisions b, c, d, e)
 export const READABLE_RULE =
   "When you change a background, keep every text readable on it: set the text colours too (dark text on a light background, light text on a dark one), " +
-  "the all text colour first when there is one.";
+  "the all text colour first when there is one. " +
+  // T6 (a), founder 2026-11-30: the lane keeps every other part readable itself (repair-setting-contrast.ts)
+  "Give the colour they name as they name it; the app keeps every other part readable in light and dark mode.";
 export const FONT_RULE =
   "Fonts: funny, playful or silly is chalkboard or marker; handwriting or handwritten is handwriting; elegant, fancy or classic is serif; " +
   "typewriter is typewriter; code is mono; round or friendly is rounded; normal is system. Bold or thicker text is the text weight bold; " +
@@ -112,7 +117,19 @@ export const LAST_CHANGE_RULE =
 // Founder, 2026-11-28 (c): multi-part requests never silently drop a part.
 export const EVERY_PART_RULE =
   'First list in "asked" every change their words ask for, one per part and kind ("the title red and bigger" is two: title red, title bigger). ' +
-  'Then give a change for every one of them; never leave one out. An asked change no setting here can do goes in "missing".';
+  'Then give a change for every one of them; never leave one out. An asked change no setting here can do goes in "missing", ' +
+  "but only when no setting of that kind comes near it (a new button, list, feature, layout, behaviour, sound, animation or widget); " +
+  "a look a setting comes near takes the nearest setting.";
+// T6 (b), founder 2026-11-30: requests the settings cannot do exactly take the nearest setting, the
+// same way every time, never nothing and never a slow code run (the 2026-11-28 break test examples).
+export const NEAREST_RULE =
+  "When they ask for a look no setting gives exactly, pick the nearest setting, the same way every time: " +
+  "a gradient, pattern or rainbow is one plain colour, the first colour they name (else the main colour); " +
+  '"only in my groceries list", "just this reminder" or one row is that part\'s colour everywhere (the setting is for the whole app); ' +
+  '"my water app" or another app\'s name, said here, means this app; ' +
+  'an exact size ("20 pixels", "double", "a little") is the nearest size step; a font not listed is the nearest listed one ' +
+  "(comic sans is chalkboard, times is serif, courier is typewriter, arial is system); a shade name is the nearest #RRGGBB; " +
+  '"see-through", "glow" or "shadow" on a colour is that colour. When what they ask for is already how it looks, answer that value unchanged.';
 export const DARK_RULE = "Darker in dark mode, where the background is already near black, means a deeper main colour, never a lighter background.";
 
 function appearanceText(look: PageLook): string {
@@ -168,7 +185,7 @@ export function buildSettingPrompt(request: SettingRequest): string {
     "Date formats: day-month 13 Nov, month-day Nov 13, day-month-year 13 Nov 2026, month-day-year Nov 13, 2026, " +
     "weekday-day-month Thu 13 Nov, weekday-month-day Thu, Nov 13, numeric-day-first 13/11/2026, numeric-month-first 11/13/2026, auto as built. " +
     `${VAGUE_WORDS_RULE} ${EMPTY_ONLY_RULE}\n` +
-    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n${EVERY_PART_RULE}\n\n` +
+    `${READABLE_RULE} ${FONT_RULE} ${CIRCLED_RULE} ${LAST_CHANGE_RULE} ${DARK_RULE}\n${NEAREST_RULE}\n${EVERY_PART_RULE}\n\n` +
     'Answer only JSON: {"asked": ["..."], "changes": [{"key": "...", "value": ...}], "missing": ["..."]}'
   );
 }
@@ -318,7 +335,8 @@ export function checkedChanges(
   const changes: SettingChange[] = [];
   const seenKeys: string[] = [];
   for (const raw of rawChanges) {
-    const askedKey = typeof raw.key === "string" ? raw.key : "";
+    // T6 (b): another spelling of a key or another notation of a value is read as the nearest one
+    const askedKey = typeof raw.key === "string" ? nearestKey(catalogue, raw.key) : "";
     const key = shadowingKey(catalogue, record, askedKey) ?? askedKey;
     const entry = MidasSettings.entryFor(catalogue, key);
     if (entry === null) {
@@ -328,7 +346,7 @@ export function checkedChanges(
       return { problem: `${key} twice` };
     }
     seenKeys.push(key);
-    const picked = MidasSettings.checkValue(entry, raw.value);
+    const picked = MidasSettings.checkValue(entry, nearestValue(entry, raw.value));
     if (picked.problem !== undefined) {
       return { problem: `${key}: ${picked.problem}` };
     }
@@ -346,10 +364,10 @@ export function checkedChanges(
   });
   if (!changesAnything) {
     const limit = sizeLimitOf(catalogue, changes);
-    return limit === null ? { problem: "already set" } : { problem: `already the ${limit}`, limit };
+    return limit === null ? { problem: ALREADY_SET } : { problem: `already the ${limit}`, limit };
   }
-  const readable = readableChanges(catalogue, record, look, changes);
-  return { changes: changes.concat(readable) };
+  // T6 (a): every text and part stays readable in light and dark mode (a named colour may move)
+  return readableEverywhere(catalogue, record, look, changes);
 }
 
 /* ---------- The call ---------- */
@@ -407,6 +425,10 @@ export async function mapSetting(request: SettingRequest, apiKey: string | undef
   const dropped = droppedPartsProblem(readAskedParts(call.json), rawChanges);
   if (dropped !== null) {
     return { ok: false, reason: dropped, latencyMs: call.ms, costUsd };
+  }
+  // T6 (b): what they asked for is already how it looks: they are told so, nothing goes to code
+  if ("problem" in checked && checked.problem === ALREADY_SET) {
+    return { ok: false, reason: checked.problem, latencyMs: call.ms, costUsd, alreadySet: true };
   }
   if ("problem" in checked) {
     return { ok: false, reason: checked.problem, latencyMs: call.ms, costUsd };

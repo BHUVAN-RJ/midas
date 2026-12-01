@@ -1078,8 +1078,31 @@ asking back and the agent: `docs/mockups/repair-ask-back-2026-11-08.html`. Brief
   main colour; bigger → main text; darker → background); empty only when no setting of that kind
   exists. Staging only until the founder says live; the runner's shield, notes and sort answer are
   per environment (off for live, on for staging).
+- **T6 (a) and (b) decided, and Reminders list delete (founder, 2026-11-30):** (a) *Contrast of every visible
+  colour:* when a repair (setting lane or code) changes any colour, every visible text and icon stays readable
+  against what it sits on, in light and dark mode. Built in the setting lane (`backend/src/repair-setting-contrast.ts`,
+  every Sidekick): each catalogue colour may say what it sits on (`on`), what fixed colours sit on it (`carries`) and
+  `contrast` text 4.5:1 or graphic 3:1; without `on`, text colours sit on the main background. Defaults chosen
+  2026-11-30: a stored colour applies to both modes, so both are checked; only pairs the write makes worse are
+  fixed (parts as built stay); a colour the person names is kept as named at 2:1 or more ("orange title" stays
+  orange, as Apple's own list titles), below that ("light yellow title" on white) it moves, same hue, to 4.5:1;
+  a part not asked for moves first, then a surface under it (details sheet, sheet rows, lists panel), never the
+  main background; when no colour reads at 4.5:1 in both modes, the best one reading at 3:1 in both, else the
+  phone's mode wins. Reminders and its demo copy name every part (circles, main colour and its white labels, top
+  button icons on the glass, Delete button label, switches) and get a new "Details sheet rows colour" setting
+  (the rows under the sheet's text). (b) *Nearest setting:* a request the settings cannot do exactly takes the
+  nearest setting, steadily, never a failure or a slow code run: the model is told the nearest (gradient or
+  rainbow is one colour, "only in my groceries list" is the part everywhere, "my water app" said here is this
+  app, "20 pixels" the nearest size, comic sans is chalkboard; "missing" only for what no setting comes near: a
+  new button, list, feature, layout, sound, animation, widget), and other notations are read the same way every
+  time (`repair-setting-nearest.ts`: "title.color", "#abc", "rgb()", colour names, "xxl", "20px", "150%", 700,
+  "Times New Roman"). Plain size words ("huge") stay the model's to map. Asked for what it already is ("normal
+  font please" when it is): "Already like that.", nothing goes to code. *List delete:* deleting a Reminders list
+  hides the list and every reminder in it, open and completed, as `hidden:` records (data kept, no restore UI:
+  "We don't need a way to bring back things that were hidden"); the page's ••• menu on a list has Delete List
+  ("Delete “Groceries”?" / Cancel / Delete), jess has `reminders.delete_list`; the same in reminder-test.
 - **Repair fixes from the 2026-11-28 break tests (founder, 2026-11-28, Reminders first):** two report-only agents
-  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) and (b) not yet decided (contrast of every visible colour;
+  broke build 47 (146 requests, 15 lifecycle cases). Founder picks: (a) and (b) decided 2026-11-30 (entry above: contrast of every visible colour;
   requests the settings cannot do exactly). (c) Multi-part requests: the agent makes a list of every asked change, builds all of them
   and checks each one is done before publishing; none is dropped silently. (d) Undo targets the right change:
   undo twice steps back, never re-applies; "undo the colour" undoes the colour; X after a change landed takes it
