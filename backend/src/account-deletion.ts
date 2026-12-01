@@ -293,6 +293,8 @@ const COUNT_QUERIES: CountQuery[] = [
   { name: "repair_blocked", sql: "SELECT COUNT(*) AS count FROM repair_blocked WHERE user_id = ?", params: (userId) => [userId] },
   { name: "push_devices", sql: "SELECT COUNT(*) AS count FROM push_devices WHERE user_id = ?", params: (userId) => [userId] },
   { name: "make_events", sql: "SELECT COUNT(*) AS count FROM make_events WHERE user_id = ? OR about_user_id = ?", params: (userId) => [userId, userId] },
+  // Make's automatic builds (0022): counted in the preview and checked empty after the deletion
+  { name: "make_builds", sql: "SELECT COUNT(*) AS count FROM make_builds WHERE user_id = ?", params: (userId) => [userId] },
   { name: "account_deletion_requests", sql: "SELECT COUNT(*) AS count FROM account_deletion_requests WHERE user_id = ?", params: (userId) => [userId] },
 ];
 
