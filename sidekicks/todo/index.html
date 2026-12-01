@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>To-Do</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* To-Do Sidekick, ported from the to-do primitive prototype (docs/mockups/todo-primitive-2026-10-31.html,
    founder 2026-10-31). Every variation is one field of settings:self, changed in Make It Yours. */
 :root {

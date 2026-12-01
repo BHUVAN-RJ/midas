@@ -20,6 +20,9 @@ the same change as the page:
    (the CSP has `form-action 'none'`; on iPhone Return always submits a form), and Enter while
    `event.isComposing` is left to the keyboard. Each way is a test in a real web view under the
    real CSP: `shell/MidasTests/TodoSidekickTests.swift` is the model.
+7. **The page never zooms** (founder, 2026-11-08, CONCERNS 26): the viewport `<meta>` has
+   `maximum-scale=1, user-scalable=no` and the style has `html { touch-action: manipulation; }`,
+   so a double tap or a burst of taps never zooms the page.
 
 The deploy gate checks the manifest (`backend/scripts/bundle-tools.mjs`, `validateManifest`):
 `icon.backgroundDark`, when given, must be a colour.

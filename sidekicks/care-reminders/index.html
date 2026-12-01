@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Reminders</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Care reminders Sidekick. Design B2 "Size by urgency" (docs/mockups/med-reminders-b2-2026-10-12.html)
    in the calm colours (calm-colours-b2-2026-10-12.html): off-white paper, off-black ink, overdue
    soft amber and never red, done in sage. Phosphor fill icons. */

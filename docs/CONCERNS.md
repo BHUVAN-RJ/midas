@@ -455,6 +455,33 @@ repeating animation, so the rotation can keep swinging after `isOn` is false. Th
 jiggle stays. Also check that every way out of arranging (tap elsewhere, "Done", opening a tile,
 leaving the home screen) ends the jiggle, and add a test for it.
 
+**Fixed 2026-11-30 (branch `agent/tiles-zoom`, next build; founder: "Let's do T1"):** the jiggle is
+no longer a repeating animation. `HomeTileJiggle` works the angle out from the clock in a
+`TimelineView` that pauses when arranging ends, and the angle is then exactly 0. Done, a tap on the
+empty grid and leaving the home screen all stop arranging. Test:
+`shell/MidasTests/HomeTileJiggleStopsTests.swift`. Needs an app build to reach phones.
+
+## 26b. Sidekick pages zoom on a double tap and fast repeated taps (raised 2026-11-08, founder) — FIXED 2026-11-30
+
+Founder, 2026-11-08: pages zoom in on a double tap or several fast taps; wanted: pages never zoom.
+(Recorded on 2026-11-08 only in a local, uncommitted copy of this file; added here.)
+
+Fix (founder: "Let's do T2", 2026-11-30; branch `agent/tiles-zoom`): a page fix, because the shell
+injects no scripts (guideline 4.7.2) and so cannot turn off double-tap zoom itself. Every Sidekick
+page's viewport is now `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no,
+viewport-fit=cover`, and `html { touch-action: manipulation; }` is in its style. Every repair
+agent (shared and per-Sidekick) and `docs/MAKE-BUILDER.md` carry the rule, so repaired and new pages
+keep it. Tests: `backend/test/pages-never-zoom.test.ts` (pages, agents, Make);
+`shell/MidasTests/SidekickPagesNeverZoomTests.swift` (each page in the real web view stays at
+`visualViewport.scale` 1 when asked to zoom to 2x).
+
+Left open:
+- Reaches phones only with a Sidekick deploy (staging, then live, `docs/DEPLOY.md`). No app build
+  needed for this part.
+- Personal copies already made keep zooming until their next repair (the agent adds the rule) or
+  a refresh of the copy.
+- Pinch zoom is gone too. iOS's own Zoom (three-finger double tap) still works.
+
 ## 28. Edit (repair) check after the public TestFlight: findings (raised 2026-11-05, lead session)
 
 Founder asked whether Edit was stuck (friends said it was not working). Checked 2026-11-05 on the

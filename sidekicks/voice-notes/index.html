@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Voice Notes</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Voice Notes Sidekick (founder, 2026-11-28: "I need a voice notes app"; build approved the same
    day). Apple-like list, orange accent. The Midas app records (request kind audio.record, shape B):
    the page asks, the shell records with the voice pipeline, the page shows it.

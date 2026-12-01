@@ -221,6 +221,9 @@ Rules (the runner checks them and fails the repair otherwise):
 - No network calls other than the store helper already in the page. No external fonts, CSS or
   images by URL.
 - Everything inline; one file. Keep the page working offline.
+- The page never zooms (founder, 2026-11-08): keep `maximum-scale=1, user-scalable=no` in the
+  viewport `<meta>` and `html { touch-action: manipulation; }` in the style; add them if this
+  copy lacks them.
 - Do not touch `report/` or `.claude/`; create no files other than `outcome.json` and new test
   files in `tests/`.
 - Keep the change as small as the request allows. Do not refactor, restyle or "improve" anything

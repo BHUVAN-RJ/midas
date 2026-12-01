@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Sounds</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Sounds Sidekick. Look: variant A of docs/mockups/soundboard-2026-11-07.html (founder,
    2026-11-07): 3 across, the GIF square with the name under it, a speaker chip on the GIF's bottom
    right, volt edge and chip while a sound plays. Black and white, light and dark follow the phone.

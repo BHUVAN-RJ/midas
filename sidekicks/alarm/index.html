@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Alarm</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Alarm Sidekick (docs/briefs/alarm-sidekick.md, founder 2026-11-28), ported from
    docs/mockups/alarm-2026-11-28.html with D1-D10: next alarm card, Apple Clock's add sheet,
    one-time alarms delete after they ring, Skip, looks Plain (default), Night and Big. */

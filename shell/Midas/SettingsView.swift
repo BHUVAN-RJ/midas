@@ -496,41 +496,39 @@ struct HomeTileMinusBadge: View {
 }
 
 /// The tiles jiggle while they can be deleted (iOS's edit mode); still with Reduce Motion.
+///
+/// The angle is worked out from the clock on every frame while arranging, and is exactly 0 when
+/// arranging ends. No repeating SwiftUI animation: a `repeatForever` animation is not reliably
+/// cancelled by a later `withAnimation`, which kept the tiles jiggling after the minus badges had
+/// gone (founder, 2026-11-02, CONCERNS 27).
 struct HomeTileJiggle: ViewModifier {
     let isOn: Bool
     /// Neighbouring tiles swing the other way, so the grid does not move as one.
     let index: Int
-    @State private var isTilted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let angle = 1.8
     static let halfPeriod = 0.13
 
     func body(content: Content) -> some View {
-        content
-            .rotationEffect(.degrees(currentAngle))
-            .onChange(of: isOn, initial: true, restart)
+        let isSwinging = isOn && !reduceMotion
+        // The timeline stops ticking when the tiles stop swinging; the angle is then 0.
+        TimelineView(.animation(minimumInterval: nil, paused: !isSwinging)) { timeline in
+            content
+                .rotationEffect(.degrees(Self.tilt(isSwinging: isSwinging, index: index, at: timeline.date)))
+        }
     }
 
-    private var currentAngle: Double {
-        guard isOn && !reduceMotion else {
+    /// The tile's angle in degrees at `date`: a smooth swing between -angle and +angle, one full
+    /// swing every two half periods; 0 when the tiles are not swinging.
+    static func tilt(isSwinging: Bool, index: Int, at date: Date) -> Double {
+        guard isSwinging else {
             return 0
         }
         let direction: Double = index.isMultiple(of: 2) ? 1 : -1
-        return (isTilted ? Self.angle : -Self.angle) * direction
-    }
-
-    private func restart() {
-        if isOn {
-            let swing = Animation.easeInOut(duration: Self.halfPeriod).repeatForever(autoreverses: true)
-            withAnimation(swing) {
-                isTilted.toggle()
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.1)) {
-                isTilted = false
-            }
-        }
+        let period = halfPeriod * 2
+        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+        return sin(phase * 2 * .pi) * angle * direction
     }
 }
 

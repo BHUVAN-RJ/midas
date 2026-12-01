@@ -238,6 +238,9 @@ Rules (the runner checks them and fails the repair otherwise):
 - No network calls other than the store helper already in the page. No external fonts, CSS or
   images by URL.
 - Everything inline; one file. Keep the page working offline.
+- The page never zooms (founder, 2026-11-08): keep `maximum-scale=1, user-scalable=no` in the
+  viewport `<meta>` and `html { touch-action: manipulation; }` in the style; add them if this
+  copy lacks them.
 - The page scrolls as one, with the system's own scroll indicator (founder, 2026-11-28: "It has
   to be integrated"): no boxed scroll area with its own scrollbar.
 - Do not touch `report/` or `.claude/`; create no files other than `outcome.json` and new test
