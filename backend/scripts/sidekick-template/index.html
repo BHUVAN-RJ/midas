@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>@@NAME_HTML@@</title>
+<style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
+/* @@NAME_HTML@@ (made by the create-sidekick skill). Colours are variables so the settings engine
+   (manifest.json "settings") can change them; dark mode has its own values. */
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF; --bg2: #F2F2F4; --card: #F7F7F8; --ink: #1C1C1E; --ink2: #6E6E73; --rule: #E5E5EA;
+  --accent: @@ACCENT@@; --accent-ink: #FFFFFF; --late: #D9483B; --toast: #1C1C1E; --toast-ink: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000000; --bg2: #1C1C1E; --card: #1C1C1E; --ink: #F5F5F7; --ink2: #98989F; --rule: #2C2C2E;
+    --accent: @@ACCENT_ON_DARK@@; --accent-ink: #000000; --late: #FF6B5E; --toast: #F5F5F7; --toast-ink: #000000;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 17px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 90px) env(safe-area-inset-left); }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+#main { padding: 0 16px; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.bar .link { color: var(--accent); font-size: 17px; }
+.help { width: 30px; height: 30px; border-radius: 15px; background: var(--bg2); color: var(--ink2); font-weight: 600; }
+.title { margin: 0 0 12px; font-size: 32px; font-weight: 700; }
+.add { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.add label { display: flex; flex-direction: column; flex: 1 1 120px; font-size: 13px; color: var(--ink2); gap: 4px; }
+.add input, .add select { width: 100%; border: 0; border-radius: 10px; background: var(--bg2); padding: 10px 12px; font-size: 17px; color: var(--ink); }
+.add .go { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 12px; padding: 12px 14px; margin: 0 0 8px; }
+.row .text { flex: 1; min-width: 0; }
+.row .t { font-weight: 600; overflow-wrap: anywhere; }
+.row .n { font-size: 14px; color: var(--ink2); }
+.row .n.late { color: var(--late); font-weight: 600; }
+.row .act { border-radius: 9px; padding: 7px 12px; font-size: 15px; color: var(--accent); background: var(--bg2); }
+.row .act.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.empty { color: var(--ink2); text-align: center; margin: 48px 0; }
+.how p { margin: 0 0 12px; }
+.menu-catch { position: fixed; inset: 0; z-index: 20; }
+.menu { position: fixed; top: calc(env(safe-area-inset-top) + 48px); right: 14px; z-index: 21; min-width: 220px; background: var(--card); border-radius: 13px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); overflow: hidden; }
+.menu button { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+.menu button:last-child { border-bottom: 0; }
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 18px); z-index: 30; background: var(--toast); color: var(--toast-ink); border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.toast button { color: var(--accent); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* APP STYLE (the Sidekick's own look goes here) */
+</style>
+</head>
+<body>
+<div id="main"></div>
+<script>
+@@STORE_HELPER@@
+/* copied from index.html: begin */
+// SidekickLogic: everything the page and the voice tools (tools.js) share. tools.js holds a copy of
+// this block, character for character (the deploy gate checks it): after a change here run
+//   node <repo>/backend/scripts/new-sidekick.mjs --sync --out <folder>
+// Each plan (one per action, named by the tool's verb) is (records, input, now) and returns
+// { ops, text } (ops: [{ op: 'set', key, value }] or [{ op: 'delete', key }]) or { refused, text }.
+// It never writes; the page and the shell apply the ops. records: [{ key, value }]; now: ISO time.
+var SidekickLogic = (function createSidekickLogic() {
+  'use strict';
+
+  /* ---------- Records (each prefix is declared in manifest.json "types") ---------- */
+  const SIDEKICK_ID = '@@ID@@';
+  const ITEM_PREFIX = 'item:';
+  // Delete means hide: a removed item is kept in a hidden: record (founder, 2026-11-28)
+  const HIDDEN_PREFIX = 'hidden:';
+  // What the widget shows, written by the page and the tools after every change
+  const GLANCE_KEY = 'glance:self';
+  const WIDGET_KEY = 'widget:main';
+  // Bump when widgetRecord() changes, so the page writes it again
+  const WIDGET_VERSION = 1;
+  const DAY_MS = 86400000;
+
+  /* ---------- The add form: one field per input of the add tool ---------- */
+  // type: 'text' | 'number' | 'date' | 'choice' (with values). A field left empty is null.
+  const FORM = [
+    { name: 'name', label: 'Name', type: 'text', placeholder: 'Add', required: true }
+  ];
+  const ADD_LABEL = 'Add';
+  const EMPTY_TEXT = 'No Items';
+  // "How @@NAME_JS_TEXT@@ Works": a few short lines (docs/WRITING.md)
+  const HOW = ['Add something at the top.', 'Remove takes it off the list. Undo brings it back.'];
+
+  /* ---------- Small helpers ---------- */
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function makeId(now) {
+    const timePart = Date.parse(now).toString(36);
+    const randomPart = Math.floor(Math.random() * 1e6).toString(36);
+    return timePart + randomPart;
+  }
+
+  function cleanText(value, maxLength) {
+    const text = String(value === null || value === undefined ? '' : value);
+    const trimmed = text.trim();
+    return trimmed.slice(0, maxLength);
+  }
+
+  function withPrefix(records, prefix) {
+    const found = [];
+    for (const record of records || []) {
+      if (record && typeof record.key === 'string' && record.key.indexOf(prefix) === 0) {
+        found.push(record);
+      }
+    }
+    return found;
+  }
+
+  function itemsOf(records) {
+    return withPrefix(records, ITEM_PREFIX);
+  }
+
+  // The one item the input names: { key } from the page, or { name } from a voice tool (a part of
+  // the name is enough when only one item has it). Two items fitting the words: refuse.
+  function findItem(records, input) {
+    const items = itemsOf(records);
+    if (input && typeof input.key === 'string') {
+      for (const item of items) {
+        if (item.key === input.key) {
+          return { item: item };
+        }
+      }
+      return { refused: 'not-found', text: 'Not Found' };
+    }
+    const wantedText = cleanText(input && input.name, 80);
+    const wanted = wantedText.toLowerCase();
+    if (!wanted) {
+      return { refused: 'not-found', text: 'Say Which One' };
+    }
+    const exact = [];
+    const partial = [];
+    for (const item of items) {
+      const name = String(item.value.name || '').toLowerCase();
+      if (name === wanted) {
+        exact.push(item);
+      } else if (name.indexOf(wanted) !== -1) {
+        partial.push(item);
+      }
+    }
+    const matches = exact.length > 0 ? exact : partial;
+    if (matches.length === 1) {
+      return { item: matches[0] };
+    }
+    if (matches.length > 1) {
+      return { refused: 'ambiguous', text: 'Which One?' };
+    }
+    return { refused: 'not-found', text: 'Not Found' };
+  }
+
+  /* ---------- Plans: one per action, named by the tool's verb ---------- */
+
+  function add(records, input, now) {
+    const name = cleanText(input && input.name, 80);
+    if (!name) {
+      return { refused: 'empty', text: 'Type a Name' };
+    }
+    const key = ITEM_PREFIX + makeId(now);
+    const value = { $type: SIDEKICK_ID + '.item', name: name, createdAt: now };
+    return { ops: [{ op: 'set', key: key, value: value }], text: 'Added ' + name };
+  }
+
+  function remove(records, input, now) {
+    const found = findItem(records, input);
+    if (!found.item) {
+      return found;
+    }
+    const item = found.item;
+    const hiddenKey = HIDDEN_PREFIX + item.key.replace(':', '-');
+    const hidden = { $type: SIDEKICK_ID + '.hidden', hiddenAt: now, key: item.key, value: copyJson(item.value) };
+    return { ops: [{ op: 'set', key: hiddenKey, value: hidden }, { op: 'delete', key: item.key }], text: 'Removed ' + item.value.name };
+  }
+
+  // Every plan by verb: each is a voice tool (manifest.json agent.tools "<id>.<verb>") and a page action
+  const PLANS = { add: add, remove: remove };
+
+  /* ---------- What the page shows ---------- */
+
+  // rows: [{ key, title, note, late, actions: [{ action, label, primary }] }], in the order shown
+  function view(records, now) {
+    const items = itemsOf(records);
+    items.sort(function byNewest(first, second) {
+      return String(second.value.createdAt).localeCompare(String(first.value.createdAt));
+    });
+    const rows = [];
+    for (const item of items) {
+      rows.push({ key: item.key, title: item.value.name, note: '', late: false, actions: [{ action: 'remove', label: 'Remove', primary: false }] });
+    }
+    return { rows: rows, empty: EMPTY_TEXT };
+  }
+
+  /* ---------- The widget (docs/WIDGETS.md): small at least ---------- */
+
+  // The glance the widget lists: the first rows of the view, kept current by withGlance
+  function glance(records, now) {
+    const rows = view(records, now).rows;
+    const shown = rows.slice(0, 5);
+    const items = [];
+    for (const row of shown) {
+      items.push({ title: String(row.title).slice(0, 80), note: String(row.note || '').slice(0, 80) });
+    }
+    return { $type: SIDEKICK_ID + '.glance', items: items };
+  }
+
+  function widgetRecord() {
+    const header = { hstack: [{ symbol: '@@ICON@@', color: 'accent', size: 13 }, { text: @@NAME_JS@@, style: 'caption', color: 'secondary' }], spacing: 4 };
+    const row = { hstack: [{ text: '$item.title', style: 'body', lines: 1 }, { spacer: true }, { text: '$item.note', style: 'caption', color: 'secondary', lines: 1 }] };
+    return {
+      version: WIDGET_VERSION,
+      name: @@NAME_JS@@,
+      tint: '@@ACCENT@@',
+      sources: { glance: { record: GLANCE_KEY } },
+      small: { vstack: [header, { list: '$glance.items', limit: 3, row: row, empty: EMPTY_TEXT, more: '+$more more' }], align: 'leading', spacing: 6 },
+      medium: { vstack: [header, { list: '$glance.items', limit: 4, row: row, empty: EMPTY_TEXT, more: '+$more more' }], align: 'leading', spacing: 6 }
+    };
+  }
+
+  /* ---------- For jess: a short summary of the records (names only) ---------- */
+
+  function context(records, now) {
+    const names = [];
+    for (const row of view(records, now).rows) {
+      names.push(row.note ? row.title + ' (' + row.note + ')' : row.title);
+    }
+    return { items: names.slice(0, 100), count: names.length };
+  }
+
+  /* ---------- Applying ops (shared plumbing; no need to change) ---------- */
+
+  function recordsAfter(records, ops) {
+    const byKey = {};
+    const order = [];
+    for (const record of records || []) {
+      byKey[record.key] = record.value;
+      order.push(record.key);
+    }
+    for (const change of ops) {
+      if (change.op === 'delete') {
+        delete byKey[change.key];
+      } else {
+        if (!Object.prototype.hasOwnProperty.call(byKey, change.key)) {
+          order.push(change.key);
+        }
+        byKey[change.key] = change.value;
+      }
+    }
+    const after = [];
+    for (const key of order) {
+      if (Object.prototype.hasOwnProperty.call(byKey, key)) {
+        after.push({ key: key, value: byKey[key] });
+      }
+    }
+    return after;
+  }
+
+  function recordValue(records, key) {
+    for (const record of records || []) {
+      if (record.key === key) {
+        return record.value;
+      }
+    }
+    return null;
+  }
+
+  function sameGlance(first, second) {
+    return Boolean(first) && Boolean(second) && JSON.stringify(first.items) === JSON.stringify(second.items);
+  }
+
+  // The ops plus the glance write when the change moves what the widget shows
+  function withGlance(records, ops, now) {
+    const after = recordsAfter(records, ops);
+    const wanted = glance(after, now);
+    if (sameGlance(recordValue(after, GLANCE_KEY), wanted)) {
+      return ops;
+    }
+    return ops.concat([{ op: 'set', key: GLANCE_KEY, value: wanted }]);
+  }
+
+  // The ops that put back what ops changed (the page's Undo)
+  function undoOps(records, ops) {
+    const undo = [];
+    const seen = {};
+    for (const change of ops) {
+      if (seen[change.key]) {
+        continue;
+      }
+      seen[change.key] = true;
+      const before = recordValue(records, change.key);
+      if (before === null) {
+        undo.push({ op: 'delete', key: change.key });
+      } else {
+        undo.push({ op: 'set', key: change.key, value: copyJson(before) });
+      }
+    }
+    return undo;
+  }
+
+  /* ---------- Samples: the core test runs every call on these records ---------- */
+  // One call (at least) for every tool; each record written must fit manifest.json "types".
+  const SAMPLES = {
+    now: '2026-11-30T18:00:00.000Z',
+    records: [
+      { key: 'item:a1', value: { $type: SIDEKICK_ID + '.item', name: 'First', createdAt: '2026-11-29T18:00:00.000Z' } }
+    ],
+    calls: [
+      { tool: 'add', input: { name: 'Second' } },
+      { tool: 'remove', input: { name: 'First' } }
+    ]
+  };
+
+  return {
+    SIDEKICK_ID: SIDEKICK_ID,
+    ITEM_PREFIX: ITEM_PREFIX,
+    HIDDEN_PREFIX: HIDDEN_PREFIX,
+    GLANCE_KEY: GLANCE_KEY,
+    WIDGET_KEY: WIDGET_KEY,
+    WIDGET_VERSION: WIDGET_VERSION,
+    DAY_MS: DAY_MS,
+    FORM: FORM,
+    ADD_LABEL: ADD_LABEL,
+    HOW: HOW,
+    PLANS: PLANS,
+    SAMPLES: SAMPLES,
+    findItem: findItem,
+    view: view,
+    glance: glance,
+    widgetRecord: widgetRecord,
+    context: context,
+    recordsAfter: recordsAfter,
+    withGlance: withGlance,
+    undoOps: undoOps
+  };
+})();
+/* copied from index.html: end */
+
+// SidekickApp: draws SidekickLogic.view, runs a plan for every tap, keeps the widget current.
+// Generic: a list Sidekick needs no change here. Something else (a timer face, a chart) changes
+// render() and handleAction() and keeps the rest.
+var SidekickApp = (function runSidekickPage() {
+  'use strict';
+
+  const Logic = SidekickLogic;
+  const NAME = @@NAME_JS@@;
+  const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  const TOAST_MS = 5000;
+  const state = { records: [], screen: 'main', menu: false, toast: null, homeScreen: false, saving: false };
+  let toastTimer = null;
+
+  // Characters that would end an attribute or start a tag, with what to write instead
+  const HTML_ESCAPES = [[/&/g, '&amp;'], [/</g, '&lt;'], [/>/g, '&gt;'], [/"/g, '&quot;']];
+
+  function escapeHtml(text) {
+    let escaped = String(text === null || text === undefined ? '' : text);
+    for (const escape of HTML_ESCAPES) {
+      escaped = escaped.replace(escape[0], escape[1]);
+    }
+    return escaped;
+  }
+
+  /* ---------- Reading and writing ---------- */
+
+  async function readAll() {
+    state.records = await store.query('');
+  }
+
+  async function applyOps(ops) {
+    for (const change of ops) {
+      if (change.op === 'delete') {
+        await store.delete(change.key);
+      } else {
+        await store.set(change.key, change.value);
+      }
+    }
+  }
+
+  // Runs one plan as a tap would: the same ops a voice tool returns, then Undo for a moment
+  async function runPlan(verb, input) {
+    const now = new Date().toISOString();
+    const planned = Logic.PLANS[verb](state.records, input, now);
+    if (planned.refused) {
+      showToast(planned.text, null);
+      return false;
+    }
+    const ops = Logic.withGlance(state.records, planned.ops, now);
+    const undo = Logic.undoOps(state.records, ops);
+    try {
+      await applyOps(ops);
+    } catch (error) {
+      console.warn(NAME + ': save refused', error);
+      showToast('Can’t Save', null);
+      await readAll();
+      render();
+      return false;
+    }
+    await readAll();
+    showToast(planned.text, undo);
+    render();
+    return true;
+  }
+
+  async function undoLast() {
+    const toast = state.toast;
+    hideToast();
+    if (!toast || !toast.undo) {
+      return;
+    }
+    await applyOps(toast.undo);
+    await readAll();
+    await publishGlance();
+    render();
+  }
+
+  // The widget's glance, when time alone moved it (a day passing)
+  async function publishGlance() {
+    const ops = Logic.withGlance(state.records, [], new Date().toISOString());
+    if (ops.length === 0) {
+      return;
+    }
+    try {
+      await applyOps(ops);
+      await readAll();
+    } catch (error) {
+      console.warn(NAME + ': glance refused', error);
+    }
+  }
+
+  async function publishWidget() {
+    const wanted = Logic.widgetRecord();
+    const existing = await store.get(Logic.WIDGET_KEY);
+    if (existing && existing.version === wanted.version) {
+      return;
+    }
+    try {
+      await store.set(Logic.WIDGET_KEY, wanted);
+    } catch (error) {
+      console.warn(NAME + ': widget refused', error);
+    }
+  }
+
+  // Add Widget shows only on an app build with the Add to Home Screen steps (docs/WIDGETS.md)
+  async function shellShowsHomeScreenSteps() {
+    try {
+      const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'shell' }) };
+      const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      const reply = await response.json();
+      const kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      return kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function requestHomeScreen() {
+    const requestKey = 'request:h' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    await store.set(requestKey, { kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick', status: 'pending', createdAt: new Date().toISOString() });
+    const request = await store.get(requestKey);
+    if (request && request.status !== 'pending') {
+      await store.delete(requestKey);
+    }
+  }
+
+  /* ---------- Drawing ---------- */
+
+  function fieldHtml(field) {
+    const label = '<span>' + escapeHtml(field.label) + '</span>';
+    const name = ' name="' + escapeHtml(field.name) + '"';
+    if (field.type === 'choice') {
+      let options = '';
+      for (const choice of field.values || []) {
+        const selected = choice === field.default ? ' selected' : '';
+        options += '<option' + selected + '>' + escapeHtml(choice) + '</option>';
+      }
+      return '<label>' + label + '<select' + name + '>' + options + '</select></label>';
+    }
+    const inputType = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
+    const extra = field.type === 'number' ? ' inputmode="numeric"' : ' enterkeyhint="done" autocomplete="off"';
+    const placeholder = field.placeholder ? ' placeholder="' + escapeHtml(field.placeholder) + '"' : '';
+    const value = field.default !== undefined && field.default !== null ? ' value="' + escapeHtml(field.default) + '"' : '';
+    return '<label>' + label + '<input type="' + inputType + '"' + name + extra + placeholder + value + '></label>';
+  }
+
+  function formHtml() {
+    let fields = '';
+    for (const field of Logic.FORM) {
+      fields += fieldHtml(field);
+    }
+    return '<form class="add" data-action="add" autocomplete="off">' + fields + '<button class="go" type="submit">' + escapeHtml(Logic.ADD_LABEL) + '</button></form>';
+  }
+
+  function rowHtml(row) {
+    let buttons = '';
+    for (const rowAction of row.actions || []) {
+      const kind = rowAction.primary ? 'act primary' : 'act';
+      buttons += '<button class="' + kind + '" data-action="' + escapeHtml(rowAction.action) + '" data-key="' + escapeHtml(row.key) + '">' + escapeHtml(rowAction.label) + '</button>';
+    }
+    const noteClass = row.late ? 'n late' : 'n';
+    const note = row.note ? '<div class="' + noteClass + '">' + escapeHtml(row.note) + '</div>' : '';
+    return '<li class="row" data-key="' + escapeHtml(row.key) + '"><div class="text"><div class="t">' + escapeHtml(row.title) + '</div>' + note + '</div>' + buttons + '</li>';
+  }
+
+  function menuHtml() {
+    let html = '<div class="menu-catch" data-action="close-menu"></div><div class="menu" role="menu">';
+    if (state.homeScreen) {
+      html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+    }
+    html += '<button role="menuitem" data-action="show-how">How ' + escapeHtml(NAME) + ' Works</button>';
+    return html + '</div>';
+  }
+
+  function howHtml() {
+    let lines = '';
+    for (const line of Logic.HOW) {
+      lines += '<p>' + escapeHtml(line) + '</p>';
+    }
+    return '<div class="bar"><button class="link" data-action="back">‹ ' + escapeHtml(NAME) + '</button></div><h1 class="title">How ' + escapeHtml(NAME) + ' Works</h1><div class="how">' + lines + '</div>';
+  }
+
+  function mainHtml() {
+    const shown = Logic.view(state.records, new Date().toISOString());
+    let list = '';
+    for (const row of shown.rows) {
+      list += rowHtml(row);
+    }
+    const body = shown.rows.length > 0 ? '<ul class="rows">' + list + '</ul>' : '<p class="empty">' + escapeHtml(shown.empty) + '</p>';
+    return '<div class="bar"><span></span><button class="help" data-action="toggle-help" aria-label="Help">?</button></div><h1 class="title">' + escapeHtml(NAME) + '</h1>' + formHtml() + body;
+  }
+
+  function toastHtml() {
+    if (!state.toast) {
+      return '';
+    }
+    const undo = state.toast.undo ? '<button data-action="undo">Undo</button>' : '';
+    return '<div class="toast" role="status"><span>' + escapeHtml(state.toast.text) + '</span>' + undo + '</div>';
+  }
+
+  // Keeps what is being typed when the page redraws (typed text is never lost)
+  function typedValues() {
+    const values = {};
+    const form = document.querySelector('form.add');
+    if (!form) {
+      return values;
+    }
+    for (const field of Logic.FORM) {
+      const element = form.elements[field.name];
+      if (element) {
+        values[field.name] = element.value;
+      }
+    }
+    return values;
+  }
+
+  function restoreTyped(values) {
+    const form = document.querySelector('form.add');
+    if (!form) {
+      return;
+    }
+    for (const name of Object.keys(values)) {
+      if (form.elements[name]) {
+        form.elements[name].value = values[name];
+      }
+    }
+  }
+
+  function render() {
+    const typed = typedValues();
+    const main = document.getElementById('main');
+    const screen = state.screen === 'how' ? howHtml() : mainHtml();
+    main.innerHTML = screen + (state.menu ? menuHtml() : '') + toastHtml();
+    restoreTyped(typed);
+  }
+
+  function showToast(text, undo) {
+    state.toast = { text: text, undo: undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToastAndDraw, TOAST_MS);
+  }
+
+  function hideToast() {
+    state.toast = null;
+    clearTimeout(toastTimer);
+  }
+
+  function hideToastAndDraw() {
+    hideToast();
+    render();
+  }
+
+  /* ---------- Taps and typing ---------- */
+
+  function formInput(form) {
+    const input = {};
+    for (const field of Logic.FORM) {
+      const element = form.elements[field.name];
+      const typed = element ? String(element.value) : '';
+      const raw = typed.trim();
+      if (raw === '') {
+        input[field.name] = null;
+      } else if (field.type === 'number') {
+        input[field.name] = Number(raw);
+      } else {
+        input[field.name] = raw;
+      }
+    }
+    return input;
+  }
+
+  function formHasText(form) {
+    for (const field of Logic.FORM) {
+      const element = form.elements[field.name];
+      if (field.required && element && String(element.value).trim() !== '') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Saves the form once, however typing ends: Return, Go, tapping away, closing the keyboard
+  async function saveForm(form) {
+    if (state.saving || !formHasText(form)) {
+      return;
+    }
+    state.saving = true;
+    try {
+      const saved = await runPlan('add', formInput(form));
+      if (saved) {
+        form.reset();
+        render();
+      }
+    } finally {
+      state.saving = false;
+    }
+  }
+
+  function onSubmit(event) {
+    event.preventDefault();
+    const form = event.target.closest('form.add');
+    if (form) {
+      saveForm(form);
+    }
+  }
+
+  function onFocusOut(event) {
+    const form = event.target.closest && event.target.closest('form.add');
+    if (!form) {
+      return;
+    }
+    const next = event.relatedTarget;
+    if (next && form.contains(next)) {
+      return;
+    }
+    saveForm(form);
+  }
+
+  function onKeyDown(event) {
+    // Enter while composing (Japanese, emoji search) belongs to the keyboard
+    if (event.key === 'Enter' && event.isComposing) {
+      event.stopPropagation();
+    }
+  }
+
+  async function handleAction(action, element) {
+    const key = element ? element.getAttribute('data-key') : null;
+    if (action === 'toggle-help') {
+      state.menu = !state.menu;
+    } else if (action === 'close-menu') {
+      state.menu = false;
+    } else if (action === 'add-home-screen') {
+      state.menu = false;
+      await requestHomeScreen();
+    } else if (action === 'show-how') {
+      state.menu = false;
+      state.screen = 'how';
+    } else if (action === 'back') {
+      state.screen = 'main';
+    } else if (action === 'undo') {
+      await undoLast();
+      return;
+    } else if (action !== 'add' && Object.prototype.hasOwnProperty.call(Logic.PLANS, action)) {
+      await runPlan(action, { key: key });
+      return;
+    }
+    render();
+  }
+
+  function onClick(event) {
+    const element = event.target.closest('[data-action]');
+    if (!element || element.tagName === 'FORM' || element.tagName === 'INPUT' || element.tagName === 'SELECT') {
+      return;
+    }
+    handleAction(element.getAttribute('data-action'), element);
+  }
+
+  // Back on screen: a voice tool or the widget may have changed something
+  async function onVisible() {
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+    await readAll();
+    await publishGlance();
+    render();
+  }
+
+  async function start() {
+    document.addEventListener('click', onClick);
+    document.addEventListener('submit', onSubmit);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('visibilitychange', onVisible);
+    await readAll();
+    render();
+    await publishGlance();
+    await publishWidget();
+    state.homeScreen = await shellShowsHomeScreenSteps();
+    render();
+  }
+
+  const ready = start();
+
+  function whenReady() {
+    return ready;
+  }
+
+  function currentState() {
+    return state;
+  }
+
+  return { whenReady: whenReady, state: currentState, act: handleAction, render: render };
+})();
+</script>
+</body>
+</html>
