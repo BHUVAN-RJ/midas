@@ -1625,6 +1625,49 @@ Built 2026-10-11; not yet tried on a phone.
 
 ## 6. Current state and next steps
 
+### Open, 2026-11-30: build 47, every Sidekick on the new repair line, the classic four (lead session)
+
+Where the code is (none of it is on `main` yet; main has only the dated decisions):
+
+| Branch | Holds | State |
+|---|---|---|
+| `agent/test-build-47` = `agent/rollout-all` (02cce46, pushed) | repair fixes of 2026-11-28, first run + guest limits, the 11-29 clean-up (A-K), the real repair stage tag, build 47 and the runner line merged into one line, all 10 Sidekicks on the new repair line | the founder archives Midas Test from it |
+| `agent/rollout-classic` (2649b11, not pushed) | the above + Recipes, Groceries, Timer, Daily Progress merged; all suites green | waits on the founder's 7 picks below, then the upgrade |
+| `runner/lanes-on-1a55606` | superseded by `agent/rollout-all` (which contains it) | no new work there |
+
+Staging (deployed 2026-11-29/30): migrations 0017_spaces, 0019, 0020 applied; Worker 7628792a; the 10
+Sidekick bases deployed; every non-guest staging account has all 10 and new staging sign-ups get them
+(`STAGING_EXTRA_SIDEKICK_IDS`, gated on `SERVE_TEST_APP`); guests unchanged; the founder's Reminder Test and
+Care Reminders copies refreshed. The Mac mini runner clone is on 02cce46 (it serves live too: live repairs
+use the new agent rules, founder answer 1). Live pages, copies, server and starter sets are untouched until
+the founder confirms.
+
+The founder's 7 picks (2026-11-30), built on `agent/classic-picks` (not merged, not pushed, not deployed):
+1. Done: Groceries' swipe-remove, Delete Item and a recipe's Remove (and grocery.remove /
+   grocery.remove_recipe) write `hidden:item-<id>` (`grocery.hidden`) first; Undo restores. Clear Cart
+   stays a real delete. No bin, no restore UI.
+2. Done: Daily Progress and Groceries read other Sidekicks only after a tap (Progress: Show To-Dos /
+   Show Timer, Add Goal's track chips, a linked goal's chip, turning a link on; Groceries: a From
+   Recipes chip and ••• row). Nothing reads on open.
+3. Done: Groceries and Timer keep their own key names (ownKeys) beside the look keys; Recipes gets
+   look keys only (new `settings:` type and `recipes.set_setting`).
+4. Done: Daily Progress carries the current engine.
+5. Done: Recipes Cherry `#C41E3A` / `#891529`, Timer Tomato light `#FF6347` / `#B34532`.
+6. Done: Recipes clears `grocery-add:` hand-offs older than 30 days on open.
+7. Done: `runner/agents/progress.md`, `progress` in TEMPLATE_BY_SIDEKICK, `progress-*` and
+   `grocery-*` intel entries; every folder in `sidekicks/` has its own agent.
+Also built: Timer's break buttons are voice tools (`timer.start_break`, `timer.skip_break`,
+`timer.end_pomodoro`; the pomodoro state moved to `pomodoro:self`); the four have the current engine,
+the shared agent rules and new tests. Recipes has no link-paste control, so nothing changed for Paste a
+Link. Waiting on test-guardian: grocery-tools (2), recipes-tools (2), timer-tools (1).
+
+Also open: Reminders items (a) contrast and (b) nearest setting; whether a deleted Reminders list hides its
+reminders; a way to bring hidden things back; the IP-hash line on the privacy page; Timer's 5 prototype
+picks; Recipes' Paste a Link (later, a YouTube link pipeline); Groceries sharing (shell side); none of
+the four tried on a phone; Alarm / Voice Notes / Split have no minimum app build; invite links need a phone
+try; `ShellRequests.supportedKinds` does not list the space and open.link kinds. Before main: rename the
+second 0017 migration (`0017_spaces.sql`), reconcile the docs, merge the line.
+
 ### Open, 2026-11-28: first run, edit first (agent/first-run; lead session)
 
 Brief `docs/briefs/first-run-edit-first.md`; decisions in section 2, "Plan additions, 2026-11-28: first
