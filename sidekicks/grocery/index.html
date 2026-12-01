@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Groceries</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Groceries Sidekick (docs/primitives/grocery/, prototype docs/mockups/grocery-2026-11-28.html).
    Starts on the founder's pick, 2026-11-28: the Cook preset with the Paper look. Every look and
    option is a field of settings:self, changed in Make It Yours. The page scrolls as one, with

@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Recipes</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Recipes Sidekick, basic version (founder, 2026-11-28: "keep it basic, and if the user wants, he's
    going to change anyway"): white page, text rows, no photos, no tags, no Cook Soon. Steps are
    cards one after the other, each with its own timer. Every other pattern is in

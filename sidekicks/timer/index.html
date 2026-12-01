@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Timer</title>
 <style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
 /* Timer Sidekick (founder go, 2026-11-28): the basic preset of docs/primitives/study-timer/.
    One-tap start, countdown / stopwatch / pomodoro, pause, stop with Undo, +5, overtime, tracks
    with goals, Today and Week, edit and add sessions, "Still Going?", end alert, widget,
