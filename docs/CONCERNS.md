@@ -593,6 +593,10 @@ agent; none fixed. Pick up after the simulator walk (PRODUCT.md section 6, "Open
   "can't" counts as no change (back to step 1); Jess's row shows the person's own Sidekicks without
   jess, Make or Inbox; Sign In from the first run discards the guest and still shows Jess once.
 - **Make** is the founder's own work (2026-11-28); untouched by this build.
+- **Undo back to no change does not return to step 1** (found 2026-11-28 by the first-run agent, handoff
+  5017d0a, never merged): in the normal flow (not playing around), a change followed by Undo back to no change
+  still counts as "a change was made" (`FirstRunRules.stepAfterEdit`, "this time or an earlier one",
+  `shell/Midas/FirstRunFlow.swift:176`), so the choice card shows. The brief (step 3) says it returns to step 1.
 
 ## 33. Runner timing tests fail under load; one fails even alone (raised 2026-12-01, lead session)
 
