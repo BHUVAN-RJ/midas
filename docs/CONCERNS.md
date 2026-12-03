@@ -606,3 +606,31 @@ agent; none fixed. Pick up after the simulator walk (PRODUCT.md section 6, "Open
 - With the machine busy (load ~25-30, from browsers), the full backend run fails 15-31 runner and repair
   tests that all pass file by file. The runner tests rely on short real timers.
 - Make (2026-11-30): a failed build tells the person only by the line in the thread, no push.
+
+## 34. Make fill-in and checked settings: leftovers (raised 2026-12-03, lead session)
+
+On main since bb8af7a (2026-12-01; PRODUCT.md "Plan additions, 2026-12-01: Make fills a made Sidekick
+in"). Staging was updated 2026-12-02 (checklist); the runner clone has the code and logs "staging Make
+fill-ins on". No Make build or fill-in has run yet (runner log, 2026-12-03).
+
+- Not run end to end: the real fill-in (Claude Code, web searches, PRIMITIVES.md, republish) has only run
+  as stubs in tests. First real try: a Make request in Midas Test; read `log/fill-<id>/timings.md` and the
+  `fill_*` columns (DEPLOY.md 3.7.1). Also time the real build (2-minute target).
+- Jev's benchmarked lanes text still sends most behaviour requests ("put new ones at the top") to code;
+  only the Haiku path, used when Jev is unsure, learned behaviour settings. Changing Jev's text needs its
+  benchmark re-run.
+- Repairs of made copies do not run check-sidekick, so the settings and repair-ready checks hold at build
+  and fill-in only; the copy's core test still enforces the settings rules.
+- Delete Account removes the `make_builds` row with its fill-in fields, but the runner's forget step leaves
+  the Mac's `build-<id>` and `fill-<id>` job and log folders.
+- Repair-ready rules not checked by machine: one title element, icons in `currentColor` (only SVG
+  fill/stroke attributes are caught), `follows` where it should be, `carries`, show entries beyond title,
+  add box, row notes and row buttons, Undo removing the `hidden:` record, jess's delete hiding.
+- The contrast part of the check needs Node 22.18+ (loads TypeScript); the runner is on 22.18.0 (nvm
+  default). On older Node it is skipped with a `notes` line, not a failure.
+- Look change in every made Sidekick: row buttons are grey text, Undo is underlined bar text (so both are
+  settings and contrast-checked).
+- The python guard checks were not re-run for this merge (pytest missing in the lead's shell); backend
+  3487 tests and typecheck passed on the branch.
+- The 14 built-in Sidekicks: giving each real behaviour settings is a separate round, founder to say when
+  (recipes, hydration, care reminders, reminders, money, soundboard and alarm have mostly show/hide).

@@ -1782,6 +1782,17 @@ behavior-side settings."
 
 ## 6. Current state and next steps
 
+### Open, 2026-12-03: Make builds and fills in Sidekicks, staging only (lead session)
+
+State: Make's own build (6945a73) and the fill-in with checked settings and behaviour settings (bb8af7a)
+are on main, staging only, no app change. Staging was updated 2026-12-02 (database, server, 14 Sidekick
+pages, runner; `docs/checklists/build-47-test-2026-12-02.html`); the runner logs "staging Make builds on"
+and "staging Make fill-ins on". No Make build has run yet.
+
+Next (founder): make a Sidekick through Make in Midas Test and read the build and fill-in timings
+(`docs/DEPLOY.md` 3.7, 3.7.1). Later, founder to say when: behaviour settings for the 14 built-in
+Sidekicks. Leftovers: `docs/CONCERNS.md` §34.
+
 ### Open, 2026-11-30: build 47 on main (lead session)
 
 State: the build 47 line (`agent/rollout-classic`) is merged into `main` with all suites green on the line:
@@ -1802,7 +1813,7 @@ Next (founder):
 1. Before the next staging migrate, record the renamed migration as applied (`docs/DEPLOY.md` 3.1):
    `cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "INSERT INTO d1_migrations (name) VALUES ('0021_spaces.sql')"`.
 2. Deploy today's changes to staging (server, every Sidekick page incl. the four new ones, the runner
-   clone to this line), per `docs/DEPLOY.md`.
+   clone to this line), per `docs/DEPLOY.md`. Done 2026-12-02 (checklist; runner clone on 983b742).
 3. Archive Midas Test build 47 from `main`, upload, then retest as a new person: delete Midas Test from
    the phone, install fresh, new account, first run from the start.
 4. Then set the minimum app build for Alarm, Voice Notes and Split, and try invite links on a phone.
