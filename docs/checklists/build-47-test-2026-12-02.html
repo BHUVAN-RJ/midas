@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Build 47 — test checklist</title>
+<style>
+  :root { --ink:#1a1a1a; --paper:#faf8f3; --line:#e4dfd3; --muted:#7a746a; --ok:#2e7d4f; --wait:#c77700; --no:#b3261e; --accent:#d4a017; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#f1ede4; --paper:#16150f; --line:#2e2c25; --muted:#9a9384; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.4 -apple-system, system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 18px 80px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .status { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:24px; }
+  .pill { border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .pill b { display:block; font-size:13px; color:var(--muted); font-weight:500; }
+  .pill span { font-weight:600; }
+  .ok { color:var(--ok); } .wait { color:var(--wait); } .no { color:var(--no); }
+  section { border-top:1px solid var(--line); padding:14px 0 6px; }
+  h2 { font-size:18px; margin:0 0 8px; display:flex; justify-content:space-between; align-items:baseline; }
+  h2 small { font-size:13px; color:var(--muted); font-weight:500; }
+  label { display:flex; gap:10px; padding:7px 0; cursor:pointer; align-items:flex-start; }
+  input[type=checkbox] { width:20px; height:20px; margin-top:1px; accent-color:var(--accent); flex:none; }
+  label:has(input:checked) .t { color:var(--muted); text-decoration:line-through; }
+  .who { font-size:12px; border:1px solid var(--line); border-radius:6px; padding:0 6px; margin-left:6px; color:var(--muted); white-space:nowrap; }
+  .note { color:var(--muted); font-size:14px; }
+  .known li { margin:4px 0; }
+  #bar { position:fixed; left:0; right:0; bottom:0; background:var(--paper); border-top:1px solid var(--line); padding:10px 18px; text-align:center; font-weight:600; }
+  button { font:inherit; font-size:13px; background:none; border:1px solid var(--line); color:var(--muted); border-radius:8px; padding:2px 8px; margin-left:10px; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Build 47 — test checklist</h1>
+  <p class="sub">Midas Test, staging. Tick as you go; ticks are saved in this browser.</p>
+
+  <div class="status">
+    <div class="pill"><b>All work merged to main</b><span class="ok">✓ fe7dd4a</span></div>
+    <div class="pill"><b>All tests</b><span class="ok">✓ 5,197 pass, 0 fail</span></div>
+    <div class="pill"><b>App build number</b><span class="ok">✓ 47</span></div>
+    <div class="pill"><b>Staging updated</b><span class="wait">● waiting on your “go”</span></div>
+    <div class="pill"><b>Live</b><span class="muted">untouched</span></div>
+  </div>
+
+  <section data-s="setup">
+    <h2>0 · Get it on the phone <small></small></h2>
+    <label><input type="checkbox"><span class="t">Staging updated: database, server, 14 Sidekick pages, runner <span class="who">me, after “go”</span></span></label>
+    <label><input type="checkbox"><span class="t">Delete Midas Test from the iPhone</span></label>
+    <label><input type="checkbox"><span class="t">iPhone plugged in → Xcode (merge-lanes copy) → scheme <b>Midas Test</b> → your iPhone → ▶ Run</span></label>
+    <label><input type="checkbox"><span class="t">Xcode says “Running Midas Test on …” with no errors</span></label>
+  </section>
+
+  <section data-s="first">
+    <h2>1 · First run, as a new person <small></small></h2>
+    <label><input type="checkbox"><span class="t">Opens straight into a Sidekick as a guest, no sign-in first</span></label>
+    <label><input type="checkbox"><span class="t">Edit something → choice card: Personalize More / Continue to Sign In</span></label>
+    <label><input type="checkbox"><span class="t">Personalize More → more edits, no card again; black Continue to Sign In stays top right</span></label>
+    <label><input type="checkbox"><span class="t">Continue to Sign In → new account → Jess shows once</span></label>
+    <label><input type="checkbox"><span class="t">Tell me you signed up → I add Recipes, Grocery, Timer, Daily Progress <span class="who">me</span></span></label>
+  </section>
+
+  <section data-s="home">
+    <h2>2 · Home screen <small></small></h2>
+    <label><input type="checkbox"><span class="t">All 14 Sidekicks there (after I add the 4)</span></label>
+    <label><input type="checkbox"><span class="t">Arrange tiles, tap Done → tiles stop jiggling</span></label>
+    <label><input type="checkbox"><span class="t">Double-tap / fast taps in any Sidekick → page never zooms</span></label>
+  </section>
+
+  <section data-s="quick">
+    <h2>3 · Quick changes (seconds, no code) <small></small></h2>
+    <p class="note">Try in Reminders, then in 2–3 other Sidekicks.</p>
+    <label><input type="checkbox"><span class="t">“Make the background dark” → Changed in seconds, text stays readable</span></label>
+    <label><input type="checkbox"><span class="t">“Use handwriting” → Midas hand font</span></label>
+    <label><input type="checkbox"><span class="t">“Make it bold” → the title goes bold too</span></label>
+    <label><input type="checkbox"><span class="t">“Bigger text” / “huge” → nearest size</span></label>
+    <label><input type="checkbox"><span class="t">“Hide the …” (a named part) → hidden, no code repair</span></label>
+    <label><input type="checkbox"><span class="t">Undo on the tag → goes back</span></label>
+  </section>
+
+  <section data-s="code">
+    <h2>4 · Code repairs (minutes) <small></small></h2>
+    <label><input type="checkbox"><span class="t">Ask for a new feature → tag follows the real stage (working… publishing), not stuck on Finishing</span></label>
+    <label><input type="checkbox"><span class="t">Result lands in about 3 minutes and works</span></label>
+    <label><input type="checkbox"><span class="t">Same in a newer Sidekick (Recipes or Timer)</span></label>
+  </section>
+
+  <section data-s="hide">
+    <h2>5 · Delete means hide <small></small></h2>
+    <label><input type="checkbox"><span class="t">Reminders: delete a reminder → gone from view, Undo brings it back</span></label>
+    <label><input type="checkbox"><span class="t">Reminders: delete a list → its reminders go too</span></label>
+    <label><input type="checkbox"><span class="t">Groceries: swipe an item away → gone; Clear Cart empties bought items</span></label>
+  </section>
+
+  <section data-s="each">
+    <h2>6 · Each Sidekick opens and works <small></small></h2>
+    <p class="note">Open, add one thing, close, reopen: it's still there.</p>
+    <label><input type="checkbox"><span class="t">Reminders</span></label>
+    <label><input type="checkbox"><span class="t">To-Do</span></label>
+    <label><input type="checkbox"><span class="t">Water</span></label>
+    <label><input type="checkbox"><span class="t">Care Reminders</span></label>
+    <label><input type="checkbox"><span class="t">Reminder Test</span></label>
+    <label><input type="checkbox"><span class="t">Sounds</span></label>
+    <label><input type="checkbox"><span class="t">Money</span></label>
+    <label><input type="checkbox"><span class="t">Alarm — rings at the set time</span></label>
+    <label><input type="checkbox"><span class="t">Voice Notes — record, transcript shows</span></label>
+    <label><input type="checkbox"><span class="t">Split Bills</span></label>
+    <label><input type="checkbox"><span class="t">Recipes — step timer, Add to Groceries</span></label>
+    <label><input type="checkbox"><span class="t">Groceries</span></label>
+    <label><input type="checkbox"><span class="t">Timer — start, stop, Pomodoro break by voice</span></label>
+    <label><input type="checkbox"><span class="t">Daily Progress</span></label>
+  </section>
+
+  <section data-s="cross">
+    <h2>7 · Sidekicks reading each other <small></small></h2>
+    <label><input type="checkbox"><span class="t">Daily Progress: no access sheet on open; tap → asks for To-Do / Timer</span></label>
+    <label><input type="checkbox"><span class="t">Recipes → Add to Groceries → Groceries: tap “From Recipes” → asks once → items land</span></label>
+    <label><input type="checkbox"><span class="t">Timer: tap → reads your To-Dos</span></label>
+  </section>
+
+  <section data-s="make">
+    <h2>8 · Make builds a Sidekick <small></small></h2>
+    <label><input type="checkbox"><span class="t">Say a problem in Make → 2–3 question cards</span></label>
+    <label><input type="checkbox"><span class="t">Answer → Built in a few minutes → new Sidekick on home</span></label>
+    <label><input type="checkbox"><span class="t">It works; a quick change on it works</span></label>
+  </section>
+
+  <section data-s="share">
+    <h2>9 · Sharing, widgets, account <small></small></h2>
+    <label><input type="checkbox"><span class="t">Invite link opens Midas Test on a second phone/account</span></label>
+    <label><input type="checkbox"><span class="t">Add Widget from a Sidekick's “?” menu → widget shows on Home Screen</span></label>
+    <label><input type="checkbox"><span class="t">Privacy page mentions the IP hash for new accounts</span></label>
+  </section>
+
+  <section>
+    <h2>Known, not built — skip</h2>
+    <ul class="known note">
+      <li>Recipes “Paste a Link”</li>
+      <li>Groceries sharing</li>
+      <li>No way to bring back hidden things</li>
+      <li>First run: Undo back to no change still shows the choice card (concerns §32)</li>
+      <li>Timer's 5 prototype picks still open</li>
+    </ul>
+  </section>
+</main>
+<div id="bar"></div>
+<script>
+  // Save each checkbox's state in localStorage, keyed by its position on the page
+  const storageKey = "midas-build47-checklist";
+  const savedState = JSON.parse(localStorage.getItem(storageKey) || "{}");
+  const allBoxes = Array.from(document.querySelectorAll("input[type=checkbox]"));
+
+  function updateCounts() {
+    const sections = document.querySelectorAll("section[data-s]");
+    for (const section of sections) {
+      const boxes = section.querySelectorAll("input[type=checkbox]");
+      const done = section.querySelectorAll("input:checked").length;
+      section.querySelector("h2 small").textContent = done + " / " + boxes.length;
+    }
+    const totalDone = allBoxes.filter(isChecked).length;
+    const bar = document.getElementById("bar");
+    bar.textContent = totalDone + " of " + allBoxes.length + " done";
+    const resetButton = document.createElement("button");
+    resetButton.textContent = "Reset";
+    resetButton.addEventListener("click", resetAll);
+    bar.appendChild(resetButton);
+  }
+
+  function isChecked(box) { return box.checked; }
+
+  function saveBox(index, box) {
+    savedState[index] = box.checked;
+    localStorage.setItem(storageKey, JSON.stringify(savedState));
+    updateCounts();
+  }
+
+  function resetAll() {
+    localStorage.removeItem(storageKey);
+    for (const box of allBoxes) { box.checked = false; }
+    updateCounts();
+  }
+
+  allBoxes.forEach(function wireBox(box, index) {
+    box.checked = Boolean(savedState[index]);
+    box.addEventListener("change", function onChange() { saveBox(index, box); });
+  });
+  updateCounts();
+</script>
+</body>
+</html>
