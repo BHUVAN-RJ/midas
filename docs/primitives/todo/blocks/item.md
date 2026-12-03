@@ -326,6 +326,10 @@ Records.md has no interval ("every 2 weeks") and no yearly rule; both are not ma
 - **`week`:** the same weekday as the old `when`. **`month`:** the same day of month. In a month
   without that day, the last day of the month [U]. The engine's skip rule (NOTIFICATIONS.md 4.3)
   is for notifications; a to-do should not vanish for a month.
+  - Built (founder, 2026-12-02): a "Regularly" monthly repeat stores its day as `recur.monthDay`
+    (1 to 31) on each new copy, so Jan 31 → Feb 28 → Mar 31 → Apr 30. If the person moves the
+    open copy to another day, that day wins. "After Completion" counts from the tick day, clamped
+    to the month's last day, and stores no day. Test: `backend/test/todo-month-end-2026-12-02.test.ts`.
 - **No `when` when the repeat is set:** `when` becomes today [U].
 - **A second tick within 2 s of the first does nothing** (records.md, P-new-4).
 - **The open copy is the template:** editing it edits every future copy (Things "edit the
@@ -360,7 +364,7 @@ Records.md has no interval ("every 2 weeks") and no yearly rule; both are not ma
 "Regularly" · "After Completion" · "Stop Repeating".
 
 **Data.**
-- `todo:` `repeat: { every, from }`, `when`, `done`, `completedAt`, `subtasks`.
+- `todo:` `repeat: { every, from, monthDay? }`, `when`, `done`, `completedAt`, `subtasks`.
 - A tick writes the old record (`done`, `completedAt`) and one new `todo:<newId>`.
 - Each copy with a `time` gets its own notification (TD-OUT-01).
 

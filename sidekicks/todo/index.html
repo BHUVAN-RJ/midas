@@ -1565,7 +1565,7 @@ var TodoLogic = (function createTodoLogic() {
 
   /* ---------- Repeats (TD-ITEM-04): from the schedule, or from the tick day ---------- */
 
-  function stepRepeat(key, every) {
+  function stepRepeat(key, every, monthDay) {
     if (every === 'day') {
       return addDays(key, 1);
     }
@@ -1583,24 +1583,88 @@ var TodoLogic = (function createTodoLogic() {
       }
       return next;
     }
+    return nextMonthOn(key, monthDay);
+  }
+
+  function lastDayOfMonth(year, monthIndex) {
+    // Day 0 of the following month is the last day of this one
+    const lastDate = new Date(year, monthIndex + 1, 0);
+    return lastDate.getDate();
+  }
+
+  // The same day of month in the month after key's; a month without that day gets its last day
+  // (Jan 31, Feb 28, Mar 31). Without a monthDay, key's own day of month is kept.
+  function nextMonthOn(key, monthDay) {
     const date = parseDay(key);
-    date.setMonth(date.getMonth() + 1);
-    return dayKeyOf(date);
+    const wantedDay = monthDay || date.getDate();
+    const year = date.getFullYear();
+    const nextMonthIndex = date.getMonth() + 1;
+    const dayInNextMonth = Math.min(wantedDay, lastDayOfMonth(year, nextMonthIndex));
+    // A month index of 12 is January of the next year
+    const nextDate = new Date(year, nextMonthIndex, dayInNextMonth);
+    return dayKeyOf(nextDate);
+  }
+
+  function isMonthDay(value) {
+    return Number.isInteger(value) && value >= 1 && value <= 31;
+  }
+
+  // The day of month a monthly "Regularly" repeat keeps. The stored monthDay counts only while the
+  // base day still matches it (the 31st, or the last day of a shorter month); a moved `when` wins.
+  function repeatMonthDay(rule, base) {
+    if (rule.every !== 'month' || rule.from !== 'schedule') {
+      return null;
+    }
+    const baseDate = parseDay(base);
+    const baseDay = baseDate.getDate();
+    if (!isMonthDay(rule.monthDay)) {
+      return baseDay;
+    }
+    const monthLength = lastDayOfMonth(baseDate.getFullYear(), baseDate.getMonth());
+    const storedDayHere = Math.min(rule.monthDay, monthLength);
+    return storedDayHere === baseDay ? rule.monthDay : baseDay;
   }
 
   function nextRepeatDay(todo, today) {
     const rule = todo.recur;
     const base = rule.from === 'done' ? today : (todo.when || today);
-    let next = stepRepeat(base, rule.every);
+    const monthDay = repeatMonthDay(rule, base);
+    let next = stepRepeat(base, rule.every, monthDay);
     // A fixed schedule that fell behind jumps to the first day after today
     while (rule.from !== 'done' && next <= today) {
-      next = stepRepeat(next, rule.every);
+      next = stepRepeat(next, rule.every, monthDay);
     }
     return next;
   }
 
+  // The repeat the next copy carries: a monthly "Regularly" repeat remembers its day of month, so
+  // a copy that landed on Feb 28 still goes back to the 31st in March
+  function recurForNextCopy(todo, today) {
+    const rule = copyJson(todo.recur);
+    const base = rule.from === 'done' ? today : (todo.when || today);
+    const monthDay = repeatMonthDay(rule, base);
+    if (monthDay === null) {
+      delete rule.monthDay;
+    } else {
+      rule.monthDay = monthDay;
+    }
+    return rule;
+  }
+
   function isRecur(value) {
     return isPlainObject(value) && REPEAT_EVERY.indexOf(value.every) !== -1 && REPEAT_FROM.indexOf(value.from) !== -1;
+  }
+
+  // A stored repeat as the page keeps it: every, from, and a monthly repeat's day when it has one
+  function recurOrNull(value) {
+    if (!isRecur(value)) {
+      return null;
+    }
+    const rule = { every: value.every, from: value.from };
+    if (isMonthDay(value.monthDay)) {
+      rule.monthDay = value.monthDay;
+    }
+    return rule;
   }
 
   /* ---------- Settings (records.md section 3) ---------- */
@@ -1742,7 +1806,7 @@ var TodoLogic = (function createTodoLogic() {
       part: PARTS.indexOf(record.part) !== -1 ? record.part : null,
       time: isWallTime(record.time) ? record.time : null,
       deadline: dayOrNull(record.deadline),
-      recur: isRecur(record.recur) ? { every: record.recur.every, from: record.recur.from } : null,
+      recur: recurOrNull(record.recur),
       subtasks: subtasksFrom(record.subtasks),
       done: record.done === true,
       completedAt: isText(record.completedAt) ? record.completedAt : null,
@@ -1790,7 +1854,7 @@ var TodoLogic = (function createTodoLogic() {
       }
     }
     if (todo.recur) {
-      value.recur = { every: todo.recur.every, from: todo.recur.from };
+      value.recur = recurOrNull(todo.recur);
     }
     value.subtasks = copyJson(todo.subtasks || []);
     value.done = todo.done === true;
@@ -2411,7 +2475,7 @@ var TodoLogic = (function createTodoLogic() {
     }
     const nextFields = {
       title: ticked.title, notes: ticked.notes, list: ticked.list, part: ticked.part, time: ticked.time,
-      recur: copyJson(ticked.recur), emoji: ticked.emoji, color: ticked.color, order: ticked.order + 0.001,
+      recur: recurForNextCopy(ticked, today), emoji: ticked.emoji, color: ticked.color, order: ticked.order + 0.001,
       when: nextRepeatDay(ticked, today), subtasks: resetSubtasks(ticked.subtasks, nowMs)
     };
     const next = blankTodo(nextFields, nowMs, newId(nowMs));
