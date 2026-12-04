@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { requireSession } from "./auth";
-import { apnsConfigFromEnv, sendApnsPush } from "./apns";
-import type { ApnsDevice, ApnsEnvironment, ApnsOutcome, FetchLike } from "./apns";
+import { ALERT_DELIVERY, BACKGROUND_DELIVERY, apnsConfigFromEnv, sendApnsPush } from "./apns";
+import type { ApnsDelivery, ApnsDevice, ApnsEnvironment, ApnsOutcome, FetchLike } from "./apns";
 import { boundStatement, readJsonBody, runAfterResponse, workerFetch } from "./shared-helpers";
 
 // Push for Make (founder, 2026-10-24; docs/briefs/make-contract.md section 4).
@@ -188,7 +188,7 @@ export async function sendMakeEvent(db: D1Database, env: PushBindings, eventId: 
 
 // Sends one payload to every live device of a user, outside make_events (the founder's alerts,
 // settings-delete 2026-10-31). Returns the outcome in words, for the caller to store.
-export async function sendToUserDevices(db: D1Database, env: PushBindings, userId: string, payload: Record<string, unknown>, fetchImpl: FetchLike, nowMs: number): Promise<string> {
+export async function sendToUserDevices(db: D1Database, env: PushBindings, userId: string, payload: Record<string, unknown>, fetchImpl: FetchLike, nowMs: number, delivery: ApnsDelivery = ALERT_DELIVERY): Promise<string> {
   const config = apnsConfigFromEnv(env);
   if (config === null) {
     return "apns not set up";
@@ -203,10 +203,44 @@ export async function sendToUserDevices(db: D1Database, env: PushBindings, userI
   const tally: SendTally = { sent: 0, disabled: [], failed: [] };
   for (const device of devices) {
     const apnsDevice: ApnsDevice = { token: device.token, env: device.env, bundleId: device.bundle_id };
-    const outcome = await sendApnsPush(fetchImpl, config, apnsDevice, payload, nowMs);
+    const outcome = await sendApnsPush(fetchImpl, config, apnsDevice, payload, nowMs, delivery);
     await recordDeviceOutcome(db, device, outcome, nowIso, tally);
   }
   return describeTally(tally, devices.length);
+}
+
+/* ---------- Background sync (Sidekicks in Claude, founder 2026-12-03) ---------- */
+
+// The silent push that tells the phone to pull: no banner, no sound. The shell answers it with
+// recordSync.syncFresh(), which re-plans reminders and reloads widgets (connector plan 4.6).
+export const BACKGROUND_SYNC_PAYLOAD = { aps: { "content-available": 1 }, midas: { sync: true } };
+export const BACKGROUND_SYNC_WINDOW_MS = 60 * 1000;
+
+// When each user was last sent one, per isolate. iOS throttles background pushes anyway; this
+// only keeps a burst of writes from Claude to one push a minute. Kept in memory on purpose: a
+// table of send times would need clean-up, and the no-data-loss rail allows no deletes.
+const lastBackgroundSyncMs = new Map<string, number>();
+
+export function resetBackgroundSyncWindow(): void {
+  lastBackgroundSyncMs.clear();
+}
+
+// Tells every live device of the user to sync, at most once a minute per user. Returns what
+// happened in words; never throws.
+export async function sendBackgroundSync(db: D1Database, env: PushBindings, userId: string, nowMs: number): Promise<string> {
+  const lastMs = lastBackgroundSyncMs.get(userId);
+  if (lastMs !== undefined && nowMs - lastMs < BACKGROUND_SYNC_WINDOW_MS) {
+    return "skipped: sent in the last minute";
+  }
+  lastBackgroundSyncMs.set(userId, nowMs);
+  const fetchImpl = pushFetchFromEnv(env);
+  try {
+    return await sendToUserDevices(db, env, userId, BACKGROUND_SYNC_PAYLOAD, fetchImpl, nowMs, BACKGROUND_DELIVERY);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`background sync push for ${userId} failed: ${message}`);
+    return `failed: ${message}`;
+  }
 }
 
 // Sends each event in turn. One event failing never stops the others.
