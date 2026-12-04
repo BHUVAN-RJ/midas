@@ -24,7 +24,22 @@ export function starterAssignedAt(signUpIso: string, listIndex: number): string 
 // at passkey sign-up and when a guest saves its passkey, never to a guest (guests stay as they
 // are). The Worker gives them only where SERVE_TEST_APP is "true" (staging); live is unchanged.
 // Existing staging accounts get them from scripts/assign-sidekicks-to-everyone.mjs.
-export const STAGING_EXTRA_SIDEKICK_IDS: readonly string[] = ["reminder-test", "soundboard", "money", "care-reminders", "alarm", "voice-notes", "split-bills"];
+// Founder, 2026-12-03: "when I say assign all the sidekicks, that means all the fucking sidekicks":
+// every built Sidekick is here (the four classic ones and the Daily Planner too), not only some.
+export const STAGING_EXTRA_SIDEKICK_IDS: readonly string[] = [
+  "reminder-test",
+  "soundboard",
+  "money",
+  "care-reminders",
+  "alarm",
+  "voice-notes",
+  "split-bills",
+  "recipes",
+  "grocery",
+  "timer",
+  "progress",
+  "planner",
+];
 
 // Whether this Worker is the staging one (it serves the Midas Test app)
 export function givesStagingExtras(environment: { SERVE_TEST_APP?: string } | undefined): boolean {

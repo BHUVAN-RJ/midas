@@ -7,6 +7,28 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-04: the staging extras are every built Sidekick, read from sidekicks/, worktree daily-planner, branch agent/daily-planner (ACCEPTED)
+
+- Asked by: the lead session, for the agent in worktree daily-planner (agent/daily-planner), 2026-12-04, with the
+  uncommitted code change in backend/src/starter-sidekicks.ts (STAGING_EXTRA_SIDEKICK_IDS gains recipes, grocery,
+  timer, progress, planner).
+- Test: backend/test/assign-everyone-but-guests.test.ts, "the extras are every Sidekick that is not a starter".
+- Reason: decision 2026-11-29 in docs/PRODUCT.md ("Every Sidekick moves to the new repair line, staging first"),
+  answer (4): "On staging every Sidekick is assigned to all current non-guest accounts and to new accounts at
+  sign-up". The hand-kept ALL_TEN froze the list at ten, so the four classic Sidekicks merged into that line
+  (recipes, grocery, progress, timer) were never assigned and the test did not notice. Founder, 2026-12-03: "when I say
+  assign all the sidekicks, that means all the fucking sidekicks" (lead reports the dated PRODUCT.md entry is being
+  added; on disk as the memory rule "Assign all means all"), and "build this daily planner sidekick and publish it"
+  (staging). The test checked a stale literal, not its intent (starters + extras = every Sidekick).
+- Change: ALL_TEN replaced by ALL_SIDEKICKS, every folder under sidekicks/ with a manifest.json (readdirSync, same as
+  runner-agents-every-sidekick-2026-11-30.test.ts). Exact sorted equality kept, so it is stricter: a Sidekick built but
+  not assigned now fails. New case "the folder read finds the built Sidekicks (cannot pass empty)" requires reminders,
+  todo, planner, progress in the folder list. Nothing widened or removed.
+- Proof: (1) removed "planner" from STAGING_EXTRA_SIDEKICK_IDS: the case failed (expected list has `"planner"`);
+  file restored byte-identical (cmp). (2) added a folder sidekicks/zz-unassigned with a manifest.json: the case failed
+  (expected list has `"zz-unassigned"`); folder removed.
+- Full backend suite after the change (worktree): 298 files, 3507 tests, all pass.
+
 ## 2026-12-03: runner job-folder file rules are absolute, worktree runner-abs-perms, branch agent/runner-abs-perms (ACCEPTED)
 
 - Asked by: the agent in worktree runner-abs-perms (agent/runner-abs-perms), 2026-12-03, with the uncommitted code fix in

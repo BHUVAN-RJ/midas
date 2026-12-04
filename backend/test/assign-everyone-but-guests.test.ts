@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import app from "../src/index";
 import { EXPECTED_ORIGIN, RELYING_PARTY_ID } from "../src/auth";
@@ -14,7 +15,23 @@ import { makeSoftAuthenticator } from "./helpers/soft-authenticator";
 // - a new full account on staging gets the same extras at sign-up and when a guest saves its passkey,
 //   never at guest creation; live (SERVE_TEST_APP unset) is unchanged.
 
-const ALL_TEN = ["reminders", "hydration", "todo", "reminder-test", "soundboard", "money", "care-reminders", "alarm", "voice-notes", "split-bills"];
+// Every built Sidekick: each folder under sidekicks/ with a manifest.json. Read from disk, not kept by
+// hand, so a Sidekick built but not assigned fails here ("assign all means all", founder, 2026-12-03).
+const SIDEKICKS_FOLDER = join(__dirname, "..", "..", "sidekicks");
+
+function builtSidekickIds(): string[] {
+  const entries = readdirSync(SIDEKICKS_FOLDER, { withFileTypes: true });
+  const ids: string[] = [];
+  for (const entry of entries) {
+    const hasManifest = entry.isDirectory() && existsSync(join(SIDEKICKS_FOLDER, entry.name, "manifest.json"));
+    if (hasManifest) {
+      ids.push(entry.name);
+    }
+  }
+  return ids.sort();
+}
+
+const ALL_SIDEKICKS = builtSidekickIds();
 const TIME = new Date("2026-11-29T20:00:00.000Z");
 
 type TestDb = ReturnType<typeof makeMigratedD1>;
@@ -125,8 +142,12 @@ describe("new accounts on staging get every Sidekick, guests stay as they are", 
 
   const BASE = ["jess", "make", ...STARTER_SIDEKICK_IDS];
 
+  it("the folder read finds the built Sidekicks (cannot pass empty)", () => {
+    expect(ALL_SIDEKICKS).toEqual(expect.arrayContaining(["reminders", "todo", "planner", "progress"]));
+  });
+
   it("the extras are every Sidekick that is not a starter", () => {
-    expect([...STARTER_SIDEKICK_IDS, ...STAGING_EXTRA_SIDEKICK_IDS].sort()).toEqual([...ALL_TEN].sort());
+    expect([...STARTER_SIDEKICK_IDS, ...STAGING_EXTRA_SIDEKICK_IDS].sort()).toEqual(ALL_SIDEKICKS);
   });
 
   it("staging: a passkey sign-up gets the starters, then every extra in order", async () => {

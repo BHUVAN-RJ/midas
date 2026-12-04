@@ -104,13 +104,14 @@ refused and nothing is written.
 
 What they mean:
 
-- The task record (type `planner.item`): one task. With `at` (an ISO instant) and `timeZone` it is
-  on the timeline and the shell notifies at `at` (and at each early alert in `alerts`); without
-  `at` it is in the inbox and notifies nobody. `duration` is whole minutes; `done` and
-  `completedAt` are written by the page and by the shell's Done button, so keep both and every
-  field the shell writes (`snoozedUntil`, `snoozes`, `lastDoneAt`, `doneThrough`). Moving a task
-  changes `at` only (and drops the snooze fields); overlapping tasks are always allowed.
-  `node {{INTEL_TOOL}} read planner-records` has every field and why.
+- `reminder:<id>` (`planner.item`): one task. `title`, `colour` (#RRGGBB from the palette), `icon`
+  (one emoji), `duration` (minutes), `done`, `completedAt`, `doneDay`, `createdAt`, `updatedAt`;
+  `at` + `timeZone` when it has a day (`allDay: true` keeps the day at 08:00); no `at` means Inbox
+  (it notifies nobody); `alerts` early alerts, `replanCount`. The shell's notification engine and
+  the widget read these records: keep `at`, `title`, `done`, `alerts` as they are, keep every field
+  the shell writes back (`completedAt`, `snoozedUntil`, `snoozes`, `lastDoneAt`, `doneThrough`), and
+  drop `snoozedUntil`, `snoozes`, `doneThrough` whenever `at` changes. Overlapping tasks are always
+  allowed. `node {{INTEL_TOOL}} read planner-records` has every field and why.
 - `hidden:<prefix>-<id>`: delete means hide (founder, 2026-11-28): a removed record is kept here
   (`{ hiddenAt, key, value }`) before it leaves its own prefix. Never remove a person's data
   outright.
