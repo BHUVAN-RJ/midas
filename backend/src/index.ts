@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { accountRoutes, alertFounder } from "./account";
 import { accountDeletionRoutes, remindOpenDeletions } from "./account-deletion";
 import { authRoutes, handleAppleAppSiteAssociation, requireSession } from "./auth";
+import { connectorGrantRoutes } from "./connector-grants";
 import { filesRoutes } from "./files";
 import { removeStaleGuests } from "./guest-accounts";
 import { jessRerunRoutes } from "./jess-rerun";
@@ -44,6 +45,15 @@ type Bindings = {
   // Make builds the Sidekick itself (founder, 2026-11-30): "on" in staging's vars only; unset on
   // live keeps Make the founder-by-hand flow (make-build.ts).
   MAKE_AUTO_BUILD?: string;
+  // Sidekicks in Claude (founder, 2026-12-03): "on" in staging's vars only. With it on, every request
+  // goes through the OAuth provider in connector-oauth.ts; unset (live) the app answers alone.
+  CONNECTOR?: string;
+  // The URL a person pastes into Claude, e.g. https://midas-api-staging.midas-backend.workers.dev/mcp
+  MCP_RESOURCE?: string;
+  // The OAuth library's grants, hashed tokens and clients (staging: midas-oauth-staging)
+  OAUTH_KV?: KVNamespace;
+  // Which sandbox runs a Sidekick's tools.js for the connector (tool-runner.ts)
+  TOOL_RUNNER?: string;
 };
 
 type AppContext = Context<{ Bindings: Bindings }>;
@@ -116,6 +126,8 @@ app.route("/voice/jess", jessRoutes);
 app.route("/voice", voiceRoutes);
 app.get("/.well-known/apple-app-site-association", handleAppleAppSiteAssociation);
 app.route("/auth", authRoutes);
+// Settings, Connected Apps (founder, 2026-12-03): before /account, whose session check covers it too
+app.route("/account/connectors", connectorGrantRoutes);
 // Settings: Sign Out and Delete Account (founder, 2026-10-31)
 app.route("/account", accountRoutes);
 // Carrying out a deletion: the founder's script and the runner only (account-deletion.ts)
@@ -150,6 +162,18 @@ async function handleScheduled(_controller: ScheduledController, env: Bindings, 
   }
 }
 
-const worker = { fetch: app.fetch, request: app.request, scheduled: handleScheduled };
+// With CONNECTOR "on" the OAuth provider wraps the app (connector-oauth.ts, loaded only then: the
+// OAuth library needs "cloudflare:workers"). Off, the app answers exactly as before. The default
+// export keeps its shape, so tests keep calling worker.request (verify fix 1, 2026-12-03).
+async function handleFetch(request: Request, env: Bindings, executionContext: ExecutionContext): Promise<Response> {
+  if (env.CONNECTOR !== "on") {
+    return app.fetch(request, env, executionContext);
+  }
+  const connector = await import("./connector-oauth");
+  const connectorEnv = env as unknown as import("./connector-oauth").ConnectorBindings;
+  return connector.connectorFetch(app, request, connectorEnv, executionContext);
+}
+
+const worker = { fetch: handleFetch, request: app.request, scheduled: handleScheduled };
 
 export default worker;

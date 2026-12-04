@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { hashToken, requireSession } from "./auth";
 import { isDeliveredAlert } from "./account-deletion";
+import { isConnectorOn, revokeAllConnectorGrants } from "./connector-grants";
+import type { ConnectorGrantBindings } from "./connector-grants";
 import { makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
@@ -13,12 +15,16 @@ import { boundStatement, runAfterResponse } from "./shared-helpers";
 //                               session of theirs and pushes the founder. Nothing is deleted
 //                               here: the founder carries out the deletion within 7 days (only
 //                               the founder deletes data). 201 the first time, 200 after.
+//                               Every Claude connection is cut at once too (founder, 2026-12-03:
+//                               "Delete Account and Disconnect cut Claude off at once").
 //                               Asked again while the founder's alert has not reached a phone,
 //                               the alert is sent again (founder, 2026-11-02: never miss one).
 // The deletion itself: account-deletion.ts, run by the founder.
 
 type AccountBindings = PushBindings & {
   MAKE_FOUNDER_USER_ID?: string;
+  CONNECTOR?: ConnectorGrantBindings["CONNECTOR"];
+  OAUTH_PROVIDER?: ConnectorGrantBindings["OAUTH_PROVIDER"];
 };
 
 type AccountVariables = {
@@ -87,6 +93,20 @@ async function storedAlertResult(db: D1Database, userId: string): Promise<string
   return row?.alert_result ?? null;
 }
 
+// Delete Account cuts every Claude connection at once (the MCP calls also refuse an account with an
+// open deletion request). A failure is logged, never thrown: the request is already recorded.
+async function disconnectClaude(env: AccountBindings, userId: string, nowIso: string): Promise<void> {
+  if (!isConnectorOn(env)) {
+    return;
+  }
+  try {
+    await revokeAllConnectorGrants(env, userId, nowIso);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`connector grants of ${userId} not revoked at Delete Account: ${message}`);
+  }
+}
+
 async function handleDeleteRequest(c: AccountContext) {
   const userId = c.get("userId");
   const userStatement = boundStatement(c.env.DB, "SELECT name FROM users WHERE id = ?", userId);
@@ -106,6 +126,7 @@ async function handleDeleteRequest(c: AccountContext) {
   const expireSessions = boundStatement(c.env.DB, "UPDATE sessions SET expires_at = ? WHERE user_id = ?", Date.now(), userId);
   const results = await c.env.DB.batch([insertRequest, expireSessions]);
   const isNewRequest = (results[0]?.meta?.changes ?? 0) > 0;
+  await disconnectClaude(c.env, userId, nowIso);
   // A repeat sends the alert again only when the first one reached no phone of the founder's
   const needsAlert = isNewRequest || !isDeliveredAlert(await storedAlertResult(c.env.DB, userId));
   if (needsAlert) {

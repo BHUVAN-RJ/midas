@@ -114,6 +114,49 @@ function expectedOrigin(c: AuthContext): string {
   return `https://${relyingPartyId(c)}`;
 }
 
+// The passkey a sign-in assertion names, checked against its stored public key. Shared by the
+// phone's Sign In and the connector's Allow page (connector-oauth.ts), which must not create a
+// session. Nothing is written here; the caller stores newCounter.
+export type PasskeyCheck =
+  | { outcome: "verified"; userId: string; credentialId: string; newCounter: number }
+  | { outcome: "unknown passkey" }
+  | { outcome: "not verified" };
+
+export async function checkPasskeyAssertion(db: D1Database, rpId: string, expectedChallenge: string, rawResponse: unknown): Promise<PasskeyCheck> {
+  const response = rawResponse as AuthenticationResponseJSON | undefined;
+  const credentialId = typeof response?.id === "string" ? response.id : "";
+  const passkeyStatement = boundStatement(db, "SELECT credential_id, user_id, public_key, counter, transports FROM passkeys WHERE credential_id = ?", credentialId);
+  const passkey = await passkeyStatement.first<PasskeyRow>();
+  if (passkey === null) {
+    return { outcome: "unknown passkey" };
+  }
+  const storedTransports = passkey.transports
+    ? (JSON.parse(passkey.transports) as AuthenticatorTransport[])
+    : undefined;
+  let verification;
+  try {
+    verification = await verifyAuthenticationResponse({
+      response: response as AuthenticationResponseJSON,
+      expectedChallenge,
+      expectedOrigin: `https://${rpId}`,
+      expectedRPID: rpId,
+      requireUserVerification: true,
+      credential: {
+        id: passkey.credential_id,
+        publicKey: isoBase64URL.toBuffer(passkey.public_key),
+        counter: passkey.counter,
+        transports: storedTransports,
+      },
+    });
+  } catch {
+    return { outcome: "not verified" };
+  }
+  if (!verification.verified) {
+    return { outcome: "not verified" };
+  }
+  return { outcome: "verified", userId: passkey.user_id, credentialId: passkey.credential_id, newCounter: verification.authenticationInfo.newCounter };
+}
+
 // Names are unique regardless of case, matching the users_name_unique index.
 async function isNameTaken(db: D1Database, name: string): Promise<boolean> {
   const nameStatement = boundStatement(db, "SELECT id FROM users WHERE name = ? COLLATE NOCASE", name);
@@ -143,7 +186,7 @@ function cleanName(rawName: unknown): string | null {
   return trimmedName;
 }
 
-async function storeChallenge(
+export async function storeChallenge(
   db: D1Database,
   challenge: string,
   purpose: ChallengeRow["purpose"],
@@ -159,7 +202,7 @@ async function storeChallenge(
 
 // Deletes the challenge as it is read, so a challenge can be verified at most once, even if it
 // turns out to be expired or for the other purpose.
-async function takeChallenge(
+export async function takeChallenge(
   db: D1Database,
   challengeId: unknown,
   purpose: ChallengeRow["purpose"],
@@ -311,40 +354,15 @@ async function handleLoginVerify(c: AuthContext) {
     return c.json({ error: "unknown or expired challenge" }, 400);
   }
 
-  const response = body.credential as AuthenticationResponseJSON | undefined;
-  const credentialId = typeof response?.id === "string" ? response.id : "";
-  const passkeyStatement = boundStatement(c.env.DB, "SELECT credential_id, user_id, public_key, counter, transports FROM passkeys WHERE credential_id = ?", credentialId);
-  const passkey = await passkeyStatement.first<PasskeyRow>();
-  if (passkey === null) {
+  const passkeyCheck = await checkPasskeyAssertion(c.env.DB, relyingPartyId(c), challengeRow.challenge, body.credential);
+  if (passkeyCheck.outcome === "unknown passkey") {
     return c.json({ error: "unknown passkey" }, 401);
   }
-
-  const storedTransports = passkey.transports
-    ? (JSON.parse(passkey.transports) as AuthenticatorTransport[])
-    : undefined;
-  let verification;
-  try {
-    verification = await verifyAuthenticationResponse({
-      response: response as AuthenticationResponseJSON,
-      expectedChallenge: challengeRow.challenge,
-      expectedOrigin: expectedOrigin(c),
-      expectedRPID: relyingPartyId(c),
-      requireUserVerification: true,
-      credential: {
-        id: passkey.credential_id,
-        publicKey: isoBase64URL.toBuffer(passkey.public_key),
-        counter: passkey.counter,
-        transports: storedTransports,
-      },
-    });
-  } catch {
-    return c.json({ error: "passkey could not be verified" }, 401);
-  }
-  if (!verification.verified) {
+  if (passkeyCheck.outcome === "not verified") {
     return c.json({ error: "passkey could not be verified" }, 401);
   }
 
-  const userStatement = boundStatement(c.env.DB, "SELECT id, name FROM users WHERE id = ?", passkey.user_id);
+  const userStatement = boundStatement(c.env.DB, "SELECT id, name FROM users WHERE id = ?", passkeyCheck.userId);
   const user = await userStatement.first<UserRow>();
   if (user === null) {
     return c.json({ error: "unknown passkey" }, 401);
@@ -353,7 +371,7 @@ async function handleLoginVerify(c: AuthContext) {
   const nowIso = new Date().toISOString();
   const token = newSessionToken();
   const tokenHash = await hashToken(token);
-  const updateCounter = boundStatement(c.env.DB, "UPDATE passkeys SET counter = ? WHERE credential_id = ?", verification.authenticationInfo.newCounter, passkey.credential_id);
+  const updateCounter = boundStatement(c.env.DB, "UPDATE passkeys SET counter = ? WHERE credential_id = ?", passkeyCheck.newCounter, passkeyCheck.credentialId);
   const insertSession = sessionInsert(c.env.DB, tokenHash, user.id, nowIso);
   await c.env.DB.batch([updateCounter, insertSession]);
   // Sign In from the first run replaces the guest the phone had (founder, 2026-11-28)

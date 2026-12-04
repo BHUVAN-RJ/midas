@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
+import { revokeAllConnectorGrants } from "./connector-grants";
+import type { ConnectorGrantBindings } from "./connector-grants";
 import { MAKE_INBOX_SIDEKICK_ID, makeFounderUserId } from "./make-sidekick";
 import { pushFetchFromEnv, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
@@ -28,6 +30,8 @@ export type DeletionBindings = PushBindings & {
   MAKE_FOUNDER_USER_ID?: string;
   ACCOUNT_DELETION_TOKEN?: string;
   REPAIR_RUNNER_TOKEN?: string;
+  CONNECTOR?: ConnectorGrantBindings["CONNECTOR"];
+  OAUTH_PROVIDER?: ConnectorGrantBindings["OAUTH_PROVIDER"];
 };
 
 type DeletionEnv = { Bindings: DeletionBindings };
@@ -298,6 +302,28 @@ const COUNT_QUERIES: CountQuery[] = [
   { name: "account_deletion_requests", sql: "SELECT COUNT(*) AS count FROM account_deletion_requests WHERE user_id = ?", params: (userId) => [userId] },
 ];
 
+// Sidekicks in Claude (0024, founder 2026-12-03): the person's connections, the log of what Claude
+// did and the retry answers. Only where migration 0024 has run (staging first), so a Worker on a
+// database without them still deletes accounts.
+const CONNECTOR_COUNT_QUERIES: CountQuery[] = [
+  { name: "connector_grants", sql: "SELECT COUNT(*) AS count FROM connector_grants WHERE user_id = ?", params: (userId) => [userId] },
+  { name: "connector_calls", sql: "SELECT COUNT(*) AS count FROM connector_calls WHERE user_id = ?", params: (userId) => [userId] },
+  { name: "connector_requests", sql: "SELECT COUNT(*) AS count FROM connector_requests WHERE user_id = ?", params: (userId) => [userId] },
+];
+
+export async function hasConnectorTables(db: D1Database): Promise<boolean> {
+  const statement = boundStatement(db, "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN ('connector_grants', 'connector_calls', 'connector_requests')");
+  const row = await statement.first<{ count: number }>();
+  return Number(row?.count ?? 0) === CONNECTOR_COUNT_QUERIES.length;
+}
+
+async function countQueriesFor(db: D1Database): Promise<CountQuery[]> {
+  if (!(await hasConnectorTables(db))) {
+    return COUNT_QUERIES;
+  }
+  return [...COUNT_QUERIES, ...CONNECTOR_COUNT_QUERIES];
+}
+
 export type PersonCounts = Record<string, number>;
 
 // Report ids remembered by a done deletion (the reports themselves are gone by then).
@@ -342,7 +368,8 @@ export async function countPersonData(env: DeletionBindings, userId: string, rep
   const db = env.DB;
   const founderId = makeFounderUserId(env);
   const counts: PersonCounts = {};
-  for (const countQuery of COUNT_QUERIES) {
+  const countQueries = await countQueriesFor(db);
+  for (const countQuery of countQueries) {
     const statement = boundStatement(db, countQuery.sql, ...countQuery.params(userId));
     const row = await statement.first<{ count: number }>();
     counts[countQuery.name] = Number(row?.count ?? 0);
@@ -405,9 +432,21 @@ export async function removePersonObjects(env: DeletionBindings, objects: Person
 
 export type LabelledStatement = { name: string; statement: D1PreparedStatement };
 
-// One batch, one transaction: children before parents (D1 enforces the foreign keys), users last.
-export function personRowStatements(db: D1Database, userId: string): LabelledStatement[] {
+// The connector's rows (0024); connector_grants names users(id), so before users.
+function connectorRowStatements(db: D1Database, userId: string): LabelledStatement[] {
   return [
+    { name: "connector_grants", statement: boundStatement(db, "DELETE FROM connector_grants WHERE user_id = ?", userId) },
+    { name: "connector_calls", statement: boundStatement(db, "DELETE FROM connector_calls WHERE user_id = ?", userId) },
+    { name: "connector_requests", statement: boundStatement(db, "DELETE FROM connector_requests WHERE user_id = ?", userId) },
+  ];
+}
+
+// One batch, one transaction: children before parents (D1 enforces the foreign keys), users last.
+// withConnector: the database has migration 0024's tables (hasConnectorTables).
+export function personRowStatements(db: D1Database, userId: string, withConnector = false): LabelledStatement[] {
+  const connectorStatements = withConnector ? connectorRowStatements(db, userId) : [];
+  return [
+    ...connectorStatements,
     { name: "repair_events", statement: boundStatement(db, "DELETE FROM repair_events WHERE report_id IN (SELECT id FROM repair_reports WHERE user_id = ?)", userId) },
     {
       name: "jess_pending_requests",
@@ -526,6 +565,11 @@ export async function carryOutDeletion(env: DeletionBindings, request: RequestRo
     addCounts(counts, "R2 sidekick copies", objects.sidekickCopies.length);
     addCounts(counts, "R2 edit files", objects.editFiles.length);
 
+    const withConnector = await hasConnectorTables(db);
+    if (withConnector) {
+      // Claude's tokens go from KV too; D1's rows (the wall every MCP call checks) go in the batch
+      await revokeAllConnectorGrants(env, userId, nowIso);
+    }
     const inboxRows = await inboxRowsAbout(db, founderId, userId);
     const doneStatement = boundStatement(
       db,
@@ -535,7 +579,7 @@ export async function carryOutDeletion(env: DeletionBindings, request: RequestRo
       nowIso,
       JSON.stringify(reportIds),
     );
-    const labelled = [...inboxStatements(db, founderId, userId, inboxRows, nowIso), ...personRowStatements(db, userId)];
+    const labelled = [...inboxStatements(db, founderId, userId, inboxRows, nowIso), ...personRowStatements(db, userId, withConnector)];
     const statements = [doneStatement];
     for (const entry of labelled) {
       statements.push(entry.statement);
