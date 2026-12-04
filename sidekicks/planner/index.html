@@ -3276,7 +3276,9 @@ var SidekickApp = (function runSidekickPage() {
       const classes = 'mday' + (cell.isToday ? ' is-today' : '') + (cell.isSelected ? ' is-selected' : '');
       grid += '<button class="' + classes + '" data-action="pick-day" data-day="' + cell.date + '"><span class="wn">' + cell.number + '</span>' + dotsHtml(cell.dots) + '</button>';
     }
-    const nav = '<span class="week-nav"><button data-action="month-to" data-month="' + shown.previous + '" aria-label="Previous Month">‹</button><button data-action="go-today">Today</button><button data-action="month-to" data-month="' + shown.next + '" aria-label="Next Month">›</button></span>';
+    const back = '<button data-action="month-to" data-month="' + shown.previous + '" aria-label="Previous Month">‹</button>';
+    const next = '<button data-action="month-to" data-month="' + shown.next + '" aria-label="Next Month">›</button>';
+    const nav = '<span class="head-tools"><button class="today-pill" data-action="go-today">Today</button><span class="week-nav">' + back + next + '</span></span>';
     return '<div class="scrim" data-action="close-sheet"></div><div class="sheet month"><div class="grabber"></div><div class="month-head"><h2>' + escapeHtml(monthTitle(shown.month)) + '</h2>' + nav + '</div><div class="month-grid">' + grid + '</div></div>';
   }
 
