@@ -187,7 +187,7 @@ whether the runner or the agent's check tool starts it.
 
 Files on disk are closed off too (`runner/lib/sandbox.mjs`, 2026-10-22):
 
-- The agent's file tools read and write only the job folder (`Read(./**)`, `Edit(./**)`). Reading
+- The agent's file tools read and write only the job folder (`Read(//<job folder>/**)`, `Edit(//<job folder>/**)`, absolute: a relative `./**` follows a Bash `cd`, repair bd7de442, 2026-12-02). Reading
   or editing `~/.midas-runner`, `~/.claude`, `~/.ssh`, the wrangler login, the keychain, `~/code`,
   `~/Desktop` and `~/Documents` is denied outright, and so is editing the job's own `.claude/`.
 - The agents cannot touch the sandbox (founder, 2026-10-22). Each job's claude command also

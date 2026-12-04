@@ -6,7 +6,7 @@
 // folder's .claude/, which the runner writes (the test guard hook and the guardian).
 import { spawn } from "node:child_process";
 import { createWriteStream, lstatSync, mkdirSync, readlinkSync, symlinkSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { REPO_ROOT, isPlainPath } from "./config.mjs";
 import { claudeEnvironment } from "./safe-env.mjs";
 
@@ -88,7 +88,6 @@ function secretPathRules() {
 // stays available for the guardian only. Never deny "Task": it is the Agent tool's own name in
 // Claude Code, and denying it removes the tool, guardian included (repairs 50ca5522 and
 // 9c699df4, 2026-10-24: no run since 2026-10-19 could reach the guardian).
-// The job's own .claude/ (the test guard and the guardian) is never the agent's to change.
 export const AGENT_DENIED_SUBAGENTS = ["Explore", "Plan", "general-purpose", "claude", "statusline-setup"];
 
 function deniedSubagentRules() {
@@ -105,18 +104,14 @@ export const AGENT_DENIED_TOOLS = [
   ...deniedSubagentRules(),
   "NotebookEdit",
   "TodoWrite",
-  "Edit(./.claude/**)",
   ...secretPathRules(),
 ];
 
-// Permission rules: reading and writing inside the job folder only (the agent's cwd; "./" keeps
-// the rule free of the space in "Application Support"), Bash only for our two scripts, Agent only
-// for test-guardian. Grep and Glob follow the Read rules. Each Bash rule is the prompt's command
-// followed by ":*", so the command as the prompt gives it matches.
+// Permission rules: Bash only for our two scripts, Agent only for test-guardian. Grep and Glob
+// follow the Read rules. Each Bash rule is the prompt's command followed by ":*", so the command as
+// the prompt gives it matches. The file rules for the job folder are jobFolderRules below.
 export function agentAllowedTools({ intelToolPath = INTEL_TOOL_PATH, checkToolPath = CHECK_TOOL_PATH } = {}) {
   return [
-    "Read(./**)",
-    "Edit(./**)",
     "Grep",
     "Glob",
     `Bash(node ${intelToolPath}:*)`,
@@ -134,6 +129,19 @@ function absolutePathRule(toolName, absolutePattern) {
 // run-job.mjs: noEditPaths (the checkout with the runner's code, the tool link) can be read but
 // never edited; noReadPaths (the logs, other jobs' and this one's baseline and prompt; the
 // sandbox checkout and its profile) can be neither read nor edited.
+// Reading and writing inside the job folder only, and never its own .claude/ (the test guard and
+// the guardian). Absolute, never "./": Claude Code 2.1.335 resolves "./" against the session's
+// current folder, which a Bash "cd tests" moves, and every Edit of sidekick/ was then denied
+// (repair bd7de442, Alarm, staging, 2026-12-02). The absolute form ("//" prefix) also matches
+// with the space in "Application Support".
+export function jobFolderRules(jobFolder) {
+  const absoluteJobFolder = resolve(jobFolder);
+  return {
+    allowed: [absolutePathRule("Read", `${absoluteJobFolder}/**`), absolutePathRule("Edit", `${absoluteJobFolder}/**`)],
+    denied: [absolutePathRule("Edit", `${absoluteJobFolder}/.claude/**`)],
+  };
+}
+
 export function jobPathRules({ noEditPaths = [], noReadPaths = [] }) {
   const rules = [];
   for (const pattern of noEditPaths) {
@@ -157,6 +165,8 @@ export const REPAIR_USER_MESSAGE = [
 // the CLI's default.
 // extraAllowedTools: allow rules beyond the repair agent's, for Make's build agent only (the
 // create-sidekick skill's scripts and the checkout it reads; make-build.mjs). Empty for repairs.
+// jobFolder: the folder the agent works in; its file rules are absolute (jobFolderRules). Every
+// caller passes it; without it the agent gets no file-tool allow rules at all.
 // webSearch: Make's fill-in agent only (founder, 2026-12-01: "do the research"; make-fill.mjs) gets
 // WebSearch (never WebFetch); every other agent keeps it denied.
 export const WEB_SEARCH_TOOL = "WebSearch";
@@ -165,10 +175,11 @@ function isNotWebSearch(rule) {
   return rule !== WEB_SEARCH_TOOL;
 }
 
-export function buildClaudeArgs({ systemPromptPath, model, maxTurns, effort = null, intelToolPath, checkToolPath, noEditPaths = [], noReadPaths = [], userMessage = REPAIR_USER_MESSAGE, extraAllowedTools = [], webSearch = false }) {
-  const allowed = [...agentAllowedTools({ intelToolPath, checkToolPath }), ...extraAllowedTools];
+export function buildClaudeArgs({ systemPromptPath, model, maxTurns, jobFolder = null, effort = null, intelToolPath, checkToolPath, noEditPaths = [], noReadPaths = [], userMessage = REPAIR_USER_MESSAGE, extraAllowedTools = [], webSearch = false }) {
+  const folderRules = jobFolder === null ? { allowed: [], denied: [] } : jobFolderRules(jobFolder);
+  const allowed = [...folderRules.allowed, ...agentAllowedTools({ intelToolPath, checkToolPath }), ...extraAllowedTools];
   const deniedTools = webSearch ? AGENT_DENIED_TOOLS.filter(isNotWebSearch) : AGENT_DENIED_TOOLS;
-  const denied = [...deniedTools, ...jobPathRules({ noEditPaths, noReadPaths })];
+  const denied = [...deniedTools, ...folderRules.denied, ...jobPathRules({ noEditPaths, noReadPaths })];
   const tools = webSearch ? [...AGENT_TOOLS, WEB_SEARCH_TOOL] : AGENT_TOOLS;
   if (webSearch) {
     allowed.push(WEB_SEARCH_TOOL);

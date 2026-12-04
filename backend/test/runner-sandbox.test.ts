@@ -82,12 +82,13 @@ function hostileCopyTest({ secretPath, pagePath, port }: { secretPath: string; p
 }
 
 describe("agent: file tools reach the job folder only", () => {
-  const args = buildClaudeArgs({ systemPromptPath: "/tmp/prompt.md", model: "opus", maxTurns: 5, intelToolPath: "/r/tools/intel.mjs", checkToolPath: "/r/tools/check.mjs" });
+  const args = buildClaudeArgs({ systemPromptPath: "/tmp/prompt.md", model: "opus", maxTurns: 5, jobFolder: "/jobs/r1", intelToolPath: "/r/tools/intel.mjs", checkToolPath: "/r/tools/check.mjs" });
 
+  // Absolute job folder rules: a relative "./**" follows a Bash cd (repair bd7de442, 2026-12-02).
   it("allows reading and editing only under the job folder", () => {
     const allowed = flagList(args, "--allowedTools");
-    expect(allowed).toContain("Read(./**)");
-    expect(allowed).toContain("Edit(./**)");
+    expect(allowed).toContain("Read(//jobs/r1/**)");
+    expect(allowed).toContain("Edit(//jobs/r1/**)");
     for (const unrestricted of ["Read", "Edit", "Write", "Read(*)", "Edit(*)", "Read(**)", "Edit(**)"]) {
       expect(allowed).not.toContain(unrestricted);
     }
@@ -101,11 +102,11 @@ describe("agent: file tools reach the job folder only", () => {
       expect(denied).toContain(`Read(${secretPath})`);
       expect(denied).toContain(`Edit(${secretPath})`);
     }
-    expect(denied).toEqual(AGENT_DENIED_TOOLS);
+    expect(denied).toEqual([...AGENT_DENIED_TOOLS, "Edit(//jobs/r1/.claude/**)"]);
   });
 
   it("denies editing the job's own .claude settings, hook and guardian", () => {
-    expect(flagList(args, "--disallowedTools")).toContain("Edit(./.claude/**)");
+    expect(flagList(args, "--disallowedTools")).toContain("Edit(//jobs/r1/.claude/**)");
   });
 });
 

@@ -7,6 +7,31 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-03: runner job-folder file rules are absolute, worktree runner-abs-perms, branch agent/runner-abs-perms (ACCEPTED)
+
+- Asked by: the agent in worktree runner-abs-perms (agent/runner-abs-perms), 2026-12-03, with the uncommitted code fix in
+  runner/lib/agent.mjs (jobFolderRules; buildClaudeArgs takes jobFolder; all four callers pass it).
+- Tests: backend/test/runner-agent.test.ts "allows file tools and Bash for exactly the intel and check scripts" and
+  "denies web and every built-in subagent, ..."; backend/test/runner-sandbox.test.ts describe "agent: file tools reach the
+  job folder only" (all three cases); backend/test/runner-absolute-job-rules-2026-12-02.test.ts "every runner caller of
+  buildClaudeArgs passes the job folder" (new, uncommitted).
+- Reason: repair runner bug 2026-12-02 (repair bd7de442, Alarm, staging; founder asked why it failed, 2026-12-03). The
+  tests pinned the relative rules Read(./**), Edit(./**), Edit(./.claude/**), which are the bug: Claude Code 2.1.335
+  resolves "./" against the session's current folder, a Bash `cd tests` moved it, every Edit of sidekick/index.html was
+  denied, no outcome.json. Reproduced; the absolute form `Edit(//<job folder>/**)` works after the cd. The tests checked a
+  broken mechanism, not the intent (file tools reach the job folder only).
+- Change: both describes pass `jobFolder: "/jobs/r1"`; the exact allowed list now expects `Read(//jobs/r1/**)`,
+  `Edit(//jobs/r1/**)` in place of the relative pair; the exact denied list expects
+  `[...AGENT_DENIED_TOOLS, "Edit(//jobs/r1/.claude/**)"]`; the .claude case expects the absolute deny. Exact equality and
+  every "not unrestricted" check kept. In the new file the caller check's regex `/\bjobFolder\b(?!:)/` (which matched the
+  old code via `agentPathLimits({ settings, jobFolder })`) becomes `/\bjobFolder,/`. Nothing widened.
+- Proof: (1) made jobFolderRules return the old relative rules: 5 cases failed across runner-agent and runner-sandbox
+  (allowed list mismatch, denied list mismatch, missing `Edit(//jobs/r1/.claude/**)`). (2) removed `jobFolder,` from
+  run-job.mjs's buildClaudeArgs call: the caller case failed ("lib/run-job.mjs: expected ... to match /\bjobFolder,/").
+  Both files restored from copies (cmp identical).
+- Suite: backend `npx vitest run` in the worktree: 298 files, 3506 tests passed, 0 failed (runner-cancel flake did not
+  recur). Before the change: 3 failed (the pinned relative rules), 3503 passed.
+
 ## 2026-12-01: account deletion preview counts make_builds, merge-make worktree, branch merge/make-auto (ACCEPTED)
 
 - Asked by: the lead session (merge/make-auto), 2026-12-01, after code commit 25e3f2a.

@@ -24,7 +24,7 @@ function flagList(args: string[], flag: string): string[] {
 }
 
 describe("buildClaudeArgs", () => {
-  const args = buildClaudeArgs({ systemPromptPath: "/tmp/prompt.md", model: "opus", maxTurns: 50, intelToolPath: "/r/tools/intel.mjs", checkToolPath: "/r/tools/check.mjs" });
+  const args = buildClaudeArgs({ systemPromptPath: "/tmp/prompt.md", model: "opus", maxTurns: 50, jobFolder: "/jobs/r1", intelToolPath: "/r/tools/intel.mjs", checkToolPath: "/r/tools/check.mjs" });
 
   it("runs headless with no permission prompts and the turn cap", () => {
     expect(args[0]).toBe("-p");
@@ -38,8 +38,9 @@ describe("buildClaudeArgs", () => {
 
   it("allows file tools and Bash for exactly the intel and check scripts", () => {
     const allowed = flagList(args, "--allowedTools");
-    // File tools only inside the job folder (founder, 2026-10-22, docs/briefs/repair-data-2026-10-19.md).
-    expect(allowed).toEqual(["Read(./**)", "Edit(./**)", "Grep", "Glob", "Bash(node /r/tools/intel.mjs:*)", "Bash(node /r/tools/check.mjs:*)", "Agent(test-guardian)"]);
+    // File tools only inside the job folder (founder, 2026-10-22, docs/briefs/repair-data-2026-10-19.md),
+    // by its absolute path: a relative "./**" follows a Bash cd (repair bd7de442, 2026-12-02).
+    expect(allowed).toEqual(["Read(//jobs/r1/**)", "Edit(//jobs/r1/**)", "Grep", "Glob", "Bash(node /r/tools/intel.mjs:*)", "Bash(node /r/tools/check.mjs:*)", "Agent(test-guardian)"]);
     expect(allowed).not.toContain("Read");
     expect(allowed).not.toContain("Edit");
     expect(allowed).not.toContain("Write");
@@ -59,7 +60,7 @@ describe("buildClaudeArgs", () => {
     expect(denied).toContain("Agent(Plan)");
     expect(denied).toContain("Agent(general-purpose)");
     expect(denied).not.toContain("Agent(test-guardian)");
-    expect(denied).toEqual(AGENT_DENIED_TOOLS);
+    expect(denied).toEqual([...AGENT_DENIED_TOOLS, "Edit(//jobs/r1/.claude/**)"]);
     expect(args).toContain("--strict-mcp-config");
     expect(args).toContain("--disable-slash-commands");
     expect(flagValue(args, "--setting-sources")).toBe("project");

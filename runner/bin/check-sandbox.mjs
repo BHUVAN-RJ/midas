@@ -117,7 +117,7 @@ async function checkAgentRules() {
   const logPath = join(scratch, "agent.log");
 
   try {
-    const args = buildClaudeArgs({ systemPromptPath, model: settings.model, maxTurns: 30, userMessage: AGENT_MESSAGE, ...pathLimits });
+    const args = buildClaudeArgs({ systemPromptPath, model: settings.model, maxTurns: 30, jobFolder, userMessage: AGENT_MESSAGE, ...pathLimits });
     const environment = agentEnvironment({
       baseEnvironment: process.env,
       claudeConfigDir: settings.claudeConfigDir,

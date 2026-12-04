@@ -305,6 +305,7 @@ async function runFillAgent({ deps, settings, job, jobFolder, logFolder, round }
     systemPromptPath,
     model: settings.model,
     maxTurns: settings.maxTurns,
+    jobFolder,
     ...toolPaths,
     ...agentPathLimits({ settings, jobFolder }),
     userMessage: fillUserMessage(checkoutLink),

@@ -431,6 +431,7 @@ async function runBuildAgent({ deps, settings, job, jobFolder, logFolder }) {
     systemPromptPath,
     model: settings.model,
     maxTurns: settings.maxTurns,
+    jobFolder,
     ...toolPaths,
     ...agentPathLimits({ settings, jobFolder }),
     userMessage: buildUserMessage(checkoutLink),

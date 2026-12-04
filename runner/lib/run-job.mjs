@@ -619,7 +619,7 @@ export async function runJob(job, jobDeps) {
 
     await stopIfCancelled(backend, job, cancelWatch);
     const effort = effortFor(job.sidekickId);
-    const args = deps.agentArgs ?? buildClaudeArgs({ systemPromptPath, model: settings.model, maxTurns: settings.maxTurns, effort, ...toolPaths, ...agentPathLimits({ settings, jobFolder }) });
+    const args = deps.agentArgs ?? buildClaudeArgs({ systemPromptPath, model: settings.model, maxTurns: settings.maxTurns, jobFolder, effort, ...toolPaths, ...agentPathLimits({ settings, jobFolder }) });
     const environment = agentEnvironment({
       baseEnvironment: process.env,
       claudeConfigDir: settings.claudeConfigDir,
