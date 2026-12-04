@@ -1,7 +1,7 @@
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import { currentRecords } from "./connector-records";
 import { ToolRunnerError } from "./tool-runner";
-import type { HandlerReply, Json, ToolOp, ToolRecord, ToolRunner } from "./tool-runner";
+import type { HandlerReply, Json, ToolOp, ToolRecord, ToolRunner, ToolRunnerProblem } from "./tool-runner";
 import { PHOTO_META_KEY, WHEN_META_KEY, WHEN_RULES, resolveWhen } from "./jess";
 import type { JessContext } from "./jess";
 import { isNativeSidekick } from "./make-sidekick";
@@ -141,7 +141,9 @@ export type RunActionInput = {
 
 export type RunActionDone = { text: string; at?: string; allDay?: boolean; changed: number };
 export type RunActionRefused = { refused: string; code?: string };
-export type RunActionError = { error: string };
+// problem: set when the sandbox runner failed (ToolRunnerError.problem), so the MCP layer can show
+// its own plain words and audit runner_<problem>; error keeps the detail for logs and tests
+export type RunActionError = { error: string; problem?: ToolRunnerProblem };
 export type RunActionResult = RunActionDone | RunActionRefused | RunActionError;
 
 /* ---------- Reading a Sidekick's agent block ---------- */
@@ -365,10 +367,11 @@ export function whenGuide(nowIso: string, timeZone: string | null): WhenGuide {
   return { rules: WHEN_RULES, timeZone, today: wallClock.date, weekday: WEEKDAY_NAMES[wallClock.weekday], time: wallClock.time, dayTable };
 }
 
-// userId is the runner's cache scope: an evaluated tools.js context is reused only for this person
-async function contextOf(runner: ToolRunner, toolsText: string, records: ToolRecord[], nowIso: string, timeZone: string, locale: string, userId: string): Promise<Json> {
+// The runner given is already scoped to this person (connector-mcp.ts scopedRunner), so an
+// evaluated tools.js context is reused only for them
+async function contextOf(runner: ToolRunner, toolsText: string, records: ToolRecord[], nowIso: string, timeZone: string, locale: string): Promise<Json> {
   try {
-    const summarising = runner.context(toolsText, records, nowIso, timeZone, locale, { scope: userId });
+    const summarising = runner.context(toolsText, records, nowIso, timeZone, locale);
     return await withTimeLimit(summarising);
   } catch (error) {
     const message = runnerErrorWords(error);
@@ -391,7 +394,7 @@ export async function describeSidekick(input: DescribeSidekickInput): Promise<Si
   const recordsRead = await currentRecords(input.db, input.userId, input.sidekickId);
   let context: Json = null;
   if ("records" in recordsRead) {
-    context = await contextOf(input.runner, loaded.toolsText, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale, input.userId);
+    context = await contextOf(input.runner, loaded.toolsText, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale);
   }
   const tools = loaded.agent.tools.map(describedTool);
   const takesWhen = tools.some(toolHasWhen);
@@ -420,7 +423,7 @@ async function withTimeLimit<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>(function rejectAfterLimit(_resolve, reject) {
     timer = setTimeout(function failSlowRun() {
-      reject(new Error("took too long"));
+      reject(new ToolRunnerError("timeout", "took too long"));
     }, RUN_TIME_LIMIT_MS);
   });
   try {
@@ -729,11 +732,14 @@ async function runClaimedAction(input: RunActionInput, requestId: string | null)
   try {
     // preparedInput checked it is a plain object fitting the tool's JSON schema, so it is JSON
     const handlerInput = prepared.input as Json;
-    const runOptions = { scope: input.userId };
-    const running = input.runner.run(loaded.toolsText, verb, handlerInput, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale, runOptions);
+    const running = input.runner.run(loaded.toolsText, verb, handlerInput, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale);
     reply = await withTimeLimit(running);
   } catch (error) {
-    return { error: `could not run ${tool.name}: ${runnerErrorWords(error)}` };
+    const failed: RunActionError = { error: `could not run ${tool.name}: ${runnerErrorWords(error)}` };
+    if (error instanceof ToolRunnerError) {
+      failed.problem = error.problem;
+    }
+    return failed;
   }
   const parsed = parseHandlerReply(reply);
   if (parsed.kind === "refused") {

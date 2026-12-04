@@ -11,6 +11,7 @@ import * as z from "zod";
 import { isGrantLive } from "./connector-grants";
 import { describeSidekick, listSidekicks, runAction } from "./connector-run";
 import { createToolRunner } from "./tool-runner";
+import type { Json, RunOptions, ToolRecord, ToolRunner } from "./tool-runner";
 import { isGuestAccount } from "./guest-accounts";
 import { boundStatement, isPlainObject, sha256Hex } from "./shared-helpers";
 
@@ -122,6 +123,11 @@ function failureOf(error: unknown): { message: string; reason: string } {
   if (problem === null) {
     return { message: MESSAGES.failed, reason: "exception" };
   }
+  return failureOfProblem(problem);
+}
+
+// A ToolRunnerError problem (thrown, or returned by runAction as { error, problem })
+function failureOfProblem(problem: string): { message: string; reason: string } {
   const message = RUNNER_PROBLEM_MESSAGES[problem] ?? MESSAGES.failed;
   return { message, reason: "runner_" + problem.slice(0, 30) };
 }
@@ -374,24 +380,22 @@ function errorTextOf(answer: unknown): string | null {
   return null;
 }
 
-type RunnerLike = {
-  context: (...args: any[]) => Promise<any>;
-  run: (...args: any[]) => Promise<any>;
-};
+// The runner B built is shared per isolate. This is the one place the caller's scope is set:
+// every call carries { scope: userId } (whatever scope a caller passed is replaced), so one
+// person's cached tools.js context is never reused for another. connector-run.ts passes no options.
+function scopedRunner(env: Env, userId: string): ToolRunner {
+  const shared = createToolRunner(env);
 
-// The runner B built is shared per isolate; every call carries { scope: userId } as its last
-// argument so one person's run never shares state with another's. connector-run.ts calls
-// context() with 5 arguments and run() with 7, so the options go in position 6 and 8.
-function scopedRunner(env: Env, userId: string): RunnerLike {
-  const shared = createToolRunner(env as never) as unknown as RunnerLike;
-  const options = { scope: userId };
-
-  function contextForUser(toolsText: unknown, records: unknown, now: unknown, timeZone: unknown, locale: unknown) {
-    return shared.context(toolsText, records, now, timeZone, locale, options);
+  function optionsForUser(options: RunOptions | undefined): RunOptions {
+    return { ...options, scope: userId };
   }
 
-  function runForUser(toolsText: unknown, verb: unknown, input: unknown, records: unknown, now: unknown, timeZone: unknown, locale: unknown) {
-    return shared.run(toolsText, verb, input, records, now, timeZone, locale, options);
+  function contextForUser(toolsText: string, records: ToolRecord[], now: Date | string, timeZone: string, locale: string, options?: RunOptions): Promise<Json> {
+    return shared.context(toolsText, records, now, timeZone, locale, optionsForUser(options));
+  }
+
+  function runForUser(toolsText: string, verb: string, input: Json, records: ToolRecord[], now: Date | string, timeZone: string, locale: string, options?: RunOptions) {
+    return shared.run(toolsText, verb, input, records, now, timeZone, locale, optionsForUser(options));
   }
 
   return { context: contextForUser, run: runForUser };
@@ -451,6 +455,12 @@ async function runWork(caller: CallerContext, now: Date, args: RunArgs) {
   });
 
   if ("error" in answer) {
+    // A sandbox failure gets the same plain words and audit reason as a thrown runner error;
+    // C's detail text (the handler's own error) stays out of Claude's view
+    if (answer.problem !== undefined) {
+      const failure = failureOfProblem(answer.problem);
+      return { result: errorResult(failure.message), outcome: "error" as const, reason: failure.reason, ops: 0 };
+    }
     return { result: errorResult(String(answer.error)), outcome: "error" as const, reason: "run_failed", ops: 0 };
   }
   if ("refused" in answer) {
