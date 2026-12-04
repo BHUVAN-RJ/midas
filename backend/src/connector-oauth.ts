@@ -27,6 +27,10 @@ import { boundStatement, readJsonBody } from "./shared-helpers";
 
 export type ConnectorBindings = {
   DB: D1Database;
+  // Read by the MCP handler (connector-mcp.ts Env): bundles, user files, the tools.js sandbox
+  BUNDLES: R2Bucket;
+  FILES?: R2Bucket;
+  TOOL_RUNNER?: string;
   OAUTH_KV: KVNamespace;
   RP_ID?: string;
   CONNECTOR?: string;
@@ -64,6 +68,10 @@ let registeredMcpHandler: McpHandler | null = null;
 // Until then /mcp answers 503 after the token and grant checks.
 export function registerMcpHandler(handler: McpHandler | null): void {
   registeredMcpHandler = handler;
+}
+
+export function hasMcpHandler(): boolean {
+  return registeredMcpHandler !== null;
 }
 
 /* ---------- Words on screen (docs/WRITING.md; consent: one generic line, no feature list) ---------- */

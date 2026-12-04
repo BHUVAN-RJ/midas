@@ -162,6 +162,17 @@ async function handleScheduled(_controller: ScheduledController, env: Bindings, 
   }
 }
 
+// The MCP surface (connector-mcp.ts, with the QuickJS runner behind it) is loaded together with the
+// OAuth module and handed to it once per isolate, so live and connector-off requests never load it.
+// A handler already registered (a test's stand-in) is left in place.
+async function registerMcpOnce(connector: typeof import("./connector-oauth")): Promise<void> {
+  if (connector.hasMcpHandler()) {
+    return;
+  }
+  const mcp = await import("./connector-mcp");
+  connector.registerMcpHandler(mcp.handleMcp);
+}
+
 // With CONNECTOR "on" the OAuth provider wraps the app (connector-oauth.ts, loaded only then: the
 // OAuth library needs "cloudflare:workers"). Off, the app answers exactly as before. The default
 // export keeps its shape, so tests keep calling worker.request (verify fix 1, 2026-12-03).
@@ -170,6 +181,7 @@ async function handleFetch(request: Request, env: Bindings, executionContext: Ex
     return app.fetch(request, env, executionContext);
   }
   const connector = await import("./connector-oauth");
+  await registerMcpOnce(connector);
   const connectorEnv = env as unknown as import("./connector-oauth").ConnectorBindings;
   return connector.connectorFetch(app, request, connectorEnv, executionContext);
 }

@@ -1,6 +1,7 @@
 import MidasRecordSchema from "../../shell/sdk/record-schema.js";
 import { currentRecords } from "./connector-records";
-import type { HandlerReply, Json, ToolRecord, ToolRunner } from "./connector-types";
+import { ToolRunnerError } from "./tool-runner";
+import type { HandlerReply, Json, ToolOp, ToolRecord, ToolRunner } from "./tool-runner";
 import { PHOTO_META_KEY, WHEN_META_KEY, WHEN_RULES, resolveWhen } from "./jess";
 import type { JessContext } from "./jess";
 import { isNativeSidekick } from "./make-sidekick";
@@ -364,11 +365,13 @@ export function whenGuide(nowIso: string, timeZone: string | null): WhenGuide {
   return { rules: WHEN_RULES, timeZone, today: wallClock.date, weekday: WEEKDAY_NAMES[wallClock.weekday], time: wallClock.time, dayTable };
 }
 
-async function contextOf(runner: ToolRunner, toolsText: string, records: ToolRecord[], nowIso: string, timeZone: string, locale: string): Promise<Json> {
+// userId is the runner's cache scope: an evaluated tools.js context is reused only for this person
+async function contextOf(runner: ToolRunner, toolsText: string, records: ToolRecord[], nowIso: string, timeZone: string, locale: string, userId: string): Promise<Json> {
   try {
-    return await withTimeLimit(runner.context(toolsText, records, nowIso, timeZone, locale));
+    const summarising = runner.context(toolsText, records, nowIso, timeZone, locale, { scope: userId });
+    return await withTimeLimit(summarising);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = runnerErrorWords(error);
     console.error(`connector context failed: ${message}`);
     return null;
   }
@@ -388,7 +391,7 @@ export async function describeSidekick(input: DescribeSidekickInput): Promise<Si
   const recordsRead = await currentRecords(input.db, input.userId, input.sidekickId);
   let context: Json = null;
   if ("records" in recordsRead) {
-    context = await contextOf(input.runner, loaded.toolsText, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale);
+    context = await contextOf(input.runner, loaded.toolsText, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale, input.userId);
   }
   const tools = loaded.agent.tools.map(describedTool);
   const takesWhen = tools.some(toolHasWhen);
@@ -430,41 +433,58 @@ async function withTimeLimit<T>(work: Promise<T>): Promise<T> {
 }
 
 type ParsedReply =
-  | { kind: "changes"; ops: unknown[]; text: string; at?: string; allDay?: boolean }
-  | { kind: "refused"; reason: string; text: string }
-  | { kind: "failed"; reason: string };
+  | { kind: "changes"; ops: ToolOp[]; text: string; at?: string; allDay?: boolean }
+  | { kind: "refused"; reason: string; text: string };
 
-// A handler's reply read with the phone's rules (SidekickToolsEngine.result(from:)): result.text
-// is required; refused means nothing changes; else ops is a list
-export function parseHandlerReply(reply: HandlerReply, verb: string): ParsedReply {
-  if (!isPlainObject(reply)) {
-    return { kind: "failed", reason: `${verb} gave no JSON` };
-  }
-  if (typeof reply.midasNoHandler === "string") {
-    return { kind: "failed", reason: `no handler for ${verb}` };
-  }
-  if (typeof reply.midasError === "string") {
-    return { kind: "failed", reason: `${verb} failed: ${reply.midasError.slice(0, MAX_REASON_LENGTH)}` };
-  }
-  const resultPart = isPlainObject(reply.result) ? reply.result : null;
-  if (resultPart === null || typeof resultPart.text !== "string") {
-    return { kind: "failed", reason: `${verb} gave no result.text` };
-  }
-  const text = resultPart.text.slice(0, MAX_TEXT_LENGTH);
-  if (typeof reply.refused === "string") {
-    return { kind: "refused", reason: reply.refused.slice(0, MAX_REASON_LENGTH), text };
-  }
-  if (!Array.isArray(reply.ops)) {
-    return { kind: "failed", reason: `${verb} gave neither ops nor refused` };
+// The runner already read the reply with the phone's rules (tool-runner.ts readHandlerReply: result.text
+// required, refused or a list of ops, output caps) and threw a ToolRunnerError otherwise. Here the
+// texts are only capped to what the outside model is shown.
+export function parseHandlerReply(reply: HandlerReply): ParsedReply {
+  const text = reply.text.slice(0, MAX_TEXT_LENGTH);
+  if (reply.outcome === "refused") {
+    return { kind: "refused", reason: reply.reason.slice(0, MAX_REASON_LENGTH), text };
   }
   const parsed: ParsedReply = { kind: "changes", ops: reply.ops, text };
-  if (typeof resultPart.at === "string") {
-    parsed.at = resultPart.at;
+  if (reply.at !== undefined) {
+    parsed.at = reply.at;
   }
-  if (typeof resultPart.allDay === "boolean") {
-    parsed.allDay = resultPart.allDay;
+  if (reply.allDay !== undefined) {
+    parsed.allDay = reply.allDay;
   }
   return parsed;
+}
+
+// A runner failure in plain words for the outside model. ToolRunnerError.problem says what kind;
+// for a handler that threw or gave a bad reply its own message is the most useful part.
+export function runnerErrorWords(error: unknown): string {
+  if (!(error instanceof ToolRunnerError)) {
+    const message = error instanceof Error ? error.message : String(error);
+    return message.slice(0, MAX_REASON_LENGTH);
+  }
+  const detail = error.message.slice(0, MAX_REASON_LENGTH);
+  switch (error.problem) {
+    case "timeout":
+      return "it took too long";
+    case "out-of-memory":
+      return "it ran out of memory";
+    case "no-handler":
+    case "no-tools":
+      return "this Sidekick has no such action";
+    case "script-failed":
+      return `the Sidekick's code did not load: ${detail}`;
+    case "handler-failed":
+      return `it stopped with an error: ${detail}`;
+    case "bad-result":
+      return `it gave an answer Midas cannot read: ${detail}`;
+    case "too-big":
+      return `its answer was too big: ${detail}`;
+    case "bad-time-zone":
+    case "bad-locale":
+      return detail;
+    case "not-available":
+      return "actions cannot run right now";
+  }
+  return detail;
 }
 
 /* ---------- Retries (connector_requests) ---------- */
@@ -707,16 +727,15 @@ async function runClaimedAction(input: RunActionInput, requestId: string | null)
   const verb = verbOf(tool.name);
   let reply: HandlerReply;
   try {
-    const running = input.runner.run(loaded.toolsText, verb, prepared.input, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale);
+    // preparedInput checked it is a plain object fitting the tool's JSON schema, so it is JSON
+    const handlerInput = prepared.input as Json;
+    const runOptions = { scope: input.userId };
+    const running = input.runner.run(loaded.toolsText, verb, handlerInput, recordsRead.records, nowIso, timeZone ?? FALLBACK_TIME_ZONE, locale, runOptions);
     reply = await withTimeLimit(running);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { error: `could not run ${tool.name}: ${message.slice(0, MAX_REASON_LENGTH)}` };
+    return { error: `could not run ${tool.name}: ${runnerErrorWords(error)}` };
   }
-  const parsed = parseHandlerReply(reply, verb);
-  if (parsed.kind === "failed") {
-    return { error: parsed.reason };
-  }
+  const parsed = parseHandlerReply(reply);
   if (parsed.kind === "refused") {
     return { refused: parsed.text.length > 0 ? parsed.text : parsed.reason, code: parsed.reason };
   }

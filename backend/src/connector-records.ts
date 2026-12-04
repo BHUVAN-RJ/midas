@@ -1,4 +1,4 @@
-import type { ToolRecord } from "./connector-types";
+import type { Json, ToolRecord } from "./tool-runner";
 import { boundStatement } from "./shared-helpers";
 
 // Sidekicks in Claude (founder, 2026-12-03; connector plan 4.1 and VERIFY FIXES major 5). The
@@ -75,8 +75,8 @@ function spaceNameFrom(rows: KeyValueRow[]): string | null {
 }
 
 // What the page reads under "space:<id>": { me, role } plus name when the space has one
-function membershipValue(membership: MembershipRow, name: string | null): Record<string, unknown> {
-  const value: Record<string, unknown> = { me: membership.person_id, role: membership.role };
+function membershipValue(membership: MembershipRow, name: string | null): { [key: string]: Json } {
+  const value: { [key: string]: Json } = { me: membership.person_id, role: membership.role };
   if (name !== null) {
     value.name = name;
   }

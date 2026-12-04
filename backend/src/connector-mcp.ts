@@ -20,6 +20,8 @@ export type Env = {
   BUNDLES: R2Bucket;
   FILES?: R2Bucket;
   MCP_RESOURCE?: string;
+  // Which sandbox runs tools.js (tool-runner.ts createToolRunner); unset means QuickJS
+  TOOL_RUNNER?: string;
   [binding: string]: unknown;
 };
 
