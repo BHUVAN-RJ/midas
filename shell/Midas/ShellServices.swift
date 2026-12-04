@@ -321,10 +321,15 @@ final class ShellServices {
     /// phone first (LocalRecordStore.adoptOwner), and its notifications with them.
     func adoptAccount(userId: String) {
         let wasEmptied = (try? store.adoptOwner(userId)) ?? false
+        if wasEmptied {
+            directory.clear()
+        }
+        // The list keeps its own owner too: another account's saved list never shows, even when
+        // the records were already empty (founder's home showing a stale list, 2026-12-03)
+        directory.adoptOwner(userId)
         guard wasEmptied else {
             return
         }
-        directory.clear()
         let notificationEngine = self.notificationEngine
         let sidekickWidgets = self.sidekickWidgets
         Task { @MainActor in
