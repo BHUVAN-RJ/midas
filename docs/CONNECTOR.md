@@ -76,6 +76,12 @@ failure), "Account Being Deleted: ..." (Delete Account was asked for; access sto
 "Save Your Account First: ..." (guest account), and the Sidekick's own refusal in its own words,
 marked as an error so Claude knows nothing changed (e.g. "Who was it with?").
 
+When the sandbox runner fails (`ToolRunnerError`), Claude gets plain words by problem: "Sidekick
+Took Too Long: ..." (timeout), "Answer Too Big: ..." (too big, out of memory), "Sidekicks
+Unavailable: ..." (runner not available), "Sidekick Needs a Repair: ..." (the Sidekick's code
+failed), "No Such Action: ...", "Time Zone Not Known: ...". The audit reason is `runner_<problem>`.
+Every runner call carries `{ scope: userId }`.
+
 After a change, the phone gets a silent push to sync (connector-run.ts).
 
 ## Audit log
@@ -90,7 +96,7 @@ One row in `connector_calls` per tool call, kept while the account exists, remov
 | `sidekick_id`, `action` | what was asked for (null for `list_sidekicks`) |
 | `input_hash` | SHA-256 of the `run_action` input, keys sorted (null for reads); the input itself is never stored |
 | `outcome` | `ok`, `refused`, `error`, `rate_limited`, `revoked` (`running` while in flight) |
-| `reason` | a short code only, never text: `handler_refused`, `describe_refused`, `run_failed`, `list_failed`, `exception`, `grant_off`, `account_deleting`, `guest`, `per_minute`, `per_day`, `user_per_day` |
+| `reason` | a short code only, never text: `handler_refused`, `describe_refused`, `run_failed`, `list_failed`, `exception`, `runner_<problem>`, `grant_off`, `account_deleting`, `guest`, `per_minute`, `per_day`, `user_per_day` |
 | `ops` | records changed |
 | `ms` | how long the call took |
 | `created_at` | ISO time (UTC) |

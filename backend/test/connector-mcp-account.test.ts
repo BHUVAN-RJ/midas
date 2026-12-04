@@ -22,7 +22,20 @@ const runMock = vi.mocked(runAction);
 const runnerMock = vi.mocked(createToolRunner);
 
 const PROPS = { userId: "user-a", grantId: "grant-a" };
-const FAKE_RUNNER = { context: "fake", run: "fake" };
+// The shared runner createToolRunner returns; records what reaches it.
+let reachedRunner: unknown[][] = [];
+
+async function fakeRunnerContext(...args: unknown[]) {
+  reachedRunner.push(["context", ...args]);
+  return {};
+}
+
+async function fakeRunnerRun(...args: unknown[]) {
+  reachedRunner.push(["run", ...args]);
+  return { ops: [] };
+}
+
+const FAKE_RUNNER = { context: fakeRunnerContext, run: fakeRunnerRun };
 
 let testDb: ReturnType<typeof makeConnectorEnv>["db"];
 let env: ReturnType<typeof makeConnectorEnv>["env"];
@@ -73,6 +86,7 @@ beforeEach(() => {
   testDb = made.db;
   env = made.env;
   waitedOn = [];
+  reachedRunner = [];
   executionContext = makeStrictContext();
   grantMock.mockReset();
   grantMock.mockImplementation(grantIsLive);
@@ -136,7 +150,9 @@ describe("the shapes connector-run.ts takes (agent C, 2026-12-03)", () => {
     const runArgs = runMock.mock.calls[0][0] as Record<string, any>;
     expect(runArgs.now).toBeInstanceOf(Date);
     expect(runArgs.now.getTime()).toBeGreaterThanOrEqual(before);
-    expect(runArgs.runner).toBe(FAKE_RUNNER);
+    // The runner handed over is the shared one from createToolRunner, called with the caller's scope.
+    await runArgs.runner.run("tools", "add", { title: "Milk" }, [], "2026-12-03T18:00:00.000Z", "Asia/Kolkata", "en-IN");
+    expect(reachedRunner).toEqual([["run", "tools", "add", { title: "Milk" }, [], "2026-12-03T18:00:00.000Z", "Asia/Kolkata", "en-IN", { scope: PROPS.userId }]]);
     expect(runnerMock.mock.calls[0][0]).toBe(env);
     expect(runArgs.action).toBe("add");
     expect(runArgs.timeZone).toBe("Asia/Kolkata");
@@ -155,8 +171,10 @@ describe("the shapes connector-run.ts takes (agent C, 2026-12-03)", () => {
     const describeResponse = await handleMcp(toolCallRequest("describe_sidekick", { sidekick: "reminders", timeZone: "Asia/Kolkata" }), env as never, executionContext, PROPS);
     await toolAnswer(describeResponse);
     const describeArgs = describeMock.mock.calls[0][0] as Record<string, any>;
-    expect(describeArgs).toMatchObject({ db: env.DB, bucket: env.BUNDLES, userId: PROPS.userId, sidekickId: "reminders", timeZone: "Asia/Kolkata", runner: FAKE_RUNNER });
+    expect(describeArgs).toMatchObject({ db: env.DB, bucket: env.BUNDLES, userId: PROPS.userId, sidekickId: "reminders", timeZone: "Asia/Kolkata" });
     expect(describeArgs.now).toBeInstanceOf(Date);
+    await describeArgs.runner.context("tools", [], "2026-12-03T18:00:00.000Z", "Asia/Kolkata", "en-IN");
+    expect(reachedRunner).toEqual([["context", "tools", [], "2026-12-03T18:00:00.000Z", "Asia/Kolkata", "en-IN", { scope: PROPS.userId }]]);
   });
 
   it("a handler's refusal reaches Claude in its own words, marked as not done", async () => {
