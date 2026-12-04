@@ -1,11 +1,14 @@
 import vm from "node:vm";
-import type { HandlerReply, Json, ToolRecord, ToolRunner } from "../../src/connector-types";
+import { formatNow, readContextReply, readHandlerReply } from "../../src/tool-runner";
+import type { HandlerReply, Json, RunOptions, ToolRecord, ToolRunner } from "../../src/tool-runner";
 
 // A test stand-in for the connector's sandbox runner (Sidekicks in Claude, founder 2026-12-03):
 // runs a Sidekick's tools.js in a fresh node:vm context with no network and no store, as the
 // deploy gate's loadToolsScript does, and crosses everything as JSON text like the phone's bridge
 // (SidekickToolsEngine.bridgeSource). It does not shift the clock into the person's time zone
 // (that is the real runner's job, task B); it records each call so tests can see what was passed.
+// Replies are read with task B's readHandlerReply / readContextReply, so the run code gets the same
+// HandlerReply (and the same thrown ToolRunnerError) as from the real runner.
 
 const BRIDGE_SOURCE = `
 function midasRunHandler(verb, inputText, recordsText, now) {
@@ -30,7 +33,7 @@ function midasContext(recordsText, now) {
 
 const RUN_TIMEOUT_MS = 1000;
 
-export type RunnerCall = { kind: "run" | "context"; verb: string | null; records: ToolRecord[]; now: string; timeZone: string; locale: string; input: Record<string, unknown> | null };
+export type RunnerCall = { kind: "run" | "context"; verb: string | null; records: ToolRecord[]; now: string; timeZone: string; locale: string; input: Record<string, unknown> | null; scope: string | undefined };
 
 type BridgeFunction = (...bridgeArguments: string[]) => string;
 
@@ -59,18 +62,22 @@ export function makeVmRunner() {
     return loaded;
   }
 
-  async function runContext(toolsText: string, records: ToolRecord[], now: string, timeZone: string, locale: string): Promise<Json> {
-    calls.push({ kind: "context", verb: null, records, now, timeZone, locale, input: null });
+  async function runContext(toolsText: string, records: ToolRecord[], now: Date | string, timeZone: string, locale: string, options?: RunOptions): Promise<Json> {
+    const nowIso = formatNow(now);
+    calls.push({ kind: "context", verb: null, records, now: nowIso, timeZone, locale, input: null, scope: options?.scope });
     const midasContext = bridgeFunction(contextFor(toolsText), "midasContext");
-    const replyText = midasContext(JSON.stringify(records), now);
-    return JSON.parse(replyText) as Json;
+    const replyText = midasContext(JSON.stringify(records), nowIso);
+    return readContextReply(replyText);
   }
 
-  async function runHandler(toolsText: string, verb: string, input: Record<string, unknown>, records: ToolRecord[], now: string, timeZone: string, locale: string): Promise<HandlerReply> {
-    calls.push({ kind: "run", verb, records, now, timeZone, locale, input });
+  async function runHandler(toolsText: string, verb: string, input: Json, records: ToolRecord[], now: Date | string, timeZone: string, locale: string, options?: RunOptions): Promise<HandlerReply> {
+    const nowIso = formatNow(now);
+    // The run code always passes an input object; recorded as one so tests can read its fields
+    const recordedInput = input as Record<string, unknown>;
+    calls.push({ kind: "run", verb, records, now: nowIso, timeZone, locale, input: recordedInput, scope: options?.scope });
     const midasRunHandler = bridgeFunction(contextFor(toolsText), "midasRunHandler");
-    const replyText = midasRunHandler(verb, JSON.stringify(input), JSON.stringify(records), now);
-    return JSON.parse(replyText) as HandlerReply;
+    const replyText = midasRunHandler(verb, JSON.stringify(input), JSON.stringify(records), nowIso);
+    return readHandlerReply(replyText, verb);
   }
 
   const runner: ToolRunner = { context: runContext, run: runHandler };

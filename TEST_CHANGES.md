@@ -7,6 +7,38 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-03: connector test runner reads replies as task B's runner does, worktree merge-lanes, branch merge/connector (ACCEPTED)
+
+- Asked by: the integrator of "Sidekicks in Claude" in worktree merge-lanes (merge/connector, owned by the lead), 2026-12-03,
+  with uncommitted src that makes backend/src/connector-types.ts only re-export tool-runner.ts types and makes
+  backend/src/connector-run.ts consume B's HandlerReply / ToolRunnerError and pass `{ scope: userId }`.
+- Test: backend/test/helpers/connector-vm-runner.ts (the stand-in ToolRunner used by test/connector-run-isolation,
+  -shared, -time-zone and -write).
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-03: Sidekicks in Claude, a remote MCP connector (founder)":
+  "`run_action` runs the Sidekick's own `tools.js` on the server, in a sandbox". Plan section 12 had task C use a mock
+  runner until task B's ToolRunner (backend/src/tool-runner.ts) landed; C's provisional types said "tool-runner.ts may
+  re-export it or the lead points these imports at it". The stand-in still returned the provisional raw bridge JSON
+  ({ops,result} / {refused,result} / {midasError}), so it no longer stood in for the real interface: before the change
+  22 of 34 tests in the four files failed (TypeError reading reply.text in parseHandlerReply). The test was wrong, not
+  the code.
+- Change (helper only, no test file and no assertion touched): imports formatNow, readContextReply, readHandlerReply and
+  the types HandlerReply, Json, RunOptions, ToolRecord, ToolRunner from src/tool-runner; runHandler returns
+  readHandlerReply(replyText, verb) and runContext returns readContextReply(replyText) instead of JSON.parse; signatures
+  are B's (input: Json, now: Date | string passed through formatNow for the bridge and the record, trailing
+  options?: RunOptions); RunnerCall gains `scope` (options?.scope). The calls recording, the per-text vm context cache
+  and the bridge source are unchanged.
+- Proof (src/connector-run.ts copied to /tmp, restored after each, sha1 00576abc before and after): (1) the refused
+  branch of parseHandlerReply disabled (`if (false && reply.outcome === "refused")`): 3 failed, connector-run-write "a
+  refused action writes nothing and says why", "a refused action sends no push", connector-run-shared "someone not in
+  the space sees none of its records and cannot write to it" (TypeError on missing ops). (2) a refusal returned as
+  `{ kind: "changes", ops: [], text }`: 2 failed on assertions, "a refused action writes nothing and says why"
+  (expected { text: 'Not today', changed: +0 } to deeply equal { refused: 'Not today', …(1) }) and the shared-space
+  test (expected true to be false).
+- After, the four files: 34 passed. scripts/test-all.sh in the worktree: test guard 42 OK; backend 314 files, 3676
+  passed, 1 failed: connector-oauth "until connector-mcp.ts registers its handler, a valid call answers 503" (got 403).
+  It fails the same with the old helper put back; it comes from the integrator's uncommitted src/index.ts, which now
+  registers the MCP handler, not from this change. Shell 1643 tests, 0 failures; midas-intel 31 OK. FAILED: backend.
+
 ## 2026-12-03: account deletion removes the connector's rows, worktree connector-oauth, branch agent/connector-oauth (ACCEPTED)
 
 - Asked by: agent A in worktree connector-oauth (agent/connector-oauth), 2026-12-03, with the uncommitted code change in
