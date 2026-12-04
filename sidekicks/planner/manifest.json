@@ -1,0 +1,628 @@
+{
+  "id": "planner",
+  "name": "Daily Planner",
+  "icon": {
+    "symbol": "calendar.day.timeline.left",
+    "background": "#5B6CF0",
+    "backgroundDark": "#404CA8"
+  },
+  "reads": [],
+  "types": {
+    "item:": {
+      "$type": "planner.item",
+      "schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "hidden:": {
+      "$type": "planner.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "glance:": {
+      "$type": "planner.glance",
+      "schema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "planner.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "accentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.show": {
+            "type": "boolean"
+          },
+          "addBox.show": {
+            "type": "boolean"
+          },
+          "rows.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowNote.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.show": {
+            "type": "boolean"
+          },
+          "removeButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "removeButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "removeButton.show": {
+            "type": "boolean"
+          },
+          "rows.order": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "oldest",
+              "az"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#000000"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Main button colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent",
+        "default": "#5B6CF0",
+        "darkDefault": "#8C98F5",
+        "role": "background"
+      },
+      {
+        "key": "accentText.colour",
+        "label": "Main button text colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent-ink",
+        "default": "#000000",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "accent.colour"
+        ]
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#1C1C1E",
+        "role": "text",
+        "darkDefault": "#F5F5F7",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "title.show",
+        "label": "Big title",
+        "type": "show",
+        "part": "title",
+        "selector": ".title",
+        "default": true
+      },
+      {
+        "key": "addBox.show",
+        "label": "Box to add an item",
+        "type": "show",
+        "part": "add-box",
+        "selector": ".add",
+        "default": true,
+        "tools": [
+          "planner.add"
+        ]
+      },
+      {
+        "key": "rows.colour",
+        "label": "Rows colour",
+        "type": "colour",
+        "part": "rows",
+        "selector": ":root",
+        "css": "--card",
+        "default": "#F7F7F8",
+        "darkDefault": "#1C1C1E",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.colour",
+        "label": "Undo bar colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.textColour",
+        "label": "Undo bar text colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast-ink",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "undoBar.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.colour",
+        "label": "Row title colour",
+        "type": "colour",
+        "part": "row-title",
+        "selector": ".row .t",
+        "css": "color",
+        "default": "#1C1C1E",
+        "role": "text",
+        "darkDefault": "#F5F5F7",
+        "follows": "allText.colour",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.size",
+        "label": "Row title size",
+        "type": "size",
+        "part": "row-title",
+        "selector": ".row .t",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.colour",
+        "label": "Note under each row colour",
+        "type": "colour",
+        "part": "row-note",
+        "selector": ".row .n",
+        "css": "color",
+        "default": "#6E6E73",
+        "role": "text",
+        "darkDefault": "#98989F",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "rowNote.size",
+        "label": "Note under each row size",
+        "type": "size",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.show",
+        "label": "Note under each row",
+        "type": "show",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": true
+      },
+      {
+        "key": "removeButton.colour",
+        "label": "Remove button colour",
+        "type": "colour",
+        "part": "remove-button",
+        "selector": ".row .act[data-action=\"remove\"]",
+        "css": "color",
+        "default": "#6E6E73",
+        "role": "text",
+        "darkDefault": "#98989F",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "removeButton.size",
+        "label": "Remove button size",
+        "type": "size",
+        "part": "remove-button",
+        "selector": ".row .act[data-action=\"remove\"]",
+        "default": "m"
+      },
+      {
+        "key": "removeButton.show",
+        "label": "Remove button",
+        "type": "show",
+        "part": "remove-button",
+        "selector": ".row .act[data-action=\"remove\"]",
+        "default": true,
+        "tools": [
+          "planner.remove"
+        ]
+      },
+      {
+        "key": "rows.order",
+        "label": "Order of the list (newest first, oldest first or A to Z)",
+        "type": "choice",
+        "part": "rows",
+        "values": [
+          "newest",
+          "oldest",
+          "az"
+        ],
+        "default": "newest"
+      }
+    ]
+  },
+  "agent": {
+    "description": "FILL: what Daily Planner is for, one line, in the person's words.",
+    "rules": [],
+    "notFor": [
+      "FILL: what someone might ask that Daily Planner does not do."
+    ],
+    "examples": [
+      "FILL: one sentence a person would say for each tool."
+    ],
+    "tools": [
+      {
+        "name": "planner.add",
+        "description": "Add an item.",
+        "_meta": {
+          "midas/page-actions": [
+            "add"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "What to add, as said."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.remove",
+        "description": "Remove an item. Undo brings it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The item's name, or a part of it."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "allText.colour",
+                "page.size",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "title.show",
+                "addBox.show",
+                "rows.colour",
+                "undoBar.colour",
+                "undoBar.textColour",
+                "rowTitle.colour",
+                "rowTitle.size",
+                "rowNote.colour",
+                "rowNote.size",
+                "rowNote.show",
+                "removeButton.colour",
+                "removeButton.size",
+                "removeButton.show",
+                "rows.order"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "The page and the voice tools run the same plans (SidekickLogic.PLANS, one per tool verb); tools.js holds SidekickLogic copied from the page character for character.",
+      "Delete means hide (founder, 2026-11-28): a removed record moves to a hidden: record ({ hiddenAt, key, value }) before it leaves its own prefix; never remove a person's data outright.",
+      "The widget lists glance:self, which every change rewrites (SidekickLogic.withGlance); widget:main is rewritten when WIDGET_VERSION changes."
+    ]
+  }
+}
