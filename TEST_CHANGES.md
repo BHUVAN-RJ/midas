@@ -7,6 +7,27 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
+
+- Asked by: the lead session, 2026-12-04, after merging agent/daily-planner into origin/main (merge 8e3bd2d) turned the
+  test red. Main added this test in d1da0ad (2026-12-03) with a count of 14; the branch adds sidekicks/planner/tools.js,
+  the 15th.
+- Test: backend/test/tool-runner-sidekicks.test.ts, "finds the 14 Sidekicks with tools".
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-03: Daily Planner Sidekick (founder)": "Id `planner`, name Daily
+  Planner." Every Sidekick ships tools.js (CLAUDE.md "Every Sidekick is agent-connected", founder 2026-10-21). The count
+  was a stale literal for its intent (the runner finds every Sidekick, so every one gets the per-Sidekick cases); the
+  code is right.
+- Change: the count case is replaced by two cases. "finds a tools.js for every built Sidekick": the folders with tools.js
+  equal exactly the folders with manifest.json (sorted, exact). "the folder read finds the known Sidekicks by name": the
+  folder read contains the 14 of 2026-12-03 plus planner, so it cannot pass empty. A new Sidekick needs no test edit and
+  still gets its per-Sidekick cases; a missing tools.js fails. The per-Sidekick cases are untouched.
+- Proof: (1) moved sidekicks/planner/tools.js out: both new cases failed (expected list has `"planner"`); file moved back,
+  shasum identical. (2) moved the whole sidekicks/planner folder out: "finds the known Sidekicks by name" failed; folder
+  moved back. git status after: only the test file changed.
+- Backend suite after the change (merge-lanes, on 8e3bd2d plus this change): 322 files, 3752 tests, all pass. Before the
+  change: 1 failed (this case), 3750 passed. Shell (1643, 0 failures) and midas-intel (31) passed on 8e3bd2d and are
+  unchanged by this edit.
+
 ## 2026-12-04: the staging extras are every built Sidekick, read from sidekicks/, worktree daily-planner, branch agent/daily-planner (ACCEPTED)
 
 - Asked by: the lead session, for the agent in worktree daily-planner (agent/daily-planner), 2026-12-04, with the

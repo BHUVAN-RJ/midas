@@ -20,6 +20,22 @@ function sidekicksWithTools(): string[] {
   return found;
 }
 
+function sidekicksWithManifest(): string[] {
+  const found: string[] = [];
+  for (const name of readdirSync(SIDEKICKS_DIR).sort()) {
+    if (existsSync(`${SIDEKICKS_DIR}${name}/manifest.json`)) {
+      found.push(name);
+    }
+  }
+  return found;
+}
+
+// The 14 Sidekicks with tools on 2026-12-03, plus planner (Daily Planner, founder 2026-12-03)
+const KNOWN_SIDEKICKS_WITH_TOOLS = [
+  "alarm", "care-reminders", "grocery", "hydration", "money", "planner", "progress", "recipes",
+  "reminder-test", "reminders", "soundboard", "split-bills", "timer", "todo", "voice-notes",
+];
+
 const sidekicks = sidekicksWithTools();
 const quickJs = newTestQuickJsRunner();
 const vmRunner = new VmRunner();
@@ -30,8 +46,15 @@ function someRecords(sidekick: string): ToolRecord[] {
 }
 
 describe("every Sidekick runs in the server runner", () => {
-  it("finds the 14 Sidekicks with tools", () => {
-    expect(sidekicks.length).toBe(14);
+  // Every built Sidekick (a folder with manifest.json) has tools.js (founder, 2026-10-21), so the
+  // runner's set must be exactly the built Sidekicks: a missing tools.js fails here.
+  it("finds a tools.js for every built Sidekick", () => {
+    expect(sidekicks).toEqual(sidekicksWithManifest());
+  });
+
+  // The folder read must find the Sidekicks known to exist, so the cases below cannot pass empty.
+  it("the folder read finds the known Sidekicks by name", () => {
+    expect(sidekicks).toEqual(expect.arrayContaining(KNOWN_SIDEKICKS_WITH_TOOLS));
   });
 
   for (const sidekick of sidekicks) {
