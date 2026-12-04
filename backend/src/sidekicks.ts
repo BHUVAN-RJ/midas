@@ -229,6 +229,33 @@ export async function currentAgentListing(bucket: R2Bucket, sidekickId: string, 
   return { name: manifest.name, version: resolved.pointer.version, agent: manifest.agent };
 }
 
+// Sidekicks in Claude (founder, 2026-12-03): the agent block and the tools.js text of the version
+// this user gets, read together so both come from one version, as the phone keeps them keyed by
+// X-Midas-Bundle-Version. Like currentAgentListing, it never copies the base. Null when that
+// version has no tools.js or no agent block.
+export async function currentToolsBundle(bucket: R2Bucket, sidekickId: string, userId: string) {
+  const resolved = await resolveBundle(bucket, sidekickId, userId);
+  if (resolved === null || resolved.pointer.tools !== TOOLS_FILE) {
+    return null;
+  }
+  const version = resolved.pointer.version;
+  const manifestObject = await bucket.get(versionFileKey(resolved.prefix, version, "manifest.json"));
+  const toolsObject = await bucket.get(versionFileKey(resolved.prefix, version, TOOLS_FILE));
+  if (manifestObject === null || toolsObject === null) {
+    return null;
+  }
+  const manifest = (await manifestObject.json()) as { name?: unknown; agent?: unknown; types?: unknown };
+  if (manifest.agent === undefined || manifest.agent === null) {
+    return null;
+  }
+  const toolsText = await toolsObject.text();
+  return { name: manifest.name, version, agent: manifest.agent, types: manifest.types ?? null, toolsText };
+}
+
+export async function isSidekickAssigned(db: D1Database, userId: string, sidekickId: string): Promise<boolean> {
+  return isAssigned(db, userId, sidekickId);
+}
+
 // The signed-in user's Sidekicks, in the order they were assigned. The shell builds its folder
 // from this. An assigned Sidekick with no deployed version (or an old version deployed before
 // manifests existed) is left out rather than failing the whole list. The built-in ones come

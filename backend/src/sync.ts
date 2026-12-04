@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import type { Context } from "hono";
+import type { Context, Next } from "hono";
 import { requireSession } from "./auth";
 import { copyMakeFiles, insertedEventIds, makeCopyStatements, makeOpProblem } from "./make";
 import { runMakeBuildStepsAfterResponse } from "./make-build";
@@ -8,6 +8,7 @@ import { sendMakeEventsAfterResponse } from "./push";
 import { isValidSidekickVersion, makeRecordChecker } from "./record-types";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
 import { isSpaceKey, planSpaceOps, sendSpaceNoticesAfterResponse } from "./spaces";
+import { isRealTimeZone } from "./voice";
 
 // Records backed up to the server (D4, 2026-10-10). The shell pushes every local write and
 // delete as an op and pulls the ops it has not seen. The server only appends: an op is never
@@ -148,6 +149,65 @@ export function insertOpsStatement(db: D1Database, userId: string, ops: CleanOp[
      ON CONFLICT(op_id) DO NOTHING`,
   );
   return prepared.bind(userId, receivedAt, opsJson);
+}
+
+export type CheckedOps = { ops: CleanOp[]; rawValues: unknown[] } | { problem: string };
+
+export type CheckedOpsInput = {
+  bucket: unknown;
+  userId: string;
+  sidekickId: string;
+  // The version the handler came from: it stamps every op and picks the schema
+  version: string;
+  // Op ids are `<opIdPrefix>-<index>`, so the same call sent twice stores its ops once
+  opIdPrefix: string;
+  rawOps: unknown[];
+  at: string;
+  // Shared keys ("~<spaceId>/…") are left to planSpaceOps, which checks them against the space
+  // owner's version as /sync/push does; without this they are checked like personal keys
+  leaveSpaceKeysToSpaces?: boolean;
+};
+
+// A handler's ops ({ op: "set"|"delete", key, value? }) checked as /sync/push checks a phone's:
+// the key and size rules, and the schema of `version`. The first that does not fit is the
+// problem and nothing is returned. Used by the jess re-run and by Sidekicks in Claude.
+export async function checkedOps(input: CheckedOpsInput): Promise<CheckedOps> {
+  const recordChecker = makeRecordChecker(input.bucket, input.userId);
+  const ops: CleanOp[] = [];
+  const rawValues: unknown[] = [];
+  for (let index = 0; index < input.rawOps.length; index += 1) {
+    const rawOp = input.rawOps[index];
+    if (typeof rawOp !== "object" || rawOp === null || Array.isArray(rawOp)) {
+      return { problem: `op ${index} is neither set nor delete` };
+    }
+    const handlerOp = rawOp as Record<string, unknown>;
+    if (handlerOp.op !== "set" && handlerOp.op !== "delete") {
+      return { problem: `op ${index} is neither set nor delete` };
+    }
+    const syncOp = {
+      opId: `${input.opIdPrefix}-${index}`,
+      sidekickId: input.sidekickId,
+      key: handlerOp.key,
+      value: handlerOp.value,
+      deleted: handlerOp.op === "delete",
+      clientTime: input.at,
+      sidekickVersion: input.version,
+    };
+    const cleaned = cleanOp(syncOp);
+    if ("error" in cleaned) {
+      return { problem: `${String(handlerOp.key)}: ${cleaned.error}` };
+    }
+    const skipRecordCheck = input.leaveSpaceKeysToSpaces === true && isSpaceKey(cleaned.key);
+    if (cleaned.value !== null && !skipRecordCheck) {
+      const recordProblem = await recordChecker.recordProblem(cleaned.sidekickId, input.version, cleaned.key, handlerOp.value);
+      if (recordProblem !== null) {
+        return { problem: `${cleaned.key}: ${recordProblem}` };
+      }
+    }
+    ops.push(cleaned);
+    rawValues.push(handlerOp.value);
+  }
+  return { ops, rawValues };
 }
 
 // POST /sync/push {"ops":[{opId, sidekickId, key, value, deleted, clientTime, sidekickVersion?}]}
@@ -297,7 +357,37 @@ async function handlePull(c: SyncContext) {
   return c.json({ ops, lastSeq, more });
 }
 
+// Sidekicks in Claude (founder, 2026-12-03; connector plan 4.3): the shell sends the phone's IANA
+// time zone as X-Midas-Time-Zone on every sync, and the server keeps it in users.time_zone so a
+// "tomorrow at 9" from Claude is worked out in the person's zone. One UPDATE that changes the row
+// only when the zone differs; a missing or unknown zone is ignored. Never fails the sync.
+export const TIME_ZONE_HEADER = "X-Midas-Time-Zone";
+const MAX_TIME_ZONE_LENGTH = 64;
+
+export async function storeTimeZone(db: D1Database, userId: string, timeZone: string | undefined): Promise<boolean> {
+  if (timeZone === undefined || timeZone.length > MAX_TIME_ZONE_LENGTH || !isRealTimeZone(timeZone)) {
+    return false;
+  }
+  const prepared = db.prepare("UPDATE users SET time_zone = ? WHERE id = ? AND (time_zone IS NULL OR time_zone != ?)");
+  const statement = prepared.bind(timeZone, userId, timeZone);
+  try {
+    const result = await statement.run();
+    return (result.meta?.changes ?? 0) > 0;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`time zone not stored: ${message}`);
+    return false;
+  }
+}
+
+async function rememberTimeZone(c: SyncContext, next: Next) {
+  const timeZone = c.req.header(TIME_ZONE_HEADER);
+  await storeTimeZone(c.env.DB, c.get("userId"), timeZone);
+  await next();
+}
+
 export const syncRoutes = new Hono<SyncEnv>();
 syncRoutes.use("*", requireSession);
+syncRoutes.use("*", rememberTimeZone);
 syncRoutes.post("/push", handlePush);
 syncRoutes.get("/pull", handlePull);

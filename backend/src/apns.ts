@@ -29,6 +29,13 @@ export type ApnsDevice = {
 
 export type ApnsPayload = Record<string, unknown>;
 
+// How APNs delivers a push: a banner (alert, priority 10) or a silent wake-up that lets the app
+// sync (background, priority 5; Sidekicks in Claude, founder 2026-12-03). Apple refuses a
+// background push sent at priority 10.
+export type ApnsDelivery = { pushType: "alert" | "background"; priority: "10" | "5" };
+export const ALERT_DELIVERY: ApnsDelivery = { pushType: "alert", priority: "10" };
+export const BACKGROUND_DELIVERY: ApnsDelivery = { pushType: "background", priority: "5" };
+
 // What one send came to. "disable": the token is dead (410, or BadDeviceToken on both hosts).
 // "moved": the token works on the other host; the device's env should be set to it.
 export type ApnsOutcome =
@@ -139,15 +146,15 @@ async function replyReason(response: Response): Promise<string> {
   }
 }
 
-async function postOnce(fetchImpl: FetchLike, env: ApnsEnvironment, device: ApnsDevice, payloadText: string, jwt: string): Promise<ApnsReply> {
+async function postOnce(fetchImpl: FetchLike, env: ApnsEnvironment, device: ApnsDevice, payloadText: string, jwt: string, delivery: ApnsDelivery): Promise<ApnsReply> {
   const url = `${apnsHost(env)}/3/device/${device.token}`;
   const requestInit = {
     method: "POST",
     headers: {
       authorization: `bearer ${jwt}`,
       "apns-topic": device.bundleId,
-      "apns-push-type": "alert",
-      "apns-priority": "10",
+      "apns-push-type": delivery.pushType,
+      "apns-priority": delivery.priority,
       "content-type": "application/json",
     },
     body: payloadText,
@@ -161,15 +168,15 @@ async function postOnce(fetchImpl: FetchLike, env: ApnsEnvironment, device: Apns
 }
 
 // One post, with one retry on a fresh token when APNs says the token expired.
-async function postWithFreshTokenRetry(fetchImpl: FetchLike, config: ApnsConfig, env: ApnsEnvironment, device: ApnsDevice, payloadText: string, nowMs: number): Promise<ApnsReply> {
+async function postWithFreshTokenRetry(fetchImpl: FetchLike, config: ApnsConfig, env: ApnsEnvironment, device: ApnsDevice, payloadText: string, nowMs: number, delivery: ApnsDelivery): Promise<ApnsReply> {
   const jwt = await apnsJwt(config, nowMs);
-  const reply = await postOnce(fetchImpl, env, device, payloadText, jwt);
+  const reply = await postOnce(fetchImpl, env, device, payloadText, jwt, delivery);
   const tokenExpired = reply.status === 403 && reply.reason === "ExpiredProviderToken";
   if (!tokenExpired) {
     return reply;
   }
   const freshJwt = await apnsJwt(config, nowMs, true);
-  return postOnce(fetchImpl, env, device, payloadText, freshJwt);
+  return postOnce(fetchImpl, env, device, payloadText, freshJwt, delivery);
 }
 
 function describeReply(reply: ApnsReply): string {
@@ -180,10 +187,10 @@ function describeReply(reply: ApnsReply): string {
 // 410: the token is gone, disable it. 400 BadDeviceToken: the token may belong to the other host
 // (a build signed for the other APNs environment); try that host once, and if it works the
 // device's env is fixed, else disable.
-export async function sendApnsPush(fetchImpl: FetchLike, config: ApnsConfig, device: ApnsDevice, payload: ApnsPayload, nowMs: number): Promise<ApnsOutcome> {
+export async function sendApnsPush(fetchImpl: FetchLike, config: ApnsConfig, device: ApnsDevice, payload: ApnsPayload, nowMs: number, delivery: ApnsDelivery = ALERT_DELIVERY): Promise<ApnsOutcome> {
   const payloadText = JSON.stringify(payload);
   try {
-    const reply = await postWithFreshTokenRetry(fetchImpl, config, device.env, device, payloadText, nowMs);
+    const reply = await postWithFreshTokenRetry(fetchImpl, config, device.env, device, payloadText, nowMs, delivery);
     if (reply.status === 200) {
       return { kind: "sent", env: device.env };
     }
@@ -195,7 +202,7 @@ export async function sendApnsPush(fetchImpl: FetchLike, config: ApnsConfig, dev
       return { kind: "failed", reason: describeReply(reply) };
     }
     const otherEnv = otherEnvironment(device.env);
-    const otherReply = await postWithFreshTokenRetry(fetchImpl, config, otherEnv, device, payloadText, nowMs);
+    const otherReply = await postWithFreshTokenRetry(fetchImpl, config, otherEnv, device, payloadText, nowMs, delivery);
     if (otherReply.status === 200) {
       return { kind: "moved", env: otherEnv };
     }

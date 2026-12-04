@@ -6,13 +6,12 @@ import { claimPendingForReport, donePendingStatement, failPendingStatement, grow
 import type { PendingRow } from "./jess-pending";
 import { runJess, writeJessLogSafely } from "./jess-route";
 import type { JessLogEntry, JessRun, ParsedJessRequest } from "./jess-route";
-import { makeRecordChecker } from "./record-types";
 import { requireRunner } from "./repairs";
 import type { RepairEnv } from "./repairs";
 import { currentAgentListing } from "./sidekicks";
-import { MAX_OPS_PER_PUSH, cleanOp, insertOpsStatement } from "./sync";
-import type { CleanOp } from "./sync";
-import { isPlainObject, readJsonObjectBody } from "./shared-helpers";
+import { MAX_OPS_PER_PUSH, checkedOps, insertOpsStatement } from "./sync";
+import type { CheckedOps } from "./sync";
+import { readJsonObjectBody } from "./shared-helpers";
 
 // jess grows the Sidekick, the re-run (founder 2026-10-21: in the backend, not on the phone).
 // Right after the runner publishes a repair to the reporter's own copy and marks it deployed_live,
@@ -123,41 +122,21 @@ async function failRerun(c: RerunContext, pending: PendingRow, reason: string, l
   return c.json({ status: "failed", reason });
 }
 
-type CheckedOps = { ops: CleanOp[] } | { problem: string };
-
 // Every op as /sync/push would store it, stamped with the version the handler came from; the
-// first that does not fit is the problem
-async function checkedOps(c: RerunContext, pending: PendingRow, version: string, rawOps: unknown[], at: string): Promise<CheckedOps> {
-  const recordChecker = makeRecordChecker(c.env.BUNDLES, pending.user_id);
-  const ops: CleanOp[] = [];
-  for (let index = 0; index < rawOps.length; index += 1) {
-    const rawOp = rawOps[index];
-    if (!isPlainObject(rawOp) || (rawOp.op !== "set" && rawOp.op !== "delete")) {
-      return { problem: `op ${index} is neither set nor delete` };
-    }
-    // Made from the pending id: the same re-run sent twice stores its ops once (ON CONFLICT)
-    const syncOp = {
-      opId: `jess-${pending.id}-${index}`,
-      sidekickId: pending.sidekick_id,
-      key: rawOp.key,
-      value: rawOp.value,
-      deleted: rawOp.op === "delete",
-      clientTime: at,
-      sidekickVersion: version,
-    };
-    const cleaned = cleanOp(syncOp);
-    if ("error" in cleaned) {
-      return { problem: `${String(rawOp.key)}: ${cleaned.error}` };
-    }
-    if (cleaned.value !== null) {
-      const recordProblem = await recordChecker.recordProblem(cleaned.sidekickId, version, cleaned.key, rawOp.value);
-      if (recordProblem !== null) {
-        return { problem: `${cleaned.key}: ${recordProblem}` };
-      }
-    }
-    ops.push(cleaned);
-  }
-  return { ops };
+// first that does not fit is the problem. Op ids are made from the pending id, so the same re-run
+// sent twice stores its ops once (ON CONFLICT). The checks live in sync.ts, shared with Sidekicks
+// in Claude (founder, 2026-12-03).
+async function checkedRerunOps(c: RerunContext, pending: PendingRow, version: string, rawOps: unknown[], at: string): Promise<CheckedOps> {
+  const input = {
+    bucket: c.env.BUNDLES,
+    userId: pending.user_id,
+    sidekickId: pending.sidekick_id,
+    version,
+    opIdPrefix: `jess-${pending.id}`,
+    rawOps,
+    at,
+  };
+  return checkedOps(input);
 }
 
 async function handleRerunOps(c: RerunContext) {
@@ -191,7 +170,7 @@ async function handleRerunOps(c: RerunContext) {
   if (listing === null || listing.version !== body.version) {
     return failRerun(c, pending, "version changed", "failed:version-changed", at);
   }
-  const checked = await checkedOps(c, pending, body.version, body.ops, at);
+  const checked = await checkedRerunOps(c, pending, body.version, body.ops, at);
   if ("problem" in checked) {
     return failRerun(c, pending, "op refused: " + checked.problem, "failed:" + checked.problem, at);
   }
