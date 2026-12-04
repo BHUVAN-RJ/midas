@@ -72,7 +72,11 @@ don't count. Claude's tool results are capped at about 150,000 characters; Midas
 
 Other errors Claude can get: "Midas Disconnected: ..." (connection turned off), "Can't Sign In:
 ..." (no user on the token), "Midas Can't Do That Now: try again in a minute." (unexpected
-failure), "Not done: <reason>" (the Sidekick refused, e.g. no such list).
+failure), "Account Being Deleted: ..." (Delete Account was asked for; access stops at once),
+"Save Your Account First: ..." (guest account), and the Sidekick's own refusal in its own words,
+marked as an error so Claude knows nothing changed (e.g. "Who was it with?").
+
+After a change, the phone gets a silent push to sync (connector-run.ts).
 
 ## Audit log
 
@@ -86,7 +90,7 @@ One row in `connector_calls` per tool call, kept while the account exists, remov
 | `sidekick_id`, `action` | what was asked for (null for `list_sidekicks`) |
 | `input_hash` | SHA-256 of the `run_action` input, keys sorted (null for reads); the input itself is never stored |
 | `outcome` | `ok`, `refused`, `error`, `rate_limited`, `revoked` (`running` while in flight) |
-| `reason` | a short code only, never text: `handler_refused`, `describe_refused`, `run_failed`, `list_failed`, `exception`, `grant_off`, `per_minute`, `per_day`, `user_per_day` |
+| `reason` | a short code only, never text: `handler_refused`, `describe_refused`, `run_failed`, `list_failed`, `exception`, `grant_off`, `account_deleting`, `guest`, `per_minute`, `per_day`, `user_per_day` |
 | `ops` | records changed |
 | `ms` | how long the call took |
 | `created_at` | ISO time (UTC) |

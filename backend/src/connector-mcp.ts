@@ -11,6 +11,7 @@ import * as z from "zod";
 import { isGrantLive } from "./connector-grants";
 import { describeSidekick, listSidekicks, runAction } from "./connector-run";
 import { createToolRunner } from "./tool-runner";
+import { isGuestAccount } from "./guest-accounts";
 import { boundStatement, isPlainObject, sha256Hex } from "./shared-helpers";
 
 // The bindings this module reads. The Worker's full Bindings type (index.ts) is a superset.
@@ -81,6 +82,8 @@ type RunArgs = z.infer<typeof RUN_INPUT>;
 const MESSAGES = {
   noCaller: "Can't Sign In: connect Midas again in Claude's connector settings.",
   grantOff: "Midas Disconnected: this connection was turned off. Connect Midas again in Claude's connector settings.",
+  deleting: "Account Being Deleted: Midas no longer takes changes for this account.",
+  guest: "Save Your Account First: open Midas on the iPhone and save the account, then connect again.",
   perMinute: "Too Many Changes: wait a minute, then try again.",
   perDay: "Daily Limit Reached: try again tomorrow.",
   failed: "Midas Can't Do That Now: try again in a minute.",
@@ -97,7 +100,7 @@ type AuditRow = {
   startedAtMs: number;
 };
 
-type CallerContext = { env: Env; props: CallerProps; clientName: string | null };
+type CallerContext = { env: Env; ctx: ExecutionContext; props: CallerProps; clientName: string | null };
 
 function textResult(text: string): ToolResult {
   return { content: [{ type: "text", text: capText(text) }] };
@@ -254,27 +257,57 @@ async function rateLimitMessage(caller: CallerContext, tool: string, nowMs: numb
   return null;
 }
 
-type GuardedWork = (caller: CallerContext, nowIso: string) => Promise<{ result: ToolResult; outcome: AuditOutcome; reason: string | null; ops: number }>;
+type GuardedWork = (caller: CallerContext, now: Date) => Promise<{ result: ToolResult; outcome: AuditOutcome; reason: string | null; ops: number }>;
 
 // Every tool runs through here: who is calling, is the grant live, audit row, rate limit, work.
-async function guardedCall(env: Env, tool: string, sidekickId: string | null, action: string | null, input: unknown, work: GuardedWork): Promise<ToolResult> {
+async function accountDeletionRequested(db: D1Database, userId: string): Promise<boolean> {
+  const statement = boundStatement(db, "SELECT 1 AS found FROM account_deletion_requests WHERE user_id = ?", userId);
+  const row = await statement.first();
+  return row !== null;
+}
+
+// Why this account may not use the connector right now, or null. Delete Account cuts access at
+// once (VERIFY major 8); a guest has no passkey and never gets a grant, checked again here anyway.
+// A removed account has no grant row left, so isGrantLive already turned it away.
+async function accountRefusal(db: D1Database, userId: string): Promise<{ message: string; reason: string } | null> {
+  const deleting = await accountDeletionRequested(db, userId);
+  if (deleting) {
+    return { message: MESSAGES.deleting, reason: "account_deleting" };
+  }
+  const guest = await isGuestAccount(db, userId);
+  if (guest) {
+    return { message: MESSAGES.guest, reason: "guest" };
+  }
+  return null;
+}
+
+async function guardedCall(env: Env, ctx: ExecutionContext, tool: string, sidekickId: string | null, action: string | null, input: unknown, work: GuardedWork): Promise<ToolResult> {
   const props = propsOfThisRequest();
   if (props === null) {
     return errorResult(MESSAGES.noCaller);
   }
 
   const startedAtMs = Date.now();
-  const nowIso = new Date(startedAtMs).toISOString();
+  const now = new Date(startedAtMs);
+  const nowIso = now.toISOString();
   const clientName = await clientNameOf(env.DB, props.grantId);
-  const caller: CallerContext = { env, props, clientName };
+  const caller: CallerContext = { env, ctx, props, clientName };
   const inputHash = input === undefined ? null : await hashOfInput(input);
   const row: AuditRow = { id: crypto.randomUUID(), tool, sidekickId, action, inputHash, startedAtMs };
   await startAudit(caller, row, nowIso);
 
-  const live = await isGrantLive(env.DB, props.grantId);
+  // The OAuth layer checked this already (connector-oauth.ts); checked again so a grant turned
+  // off mid-request, or one belonging to someone else, never runs a tool.
+  const live = await isGrantLive(env.DB, props.grantId, props.userId);
   if (!live) {
     await finishAudit(caller, row, "revoked", "grant_off", 0);
     return errorResult(MESSAGES.grantOff);
+  }
+
+  const refusal = await accountRefusal(env.DB, props.userId);
+  if (refusal !== null) {
+    await finishAudit(caller, row, "revoked", refusal.reason, 0);
+    return errorResult(refusal.message);
   }
 
   const limited = await rateLimitMessage(caller, tool, startedAtMs);
@@ -284,7 +317,7 @@ async function guardedCall(env: Env, tool: string, sidekickId: string | null, ac
   }
 
   try {
-    const done = await work(caller, nowIso);
+    const done = await work(caller, now);
     await finishAudit(caller, row, done.outcome, done.reason, done.ops);
     return done.result;
   } catch (error) {
@@ -292,10 +325,6 @@ async function guardedCall(env: Env, tool: string, sidekickId: string | null, ac
     await finishAudit(caller, row, "error", "exception", 0);
     return errorResult(MESSAGES.failed);
   }
-}
-
-function storesOf(env: Env) {
-  return { db: env.DB, bucket: env.BUNDLES, files: env.FILES };
 }
 
 // C's functions answer { error } (or { refused }) in plain words when they can't; anything
@@ -308,7 +337,7 @@ function errorTextOf(answer: unknown): string | null {
 }
 
 async function listWork(caller: CallerContext) {
-  const answer = await listSidekicks({ ...storesOf(caller.env), userId: caller.props.userId });
+  const answer = await listSidekicks({ db: caller.env.DB, bucket: caller.env.BUNDLES, userId: caller.props.userId });
   const errorText = errorTextOf(answer);
   if (errorText !== null) {
     return { result: errorResult(errorText), outcome: "error" as const, reason: "list_failed", ops: 0 };
@@ -317,16 +346,17 @@ async function listWork(caller: CallerContext) {
   return { result: textResult(JSON.stringify(payload)), outcome: "ok" as const, reason: null, ops: 0 };
 }
 
-async function describeWork(caller: CallerContext, nowIso: string, args: DescribeArgs) {
+async function describeWork(caller: CallerContext, now: Date, args: DescribeArgs) {
   const runner = createToolRunner(caller.env);
   const answer = await describeSidekick({
-    ...storesOf(caller.env),
+    db: caller.env.DB,
+    bucket: caller.env.BUNDLES,
     userId: caller.props.userId,
     sidekickId: args.sidekick,
     timeZone: args.timeZone,
     locale: undefined,
     runner,
-    now: nowIso,
+    now,
   });
   const errorText = errorTextOf(answer);
   if (errorText !== null) {
@@ -337,10 +367,15 @@ async function describeWork(caller: CallerContext, nowIso: string, args: Describ
   return { result: textResult(JSON.stringify(payload)), outcome: "ok" as const, reason: null, ops: 0 };
 }
 
-async function runWork(caller: CallerContext, nowIso: string, args: RunArgs) {
+async function runWork(caller: CallerContext, now: Date, args: RunArgs) {
   const runner = createToolRunner(caller.env);
+  // The phone gets a silent sync push after the answer (connector-run.ts sendBackgroundSync).
+  const executionContext = caller.ctx;
+  const waitUntil = executionContext.waitUntil.bind(executionContext);
   const answer = await runAction({
-    ...storesOf(caller.env),
+    db: caller.env.DB,
+    bucket: caller.env.BUNDLES,
+    files: caller.env.FILES,
     userId: caller.props.userId,
     grantId: caller.props.grantId,
     sidekickId: args.sidekick,
@@ -350,15 +385,16 @@ async function runWork(caller: CallerContext, nowIso: string, args: RunArgs) {
     locale: undefined,
     requestId: args.requestId,
     runner,
-    now: nowIso,
+    now,
+    push: { env: caller.env as never, waitUntil },
   });
 
   if ("error" in answer) {
     return { result: errorResult(String(answer.error)), outcome: "error" as const, reason: "run_failed", ops: 0 };
   }
   if ("refused" in answer) {
-    const refusal = `Not done: ${String(answer.refused)}`;
-    return { result: errorResult(refusal), outcome: "refused" as const, reason: "handler_refused", ops: 0 };
+    // The handler's own words ("Who was it with?"), as the phone shows them; nothing changed.
+    return { result: errorResult(String(answer.refused)), outcome: "refused" as const, reason: "handler_refused", ops: 0 };
   }
   const changed = Number(answer.changed ?? 0);
   const payload = { done: true, text: answer.text, at: answer.at, allDay: answer.allDay, changed };
@@ -366,25 +402,25 @@ async function runWork(caller: CallerContext, nowIso: string, args: RunArgs) {
 }
 
 // The factory closes over env (fix 4); a fresh server per request, nothing kept between them.
-function buildServer(env: Env): McpServer {
+function buildServer(env: Env, ctx: ExecutionContext): McpServer {
   const server = new McpServer(SERVER_INFO, { instructions: SERVER_INSTRUCTIONS });
 
   function handleList(): Promise<ToolResult> {
-    return guardedCall(env, "list_sidekicks", null, null, undefined, listWork);
+    return guardedCall(env, ctx, "list_sidekicks", null, null, undefined, listWork);
   }
 
   function handleDescribe(args: DescribeArgs): Promise<ToolResult> {
-    function describeThis(caller: CallerContext, nowIso: string) {
-      return describeWork(caller, nowIso, args);
+    function describeThis(caller: CallerContext, now: Date) {
+      return describeWork(caller, now, args);
     }
-    return guardedCall(env, "describe_sidekick", args.sidekick, null, undefined, describeThis);
+    return guardedCall(env, ctx, "describe_sidekick", args.sidekick, null, undefined, describeThis);
   }
 
   function handleRun(args: RunArgs): Promise<ToolResult> {
-    function runThis(caller: CallerContext, nowIso: string) {
-      return runWork(caller, nowIso, args);
+    function runThis(caller: CallerContext, now: Date) {
+      return runWork(caller, now, args);
     }
-    return guardedCall(env, "run_action", args.sidekick, args.action, args.input ?? {}, runThis);
+    return guardedCall(env, ctx, "run_action", args.sidekick, args.action, args.input ?? {}, runThis);
   }
 
   server.registerTool(
@@ -425,7 +461,7 @@ export async function handleMcp(request: Request, env: Env, ctx: ExecutionContex
   const allowedOriginHostnames = [requestHost, ...CLAUDE_ORIGIN_HOSTNAMES];
 
   function serverForThisRequest(): McpServer {
-    return buildServer(env);
+    return buildServer(env, ctx);
   }
 
   // Built per request (fix 4) so the factory sees this request's env; props are handed over

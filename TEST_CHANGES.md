@@ -7,6 +7,50 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-03: connector refusal shown in the handler's own words; guest test seeds the real guest name, worktree connector-mcp, branch agent/connector-mcp (ACCEPTED, both)
+
+- Asked by: agent D in worktree connector-mcp (agent/connector-mcp), Sidekicks in Claude connector build.
+- Test 1: backend/test/connector-mcp-caller.test.ts, "a refused action comes back as a tool error that says it was not
+  done" (committed in 4f4e906, same day, same agent).
+  - Change: `expect(answer.text).toBe("Not done: No list named Work")` becomes `toBe("No list named Work")`;
+    `isError` true kept; renamed "a refused action comes back as a tool error in the handler's own words". Still an exact
+    match, nothing widened.
+  - Reason: the test checked a prefix agent D invented, not the written plan. Founder plan dated 2026-12-03
+    (midas-intel `docs/plans/2026-12-03-connector.md`, commit 7726424, linked from docs/PRODUCT.md "Plan additions,
+    2026-12-03: Sidekicks in Claude"), tool table: `run_action` output is "`result.text` (+ `at`, `allDay`), `changed`
+    (n records), or `refused` reason". Agent C's interface (agent/connector-run 231ea6a, relayed by the lead 2026-12-03):
+    "`refused` is the handler's own text (show it to Claude as-is)". `isError: true` still says it was not done.
+- Test 2: backend/test/connector-mcp-account.test.ts, "a guest account (reserved name, no passkey) is refused" (new,
+  uncommitted).
+  - Change: seeds the user with `guestNameFor(PROPS.userId)` (imported from ../src/guest-accounts) instead of
+    `"guest:" + PROPS.userId`. Nothing else.
+  - Reason: the test itself is wrong. The guest marker is `GUEST_NAME_PREFIX = "~guest-"` (backend/src/guest-accounts.ts
+    line 14; first run, founder 2026-11-28). The seeded user was not a guest, so the test failed even though the code
+    was right.
+- Proof (both): copied backend/src/connector-mcp.ts aside, then (a) put back the `Not done: ` prefix on the refusal and
+  (b) changed the guest check to `if (guest && false)`. Result: test 1 failed (expected 'Not done: No list named Work' to
+  be 'No list named Work'). Test 2 failed (run.isError expected true, got false). The account file's "a handler's refusal
+  reaches Claude in its own words" also failed. Restored the copy (`cmp` identical); 9/9 pass.
+- Full suite before: test guard ran; backend 2 failed (exactly these two), 3526 passed; shell 1643 tests, 0 failures;
+  midas-intel ran. After: test guard ran; shell 1643, 0 failures; midas-intel ran. Backend failed 1 test in
+  scripts/test-all.sh (runner-cancel "the watch stops a long agent soon after the cancel", ENOENT on agent-exit.json), then
+  2 tests in the next full run (WebKit shield tests in bring-settings-engine and repair-shield-runner). Each of the 3 passed
+  on its own reruns. The runner and shield code are unchanged in this worktree, so these failures are intermittent and
+  unrelated to this change. Final full backend run: 304 files, 3528 tests passed.
+
+## 2026-12-03: delete uncommitted experiment backend/test/zz-exp.test.ts, worktree connector-mcp, branch agent/connector-mcp (ACCEPTED)
+
+- Asked by: agent D in worktree connector-mcp (agent/connector-mcp), building backend/src/connector-mcp.ts
+  (docs/PRODUCT.md "Plan additions, 2026-12-03: Sidekicks in Claude").
+- Test: backend/test/zz-exp.test.ts, one case "x": `expect(typeof handleMcp).toBe("function")` with three vi.mock calls on
+  absolute paths under the developer's home folder.
+- Reason: the test itself is wrong. It was a scratch check of whether vitest can vi.mock modules that do not exist yet,
+  created minutes earlier by the same agent, never committed (no history in any branch), covers no product behaviour, and
+  depends on one machine's absolute paths. Deleting it removes no check of any behaviour.
+- Change: file deleted (rm; untracked, so no git history change).
+- Proof: not applicable (no test kept or rewritten). Full suite before the delete: all suites passed (test guard; backend
+  300 files, 3510 tests; shell 1643 tests, 0 failures; midas-intel 31 tests).
+
 ## 2026-12-03: runner job-folder file rules are absolute, worktree runner-abs-perms, branch agent/runner-abs-perms (ACCEPTED)
 
 - Asked by: the agent in worktree runner-abs-perms (agent/runner-abs-perms), 2026-12-03, with the uncommitted code fix in

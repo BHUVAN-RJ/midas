@@ -78,7 +78,7 @@ describe("the caller is the token's user", () => {
     expect(runArgs.files).toBe(env.FILES);
   });
 
-  it("a refused action comes back as a tool error that says it was not done", async () => {
+  it("a refused action comes back as a tool error in the handler's own words", async () => {
     async function refusedNoList() {
       return { refused: "No list named Work" };
     }
@@ -88,6 +88,6 @@ describe("the caller is the token's user", () => {
     const answer = await toolAnswer(response);
 
     expect(answer.isError).toBe(true);
-    expect(answer.text).toBe("Not done: No list named Work");
+    expect(answer.text).toBe("No list named Work");
   });
 });
