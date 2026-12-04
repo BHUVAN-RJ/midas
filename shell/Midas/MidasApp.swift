@@ -14,6 +14,9 @@ struct MidasApp: App {
     // Registered before anything else, also when iOS starts Midas in the background only to run
     // a widget's tap (SidekickWidgetActionIntent runs in the app's process).
     init() {
+        // A fresh install starts as a new person (founder, 2026-12-03): the Keychain session left
+        // by a deleted install is cleared before anything reads it (AuthModel.start, ShellServices).
+        InstallMarker.prepare()
         SidekickWidgetIntentBridge.perform = Self.performFromSidekickWidget
         VoiceReminderIntentBridge.open = Self.openVoiceReminder
         VoiceNoteIntentBridge.perform = Self.performVoiceNoteAction

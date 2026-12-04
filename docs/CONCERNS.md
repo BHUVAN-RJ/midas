@@ -598,6 +598,16 @@ agent; none fixed. Pick up after the simulator walk (PRODUCT.md section 6, "Open
   still counts as "a change was made" (`FirstRunRules.stepAfterEdit`, "this time or an earlier one",
   `shell/Midas/FirstRunFlow.swift:176`), so the choice card shows. The brief (step 3) says it returns to step 1.
 
+- **Decided 2026-12-03 (founder): every install sees the first run.** "Even though I reinstalled the app,
+  my account ... got carried over because of the passkey ... We have to remove that rule, and every install
+  sees the same thing." Cause: the session token is in the Keychain, which survives deleting the app. Fix
+  (branch `agent/fresh-install-first-run`): `shell/Midas/InstallMarker.swift`, run first in `MidasApp.init`,
+  sets `midas.install.marker` in UserDefaults; with no marker and no other `midas.*` key (a fresh install)
+  it clears the Keychain session first, so the first run starts at step 1 as a guest and Sign In / the
+  passkey at the end brings the account back. No marker but other `midas.*` keys = an update: stays signed
+  in. The rule above "someone signed in before this build never sees the first run" now covers updates
+  only, never a reinstall. Top-right Continue to Sign In unchanged; no Skip button.
+
 ## 33. Runner timing tests fail under load; one fails even alone (raised 2026-12-01, lead session)
 
 - `runner-cancel.test.ts` "the watch stops a long agent soon after the cancel" fails about 2 runs in 3 when

@@ -156,7 +156,8 @@ enum FirstRunRules {
     /// What finishing means when the sign-in state changes to a saved account: from a guest (the
     /// passkey was saved, or Sign In from the first run) the first run is done and Jess is shown
     /// once; anyone signed in without having been a guest on this launch was a person before
-    /// this build, or a reinstall with the Keychain session: done, no Jess. Nil: nothing to mark.
+    /// this build (an update): done, no Jess. A reinstall never gets here signed in: its leftover
+    /// Keychain session is cleared first (InstallMarker, founder 2026-12-03). Nil: nothing to mark.
     static func finish(from oldState: AuthState, to newState: AuthState, firstRunDone: Bool) -> (done: Bool, jessSpotlightDue: Bool)? {
         guard !firstRunDone, case .signedIn(let newUser) = newState, !newUser.isGuest else {
             return nil
