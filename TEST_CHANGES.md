@@ -7,6 +7,50 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-03: account deletion removes the connector's rows, worktree connector-oauth, branch agent/connector-oauth (ACCEPTED)
+
+- Asked by: agent A in worktree connector-oauth (agent/connector-oauth), 2026-12-03, with the uncommitted code change in
+  backend/src/account-deletion.ts (CONNECTOR_COUNT_QUERIES, hasConnectorTables, connectorRowStatements before users),
+  after lead commit 7fe48de (migration 0024_connector.sql: connector_grants with user_id REFERENCES users(id),
+  connector_calls, connector_requests). Plan verify fixes, majors 6 and 7.
+- Tests: backend/test/helpers/sql-safety.ts ACCOUNT_DELETION_DELETES; backend/test/no-data-loss.test.ts "allows account
+  deletion's exact statements in src/account-deletion.ts only (founder, 2026-11-02)"; backend/test/account-deletion.test.ts
+  seedPerson `expected` (used by "removes every row and object of theirs, ..." and "the preview changes nothing and finds
+  exactly the seeded data").
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-03: Sidekicks in Claude, a remote MCP connector (founder)": "Delete
+  Account and Disconnect (Settings, Connected Apps) cut Claude off at once." Without the deletes, Delete Account fails on
+  the connector_grants foreign key and leaves the person's connection rows.
+- Change: (1) ACCOUNT_DELETION_DELETES gains exactly "DELETE FROM connector_grants WHERE user_id = ?", "DELETE FROM
+  connector_calls WHERE user_id = ?", "DELETE FROM connector_requests WHERE user_id = ?" (whole strings, still allowed
+  only in src/account-deletion.ts). (2) toHaveLength(18) becomes 21. (3) the expected counts gain connector_grants: 0,
+  connector_calls: 0, connector_requests: 0 (the migrated test database has the tables; the seeded person has no
+  connector rows). Exact equality kept everywhere; nothing removed. Deleting real connector rows, and only the person's,
+  is covered by the new backend/test/connector-oauth.test.ts "carrying out the deletion removes the person's connector
+  rows and only theirs".
+- Proof (src/account-deletion.ts copied to /tmp first, restored after each, sha1 fc7fc457 before and after):
+  (1) connector_calls delete changed to "DELETE FROM connector_calls" (no WHERE): no-data-loss "the Worker deletes only a
+  used sign-in challenge ..." failed (expected { …(1) } to deeply equal {}). (2) countQueriesFor returned COUNT_QUERIES
+  only: account-deletion "the preview changes nothing and finds exactly the seeded data" failed. (3) a duplicate
+  connector_requests delete added in src: no-data-loss "account deletion's deletes are in src/account-deletion.ts, and
+  only there" failed (expected [ …(22) ] to have a length of 21 but got 22).
+- Before the change, backend: 6 failed (the 4 named above plus runner-copy-tests "a job with stored copy tests ..." and
+  "a copy with no stored tests ...", both at about 5 s, timeouts). After, scripts/test-all.sh in the worktree: test guard
+  42 OK; backend 299 files, 3536 tests passed; shell 1643 tests, 0 failures; midas-intel 31 OK. ALL SUITES PASSED (the
+  runner-copy-tests failures did not recur).
+
+## 2026-12-03: review of the connector-rows entry above before commit, worktree connector-oauth (ACCEPTED)
+
+- Asked by: the lead session, 2026-12-03: review the three uncommitted test edits against the decision, log, commit.
+- Same tests, change and reason as the entry above; reviewed against docs/PRODUCT.md "Plan additions, 2026-12-03:
+  Sidekicks in Claude" and code commit 0597bf6. Each allowed delete is exact and per user; exact equality kept.
+- Proof re-run independently: (A) connector_calls delete without WHERE: no-data-loss "the Worker deletes only a used
+  sign-in challenge ..." and connector-oauth "carrying out the deletion removes ... only theirs" (500, not 200) failed.
+  (B) countQueriesFor returning COUNT_QUERIES only: account-deletion preview test failed. (C) a 22nd entry
+  `DELETE FROM ops WHERE user_id = ?` in ACCOUNT_DELETION_DELETES: both no-data-loss allowlist tests failed. Files
+  restored from copies (cmp identical).
+- Suite: scripts/test-all.sh in the worktree: test guard 42 OK; backend 299 files, 3536 passed; shell 1643, 0 failures;
+  midas-intel 31 OK. ALL SUITES PASSED.
+
 ## 2026-12-03: runner job-folder file rules are absolute, worktree runner-abs-perms, branch agent/runner-abs-perms (ACCEPTED)
 
 - Asked by: the agent in worktree runner-abs-perms (agent/runner-abs-perms), 2026-12-03, with the uncommitted code fix in

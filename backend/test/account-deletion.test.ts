@@ -269,6 +269,10 @@ async function seedPerson(env: TestEnv, userId: string): Promise<{ reportId: str
     push_devices: 1,
     make_events: 2,
     account_deletion_requests: 0,
+    // Sidekicks in Claude (0024, founder 2026-12-03): the migrated test database has these tables
+    connector_grants: 0,
+    connector_calls: 0,
+    connector_requests: 0,
     "make-inbox ops": 4,
     "R2 files": 2,
     "R2 founder copies": 1,

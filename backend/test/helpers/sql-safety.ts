@@ -37,6 +37,10 @@ export const ACCOUNT_DELETION_DELETES = [
   "DELETE FROM account_deletion_requests WHERE user_id = ?",
   "DELETE FROM users WHERE id = ?",
   "DELETE FROM ops WHERE user_id = ? AND sidekick_id = ? AND seq IN (SELECT value FROM json_each(?))",
+  // Sidekicks in Claude (0024, founder 2026-12-03; docs/PRODUCT.md "Plan additions, 2026-12-03: Sidekicks in Claude")
+  "DELETE FROM connector_grants WHERE user_id = ?",
+  "DELETE FROM connector_calls WHERE user_id = ?",
+  "DELETE FROM connector_requests WHERE user_id = ?",
 ];
 
 const DELETE_STATEMENT = /\bDELETE\s+FROM\s+[^"`'\n]*/gi;
