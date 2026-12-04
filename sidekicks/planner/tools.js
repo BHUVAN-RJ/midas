@@ -1744,6 +1744,23 @@ var SidekickLogic = (function createSidekickLogic() {
     shift: shift
   };
 
+  // The shell's Done (a notification's button, a widget tick) writes only done and completedAt;
+  // the page adds doneDay, the local day it was done, when it next opens (records.md 3.5)
+  function settleOps(records, now) {
+    const zone = clockOf(now).zone;
+    const ops = [];
+    for (const record of withPrefix(records, ITEM_PREFIX)) {
+      const value = record.value || {};
+      const doneAtMs = typeof value.completedAt === 'string' ? Date.parse(value.completedAt) : NaN;
+      if (value.done === true && !value.doneDay && !Number.isNaN(doneAtMs)) {
+        const next = copyJson(value);
+        next.doneDay = wallClock(doneAtMs, zone).date;
+        ops.push(setOp(record.key, next));
+      }
+    }
+    return ops;
+  }
+
   /* ---------- What the page shows ---------- */
 
   function bubbleHeight(duration) {
@@ -2269,6 +2286,7 @@ var SidekickLogic = (function createSidekickLogic() {
     PLANS: PLANS,
     SAMPLES: SAMPLES,
     findTask: findTask,
+    settleOps: settleOps,
     setting: setting,
     clockOf: clockOf,
     addDays: addDays,
