@@ -26,7 +26,9 @@
     "staging": {
       "name": "midas-api-staging",
       "triggers": { "crons": ["0 15 * * *"] },
-      "vars": { "RP_ID": "midas-api-staging.midas-backend.workers.dev", "SERVE_TEST_APP": "true", "MAKE_FOUNDER_USER_ID": "9-GAkqjLqjvn6Hyr9-AbTg", "MAKE_AUTO_BUILD": "on" },
+      "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+      "vars": { "RP_ID": "midas-api-staging.midas-backend.workers.dev", "SERVE_TEST_APP": "true", "MAKE_FOUNDER_USER_ID": "9-GAkqjLqjvn6Hyr9-AbTg", "MAKE_AUTO_BUILD": "on", "CONNECTOR": "on", "MCP_RESOURCE": "https://midas-api-staging.midas-backend.workers.dev/mcp", "TOOL_RUNNER": "quickjs" },
+      "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "693c86d3f221477b88d7c891d978a95e" }],
       "d1_databases": [
         {
           "binding": "DB",
