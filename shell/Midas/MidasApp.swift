@@ -16,7 +16,11 @@ struct MidasApp: App {
     init() {
         // A fresh install starts as a new person (founder, 2026-12-03): the Keychain session left
         // by a deleted install is cleared before anything reads it (AuthModel.start, ShellServices).
-        InstallMarker.prepare()
+        let launch = InstallMarker.prepare()
+        // A fresh install keeps no Sidekick list from before either (founder, 2026-12-03)
+        if launch == .fresh {
+            SidekickDirectory.removeCacheFiles(besides: SidekickDirectory.defaultCacheFileURL(platformOrigin: PlatformConfig.platformOrigin))
+        }
         SidekickWidgetIntentBridge.perform = Self.performFromSidekickWidget
         VoiceReminderIntentBridge.open = Self.openVoiceReminder
         VoiceNoteIntentBridge.perform = Self.performVoiceNoteAction
@@ -244,6 +248,8 @@ extension RootView {
         if newState == .signedOut {
             ShellServices.shared.aiConsent.forget()
             CrossSidekickServices.shared.forget()
+            // The signed-out account's Sidekick list leaves the phone with its session (2026-12-03)
+            ShellServices.shared.directory.clear()
         }
     }
 
@@ -316,6 +322,9 @@ enum RestoreCopy {
 
 enum HomeCopy {
     static let empty = "No Sidekicks"
+    /// The list could not be fetched; the saved one stays under it (docs/WRITING.md rule 6).
+    static let listFailed = "Can’t Load Sidekicks"
+    static let tryAgain = "Try Again"
 
     /// Changes the server refused and the phone still holds (docs/WRITING.md: the count, then
     /// stop). Shown under the title only when there are some.
@@ -408,6 +417,11 @@ struct SidekickListView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.bottom, 12)
                 }
+                // The list did not load: say so above the saved tiles, with Try Again
+                if directory.hasRefreshFailed {
+                    HomeListFailureRow(onTryAgain: retryDirectory)
+                        .padding(.bottom, 12)
+                }
                 // Home shows Not Done cards only (founder, 2026-10-31)
                 if !jessResults.homeCards.isEmpty {
                     JessResultCardStack(results: jessResults)
@@ -470,6 +484,12 @@ struct SidekickListView: View {
 
     private func openSettings() {
         router.path.append(SettingsPage.entry)
+    }
+
+    private func retryDirectory() {
+        Task { @MainActor in
+            await directory.refresh()
+        }
     }
 
     private func openSidekick(_ sidekick: SidekickEntry) {
@@ -740,5 +760,22 @@ struct SidekickWebView: UIViewRepresentable {
         coordinator.onRepairSession = onRepairSession
         coordinator.onSwipeProgress = onSwipeProgress
         coordinator.onRepairUnavailable = onRepairUnavailable
+    }
+}
+
+/// "Can't Load Sidekicks" + "Try Again" over the home grid when GET /sidekicks failed; the
+/// saved tiles stay below it (founder's home showing 6 of 15, 2026-12-03).
+struct HomeListFailureRow: View {
+    let onTryAgain: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(HomeCopy.listFailed)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button(HomeCopy.tryAgain, action: onTryAgain)
+                .font(.footnote.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity)
     }
 }

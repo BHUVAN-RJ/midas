@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import SwiftUI
 
 // SidekickEntry and SidekickColor live in shell/Shared/SidekickEntry.swift (shared with the widget).
@@ -8,6 +9,21 @@ enum SidekickDirectoryError: Error, Equatable {
     case signInRequired
     case badResponse
     case serverError(statusCode: Int)
+    /// No answer at all (offline, timed out, cancelled).
+    case cannotConnect
+
+    /// The HTTP status behind the failure, for the log; nil when there was no HTTP answer to
+    /// blame (no connection, or a 200 whose body could not be read).
+    var statusCode: Int? {
+        switch self {
+        case .signInRequired:
+            return 401
+        case .serverError(let statusCode):
+            return statusCode
+        case .badResponse, .cannotConnect:
+            return nil
+        }
+    }
 }
 
 /// One Sidekick as GET /sidekicks lists it: the entry for the grid plus the record types its
@@ -37,6 +53,8 @@ extension SidekickDirectoryFetching {
         return listings
     }
 }
+
+private let directoryLogger = Logger(subsystem: "com.bhuvanrj.midas", category: "SidekickDirectory")
 
 /// GET /sidekicks: the signed-in user's assigned Sidekicks with their manifests.
 struct RemoteSidekickDirectoryFetcher: SidekickDirectoryFetching {
@@ -94,7 +112,18 @@ struct RemoteSidekickDirectoryFetcher: SidekickDirectoryFetching {
             /// The manifest's `reads`; read loosely, so one odd entry never drops the whole list.
             let reads: JSONValue?
         }
-        let sidekicks: [Listing]
+        let sidekicks: [LenientListing]
+    }
+
+    /// One element of `sidekicks`, decoded on its own: a listing that does not fit the shape is
+    /// nil instead of failing the whole reply, so one odd manifest drops only its own tile
+    /// (founder's home showing 6 of 15, 2026-12-03).
+    private struct LenientListing: Decodable {
+        let listing: Reply.Listing?
+
+        init(from decoder: Decoder) throws {
+            listing = try? Reply.Listing(from: decoder)
+        }
     }
 
     static func entries(from responseBody: Data) throws -> [SidekickEntry] {
@@ -121,8 +150,23 @@ struct RemoteSidekickDirectoryFetcher: SidekickDirectoryFetching {
         guard let reply = try? JSONDecoder().decode(Reply.self, from: responseBody) else {
             throw SidekickDirectoryError.badResponse
         }
+        var readableListings: [Reply.Listing] = []
+        for lenientListing in reply.sidekicks {
+            if let listing = lenientListing.listing {
+                readableListings.append(listing)
+            }
+        }
+        let droppedCount = reply.sidekicks.count - readableListings.count
+        // Not one listing readable out of several: the reply itself is wrong, and the list
+        // already on the phone is a better guess than an empty grid.
+        if droppedCount > 0 && readableListings.isEmpty {
+            throw SidekickDirectoryError.badResponse
+        }
+        if droppedCount > 0 {
+            directoryLogger.error("GET /sidekicks: \(droppedCount, privacy: .public) listing(s) unreadable, dropped")
+        }
         var listings: [SidekickListing] = []
-        for listing in reply.sidekicks {
+        for listing in readableListings {
             let shownName = listing.id == JessSidekick.id ? JessSidekick.displayName : listing.name
             let entry = SidekickEntry(id: listing.id, name: shownName, symbolName: listing.icon.symbol, backgroundHex: listing.icon.background,
                                       version: listing.version, backgroundDarkHex: listing.icon.backgroundDark)
@@ -149,11 +193,19 @@ final class SidekickDirectory {
     private(set) var agentBySidekickId: [String: JSONValue]
     /// Each Sidekick's manifest `reads`, kept like the types (cross-Sidekick, 2026-11-28).
     private(set) var readsBySidekickId: [String: [String]]
+    /// Why the last refresh failed; nil after one that worked. The list shown stays as it was.
+    private(set) var lastRefreshFailure: SidekickDirectoryError?
+    /// The account the list on the phone belongs to; nil before any account adopted it.
+    private(set) var ownerUserId: String?
 
     private let cacheFileURL: URL
     private let typesCacheFileURL: URL
     private let agentsCacheFileURL: URL
     private let readsCacheFileURL: URL
+    private let ownerCacheFileURL: URL
+    /// Goes up whenever the list is emptied, so a fetch that started before (another
+    /// account's, or a signed-out one) never lands on top.
+    private var listGeneration = 0
     private let fetcher: SidekickDirectoryFetching
     private let sharedListWriter: SharedSidekickListWriter
 
@@ -164,13 +216,20 @@ final class SidekickDirectory {
         self.typesCacheFileURL = Self.typesCacheFileURL(besides: cacheFileURL)
         self.agentsCacheFileURL = Self.agentsCacheFileURL(besides: cacheFileURL)
         self.readsCacheFileURL = Self.readsCacheFileURL(besides: cacheFileURL)
+        self.ownerCacheFileURL = Self.ownerCacheFileURL(besides: cacheFileURL)
         self.fetcher = fetcher
         self.sharedListWriter = sharedListWriter
         self.entries = Self.loadCachedEntries(from: cacheFileURL)
         self.typesBySidekickId = Self.loadCachedTypes(from: typesCacheFileURL)
         self.agentBySidekickId = Self.loadCachedTypes(from: agentsCacheFileURL)
         self.readsBySidekickId = Self.loadCachedReads(from: readsCacheFileURL)
+        self.ownerUserId = Self.loadCachedOwner(from: ownerCacheFileURL)
         sharedListWriter.write(entries: entries)
+    }
+
+    /// The last refresh did not reach a list: the home says so, with Try Again.
+    var hasRefreshFailed: Bool {
+        lastRefreshFailure != nil
     }
 
     /// One file per server, so a staging build never shows live's list or the other way round.
@@ -199,11 +258,57 @@ final class SidekickDirectory {
         return cacheFileURL.deletingLastPathComponent().appending(path: "\(baseName)-reads.json")
     }
 
-    /// A failed fetch keeps the list already shown.
+    /// Whose list it is, in a fifth file ("...-owner.json").
+    static func ownerCacheFileURL(besides cacheFileURL: URL) -> URL {
+        let baseName = cacheFileURL.deletingPathExtension().lastPathComponent
+        return cacheFileURL.deletingLastPathComponent().appending(path: "\(baseName)-owner.json")
+    }
+
+    /// Every file the list is kept in on the phone.
+    static func allCacheFileURLs(besides cacheFileURL: URL) -> [URL] {
+        [
+            cacheFileURL,
+            typesCacheFileURL(besides: cacheFileURL),
+            agentsCacheFileURL(besides: cacheFileURL),
+            readsCacheFileURL(besides: cacheFileURL),
+            ownerCacheFileURL(besides: cacheFileURL),
+        ]
+    }
+
+    /// A fresh install (InstallMarker): no list from before is kept, before anything loads it.
+    static func removeCacheFiles(besides cacheFileURL: URL) {
+        let fileURLs = allCacheFileURLs(besides: cacheFileURL)
+        for fileURL in fileURLs {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+    }
+
+    /// A failed fetch keeps the list already shown, and is recorded and logged so the home can
+    /// offer Try Again (it used to be dropped without a trace, founder 2026-12-03).
     func refresh() async {
-        guard let fetchedListings = try? await fetcher.fetchListings() else {
+        let generationAtStart = listGeneration
+        let fetchedListings: [SidekickListing]
+        do {
+            fetchedListings = try await fetcher.fetchListings()
+        } catch {
+            // The list was emptied while this fetch ran: its failure is about a session that is gone
+            guard listGeneration == generationAtStart else {
+                return
+            }
+            let failure = Self.directoryFailure(from: error)
+            lastRefreshFailure = failure
+            var statusText = "none"
+            if let statusCode = failure.statusCode {
+                statusText = String(statusCode)
+            }
+            directoryLogger.error("GET /sidekicks failed: \(String(describing: failure), privacy: .public), status \(statusText, privacy: .public); keeping \(self.entries.count, privacy: .public) cached")
             return
         }
+        // The list was emptied (sign out, another account) while this fetch ran: drop its answer
+        guard listGeneration == generationAtStart else {
+            return
+        }
+        lastRefreshFailure = nil
         var fetchedEntries: [SidekickEntry] = []
         var fetchedTypes: [String: JSONValue] = [:]
         var fetchedAgents: [String: JSONValue] = [:]
@@ -243,15 +348,34 @@ final class SidekickDirectory {
         sharedListWriter.write(entries: entries)
     }
 
-    /// Another account signed in, or this one was deleted: the old list goes until the server's.
+    /// Another account signed in, signed out, or this one was deleted: the old list and its
+    /// files go until the server's.
     func clear() {
         entries = []
         typesBySidekickId = [:]
         agentBySidekickId = [:]
         readsBySidekickId = [:]
         hasLoadedFromServer = false
-        saveCache()
+        lastRefreshFailure = nil
+        ownerUserId = nil
+        listGeneration += 1
+        Self.removeCacheFiles(besides: cacheFileURL)
         sharedListWriter.write(entries: entries)
+    }
+
+    /// The signed-in account takes the list on the phone. A list saved for another account is
+    /// never shown to this one: it goes first. A list with no owner (saved before owners were
+    /// kept) is taken as it is, like LocalRecordStore.adoptOwner.
+    func adoptOwner(_ userId: String) {
+        if ownerUserId == userId {
+            return
+        }
+        let isAnotherAccountsList = ownerUserId != nil
+        if isAnotherAccountsList {
+            clear()
+        }
+        ownerUserId = userId
+        saveOwner()
     }
 
     func entry(withId sidekickId: String) -> SidekickEntry? {
@@ -281,6 +405,22 @@ final class SidekickDirectory {
         entry(withId: sidekickId)?.version
     }
 
+    /// Anything thrown by a fetch, as the directory's own error.
+    private static func directoryFailure(from error: Error) -> SidekickDirectoryError {
+        if let directoryError = error as? SidekickDirectoryError {
+            return directoryError
+        }
+        return .cannotConnect
+    }
+
+    private func saveOwner() {
+        let directory = ownerCacheFileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if let encodedOwner = try? JSONEncoder().encode(ownerUserId) {
+            try? encodedOwner.write(to: ownerCacheFileURL, options: [.atomic])
+        }
+    }
+
     private func saveCache() {
         let directory = cacheFileURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -304,6 +444,14 @@ final class SidekickDirectory {
         }
         let decodedEntries = try? JSONDecoder().decode([SidekickEntry].self, from: fileData)
         return decodedEntries ?? []
+    }
+
+    private static func loadCachedOwner(from fileURL: URL) -> String? {
+        guard let fileData = try? Data(contentsOf: fileURL) else {
+            return nil
+        }
+        let decodedOwner = try? JSONDecoder().decode(String?.self, from: fileData)
+        return decodedOwner ?? nil
     }
 
     private static func loadCachedReads(from fileURL: URL) -> [String: [String]] {
