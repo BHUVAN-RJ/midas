@@ -91,6 +91,41 @@ const MESSAGES = {
   failed: "Midas Can't Do That Now: try again in a minute.",
 };
 
+// Plain words for each ToolRunnerError problem (tool-runner.ts, agent B). Keyed by problem name;
+// anything not listed gets MESSAGES.failed.
+const RUNNER_PROBLEM_MESSAGES: Record<string, string> = {
+  timeout: "Sidekick Took Too Long: try again, or ask for less at once.",
+  "too-big": "Answer Too Big: ask for less at once.",
+  "out-of-memory": "Answer Too Big: ask for less at once.",
+  "no-handler": "No Such Action: call describe_sidekick and use one of its actions.",
+  "bad-time-zone": "Time Zone Not Known: pass the person's time zone, e.g. \"America/Los_Angeles\".",
+  "bad-locale": "Midas Can't Do That Now: try again without a locale.",
+  "not-available": "Sidekicks Unavailable: try again in a few minutes.",
+  "script-failed": "Sidekick Needs a Repair: ask in Midas on the iPhone.",
+  "no-tools": "Sidekick Needs a Repair: ask in Midas on the iPhone.",
+  "handler-failed": "Sidekick Needs a Repair: ask in Midas on the iPhone.",
+  "bad-result": "Sidekick Needs a Repair: ask in Midas on the iPhone.",
+};
+
+// Duck-typed so this file needs only createToolRunner from tool-runner.ts.
+function runnerProblemOf(error: unknown): string | null {
+  if (!(error instanceof Error) || error.name !== "ToolRunnerError") {
+    return null;
+  }
+  const problem = (error as Error & { problem?: unknown }).problem;
+  return typeof problem === "string" ? problem : null;
+}
+
+// What a thrown error becomes: plain words for Claude and a short code for the audit row.
+function failureOf(error: unknown): { message: string; reason: string } {
+  const problem = runnerProblemOf(error);
+  if (problem === null) {
+    return { message: MESSAGES.failed, reason: "exception" };
+  }
+  const message = RUNNER_PROBLEM_MESSAGES[problem] ?? MESSAGES.failed;
+  return { message, reason: "runner_" + problem.slice(0, 30) };
+}
+
 type AuditOutcome = "running" | "ok" | "refused" | "error" | "rate_limited" | "revoked";
 
 type AuditRow = {
@@ -324,8 +359,9 @@ async function guardedCall(env: Env, ctx: ExecutionContext, tool: string, sideki
     return done.result;
   } catch (error) {
     console.error("connector tool failed", tool, error);
-    await finishAudit(caller, row, "error", "exception", 0);
-    return errorResult(MESSAGES.failed);
+    const failure = failureOf(error);
+    await finishAudit(caller, row, "error", failure.reason, 0);
+    return errorResult(failure.message);
   }
 }
 
@@ -336,6 +372,29 @@ function errorTextOf(answer: unknown): string | null {
     return answer.error;
   }
   return null;
+}
+
+type RunnerLike = {
+  context: (...args: any[]) => Promise<any>;
+  run: (...args: any[]) => Promise<any>;
+};
+
+// The runner B built is shared per isolate; every call carries { scope: userId } as its last
+// argument so one person's run never shares state with another's. connector-run.ts calls
+// context() with 5 arguments and run() with 7, so the options go in position 6 and 8.
+function scopedRunner(env: Env, userId: string): RunnerLike {
+  const shared = createToolRunner(env as never) as unknown as RunnerLike;
+  const options = { scope: userId };
+
+  function contextForUser(toolsText: unknown, records: unknown, now: unknown, timeZone: unknown, locale: unknown) {
+    return shared.context(toolsText, records, now, timeZone, locale, options);
+  }
+
+  function runForUser(toolsText: unknown, verb: unknown, input: unknown, records: unknown, now: unknown, timeZone: unknown, locale: unknown) {
+    return shared.run(toolsText, verb, input, records, now, timeZone, locale, options);
+  }
+
+  return { context: contextForUser, run: runForUser };
 }
 
 async function listWork(caller: CallerContext) {
@@ -349,7 +408,7 @@ async function listWork(caller: CallerContext) {
 }
 
 async function describeWork(caller: CallerContext, now: Date, args: DescribeArgs) {
-  const runner = createToolRunner(caller.env);
+  const runner = scopedRunner(caller.env, caller.props.userId);
   const answer = await describeSidekick({
     db: caller.env.DB,
     bucket: caller.env.BUNDLES,
@@ -370,7 +429,7 @@ async function describeWork(caller: CallerContext, now: Date, args: DescribeArgs
 }
 
 async function runWork(caller: CallerContext, now: Date, args: RunArgs) {
-  const runner = createToolRunner(caller.env);
+  const runner = scopedRunner(caller.env, caller.props.userId);
   // The phone gets a silent sync push after the answer (connector-run.ts sendBackgroundSync).
   const executionContext = caller.ctx;
   const waitUntil = executionContext.waitUntil.bind(executionContext);

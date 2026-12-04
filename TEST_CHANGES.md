@@ -83,6 +83,36 @@ the test can still fail for the reason it exists.
 - Suite: scripts/test-all.sh in the worktree: test guard 42 OK; backend 299 files, 3536 passed; shell 1643, 0 failures;
   midas-intel 31 OK. ALL SUITES PASSED.
 
+## 2026-12-03: connector runner handed to agent C is the shared runner scoped to the caller, worktree connector-mcp, branch agent/connector-mcp (ACCEPTED, with a stronger check than asked)
+
+- Asked by: lead session for agent D (agent/connector-mcp), Sidekicks in Claude connector build.
+- Test: backend/test/connector-mcp-account.test.ts (committed 303cbaf, same day), describe "the shapes
+  connector-run.ts takes (agent C, 2026-12-03)", tests "run_action passes now as a Date, the runner, and a push bound
+  to the request's waitUntil" and "list_sidekicks and describe_sidekick get the stores, the user and a Date".
+- Asked for: replace `expect(runArgs.runner).toBe(FAKE_RUNNER)` with `typeof runner.context/run === "function"`, and
+  drop `runner: FAKE_RUNNER` from the describe `toMatchObject` in favour of `typeof describeArgs.runner.run`.
+  Not done as asked: a typeof check passes for any object with functions, including one never connected to
+  createToolRunner, so it asserts less.
+- Change made: FAKE_RUNNER's `context`/`run` are now recording functions (reset in beforeEach). Test 1 calls
+  `runArgs.runner.run(...)` with agent C's 7 arguments and asserts exactly that call, plus `{ scope: "user-a" }`,
+  reached FAKE_RUNNER.run. Test 2 drops `runner: FAKE_RUNNER` from `toMatchObject` and asserts that
+  `describeArgs.runner.context(...)` with 5 arguments reached FAKE_RUNNER.context with `{ scope: "user-a" }`.
+  `expect(runnerMock.mock.calls[0][0]).toBe(env)` and every other assertion kept.
+- Reason: the test was over-specified (object identity), and the runner interface changed under it. Agent B's runner
+  (branch agent/connector-runner, d1da0ad, backend/src/tool-runner.ts) is shared per isolate and takes a last
+  `options?: { scope }` ("the scope (the caller passes the user id) keeps one ..."; `export type RunOptions =
+  { scope?: string; ... }`); lead message to agent D, 2026-12-03: "pass { scope: userId }"; feature: founder,
+  docs/PRODUCT.md "Plan additions, 2026-12-03: Sidekicks in Claude". So connector-mcp.ts now hands C a per-user
+  wrapper (scopedRunner), and identity with createToolRunner's object can no longer hold. What the test exists for,
+  that C gets the runner from createToolRunner(env), is now checked by calling through it.
+- Proof it can still fail (backend/src/connector-mcp.ts edited temporarily, restored byte for byte, cmp clean):
+  A) `const options = { scope: userId }` -> `{}`: both tests fail (scope missing from the forwarded call).
+  B) scopedRunner returns no-op functions instead of forwarding to the shared runner: both tests fail
+  (nothing reached FAKE_RUNNER). The typeof version asked for would have passed B.
+- Result: `npx vitest run test/connector-mcp-account.test.ts test/connector-mcp-runner.test.ts`: 2 files, 9 tests
+  passed (before the change: 2 failed, 7 passed). Full suite not run here (lead runs it; src/connector-grants.ts,
+  connector-run.ts, tool-runner.ts are uncommitted stubs in this worktree).
+
 ## 2026-12-03: connector refusal shown in the handler's own words; guest test seeds the real guest name, worktree connector-mcp, branch agent/connector-mcp (ACCEPTED, both)
 
 - Asked by: agent D in worktree connector-mcp (agent/connector-mcp), Sidekicks in Claude connector build.
