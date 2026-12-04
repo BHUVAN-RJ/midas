@@ -107,6 +107,20 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "grocery-analysis": { path: join(intelRoot, "docs", "research", "grocery", "ANALYSIS.md"), about: "What users love and leave in grocery list apps" },
     "grocery-apps": { path: join(intelRoot, "docs", "research", "grocery", "apps-love-hate.md"), about: "Grocery list apps compared, what users love and hate" },
     "grocery-sharing": { path: join(intelRoot, "docs", "research", "grocery", "sharing-and-recipe-import.md"), about: "Grocery list sharing and recipe import: how apps do it" },
+    // Daily Planner (founder, 2026-12-03, "build this daily planner sidekick"): its primitive and
+    // research, for its own agent
+    "planner-primitive": { path: join(repoRoot, "docs", "primitives", "daily-planner", "README.md"), about: "Daily Planner: the block index (every option, core or on request) and where each lives" },
+    "planner-records": { path: join(repoRoot, "docs", "primitives", "daily-planner", "records.md"), about: "Daily Planner: every record shape, alerts from a task, time zones" },
+    "planner-recipe": { path: join(repoRoot, "docs", "primitives", "daily-planner", "recipe.md"), about: "Daily Planner: the Structured preset, theme tokens and the build order" },
+    "planner-checklist": { path: join(repoRoot, "docs", "primitives", "daily-planner", "checklist.md"), about: "Daily Planner: the 56-item completeness checklist, with a test for each" },
+    "planner-block-day": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "day-view.md"), about: "Daily Planner: the day view (timeline, all-day row)" },
+    "planner-block-time": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "time.md"), about: "Daily Planner: now line, time left, free time, capacity, overlaps" },
+    "planner-block-capture": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "capture.md"), about: "Daily Planner: adding a task, pickers, inbox, drag onto a time" },
+    "planner-block-rescheduling": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "rescheduling.md"), about: "Daily Planner: move, resize, roll-over, shift the rest" },
+    "planner-block-item": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "item.md"), about: "Daily Planner: a task's colour, icon, time, completion, subtasks" },
+    "planner-block-outside": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "outside.md"), about: "Daily Planner: notifications, widget, Live Activity, Watch" },
+    "planner-analysis": { path: join(intelRoot, "docs", "research", "daily-planner", "ANALYSIS.md"), about: "What users love and leave in daily planner apps" },
+    "planner-structured": { path: join(intelRoot, "docs", "research", "daily-planner", "structured-ui-teardown.md"), about: "Structured, screen by screen: the look the planner follows" },
   };
 }
 

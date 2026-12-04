@@ -48,6 +48,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   timer: "timer",
   // Founder, 2026-11-30 (pick 7): every Sidekick has a repair agent of its own; Daily Progress too.
   progress: "progress",
+  // Founder, 2026-12-03: "build this daily planner sidekick and publish it" (Structured-style).
+  planner: "planner",
 };
 
 // A Sidekick Make built for one person (founder, 2026-11-30) has its own repair agent, written by

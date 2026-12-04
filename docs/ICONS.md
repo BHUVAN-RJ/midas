@@ -44,3 +44,12 @@ the colour the Add to Home Screen sheet shows) is the bill green, `#2E9E5B` / `#
 
 A repair agent edits only the manifest's colours; drawn artwork is shell code and ships in an
 app build.
+
+## Symbol tiles
+
+Sidekicks without drawn artwork: the manifest's `symbol` in white on `background` /
+`backgroundDark`.
+
+| Sidekick | Symbol | Light | Dark |
+|---|---|---|---|
+| Daily Planner (`planner`, 2026-12-03) | `calendar.day.timeline.left` | `#5B6CF0` | `#404CA8` |

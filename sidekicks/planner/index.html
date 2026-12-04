@@ -1,0 +1,3981 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Daily Planner</title>
+<style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
+/* Daily Planner: the day as a timeline of task bubbles, a week strip, an inbox (founder,
+   2026-12-03; docs/primitives/daily-planner, Structured preset in Midas's own look). Colours are
+   variables so the settings engine (manifest.json "settings") can change them; dark mode has its
+   own values. Task colours (--p-*) are the person's own picks and stay the same in both modes. */
+:root {
+  color-scheme: light;
+  --bg: #F2F2F5; --sheet: #FFFFFF; --ink: #1C1C1E; --ink2: #6E6E73; --rule: #E5E5EA;
+  --accent: #4F5BD5; --accent-ink: #FFFFFF; --accent-soft: #E6E8FB; --now: #4F5BD5;
+  --bubble: #E9E9EE; --line: #D6D6DC; --late: #C7372B; --ok: #2E8A50; --warn: #A15C00;
+  --toast: #1C1C1E; --toast-ink: #FFFFFF; --tabbar: #FFFFFF; --tick-ink: #FFFFFF; --scrim: #000000;
+  --p-coral: #F2766B; --p-orange: #F5A04A; --p-yellow: #E5B530; --p-green: #5DB37E;
+  --p-teal: #3FA7A3; --p-blue: #4F8EDB; --p-indigo: #7B6FE0; --p-pink: #D96BA8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000000; --sheet: #1C1C1E; --ink: #F5F5F7; --ink2: #98989F; --rule: #2C2C2E;
+    --accent: #8C98F5; --accent-ink: #000000; --accent-soft: #2A2E52; --now: #8C98F5;
+    --bubble: #2C2C2E; --line: #3A3A3C; --late: #FF6B5E; --ok: #4CC97A; --warn: #F5B041;
+    --toast: #F5F5F7; --toast-ink: #000000; --tabbar: #2C2C2E; --tick-ink: #FFFFFF; --scrim: #000000;
+    --p-coral: #F2766B; --p-orange: #F5A04A; --p-yellow: #E5B530; --p-green: #5DB37E;
+    --p-teal: #3FA7A3; --p-blue: #4F8EDB; --p-indigo: #7B6FE0; --p-pink: #D96BA8;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 17px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 96px) env(safe-area-inset-left); }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+[hidden] { display: none; }
+#main { min-height: 100%; }
+
+/* Header: the date, the week strip, the day's load */
+.head { padding: 4px 16px 10px; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; gap: 8px; }
+.bar .link { color: var(--accent); font-size: 17px; }
+.head-tools { display: flex; align-items: center; gap: 8px; }
+.today-pill { border-radius: 15px; padding: 5px 12px; font-size: 15px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+.help { width: 30px; height: 30px; border-radius: 15px; background: var(--sheet); color: var(--ink2); font-weight: 600; }
+.title { margin: 0; font-size: 28px; font-weight: 700; color: var(--ink); }
+.title button { font-weight: inherit; text-align: left; }
+.title .year, .title .chev { color: var(--accent); font-weight: 600; }
+.wday { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 12px; min-width: 0; }
+.wday .wd { font-size: 12px; color: var(--ink2); }
+.wday .wn { width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px; }
+.wday.is-today .wn { color: var(--accent); }
+.wday.is-selected .wn { background: var(--ink); color: var(--bg); }
+.wday.is-today.is-selected .wn { background: var(--accent); color: var(--accent-ink); }
+.dots { display: flex; height: 7px; gap: 2px; }
+.dot { width: 7px; height: 7px; border-radius: 4px; background: var(--tc); }
+
+/* The timeline sheet */
+.sheet-body { background: var(--sheet); border-radius: 28px 28px 0 0; min-height: 70vh; padding: 10px 12px 24px; }
+.grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.timeline, .list { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: flex-start; gap: 8px; position: relative; }
+.row .text { flex: 1; min-width: 0; text-align: left; padding: 6px 0; }
+.row .t { font-weight: 600; overflow-wrap: anywhere; color: var(--ink); }
+.row .n { font-size: 13px; color: var(--ink2); }
+.row .n.late { color: var(--late); font-weight: 600; }
+.row.done .t { text-decoration: line-through; color: var(--ink2); }
+.gutter { width: 48px; flex: none; text-align: right; font-size: 12px; color: var(--ink2); padding-top: 8px; display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
+.gutter .end { padding-bottom: 4px; }
+.track { width: 60px; flex: none; display: flex; justify-content: center; position: relative; align-self: stretch; padding: 4px 0; }
+.track::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: var(--line); }
+.past .track::before { background: var(--tc); }
+.track.dashed::before { background: repeating-linear-gradient(to bottom, var(--line) 0 5px, transparent 5px 10px); }
+.track.dashed.past::before { background: repeating-linear-gradient(to bottom, var(--accent) 0 5px, transparent 5px 10px); }
+.ico { font-size: 22px; line-height: 1; }
+.row .acts { display: flex; gap: 6px; align-items: center; padding-top: 8px; }
+.row .act { border-radius: 9px; padding: 5px 10px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
+.row .act.tick { width: 26px; height: 26px; border-radius: 13px; padding: 0; border: 2px solid currentColor; color: var(--ink2); background: transparent; display: flex; align-items: center; justify-content: center; margin-top: 10px; flex: none; }
+.row .act.tick svg { width: 14px; height: 14px; visibility: hidden; }
+.row .act.tick.ticked { border-color: var(--tc); background: var(--tc); color: var(--tick-ink); }
+.row .act.tick.ticked svg { visibility: visible; }
+.row .act[data-action="complete"] { color: var(--ink2); }
+.row .act[data-action="uncomplete"] { color: var(--tick-ink); }
+.sheet-acts .act[data-action="remove"] { color: var(--late); }
+.tl-anchor .bubble { height: 44px; width: 44px; }
+.tl-gap, .tl-overlap, .tl-now { display: flex; gap: 8px; align-items: stretch; min-height: 38px; }
+.gap-add { border-radius: 14px; padding: 4px 10px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--accent-soft); margin-left: 8px; }
+.now-time { font-weight: 700; color: var(--now); padding-top: 10px; }
+.now-dot { width: 11px; height: 11px; border-radius: 6px; background: var(--now); margin-top: 13px; z-index: 1; }
+.now-rule { flex: 1; height: 2px; margin-top: 17px; background: var(--now); border-radius: 1px; }
+.overlap { margin: 8px 0; font-size: 13px; color: var(--ink2); }
+.overlap b { color: var(--accent); }
+.lifted { z-index: 5; opacity: .92; }
+.drag-time { position: absolute; left: 0; top: -22px; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 700; }
+.inbox-empty, .empty { color: var(--ink2); text-align: center; margin: 48px 0; }
+.empty-add { margin-top: 12px; border-radius: 18px; padding: 9px 16px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
+.welcome { background: var(--accent-soft); border-radius: 18px; padding: 14px 16px; margin: 0 0 14px; }
+.welcome h2 { margin: 0 0 10px; font-size: 20px; }
+.welcome label { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px; }
+.welcome select { border: 0; border-radius: 9px; padding: 6px 10px; background: var(--sheet); color: var(--ink); }
+.welcome .go { width: 100%; margin-top: 6px; }
+
+/* Week view: seven columns of bubbles */
+.week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.wcol { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 12px; border-radius: 14px; min-height: 220px; }
+.wcol.is-today { background: var(--accent-soft); }
+.wcol .wd { font-size: 12px; color: var(--ink2); }
+.wcol .wn { font-weight: 700; }
+.mini { width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; background: var(--bubble); border: 2px solid var(--tc); font-size: 16px; }
+.mini.done { background: var(--tc); }
+.week-nav { display: flex; gap: 6px; }
+.week-nav button { width: 34px; height: 34px; border-radius: 17px; background: var(--sheet); color: var(--accent); font-size: 20px; }
+
+/* Tab bar and the round add button */
+.tab { flex: 1; border-radius: 22px; padding: 9px 0; font-size: 15px; font-weight: 600; color: var(--ink2); }
+.tab.on { background: var(--bubble); color: var(--ink); }
+.tab .count { font-size: 12px; color: var(--accent); }
+.plus { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 11; width: 54px; height: 54px; border-radius: 27px; background: var(--accent); color: var(--accent-ink); font-size: 30px; line-height: 54px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); }
+
+/* Sheets: add, edit, month */
+.scrim { position: fixed; inset: 0; z-index: 20; background: var(--scrim); opacity: .3; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--sheet); border-radius: 24px 24px 0 0; padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px); max-height: 92vh; overflow-y: auto; box-shadow: 0 -8px 40px rgba(0, 0, 0, .2); }
+.sheet-top { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.title-input { flex: 1; border: 0; border-radius: 12px; background: var(--bg); padding: 12px 14px; font-size: 19px; font-weight: 600; color: var(--ink); min-width: 0; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; }
+.chip { flex: none; border-radius: 16px; padding: 7px 12px; font-size: 15px; background: var(--bg); color: var(--ink); }
+.chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.chip.icon { font-size: 20px; padding: 5px 9px; }
+.swatch { flex: none; width: 32px; height: 32px; border-radius: 16px; background: var(--tc); border: 3px solid var(--sheet); outline: 2px solid transparent; }
+.swatch.on { outline-color: var(--tc); }
+.when-row { display: flex; gap: 8px; margin: 0 0 10px; }
+.when-row input { flex: 1; border: 0; border-radius: 12px; background: var(--bg); padding: 10px 12px; font-size: 17px; color: var(--ink); min-width: 0; }
+.sheet-label { font-size: 13px; color: var(--ink2); margin: 4px 0 6px; }
+.sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.sheet-acts { color: var(--ink); }
+.sheet-acts .act { border-radius: 12px; padding: 9px 14px; font-weight: 600; background: var(--bg); }
+.go { display: block; width: 100%; background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 13px 18px; font-weight: 600; }
+.month-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 10px; }
+.month-head h2 { margin: 0; font-size: 20px; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.month-grid .md { font-size: 12px; color: var(--ink2); padding: 4px 0; }
+.mday { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; }
+.mday .wn { width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.mday.is-today .wn { color: var(--accent); }
+.mday.is-selected .wn { background: var(--ink); color: var(--bg); }
+.mday.is-today.is-selected .wn { background: var(--accent); color: var(--accent-ink); }
+
+/* Menu, How it works, the Undo bar */
+.how { padding: 0 16px; }
+.how p { margin: 0 0 12px; }
+.menu-catch { position: fixed; inset: 0; z-index: 30; }
+.menu { position: fixed; top: calc(env(safe-area-inset-top) + 48px); right: 14px; z-index: 31; min-width: 220px; background: var(--sheet); border-radius: 13px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); overflow: hidden; }
+.menu button { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+.menu button:last-child { border-bottom: 0; }
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 80px); z-index: 40; background: var(--toast); color: var(--toast-ink); border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.toast button { color: var(--toast-ink); font-weight: 700; text-decoration: underline; }
+
+/* A task's colour: one class per colour of the palette, set on the task's row, dot or swatch */
+.tc-coral { --tc: var(--p-coral); } .tc-orange { --tc: var(--p-orange); } .tc-yellow { --tc: var(--p-yellow); }
+.tc-green { --tc: var(--p-green); } .tc-teal { --tc: var(--p-teal); } .tc-blue { --tc: var(--p-blue); }
+.tc-indigo { --tc: var(--p-indigo); } .tc-pink { --tc: var(--p-pink); }
+@keyframes tick-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.just-ticked .bubble, .just-ticked .act.tick { animation: tick-pop .35s ease-out; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* APP STYLE (the Sidekick's own look goes here). Every class a rule below names is a part the page
+   draws: check-sidekick.mjs wants a settings entry for its colour and its size (part or selector
+   naming the class), and a show entry where it can be hidden. A class that only marks a state
+   (done, late, active) is listed instead, e.g. "not a part: done, active", in a comment of its own. */
+/* not a part: done, current, past, warn, over */
+.bubble { width: 56px; height: var(--h, 56px); border-radius: 28px; flex: none; display: flex; align-items: flex-start; justify-content: center; padding-top: 16px; background: var(--bubble); border: 2px solid var(--tc, var(--line)); position: relative; z-index: 1; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.done .bubble, .past .bubble { background: var(--tc); }
+.current .bubble { background: linear-gradient(to bottom, var(--tc) var(--fill, 0%), var(--bubble) var(--fill, 0%)); }
+.gap { flex: 1; display: flex; align-items: center; font-size: 14px; color: var(--ink2); }
+.tl-now { color: var(--now); }
+.week-strip { display: flex; gap: 2px; margin: 8px 0 4px; color: var(--ink); }
+.capacity { margin: 6px 0 0; font-size: 13px; color: var(--ink2); }
+.capacity.warn { color: var(--warn); }
+.capacity.over { color: var(--late); font-weight: 600; }
+.group-label { margin: 10px 0 4px 4px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.replan { border-radius: 14px; padding: 5px 12px; font-size: 14px; font-weight: 600; background: var(--accent); color: var(--accent-ink); }
+.tabs { position: fixed; left: 18px; right: 86px; bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 10; display: flex; gap: 4px; padding: 5px; border-radius: 27px; background: var(--tabbar); box-shadow: 0 6px 20px rgba(0, 0, 0, .15); }
+</style>
+</head>
+<body>
+<div id="main"></div>
+<script>
+// Midas local store for Sidekicks. Paste this into the Sidekick bundle's inline script (its
+// hash goes into the deploy like any other script). It talks to the Midas shell on the phone
+// through plain fetch to the Sidekick's own origin: no bridge, works without a connection.
+//
+//   await store.set('reminder:42', { at: new Date(2026, 9, 9, 9, 0).toISOString(),
+//                                    title: 'Call mom', repeat: { every: 'week' },
+//                                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+//   const reminder = await store.get('reminder:42');     // null if absent
+//   const all = await store.query('reminder:');          // [{ key, value }], sorted by key
+//   await store.update('reminder:42', { done: true, snoozedUntil: null });  // merge, RFC 7396
+//   await store.delete('reminder:42');
+//   var ref = await store.putFile(blob);                 // "file:<id>", put it in a record
+//   img.src = await store.fileUrl(ref);                  // a blob: URL for the file's bytes
+//
+// Every record has a type: the Sidekick's manifest.json declares one JSON Schema per key prefix
+// under "types", and the shell stamps "$type" and checks the value on every set and update. A
+// record that does not fit is rejected at write time: the promise rejects with the reason and
+// nothing is written. `update` merges a patch into the stored record: a field set to null is
+// removed, an object field is merged, every other field is replaced.
+//
+// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
+// shell keeps the file, sends it to the server before the record that points to it, and gives it
+// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+//
+// Opened from a jess work log card (founder, 2026-10-31), the page is told which record jess
+// changed: give every record's element `data-key="<its key>"` and the change is found, centred
+// and marked in Volt by itself. A page that shows records in lists, months or days also opens the
+// one holding the key, and a page with its own scroller scrolls to it itself (the SDK only scrolls
+// a container that really scrolls); an edit's old value and a deleted record's row (with Undo)
+// are the page's:
+//
+//   var focus = await store.focus();   // { key, op: 'new'|'edit'|'delete', before } or null
+//   store.markChange(element);         // centre and mark an element again (after a re-render)
+var store = (function createMidasStore() {
+  var storeURL = window.location.origin + '/_midas/store';
+  var filesURL = window.location.origin + '/_midas/files';
+
+  async function sendToShell(request) {
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    };
+    var response = await fetch(storeURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
+  async function setRecord(key, value) {
+    await sendToShell({ op: 'set', key: key, value: value });
+  }
+
+  async function getRecord(key) {
+    var reply = await sendToShell({ op: 'get', key: key });
+    return reply.value;
+  }
+
+  async function updateRecord(key, patch) {
+    var reply = await sendToShell({ op: 'update', key: key, patch: patch });
+    return reply.value;
+  }
+
+  async function deleteRecord(key) {
+    await sendToShell({ op: 'delete', key: key });
+  }
+
+  async function queryRecords(prefix) {
+    var reply = await sendToShell({ op: 'query', prefix: prefix || '' });
+    return reply.records;
+  }
+
+  async function putFile(blob) {
+    // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
+    var bytes = await new Response(blob).arrayBuffer();
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+      body: bytes,
+    };
+    var response = await fetch(filesURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply.ref;
+  }
+
+  async function fileUrl(reference) {
+    var fileId = String(reference).replace(/^file:/, '');
+    var response = await fetch(filesURL + '/' + encodeURIComponent(fileId));
+    if (!response.ok) {
+      throw new Error('no such file');
+    }
+    var blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  // The change a jess card opened this page at; asked once, kept for the page's later calls
+  var focusRequest = null;
+
+  async function askFocus() {
+    try {
+      var reply = await sendToShell({ op: 'focus' });
+      return reply.focus || null;
+    } catch (error) {
+      // An older shell does not know the op: the page opens as usual
+      return null;
+    }
+  }
+
+  function readFocus() {
+    if (!focusRequest) {
+      focusRequest = askFocus();
+    }
+    return focusRequest;
+  }
+
+  // The mark (docs/mockups/jess-worklog-links-2026-10-31.html): Volt in 180 ms, held 1.2 s,
+  // faded over 1.2 s, with a 3 pt ink edge on the left (Volt alone is 1.2:1 on white)
+  var markInMs = 180;
+  var markHoldMs = 1200;
+  var markFadeMs = 1200;
+
+  // The nearest container that really scrolls; null when the page scrolls itself (a custom
+  // scroller), so the SDK never moves a container the page keeps still
+  function scrollingAncestor(element) {
+    var current = element.parentElement;
+    while (current && current !== document.body && current !== document.documentElement) {
+      var overflowY = window.getComputedStyle(current).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && current.scrollHeight > current.clientHeight) {
+        return current;
+      }
+      current = current.parentElement;
+    }
+    var page = document.scrollingElement || document.documentElement;
+    var pageOverflow = window.getComputedStyle(document.body).overflowY;
+    if (pageOverflow !== 'hidden' && page.scrollHeight > window.innerHeight) {
+      return page;
+    }
+    return null;
+  }
+
+  function centre(element) {
+    var container = scrollingAncestor(element);
+    if (!container) {
+      return;
+    }
+    var box = element.getBoundingClientRect();
+    var isPage = container === document.scrollingElement || container === document.documentElement;
+    var containerTop = isPage ? 0 : container.getBoundingClientRect().top;
+    var visibleHeight = isPage ? window.innerHeight : container.clientHeight;
+    var target = container.scrollTop + (box.top - containerTop) - (visibleHeight - box.height) / 2;
+    container.scrollTop = Math.max(0, target);
+  }
+
+  function markChange(element) {
+    if (!element) {
+      return;
+    }
+    centre(element);
+    var ownBackground = window.getComputedStyle(element).backgroundColor;
+    var total = markInMs + markHoldMs + markFadeMs;
+    var lit = { backgroundColor: '#CEFF00', boxShadow: 'inset 3px 0 0 #111111' };
+    var keyframes = [
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 0 },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: markInMs / total },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: (markInMs + markHoldMs) / total },
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 1 },
+    ];
+    element.animate(keyframes, { duration: total, easing: 'ease-out' });
+  }
+
+  function elementForKey(key) {
+    var all = document.querySelectorAll('[data-key]');
+    for (var index = 0; index < all.length; index += 1) {
+      if (all[index].getAttribute('data-key') === key) {
+        return all[index];
+      }
+    }
+    return null;
+  }
+
+  // Waits up to 3 s for the page to draw the record, then marks it once
+  var markWaitMs = 3000;
+
+  async function markFocusWhenDrawn() {
+    var focus = await readFocus();
+    if (!focus) {
+      return;
+    }
+    var found = elementForKey(focus.key);
+    if (found) {
+      markChange(found);
+      return;
+    }
+    var observer = new MutationObserver(checkForElement);
+    function checkForElement() {
+      var drawn = elementForKey(focus.key);
+      if (!drawn) {
+        return;
+      }
+      observer.disconnect();
+      markChange(drawn);
+    }
+    function stopWaiting() {
+      observer.disconnect();
+    }
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-key'] });
+    window.setTimeout(stopWaiting, markWaitMs);
+  }
+
+  markFocusWhenDrawn();
+
+  return { set: setRecord, get: getRecord, update: updateRecord, delete: deleteRecord, query: queryRecords, putFile: putFile, fileUrl: fileUrl, focus: readFocus, markChange: markChange };
+})();
+// Midas settings engine for Sidekicks (repair lanes W5, founder D1, 2026-11-13). Paste this into
+// the Sidekick page's inline script, after the store helper, and into tools.js between
+// "copied from index.html" markers. It is core: the Make It Yours panel may be hidden, this engine
+// may not be removed (runner/core-checks/settings-engine.mjs).
+//
+// The Sidekick's manifest.json "settings" is its catalogue: every setting a person can change by
+// saying it, with its type, allowed values, default and the page part it changes:
+//
+//   "settings": {
+//     "entries": [
+//       { "key": "drop.colour", "label": "Water drop colour", "type": "colour", "part": "drop",
+//         "selector": ".drop", "css": "--drop-colour", "default": "#2F9BEA" },
+//       { "key": "streak.show", "label": "Streak chip", "type": "show", "part": "streak",
+//         "selector": ".streak", "default": true, "tools": [] },
+//       { "key": "dates.format", "label": "Date format", "type": "dateFormat", "part": "dates",
+//         "values": ["day-month", "month-day"], "default": "day-month" }
+//     ],
+//     "alsoSet": { "preset": "custom" }          (optional: written with every change)
+//   }
+//
+// Types:
+//   colour      "#RRGGBB"; with a selector the engine sets `css` (a property, or a --custom one)
+//   size        s | m | l | xl; with a selector the engine scales the part (zoom)
+//   show        true | false; with a selector false hides the part; a tool it names answers
+//               "turned off" while it is off (D1: the code and the tool stay)
+//   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
+//   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
+// An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
+//
+// Every value lives in one record, settings:self, next to anything else the page keeps there.
+// The page:
+//
+//   var settingsWatch = MidasSettings.watch({ catalogue: SETTINGS_CATALOGUE,
+//     read: readSettingsRecord,                    (the page's own read of settings:self)
+//     onChange: function redrawForSettings(values) { renderAll(); } });
+//   MidasSettings.formatDate(SETTINGS_CATALOGUE, settingsWatch.record(), 'dates.format', date)
+//     || pageOwnFormat(date);                      (null while the format is auto, the page's own)
+//
+// tools.js, before its export:
+//
+//   MidasSidekickTools = MidasSettings.attachTools(MidasSidekickTools, { sidekickId: 'hydration',
+//     catalogue: SETTINGS_CATALOGUE });
+//
+// It is a plain script: no imports, one global, a CommonJS export at the end for Node and the
+// Worker (backend/src/repair-setting.ts checks and writes the same values with it).
+var MidasSettings = (function createMidasSettings() {
+  'use strict';
+
+  var RECORD_KEY = 'settings:self';
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
+  var SIZES = ['s', 'm', 'l', 'xl'];
+  // How much each size scales a part; m is the page as drawn
+  var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
+  // auto: the page's own format, as built
+  var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
+  var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+  var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
+  var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
+  // A CSS property name, or a custom property (--name)
+  var CSS_PATTERN = /^(--)?[a-z][a-z0-9-]{0,60}$/;
+  // A selector may not leave its rule or load anything
+  var SELECTOR_FORBIDDEN = /[{};@\\<>]|url\s*\(/i;
+  var MAX_ENTRIES = 120;
+  var STYLE_ID = 'midas-settings';
+  var WATCH_INTERVAL_MS = 1000;
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var ON_WORDS = ['true', 'on', 'yes', 'show', 'shown', 'visible'];
+  var OFF_WORDS = ['false', 'off', 'no', 'hide', 'hidden', 'remove'];
+
+  function isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  /* ---------- The catalogue ---------- */
+
+  function entriesOf(catalogue) {
+    if (!isPlainObject(catalogue) || !Array.isArray(catalogue.entries)) {
+      return [];
+    }
+    return catalogue.entries;
+  }
+
+  function entryFor(catalogue, key) {
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      if (entries[index].key === key) {
+        return entries[index];
+      }
+    }
+    return null;
+  }
+
+  // The values an entry may take, as a list; a colour takes any #RRGGBB and gives null
+  function allowedValues(entry) {
+    if (entry.type === 'show') {
+      return [true, false];
+    }
+    if (entry.type === 'size') {
+      return Array.isArray(entry.values) ? entry.values : SIZES;
+    }
+    if (entry.type === 'dateFormat') {
+      return Array.isArray(entry.values) ? entry.values : DATE_FORMATS;
+    }
+    if (entry.type === 'choice') {
+      return Array.isArray(entry.values) ? entry.values : [];
+    }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  function entryProblems(entry, index, seenKeys) {
+    var where = 'settings.entries[' + index + ']';
+    if (!isPlainObject(entry)) {
+      return [where + ' must be an object'];
+    }
+    var problems = [];
+    if (typeof entry.key !== 'string' || !KEY_PATTERN.test(entry.key)) {
+      problems.push(where + '.key must be a name like "title.colour"');
+    } else if (seenKeys.indexOf(entry.key) !== -1) {
+      problems.push(where + '.key "' + entry.key + '" is listed twice');
+    } else {
+      seenKeys.push(entry.key);
+    }
+    if (typeof entry.label !== 'string' || entry.label.trim().length === 0 || entry.label.length > 80) {
+      problems.push(where + '.label must be a few words');
+    }
+    if (TYPES.indexOf(entry.type) === -1) {
+      problems.push(where + '.type must be one of ' + TYPES.join(', '));
+      return problems;
+    }
+    if (typeof entry.part !== 'string' || !PART_PATTERN.test(entry.part)) {
+      problems.push(where + '.part must name the page part it changes');
+    }
+    if (entry.selector !== undefined) {
+      var selectorIsText = typeof entry.selector === 'string' && entry.selector.trim().length > 0 && entry.selector.length <= 300;
+      if (!selectorIsText || SELECTOR_FORBIDDEN.test(entry.selector)) {
+        problems.push(where + '.selector must be a plain CSS selector');
+      }
+      if (entry.type === 'dateFormat' || entry.type === 'choice') {
+        problems.push(where + ' is read by the page; it has no selector');
+      }
+    }
+    if (entry.type === 'colour') {
+      if (entry.selector !== undefined && cssProperties(entry).length === 0) {
+        problems.push(where + '.css must name the property (or properties) the colour sets');
+      }
+    }
+    var values = allowedValues(entry);
+    if (entry.values !== undefined) {
+      var listFits = Array.isArray(entry.values) && entry.values.length > 0;
+      if (!listFits || entry.type === 'colour' || entry.type === 'show') {
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
+        for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
+          if (known.indexOf(entry.values[valueIndex]) === -1) {
+            problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
+          }
+        }
+      }
+    }
+    if (entry.type === 'choice' && !Array.isArray(entry.values)) {
+      problems.push(where + ' is a choice and needs values');
+    }
+    var defaultFits = values === null ? COLOUR_PATTERN.test(String(entry['default'])) : values.indexOf(entry['default']) !== -1;
+    if (!defaultFits) {
+      problems.push(where + '.default must be one of its values');
+    }
+    problems = problems.concat(contrastFieldProblems(entry, where));
+    if (entry.tools !== undefined) {
+      var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
+      if (!toolsFit) {
+        problems.push(where + '.tools is a list, for show only');
+      }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
+    }
+    return problems;
+  }
+
+  // Why a manifest's "settings" is not a catalogue; empty when it is.
+  function catalogueProblems(catalogue) {
+    if (!isPlainObject(catalogue)) {
+      return ['settings must be an object with entries'];
+    }
+    if (!Array.isArray(catalogue.entries) || catalogue.entries.length === 0) {
+      return ['settings.entries must list at least one setting'];
+    }
+    if (catalogue.entries.length > MAX_ENTRIES) {
+      return ['settings.entries holds at most ' + MAX_ENTRIES];
+    }
+    var problems = [];
+    var seenKeys = [];
+    for (var index = 0; index < catalogue.entries.length; index += 1) {
+      problems = problems.concat(entryProblems(catalogue.entries[index], index, seenKeys));
+    }
+    if (catalogue.alsoSet !== undefined && !isPlainObject(catalogue.alsoSet)) {
+      problems.push('settings.alsoSet must be an object');
+    }
+    return problems;
+  }
+
+  // The CSS properties a colour entry sets: "color", "--accent" or a list of them; empty when
+  // any of them is not a property name
+  function cssProperties(entry) {
+    var names = Array.isArray(entry.css) ? entry.css : [entry.css];
+    if (names.length === 0 || names.length > 6) {
+      return [];
+    }
+    for (var index = 0; index < names.length; index += 1) {
+      if (typeof names[index] !== 'string' || !CSS_PATTERN.test(names[index])) {
+        return [];
+      }
+    }
+    return names;
+  }
+
+  /* ---------- Values ---------- */
+
+  // The value an entry takes from what was said or stored, or { problem }. "On", "hide", "blue"
+  // as "#0000FF" are a person's words; the backend's model gives the exact value.
+  function checkValue(entry, said) {
+    if (entry === null || entry === undefined) {
+      return { problem: 'no such setting' };
+    }
+    if (entry.type === 'colour') {
+      var colour = typeof said === 'string' ? said.trim() : '';
+      if (!COLOUR_PATTERN.test(colour)) {
+        return { problem: entry.label + ' takes a colour like #2F6FEB' };
+      }
+      return { value: colour.toUpperCase() };
+    }
+    if (entry.type === 'show') {
+      if (typeof said === 'boolean') {
+        return { value: said };
+      }
+      var word = String(said === null || said === undefined ? '' : said).trim().toLowerCase();
+      if (ON_WORDS.indexOf(word) !== -1) {
+        return { value: true };
+      }
+      if (OFF_WORDS.indexOf(word) !== -1) {
+        return { value: false };
+      }
+      return { problem: entry.label + ' is on or off' };
+    }
+    var values = allowedValues(entry);
+    for (var index = 0; index < values.length; index += 1) {
+      if (values[index] === said) {
+        return { value: said };
+      }
+    }
+    // Choices may be booleans written as words ("on" / "off")
+    var text = String(said === null || said === undefined ? '' : said).trim().toLowerCase();
+    for (var choiceIndex = 0; choiceIndex < values.length; choiceIndex += 1) {
+      var choice = values[choiceIndex];
+      var matchesText = typeof choice === 'string' && choice.toLowerCase() === text;
+      var matchesOn = choice === true && ON_WORDS.indexOf(text) !== -1;
+      var matchesOff = choice === false && OFF_WORDS.indexOf(text) !== -1;
+      if (matchesText || matchesOn || matchesOff) {
+        return { value: choice };
+      }
+    }
+    return { problem: entry.label + ' takes ' + values.join(', ') };
+  }
+
+  // Every setting's value: the stored one when it fits, else the default
+  function valuesFrom(catalogue, record) {
+    var values = {};
+    var stored = isPlainObject(record) ? record : {};
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      var picked = Object.prototype.hasOwnProperty.call(stored, entry.key) ? checkValue(entry, stored[entry.key]) : { problem: 'unset' };
+      values[entry.key] = picked.problem ? entry['default'] : picked.value;
+    }
+    return values;
+  }
+
+  // The settings:self value with these changes (and alsoSet) over what is stored; nothing else in
+  // the record is touched. A change to null removes the key (Undo of a setting never set).
+  function recordWith(catalogue, record, changes) {
+    var next = isPlainObject(record) ? copyJson(record) : {};
+    var changedKeys = Object.keys(changes);
+    for (var index = 0; index < changedKeys.length; index += 1) {
+      var key = changedKeys[index];
+      if (changes[key] === null) {
+        delete next[key];
+      } else {
+        next[key] = changes[key];
+      }
+    }
+    var alsoSet = isPlainObject(catalogue) && isPlainObject(catalogue.alsoSet) ? catalogue.alsoSet : {};
+    var alsoKeys = Object.keys(alsoSet);
+    for (var alsoIndex = 0; alsoIndex < alsoKeys.length; alsoIndex += 1) {
+      next[alsoKeys[alsoIndex]] = alsoSet[alsoKeys[alsoIndex]];
+    }
+    return next;
+  }
+
+  // The JSON Schema of an entry's field in settings:self (manifest "types", "settings:")
+  function propertySchemaFor(entry) {
+    if (entry.type === 'colour') {
+      return { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' };
+    }
+    if (entry.type === 'show') {
+      return { type: 'boolean' };
+    }
+    var values = allowedValues(entry);
+    var jsonTypes = [];
+    for (var index = 0; index < values.length; index += 1) {
+      var jsonType = typeof values[index];
+      if (jsonTypes.indexOf(jsonType) === -1) {
+        jsonTypes.push(jsonType);
+      }
+    }
+    return { type: jsonTypes.length === 1 ? jsonTypes[0] : jsonTypes, enum: values.slice() };
+  }
+
+  /* ---------- Drawing ---------- */
+
+  function cssRuleFor(entry, value) {
+    if (entry.type === 'colour') {
+      var declarations = [];
+      var properties = cssProperties(entry);
+      for (var index = 0; index < properties.length; index += 1) {
+        declarations.push(properties[index] + ': ' + value + ' !important;');
+      }
+      return entry.selector + ' { ' + declarations.join(' ') + ' }';
+    }
+    if (entry.type === 'size') {
+      if (value === 'm') {
+        return '';
+      }
+      return entry.selector + ' { zoom: ' + SIZE_ZOOM[value] + ' !important; }';
+    }
+    if (entry.type === 'show') {
+      return value === false ? entry.selector + ' { display: none !important; }' : '';
+    }
+    if (entry.type === 'font') {
+      return fontRuleFor(entry.selector, value);
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
+    }
+    return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
+  }
+
+  // The style sheet for the stored settings. A setting left at its default draws nothing, so the
+  // page is exactly as built until the person changes something.
+  function cssFor(catalogue, record) {
+    var stored = isPlainObject(record) ? record : {};
+    var rules = [];
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      if (typeof entry.selector !== 'string' || !Object.prototype.hasOwnProperty.call(stored, entry.key)) {
+        continue;
+      }
+      var picked = checkValue(entry, stored[entry.key]);
+      if (picked.problem) {
+        continue;
+      }
+      var rule = cssRuleFor(entry, picked.value);
+      if (rule !== '') {
+        rules.push(rule);
+      }
+    }
+    return rules.join('\n');
+  }
+
+  function pad(number) {
+    return number < 10 ? '0' + number : String(number);
+  }
+
+  // A date in one of DATE_FORMATS (English month and weekday names, as the pages write them);
+  // null for auto, when the page writes the date its own way
+  function formatDateAs(format, date) {
+    if (format === 'auto') {
+      return null;
+    }
+    var day = date.getDate();
+    var month = MONTHS[date.getMonth()];
+    var year = date.getFullYear();
+    var weekday = WEEKDAYS[date.getDay()];
+    if (format === 'month-day') {
+      return month + ' ' + day;
+    }
+    if (format === 'day-month-year') {
+      return day + ' ' + month + ' ' + year;
+    }
+    if (format === 'month-day-year') {
+      return month + ' ' + day + ', ' + year;
+    }
+    if (format === 'weekday-day-month') {
+      return weekday + ' ' + day + ' ' + month;
+    }
+    if (format === 'weekday-month-day') {
+      return weekday + ', ' + month + ' ' + day;
+    }
+    if (format === 'numeric-day-first') {
+      return pad(day) + '/' + pad(date.getMonth() + 1) + '/' + year;
+    }
+    if (format === 'numeric-month-first') {
+      return pad(date.getMonth() + 1) + '/' + pad(day) + '/' + year;
+    }
+    return day + ' ' + month;
+  }
+
+  function formatDate(catalogue, record, key, date) {
+    var entry = entryFor(catalogue, key);
+    var values = valuesFrom(catalogue, record);
+    var format = entry === null ? 'auto' : values[key];
+    return formatDateAs(format, date);
+  }
+
+  /* ---------- The page: draw now, and again whenever settings:self changes ---------- */
+
+  function styleElement() {
+    var element = document.getElementById(STYLE_ID);
+    if (element === null) {
+      element = document.createElement('style');
+      element.id = STYLE_ID;
+    }
+    // Last in the head, so a person's setting wins over the page's own rules
+    document.head.appendChild(element);
+    return element;
+  }
+
+  // options: { catalogue, read() -> Promise<record|null>, onChange(values, record), intervalMs }.
+  // Reads settings:self at once, then every second while the page is shown and whenever it is
+  // shown again; draws and calls onChange only when the record changed.
+  function watch(options) {
+    var lastText = null;
+    var lastRecord = null;
+    var checking = false;
+    var intervalMs = options.intervalMs || WATCH_INTERVAL_MS;
+
+    // The page control a set_setting tool names (manifest _meta "midas/page-actions")
+    function drawSettings(record) {
+      styleElement().textContent = cssFor(options.catalogue, record);
+    }
+
+    async function check() {
+      if (checking) {
+        return;
+      }
+      checking = true;
+      try {
+        var record = await options.read();
+        var text = JSON.stringify(record === undefined ? null : record);
+        if (text !== lastText) {
+          var isFirst = lastText === null;
+          lastText = text;
+          lastRecord = record === undefined ? null : record;
+          drawSettings(lastRecord);
+          if (!isFirst && typeof options.onChange === 'function') {
+            options.onChange(valuesFrom(options.catalogue, lastRecord), lastRecord);
+          }
+        }
+      } catch (error) {
+        // The page keeps its last settings when the shell is busy; the next check tries again
+      } finally {
+        checking = false;
+      }
+    }
+
+    function checkWhenShown() {
+      if (!document.hidden) {
+        check();
+      }
+    }
+
+    document.addEventListener('visibilitychange', checkWhenShown);
+    var timer = setInterval(checkWhenShown, intervalMs);
+    var ready = check();
+
+    return {
+      ready: ready,
+      check: check,
+      record: function currentRecord() {
+        return lastRecord;
+      },
+      values: function currentValues() {
+        return valuesFrom(options.catalogue, lastRecord);
+      },
+      stop: function stopWatching() {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', checkWhenShown);
+      }
+    };
+  }
+
+  /* ---------- tools.js: set_setting, and "turned off" for hidden features ---------- */
+
+  function settingsRecordIn(records) {
+    var list = Array.isArray(records) ? records : [];
+    for (var index = 0; index < list.length; index += 1) {
+      if (list[index] && list[index].key === RECORD_KEY) {
+        return list[index].value;
+      }
+    }
+    return null;
+  }
+
+  // The show setting that has turned this tool off, or null
+  function offSettingFor(catalogue, record, toolName) {
+    var values = valuesFrom(catalogue, record);
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      var namesTool = entry.type === 'show' && Array.isArray(entry.tools) && entry.tools.indexOf(toolName) !== -1;
+      if (namesTool && values[entry.key] === false) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  // set_setting through the catalogue: { key, value } (or { field, value }, To-Do's words)
+  function setSettingFrom(catalogue, input, records) {
+    var fields = isPlainObject(input) ? input : {};
+    var key = typeof fields.key === 'string' ? fields.key : fields.field;
+    var entry = typeof key === 'string' ? entryFor(catalogue, key) : null;
+    if (entry === null) {
+      return { refused: 'nothing-to-change', result: { text: 'Say what to change' } };
+    }
+    var picked = checkValue(entry, fields.value);
+    if (picked.problem) {
+      return { refused: 'value-not-offered', result: { text: picked.problem } };
+    }
+    var record = settingsRecordIn(records);
+    var current = valuesFrom(catalogue, record);
+    var isStored = isPlainObject(record) && Object.prototype.hasOwnProperty.call(record, key);
+    if (isStored && current[key] === picked.value) {
+      return { refused: 'nothing-to-change', result: { text: 'Already set' } };
+    }
+    var changes = {};
+    changes[key] = picked.value;
+    var value = recordWith(catalogue, record, changes);
+    return { ops: [{ op: 'set', key: RECORD_KEY, value: value }], result: { text: 'Changed', key: key, value: picked.value } };
+  }
+
+  function turnedOffHandler(verb, handler, sidekickId, catalogue) {
+    var toolName = sidekickId + '.' + verb;
+    return function handleUnlessTurnedOff(input, records, now) {
+      var entry = offSettingFor(catalogue, settingsRecordIn(records), toolName);
+      if (entry !== null) {
+        return { refused: 'turned-off', result: { text: entry.label + ' is turned off' } };
+      }
+      return handler(input, records, now);
+    };
+  }
+
+  // options: { sidekickId, catalogue, ownKeys }. Gives the tools a set_setting when they have
+  // none; with their own (To-Do's Make It Yours), keys in ownKeys and presets stay theirs and the
+  // rest of the catalogue goes through the engine. Every other tool a hidden feature names answers
+  // "turned off".
+  function attachTools(tools, options) {
+    var catalogue = options.catalogue;
+    var ownKeys = Array.isArray(options.ownKeys) ? options.ownKeys : [];
+    var handlers = isPlainObject(tools) && isPlainObject(tools.handlers) ? tools.handlers : {};
+    var ownSetSetting = typeof handlers.set_setting === 'function' ? handlers.set_setting : null;
+    var wrapped = {};
+    var verbs = Object.keys(handlers);
+    for (var index = 0; index < verbs.length; index += 1) {
+      var verb = verbs[index];
+      wrapped[verb] = verb === 'set_setting' ? handlers[verb] : turnedOffHandler(verb, handlers[verb], options.sidekickId, catalogue);
+    }
+
+    function setSetting(input, records, now) {
+      var fields = isPlainObject(input) ? input : {};
+      var key = typeof fields.key === 'string' ? fields.key : fields.field;
+      var isOwn = Boolean(fields.preset) || ownKeys.indexOf(key) !== -1;
+      if (ownSetSetting !== null && isOwn) {
+        return ownSetSetting(input, records, now);
+      }
+      return setSettingFrom(catalogue, input, records);
+    }
+
+    wrapped.set_setting = setSetting;
+    var attached = {};
+    var toolFields = isPlainObject(tools) ? Object.keys(tools) : [];
+    for (var fieldIndex = 0; fieldIndex < toolFields.length; fieldIndex += 1) {
+      attached[toolFields[fieldIndex]] = tools[toolFields[fieldIndex]];
+    }
+    attached.handlers = wrapped;
+    return attached;
+  }
+
+  return {
+    RECORD_KEY: RECORD_KEY,
+    TYPES: TYPES,
+    SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
+    SIZE_ZOOM: SIZE_ZOOM,
+    DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
+    catalogueProblems: catalogueProblems,
+    entryFor: entryFor,
+    allowedValues: allowedValues,
+    checkValue: checkValue,
+    valuesFrom: valuesFrom,
+    recordWith: recordWith,
+    propertySchemaFor: propertySchemaFor,
+    cssFor: cssFor,
+    formatDate: formatDate,
+    formatDateAs: formatDateAs,
+    watch: watch,
+    setSettingFrom: setSettingFrom,
+    offSettingFor: offSettingFor,
+    attachTools: attachTools
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = MidasSettings;
+}
+var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#F2F2F5","darkDefault":"#000000","role":"background"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink2"],"default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"accent.colour","label":"Main colour (buttons, today)","type":"colour","part":"accent","selector":":root","css":"--accent","default":"#4F5BD5","darkDefault":"#8C98F5","role":"background"},{"key":"accentText.colour","label":"Main button text colour","type":"colour","part":"accent","selector":":root","css":"--accent-ink","default":"#FFFFFF","darkDefault":"#000000","role":"text","contrast":"text","on":["accent.colour"]},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".title","css":"color","default":"#1C1C1E","role":"text","darkDefault":"#F5F5F7","follows":"allText.colour"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".title","default":"m"},{"key":"title.weight","label":"Big title weight (bold)","type":"weight","part":"title","selector":".title","default":"auto"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".title","default":true},{"key":"sheet.colour","label":"Timeline background colour","type":"colour","part":"sheet-body","selector":":root","css":"--sheet","default":"#FFFFFF","darkDefault":"#1C1C1E","role":"background"},{"key":"bubble.colour","label":"Bubble colour (tasks still to come)","type":"colour","part":"bubble","selector":":root","css":"--bubble","default":"#E9E9EE","darkDefault":"#2C2C2E","role":"background"},{"key":"bubble.size","label":"Bubble size","type":"size","part":"bubble","selector":".bubble","default":"m"},{"key":"line.colour","label":"Line between tasks colour","type":"colour","part":"line","selector":":root","css":"--line","default":"#D6D6DC","darkDefault":"#3A3A3C","role":"background"},{"key":"rowTitle.colour","label":"Task title colour","type":"colour","part":"row-title","selector":".row .t","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["sheet.colour"]},{"key":"rowTitle.size","label":"Task title size","type":"size","part":"row-title","selector":".row .t","default":"m"},{"key":"rowNote.colour","label":"Time under each task colour","type":"colour","part":"row-note","selector":".row .n","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["sheet.colour"]},{"key":"rowNote.size","label":"Time under each task size","type":"size","part":"row-note","selector":".row .n","default":"m"},{"key":"rowNote.show","label":"Time under each task","type":"show","part":"row-note","selector":".row .n","default":true},{"key":"completeButton.colour","label":"Done circle colour","type":"colour","part":"complete-button","selector":".row .act[data-action=\"complete\"]","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["sheet.colour"]},{"key":"completeButton.size","label":"Done circle size","type":"size","part":"complete-button","selector":".row .act[data-action=\"complete\"]","default":"m"},{"key":"completeButton.show","label":"Done circle","type":"show","part":"complete-button","selector":".row .act[data-action=\"complete\"]","default":true,"tools":["planner.complete"]},{"key":"uncompleteButton.colour","label":"Ticked circle colour","type":"colour","part":"uncomplete-button","selector":".row .act[data-action=\"uncomplete\"]","css":"color","default":"#FFFFFF","darkDefault":"#FFFFFF","role":"text","on":[]},{"key":"uncompleteButton.size","label":"Ticked circle size","type":"size","part":"uncomplete-button","selector":".row .act[data-action=\"uncomplete\"]","default":"m"},{"key":"uncompleteButton.show","label":"Ticked circle","type":"show","part":"uncomplete-button","selector":".row .act[data-action=\"uncomplete\"]","default":true,"tools":["planner.uncomplete"]},{"key":"resizeButton.colour","label":"+15m button colour","type":"colour","part":"resize-button","selector":".row .act[data-action=\"resize\"]","css":"color","default":"#4F5BD5","darkDefault":"#8C98F5","role":"text","on":[]},{"key":"resizeButton.size","label":"+15m button size","type":"size","part":"resize-button","selector":".row .act[data-action=\"resize\"]","default":"m"},{"key":"resizeButton.show","label":"+15m button","type":"show","part":"resize-button","selector":".row .act[data-action=\"resize\"]","default":true,"tools":["planner.resize"]},{"key":"moveButton.colour","label":"Today and Plan buttons colour","type":"colour","part":"move-button","selector":".row .act[data-action=\"move\"]","css":"color","default":"#4F5BD5","darkDefault":"#8C98F5","role":"text","on":[]},{"key":"moveButton.size","label":"Today and Plan buttons size","type":"size","part":"move-button","selector":".row .act[data-action=\"move\"]","default":"m"},{"key":"moveButton.show","label":"Today and Plan buttons","type":"show","part":"move-button","selector":".row .act[data-action=\"move\"]","default":true,"tools":["planner.move"]},{"key":"removeButton.colour","label":"Remove button colour","type":"colour","part":"remove-button","selector":".sheet-acts .act[data-action=\"remove\"]","css":"color","default":"#C7372B","darkDefault":"#FF6B5E","role":"text","on":[]},{"key":"removeButton.size","label":"Remove button size","type":"size","part":"remove-button","selector":".sheet-acts .act[data-action=\"remove\"]","default":"m"},{"key":"removeButton.show","label":"Remove button","type":"show","part":"remove-button","selector":".sheet-acts .act[data-action=\"remove\"]","default":true,"tools":["planner.remove"]},{"key":"gap.colour","label":"Free time line colour","type":"colour","part":"gap","selector":".gap","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["sheet.colour"]},{"key":"gap.size","label":"Free time line size","type":"size","part":"gap","selector":".gap","default":"m"},{"key":"gap.show","label":"Free time lines","type":"show","part":"gap","selector":".tl-gap","default":true},{"key":"nowLine.colour","label":"Now line colour","type":"colour","part":"tl-now","selector":":root","css":"--now","default":"#4F5BD5","darkDefault":"#8C98F5","role":"background"},{"key":"nowLine.size","label":"Now line size","type":"size","part":"tl-now","selector":".tl-now","default":"m"},{"key":"nowLine.show","label":"Now line","type":"show","part":"tl-now","selector":".tl-now","default":true},{"key":"weekStrip.colour","label":"Week strip colour","type":"colour","part":"week-strip","selector":".week-strip","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"weekStrip.size","label":"Week strip size","type":"size","part":"week-strip","selector":".week-strip","default":"m"},{"key":"weekStrip.show","label":"Week strip","type":"show","part":"week-strip","selector":".week-strip","default":true},{"key":"capacity.colour","label":"Planned and free time colour","type":"colour","part":"capacity","selector":".capacity","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"capacity.size","label":"Planned and free time size","type":"size","part":"capacity","selector":".capacity","default":"m"},{"key":"capacity.show","label":"Planned and free time","type":"show","part":"capacity","selector":".capacity","default":true},{"key":"groupLabel.colour","label":"All Day and Overdue labels colour","type":"colour","part":"group-label","selector":".group-label","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["sheet.colour"]},{"key":"groupLabel.size","label":"All Day and Overdue labels size","type":"size","part":"group-label","selector":".group-label","default":"m"},{"key":"replan.colour","label":"Replan button colour","type":"colour","part":"replan","selector":".replan","css":"background","default":"#4F5BD5","darkDefault":"#8C98F5","role":"background"},{"key":"replan.size","label":"Replan button size","type":"size","part":"replan","selector":".replan","default":"m"},{"key":"replan.show","label":"Replan button","type":"show","part":"replan","selector":".replan","default":true,"tools":["planner.replan"]},{"key":"tabs.colour","label":"Tab bar colour","type":"colour","part":"tabs","selector":":root","css":"--tabbar","default":"#FFFFFF","darkDefault":"#2C2C2E","role":"background"},{"key":"tabs.size","label":"Tab bar size","type":"size","part":"tabs","selector":".tabs","default":"m"},{"key":"addButton.size","label":"Add button size","type":"size","part":"plus","selector":".plus","default":"m"},{"key":"addButton.show","label":"Add button","type":"show","part":"plus","selector":".plus","default":true,"tools":["planner.add"]},{"key":"anchors.show","label":"Wake Up and Bedtime","type":"show","part":"anchor","selector":".tl-anchor","default":true},{"key":"undoBar.colour","label":"Undo bar colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"background","on":[]},{"key":"undoBar.textColour","label":"Undo bar text colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast-ink","default":"#FFFFFF","darkDefault":"#000000","role":"text","contrast":"text","on":["undoBar.colour"]},{"key":"day.wake","label":"Wake-up time","type":"choice","part":"day","values":["05:00","05:30","06:00","06:30","07:00","07:30","08:00","08:30","09:00","09:30","10:00"],"default":"07:00"},{"key":"day.sleep","label":"Bedtime","type":"choice","part":"day","values":["21:00","21:30","22:00","22:30","23:00","23:30","00:00","00:30","01:00"],"default":"23:00"},{"key":"tasks.length","label":"Length of a new task in minutes","type":"choice","part":"day","values":["15","30","45","60"],"default":"15"},{"key":"alerts.before","label":"Alert before a task starts (minutes)","type":"choice","part":"day","values":["none","5","10","15","30"],"default":"none"},{"key":"week.start","label":"First day of the week","type":"choice","part":"day","values":["monday","sunday"],"default":"monday"}]};
+/* copied from index.html: begin */
+// SidekickLogic: everything the page and the voice tools (tools.js) share. tools.js holds a copy of
+// this block, character for character (the deploy gate checks it): after a change here run
+//   node <repo>/backend/scripts/new-sidekick.mjs --sync --out <folder>
+// Each plan (one per action, named by the tool's verb) is (records, input, now) and returns
+// { ops, text } (ops: [{ op: 'set', key, value }] or [{ op: 'delete', key }]) or { refused, text }.
+// It never writes; the page and the shell apply the ops. records: [{ key, value }]; now: ISO time.
+var SidekickLogic = (function createSidekickLogic() {
+  'use strict';
+
+  /* ---------- Records (each prefix is declared in manifest.json "types") ---------- */
+  const SIDEKICK_ID = 'planner';
+  // A task is a reminder: record (docs/primitives/daily-planner/records.md section 2): the shell's
+  // notification engine books its start notification and early alerts from it, and the widget's
+  // "today" source lists it. No `at`: the task is in the Inbox.
+  const ITEM_PREFIX = 'reminder:';
+  const ITEM_TYPE = SIDEKICK_ID + '.item';
+  // Delete means hide: a removed task is kept in a hidden: record (founder, 2026-11-28)
+  const HIDDEN_PREFIX = 'hidden:';
+  // What the widget's fallback lists, written by the page and the tools after every change
+  const GLANCE_KEY = 'glance:self';
+  const WIDGET_KEY = 'widget:main';
+  // Bump when widgetRecord() changes, so the page writes it again
+  const WIDGET_VERSION = 1;
+  const DAY_MS = 86400000;
+  const MINUTE_MS = 60000;
+  const DAY_MINUTES = 1440;
+  // Every setting lives in settings:self (manifest.json "settings"). The look ones are drawn by the
+  // settings engine; a key this block reads (setting(records, '<key>')) is a behaviour setting.
+  const SETTINGS_KEY = 'settings:self';
+
+  const TITLE_MAX = 200;
+  const ICON_MAX = 16;
+  const SNAP_MINUTES = 5;
+  // Free time shorter than this is not called out between two tasks
+  const GAP_MIN_MINUTES = 15;
+  // The "+15m" on the task running now (extend, DP-FOC-02)
+  const EXTEND_MINUTES = 15;
+  const SHIFT_MAX_MINUTES = 720;
+  // An all-day task keeps its day as that day at 08:00, the time its notification comes (records.md 3.2)
+  const ALL_DAY_ALERT_MINUTES = 480;
+  const DURATION_CHOICES = [1, 15, 30, 45, 60, 90];
+  const SHIFT_CHOICES = [15, 30, 60];
+  // Bubble height grows with the task's length, not in proportion (records.md recipe 6.3: 57 pt at
+  // 15 min, about 130 at 60 min, capped)
+  const BUBBLE_MIN = 56;
+  const BUBBLE_MAX = 200;
+  const BUBBLE_PER_MINUTE = 1.6;
+  const DOTS_PER_DAY = 4;
+
+  // Task colours, in the order the add sheet offers them; `words` are what a person may say
+  const PALETTE = [
+    { name: 'coral', hex: '#F2766B', words: ['coral', 'red', 'salmon'] },
+    { name: 'orange', hex: '#F5A04A', words: ['orange'] },
+    { name: 'yellow', hex: '#E5B530', words: ['yellow', 'gold'] },
+    { name: 'green', hex: '#5DB37E', words: ['green'] },
+    { name: 'teal', hex: '#3FA7A3', words: ['teal', 'turquoise', 'cyan'] },
+    { name: 'blue', hex: '#4F8EDB', words: ['blue'] },
+    { name: 'indigo', hex: '#7B6FE0', words: ['indigo', 'purple', 'violet'] },
+    { name: 'pink', hex: '#D96BA8', words: ['pink', 'magenta'] }
+  ];
+  const ICONS = ['⭐', '⏰', '☕', '🍳', '💻', '📞', '📧', '📚', '🏃', '💪', '🧘', '🛒', '🧹', '🚗', '🎉', '💊', '🌙'];
+  const DEFAULT_ICON = '⭐';
+  // A new task's icon and colour from words in its title, until the person picks their own
+  const ICON_WORDS = [
+    { words: ['wake', 'rise', 'alarm'], icon: '⏰', colour: 'coral' },
+    { words: ['coffee', 'tea'], icon: '☕', colour: 'orange' },
+    { words: ['breakfast', 'lunch', 'dinner', 'eat', 'meal', 'cook', 'brunch'], icon: '🍳', colour: 'orange' },
+    { words: ['work', 'code', 'meeting', 'review', 'focus', 'project', 'standup', 'report'], icon: '💻', colour: 'blue' },
+    { words: ['call', 'phone', 'ring'], icon: '📞', colour: 'teal' },
+    { words: ['email', 'mail', 'reply', 'message'], icon: '📧', colour: 'teal' },
+    { words: ['read', 'study', 'book', 'learn', 'homework', 'class', 'lecture', 'exam'], icon: '📚', colour: 'indigo' },
+    { words: ['run', 'jog', 'walk', 'hike'], icon: '🏃', colour: 'green' },
+    { words: ['gym', 'workout', 'lift', 'exercise', 'training', 'swim'], icon: '💪', colour: 'green' },
+    { words: ['yoga', 'meditate', 'stretch', 'breathe'], icon: '🧘', colour: 'teal' },
+    { words: ['shop', 'groceries', 'grocery', 'buy', 'market'], icon: '🛒', colour: 'yellow' },
+    { words: ['clean', 'laundry', 'tidy', 'dishes', 'vacuum'], icon: '🧹', colour: 'yellow' },
+    { words: ['drive', 'commute', 'car', 'pick', 'drop'], icon: '🚗', colour: 'blue' },
+    { words: ['party', 'fun', 'game', 'movie', 'friends', 'date', 'birthday'], icon: '🎉', colour: 'pink' },
+    { words: ['meds', 'pill', 'pills', 'medicine', 'vitamin', 'vitamins'], icon: '💊', colour: 'pink' },
+    { words: ['sleep', 'bed', 'nap', 'wind'], icon: '🌙', colour: 'indigo' }
+  ];
+  const WEEKDAY_WORDS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const REPLAN_TARGETS = ['today', 'tomorrow', 'inbox'];
+
+  /* ---------- The add form ---------- */
+  // The add sheet's text field (the rest are pickers); typed text is never lost
+  const FORM = [
+    { name: 'title', label: 'Title', type: 'text', placeholder: 'Title', required: true }
+  ];
+  const ADD_LABEL = 'Add';
+  const EMPTY_TEXT = 'No Tasks';
+  const INBOX_EMPTY_TEXT = 'No Inbox Tasks';
+  // "How Daily Planner Works": a few short lines (docs/WRITING.md)
+  const HOW = [
+    'Tap + to add a task. Pick Inbox to plan it later.',
+    'Tap the circle when a task is done. Tap a task to change it.',
+    'Hold a task and drag it to a new time.',
+    'Replan moves unfinished tasks to today.'
+  ];
+
+  /* ---------- Small helpers ---------- */
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function makeId(now) {
+    const timePart = Date.parse(now).toString(36);
+    const randomPart = Math.floor(Math.random() * 1e6).toString(36);
+    return timePart + randomPart;
+  }
+
+  function cleanText(value, maxLength) {
+    const text = String(value === null || value === undefined ? '' : value);
+    const trimmed = text.trim();
+    return trimmed.slice(0, maxLength);
+  }
+
+  function withPrefix(records, prefix) {
+    const found = [];
+    for (const record of records || []) {
+      if (record && typeof record.key === 'string' && record.key.indexOf(prefix) === 0) {
+        found.push(record);
+      }
+    }
+    return found;
+  }
+
+  function setOp(key, value) {
+    return { op: 'set', key: key, value: value };
+  }
+
+  /* ---------- Behaviour settings ---------- */
+
+  // A setting's value as the person set it, else its default (the engine checks it is allowed).
+  // MidasSettings and SETTINGS_CATALOGUE are the settings engine's, pasted above this block in the
+  // page and in tools.js.
+  function setting(records, key) {
+    const values = MidasSettings.valuesFrom(SETTINGS_CATALOGUE, recordValue(records, SETTINGS_KEY));
+    return values[key];
+  }
+
+  // day.wake: the Wake Up bubble, and where a day's first free time starts
+  function wakeMinutes(records) {
+    return minutesOfText(setting(records, 'day.wake'));
+  }
+
+  // day.sleep: the Bedtime bubble; a time after midnight still ends the same planner day
+  function sleepMinutes(records) {
+    const minutes = minutesOfText(setting(records, 'day.sleep'));
+    const wake = wakeMinutes(records);
+    return minutes <= wake ? minutes + DAY_MINUTES : minutes;
+  }
+
+  // tasks.length: how long a new task is when no length is said
+  function defaultLength(records) {
+    return Number(setting(records, 'tasks.length'));
+  }
+
+  // alerts.before: the early alert a new timed task gets (the start notification always comes)
+  function alertsFor(records) {
+    const before = setting(records, 'alerts.before');
+    if (before === 'none') {
+      return null;
+    }
+    const minutes = Number(before);
+    return [{ id: 's' + minutes, kind: 'before', minutes: minutes }];
+  }
+
+  // week.start: the first day of the week strip, the week view and the month
+  function weekStartDay(records) {
+    return setting(records, 'week.start') === 'sunday' ? 0 : 1;
+  }
+
+  /* ---------- Days and times ---------- */
+
+  function deviceZone() {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    return options.timeZone || 'UTC';
+  }
+
+  const wallFormatters = {};
+
+  function wallFormatter(zone) {
+    if (!wallFormatters[zone]) {
+      const options = { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
+      wallFormatters[zone] = new Intl.DateTimeFormat('en-US', options);
+    }
+    return wallFormatters[zone];
+  }
+
+  // The wall clock in a zone at an instant: { date: 'YYYY-MM-DD', minutes since midnight }
+  function wallClock(ms, zone) {
+    const fields = {};
+    for (const part of wallFormatter(zone).formatToParts(new Date(ms))) {
+      fields[part.type] = part.value;
+    }
+    const hour = Number(fields.hour) % 24;
+    return { date: fields.year + '-' + fields.month + '-' + fields.day, minutes: hour * 60 + Number(fields.minute) };
+  }
+
+  // How far the zone's wall clock is ahead of UTC at an instant
+  function zoneOffsetMs(ms, zone) {
+    const wall = wallClock(ms, zone);
+    const wallAsUtc = Date.parse(wall.date + 'T00:00:00Z') + wall.minutes * MINUTE_MS;
+    const wholeMinute = ms - (((ms % MINUTE_MS) + MINUTE_MS) % MINUTE_MS);
+    return wallAsUtc - wholeMinute;
+  }
+
+  // The instant a wall-clock time on a day has in a zone. Minutes past 1440 run into the next day;
+  // a time skipped by a daylight saving jump moves forward, as the shell's engine does.
+  function instantFor(date, minutes, zone) {
+    const guess = Date.parse(date + 'T00:00:00Z') + minutes * MINUTE_MS;
+    const firstOffset = zoneOffsetMs(guess, zone);
+    let instant = guess - firstOffset;
+    const secondOffset = zoneOffsetMs(instant, zone);
+    if (secondOffset !== firstOffset) {
+      instant = guess - secondOffset;
+    }
+    return new Date(instant).toISOString();
+  }
+
+  function addDays(date, count) {
+    const moved = new Date(Date.parse(date + 'T00:00:00Z') + count * DAY_MS);
+    return moved.toISOString().slice(0, 10);
+  }
+
+  function weekdayOf(date) {
+    return new Date(Date.parse(date + 'T00:00:00Z')).getUTCDay();
+  }
+
+  function minutesOfText(text) {
+    const parts = String(text).split(':');
+    return Number(parts[0]) * 60 + Number(parts[1]);
+  }
+
+  function twoDigits(number) {
+    return (number < 10 ? '0' : '') + number;
+  }
+
+  // 'HH:MM' for minutes since midnight (a time input's value)
+  function clockText(minutes) {
+    const inDay = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+    return twoDigits(Math.floor(inDay / 60)) + ':' + twoDigits(inDay % 60);
+  }
+
+  function snapUp(minutes) {
+    return Math.ceil(minutes / SNAP_MINUTES) * SNAP_MINUTES;
+  }
+
+  function snapNearest(minutes) {
+    return Math.round(minutes / SNAP_MINUTES) * SNAP_MINUTES;
+  }
+
+  let timeFormat = null;
+
+  function timeFormatter() {
+    if (timeFormat === null) {
+      timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    }
+    return timeFormat;
+  }
+
+  // "9:30 AM" (or "09:30" where the phone uses 24 hours)
+  function timeText(minutes) {
+    const inDay = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+    return timeFormatter().format(new Date(Date.UTC(2000, 0, 1, Math.floor(inDay / 60), inDay % 60)));
+  }
+
+  // "9:30" without AM or PM, for the time column
+  function shortTimeText(minutes) {
+    const inDay = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+    const instant = new Date(Date.UTC(2000, 0, 1, Math.floor(inDay / 60), inDay % 60));
+    let text = '';
+    for (const part of timeFormatter().formatToParts(instant)) {
+      if (part.type !== 'dayPeriod') {
+        text += part.value;
+      }
+    }
+    return text.trim();
+  }
+
+  // "1h 30m", "45m", "2h"
+  function durationText(minutes) {
+    const whole = Math.max(0, Math.round(minutes));
+    const hours = Math.floor(whole / 60);
+    const rest = whole % 60;
+    if (hours === 0) {
+      return rest + 'm';
+    }
+    return rest === 0 ? hours + 'h' : hours + 'h ' + rest + 'm';
+  }
+
+  // "Fri, Dec 5"
+  function dayText(date) {
+    const options = { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' };
+    return new Intl.DateTimeFormat(undefined, options).format(new Date(Date.parse(date + 'T00:00:00Z')));
+  }
+
+  function weekdayText(date) {
+    const options = { weekday: 'short', timeZone: 'UTC' };
+    return new Intl.DateTimeFormat(undefined, options).format(new Date(Date.parse(date + 'T00:00:00Z')));
+  }
+
+  // "9:00–10:30 AM (1h 30m)"; a point in time is its time alone
+  function rangeText(start, duration) {
+    if (duration <= 0) {
+      return timeText(start);
+    }
+    return shortTimeText(start) + '–' + timeText(start + duration) + ' (' + durationText(duration) + ')';
+  }
+
+  // Today and the time now, on the phone's clock
+  function clockOf(now) {
+    const zone = deviceZone();
+    const wall = wallClock(Date.parse(now), zone);
+    return { zone: zone, today: wall.date, minutes: wall.minutes };
+  }
+
+  /* ---------- What the person said ---------- */
+
+  // 'today', 'tomorrow', a weekday or 'YYYY-MM-DD' -> a day; null when not said; undefined when unclear
+  function dayFromInput(value, clock) {
+    if (value === null || value === undefined || String(value).trim() === '') {
+      return null;
+    }
+    const word = String(value).trim().toLowerCase();
+    if (word === 'today') {
+      return clock.today;
+    }
+    if (word === 'tomorrow') {
+      return addDays(clock.today, 1);
+    }
+    if (word === 'yesterday') {
+      return addDays(clock.today, -1);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(word) && !Number.isNaN(Date.parse(word + 'T00:00:00Z'))) {
+      return word;
+    }
+    const weekday = WEEKDAY_WORDS.indexOf(word);
+    if (weekday !== -1) {
+      const ahead = (weekday - weekdayOf(clock.today) + 7) % 7;
+      return addDays(clock.today, ahead);
+    }
+    return undefined;
+  }
+
+  // '14:30', '2:30 pm', '9', '9am' -> minutes since midnight; null when not said; undefined when unclear
+  function startFromInput(value) {
+    if (value === null || value === undefined || String(value).trim() === '') {
+      return null;
+    }
+    const match = /^(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$/i.exec(String(value).trim());
+    if (!match) {
+      return undefined;
+    }
+    let hours = Number(match[1]);
+    const minutes = match[2] ? Number(match[2]) : 0;
+    const period = match[3] ? match[3].charAt(0).toLowerCase() : '';
+    if (minutes > 59 || hours > 23) {
+      return undefined;
+    }
+    if (period) {
+      if (hours < 1 || hours > 12) {
+        return undefined;
+      }
+      hours = (hours % 12) + (period === 'p' ? 12 : 0);
+    }
+    return hours * 60 + minutes;
+  }
+
+  // Whole minutes, 0 to a day; null when not said; undefined when not a length
+  function durationFromInput(value) {
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+    const minutes = Number(value);
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > DAY_MINUTES) {
+      return undefined;
+    }
+    return minutes;
+  }
+
+  function paletteEntryFor(colour) {
+    if (colour === null || colour === undefined) {
+      return null;
+    }
+    const wanted = String(colour).trim().toLowerCase();
+    for (const entry of PALETTE) {
+      if (entry.hex.toLowerCase() === wanted || entry.name === wanted || entry.words.indexOf(wanted) !== -1) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  function rgbOf(hex) {
+    const number = parseInt(String(hex).slice(1), 16);
+    return [(number >> 16) & 255, (number >> 8) & 255, number & 255];
+  }
+
+  // The palette colour a stored colour is drawn with (a colour from elsewhere takes the nearest)
+  function paletteNameOf(hex) {
+    const exact = paletteEntryFor(hex);
+    if (exact) {
+      return exact.name;
+    }
+    if (!/^#[0-9A-Fa-f]{6}$/.test(String(hex))) {
+      return PALETTE[0].name;
+    }
+    const wanted = rgbOf(hex);
+    let best = PALETTE[0];
+    let bestDistance = Infinity;
+    for (const entry of PALETTE) {
+      const candidate = rgbOf(entry.hex);
+      const distance = Math.pow(candidate[0] - wanted[0], 2) + Math.pow(candidate[1] - wanted[1], 2) + Math.pow(candidate[2] - wanted[2], 2);
+      if (distance < bestDistance) {
+        best = entry;
+        bestDistance = distance;
+      }
+    }
+    return best.name;
+  }
+
+  function cleanIcon(value) {
+    const icon = cleanText(value, ICON_MAX);
+    return icon.length > 0 ? icon : null;
+  }
+
+  function wordsOf(title) {
+    const lowered = String(title).toLowerCase();
+    return lowered.split(/[^a-z]+/);
+  }
+
+  // The icon and colour a title suggests: a word it holds, else a colour from its letters
+  function guessLook(title) {
+    const words = wordsOf(title);
+    for (const group of ICON_WORDS) {
+      for (const word of group.words) {
+        if (words.indexOf(word) !== -1) {
+          return { icon: group.icon, colour: paletteEntryFor(group.colour).hex };
+        }
+      }
+    }
+    let sum = 0;
+    const text = String(title);
+    for (let index = 0; index < text.length; index += 1) {
+      sum += text.charCodeAt(index);
+    }
+    return { icon: DEFAULT_ICON, colour: PALETTE[sum % PALETTE.length].hex };
+  }
+
+  /* ---------- Tasks ---------- */
+
+  function wholeDuration(value) {
+    const minutes = Number(value);
+    return Number.isFinite(minutes) && minutes > 0 ? Math.min(Math.round(minutes), DAY_MINUTES) : 0;
+  }
+
+  // A task as the planner reads it: its day and start on the phone's clock, or in the Inbox
+  function taskOf(record, zone) {
+    const value = record.value || {};
+    const atMs = typeof value.at === 'string' ? Date.parse(value.at) : NaN;
+    const scheduledAt = !Number.isNaN(atMs);
+    const task = {
+      key: record.key,
+      value: value,
+      title: String(value.title || ''),
+      duration: wholeDuration(value.duration),
+      done: value.done === true,
+      inbox: !scheduledAt,
+      allDay: scheduledAt && value.allDay === true,
+      day: null,
+      start: null,
+      end: null
+    };
+    if (scheduledAt) {
+      const wall = wallClock(atMs, zone);
+      task.day = wall.date;
+      if (!task.allDay) {
+        task.start = wall.minutes;
+        task.end = wall.minutes + task.duration;
+      }
+    }
+    return task;
+  }
+
+  function tasksOf(records, zone) {
+    const tasks = [];
+    for (const record of withPrefix(records, ITEM_PREFIX)) {
+      if (record.value && typeof record.value === 'object') {
+        tasks.push(taskOf(record, zone));
+      }
+    }
+    return tasks;
+  }
+
+  function byStart(first, second) {
+    if (first.start !== second.start) {
+      return first.start - second.start;
+    }
+    return first.duration - second.duration;
+  }
+
+  function byDayThenStart(first, second) {
+    if (first.day !== second.day) {
+      return first.day < second.day ? -1 : 1;
+    }
+    const firstStart = first.allDay ? -1 : first.start;
+    const secondStart = second.allDay ? -1 : second.start;
+    return firstStart - secondStart;
+  }
+
+  function byInboxOrder(first, second) {
+    const firstOrder = typeof first.value.order === 'number' ? first.value.order : Infinity;
+    const secondOrder = typeof second.value.order === 'number' ? second.value.order : Infinity;
+    if (firstOrder !== secondOrder) {
+      return firstOrder < secondOrder ? -1 : 1;
+    }
+    return String(first.value.createdAt).localeCompare(String(second.value.createdAt));
+  }
+
+  function narrowed(tasks, keep) {
+    const kept = [];
+    for (const task of tasks) {
+      if (keep(task)) {
+        kept.push(task);
+      }
+    }
+    return kept;
+  }
+
+  // The one task the input names: { key } from the page, or { title } from a voice tool (a part of
+  // the title is enough when only one task has it). Several fit: the open ones, then today's.
+  function findTask(records, input, clock) {
+    const tasks = tasksOf(records, clock.zone);
+    if (input && typeof input.key === 'string') {
+      for (const task of tasks) {
+        if (task.key === input.key) {
+          return { task: task };
+        }
+      }
+      return { refused: 'not-found', text: 'Not Found' };
+    }
+    const wanted = cleanText(input && input.title, TITLE_MAX).toLowerCase();
+    if (!wanted) {
+      return { refused: 'not-found', text: 'Say Which Task' };
+    }
+    const exact = [];
+    const partial = [];
+    for (const task of tasks) {
+      const title = task.title.toLowerCase();
+      if (title === wanted) {
+        exact.push(task);
+      } else if (title.indexOf(wanted) !== -1) {
+        partial.push(task);
+      }
+    }
+    let matches = exact.length > 0 ? exact : partial;
+    if (matches.length > 1) {
+      const open = narrowed(matches, function isOpen(task) {
+        return !task.done;
+      });
+      matches = open.length > 0 ? open : matches;
+    }
+    if (matches.length > 1) {
+      const onToday = narrowed(matches, function isOnToday(task) {
+        return task.day === clock.today;
+      });
+      matches = onToday.length > 0 ? onToday : matches;
+    }
+    if (matches.length === 1) {
+      return { task: matches[0] };
+    }
+    if (matches.length > 1) {
+      return { refused: 'ambiguous', text: 'Which One?' };
+    }
+    return { refused: 'not-found', text: 'Not Found' };
+  }
+
+  /* ---------- Finding free time ---------- */
+
+  // The timed tasks of a day as busy spans, leaving out the tasks being placed
+  function busyTimes(tasks, day, skipKeys) {
+    const busy = [];
+    for (const task of tasks) {
+      if (task.day === day && !task.inbox && !task.allDay && skipKeys.indexOf(task.key) === -1) {
+        busy.push({ start: task.start, end: task.start + Math.max(task.duration, 1) });
+      }
+    }
+    return busy;
+  }
+
+  // The first start at or after `from` (on the 5-minute marks) where the task fits between the
+  // busy spans
+  function firstFreeStart(busy, from, duration) {
+    let start = snapUp(from);
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const slot of busy) {
+        if (start < slot.end && start + Math.max(duration, 1) > slot.start) {
+          start = snapUp(slot.end);
+          moved = true;
+        }
+      }
+    }
+    return start;
+  }
+
+  // Where looking for free time starts: now on today, wake-up time on any other day
+  function searchFrom(records, day, clock) {
+    const wake = wakeMinutes(records);
+    return day === clock.today ? Math.max(clock.minutes, wake) : wake;
+  }
+
+  // The start a new task of this length gets on a day: the first free time ('HH:MM')
+  function freeStart(records, now, day, duration) {
+    const clock = clockOf(now);
+    const busy = busyTimes(tasksOf(records, clock.zone), day, []);
+    return clockText(firstFreeStart(busy, searchFrom(records, day, clock), duration));
+  }
+
+  /* ---------- Writing a task ---------- */
+
+  // The task's value placed at `place`: { inbox } | { day, allDay } | { day, start }. A changed time
+  // drops the shell's snoozes (records.md 3.3); the Inbox drops every notification field.
+  function placed(value, place, zone, now) {
+    const next = copyJson(value);
+    delete next.snoozedUntil;
+    delete next.snoozes;
+    delete next.doneThrough;
+    if (place.inbox) {
+      delete next.at;
+      delete next.allDay;
+      delete next.timeZone;
+      delete next.alerts;
+    } else if (place.allDay) {
+      next.at = instantFor(place.day, ALL_DAY_ALERT_MINUTES, zone);
+      next.allDay = true;
+      next.timeZone = zone;
+      delete next.alerts;
+    } else {
+      next.at = instantFor(place.day, place.start, zone);
+      delete next.allDay;
+      next.timeZone = zone;
+    }
+    next.updatedAt = now;
+    return next;
+  }
+
+  // "Inbox", "Today", "Fri, Dec 5", "9:30 AM" or "Fri, Dec 5, 9:30 AM"
+  function placeWords(place, clock) {
+    if (place.inbox) {
+      return 'Inbox';
+    }
+    const onDay = place.day === clock.today ? '' : dayText(place.day);
+    if (place.allDay) {
+      return onDay || 'Today';
+    }
+    return onDay ? onDay + ', ' + timeText(place.start) : timeText(place.start);
+  }
+
+  /* ---------- Plans: one per action, named by the tool's verb ---------- */
+
+  function add(records, input, now) {
+    const fields = input || {};
+    const title = cleanText(fields.title, TITLE_MAX);
+    if (!title) {
+      return { refused: 'empty', text: 'Type a Title' };
+    }
+    const clock = clockOf(now);
+    const duration = durationFromInput(fields.duration);
+    if (duration === undefined) {
+      return { refused: 'bad-duration', text: 'Say How Long' };
+    }
+    const day = dayFromInput(fields.day, clock);
+    if (day === undefined) {
+      return { refused: 'bad-day', text: 'Say a Day' };
+    }
+    const start = startFromInput(fields.start);
+    if (start === undefined) {
+      return { refused: 'bad-time', text: 'Say a Time' };
+    }
+    const length = duration === null ? defaultLength(records) : duration;
+    const look = guessLook(title);
+    const picked = paletteEntryFor(fields.colour);
+    const value = {
+      $type: ITEM_TYPE,
+      title: title,
+      colour: picked ? picked.hex : look.colour,
+      icon: cleanIcon(fields.icon) || look.icon,
+      duration: length,
+      done: false,
+      createdAt: now,
+      updatedAt: now
+    };
+    // No day, no time and not all day: the Inbox (DP-ADD-05)
+    const toInbox = fields.inbox === true || (day === null && start === null && fields.allDay !== true);
+    let place = { inbox: true };
+    if (!toInbox) {
+      const placeDay = day === null ? clock.today : day;
+      if (fields.allDay === true) {
+        place = { day: placeDay, allDay: true };
+      } else if (start !== null) {
+        place = { day: placeDay, start: start };
+      } else {
+        const busy = busyTimes(tasksOf(records, clock.zone), placeDay, []);
+        place = { day: placeDay, start: firstFreeStart(busy, searchFrom(records, placeDay, clock), length) };
+      }
+    }
+    const saved = placed(value, place, clock.zone, now);
+    const alerts = alertsFor(records);
+    if (alerts && !place.inbox && !place.allDay) {
+      saved.alerts = alerts;
+    }
+    const key = ITEM_PREFIX + makeId(now);
+    const words = place.inbox ? ' to Inbox' : ', ' + placeWords(place, clock);
+    return { ops: [setOp(key, saved)], text: 'Added ' + title + words };
+  }
+
+  function edit(records, input, now) {
+    const fields = input || {};
+    const clock = clockOf(now);
+    const found = findTask(records, fields, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    const newTitle = cleanText(fields.newTitle, TITLE_MAX);
+    const picked = paletteEntryFor(fields.colour);
+    const icon = cleanIcon(fields.icon);
+    if (fields.colour !== null && fields.colour !== undefined && !picked) {
+      return { refused: 'bad-colour', text: 'Pick a Colour' };
+    }
+    const value = copyJson(task.value);
+    let changed = false;
+    if (newTitle && newTitle !== value.title) {
+      value.title = newTitle;
+      changed = true;
+    }
+    if (picked && picked.hex !== value.colour) {
+      value.colour = picked.hex;
+      changed = true;
+    }
+    if (icon && icon !== value.icon) {
+      value.icon = icon;
+      changed = true;
+    }
+    if (!changed) {
+      return { refused: 'nothing-to-change', text: 'Already Set' };
+    }
+    value.updatedAt = now;
+    return { ops: [setOp(task.key, value)], text: 'Changed ' + value.title };
+  }
+
+  // A new day or time (DP-RES-01 drag, DP-ADD-06 plan from the Inbox, the edit sheet's pickers)
+  function move(records, input, now) {
+    const fields = input || {};
+    const clock = clockOf(now);
+    const found = findTask(records, fields, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    const day = dayFromInput(fields.day, clock);
+    if (day === undefined) {
+      return { refused: 'bad-day', text: 'Say a Day' };
+    }
+    const start = startFromInput(fields.start);
+    if (start === undefined) {
+      return { refused: 'bad-time', text: 'Say a Time' };
+    }
+    if (day === null && start === null && fields.allDay !== true && fields.allDay !== false) {
+      return { refused: 'no-when', text: 'Say When' };
+    }
+    const placeDay = day !== null ? day : task.day || clock.today;
+    let place;
+    if (fields.allDay === true) {
+      place = { day: placeDay, allDay: true };
+    } else if (start !== null) {
+      place = { day: placeDay, start: start };
+    } else if (!task.inbox && !task.allDay) {
+      place = { day: placeDay, start: task.start };
+    } else if (task.allDay && fields.allDay !== false) {
+      place = { day: placeDay, allDay: true };
+    } else {
+      const busy = busyTimes(tasksOf(records, clock.zone), placeDay, [task.key]);
+      place = { day: placeDay, start: firstFreeStart(busy, searchFrom(records, placeDay, clock), task.duration) };
+    }
+    const value = placed(task.value, place, clock.zone, now);
+    const alerts = alertsFor(records);
+    if (alerts && !place.allDay && !value.alerts) {
+      value.alerts = alerts;
+    }
+    return { ops: [setOp(task.key, value)], text: 'Moved ' + task.title + ' to ' + placeWords(place, clock) };
+  }
+
+  // A new length (DP-RES-01 resize, DP-ADD-02 length chips, DP-FOC-02 extend)
+  function resize(records, input, now) {
+    const fields = input || {};
+    const clock = clockOf(now);
+    const found = findTask(records, fields, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    const duration = durationFromInput(fields.duration);
+    if (duration === undefined) {
+      return { refused: 'bad-duration', text: 'Say How Long' };
+    }
+    const by = fields.by === null || fields.by === undefined ? null : Number(fields.by);
+    if (by !== null && (!Number.isInteger(by) || Math.abs(by) > DAY_MINUTES)) {
+      return { refused: 'bad-duration', text: 'Say How Long' };
+    }
+    if (duration === null && by === null) {
+      return { refused: 'bad-duration', text: 'Say How Long' };
+    }
+    const wanted = duration !== null ? duration : task.duration + by;
+    const length = Math.min(Math.max(wanted, 0), DAY_MINUTES);
+    if (length === task.duration) {
+      return { refused: 'nothing-to-change', text: 'Already ' + durationText(length) };
+    }
+    const value = copyJson(task.value);
+    value.duration = length;
+    value.updatedAt = now;
+    return { ops: [setOp(task.key, value)], text: 'Changed ' + task.title + ' to ' + durationText(length) };
+  }
+
+  function complete(records, input, now) {
+    const clock = clockOf(now);
+    const found = findTask(records, input || {}, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    if (task.done) {
+      return { refused: 'already-done', text: 'Already Done' };
+    }
+    // The same Done every writer makes (records.md 3.5): done and completedAt stop its notifications
+    const value = copyJson(task.value);
+    value.done = true;
+    value.completedAt = now;
+    value.doneDay = clock.today;
+    delete value.snoozedUntil;
+    delete value.snoozes;
+    value.updatedAt = now;
+    return { ops: [setOp(task.key, value)], text: 'Completed ' + task.title };
+  }
+
+  function uncomplete(records, input, now) {
+    const clock = clockOf(now);
+    const found = findTask(records, input || {}, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    if (!task.done) {
+      return { refused: 'not-done', text: 'Not Done Yet' };
+    }
+    const value = copyJson(task.value);
+    value.done = false;
+    delete value.completedAt;
+    delete value.doneDay;
+    value.updatedAt = now;
+    return { ops: [setOp(task.key, value)], text: 'Reopened ' + task.title };
+  }
+
+  function remove(records, input, now) {
+    const clock = clockOf(now);
+    const found = findTask(records, input || {}, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    const hiddenKey = HIDDEN_PREFIX + task.key.replace(':', '-');
+    const hidden = { $type: SIDEKICK_ID + '.hidden', hiddenAt: now, key: task.key, value: copyJson(task.value) };
+    return { ops: [setOp(hiddenKey, hidden), { op: 'delete', key: task.key }], text: 'Removed ' + task.title };
+  }
+
+  function toInbox(records, input, now) {
+    const clock = clockOf(now);
+    const found = findTask(records, input || {}, clock);
+    if (!found.task) {
+      return found;
+    }
+    const task = found.task;
+    if (task.inbox) {
+      return { refused: 'already-in-inbox', text: 'Already in Inbox' };
+    }
+    const value = placed(task.value, { inbox: true }, clock.zone, now);
+    return { ops: [setOp(task.key, value)], text: 'Moved ' + task.title + ' to Inbox' };
+  }
+
+  // Unfinished tasks whose time has passed: days before today, and today's that have ended
+  function replanCandidates(tasks, clock) {
+    const candidates = [];
+    for (const task of tasks) {
+      if (task.done || task.inbox) {
+        continue;
+      }
+      const earlierDay = task.day < clock.today;
+      const endedToday = task.day === clock.today && !task.allDay && task.end <= clock.minutes;
+      if (earlierDay || endedToday) {
+        candidates.push(task);
+      }
+    }
+    candidates.sort(byDayThenStart);
+    return candidates;
+  }
+
+  // Replan (DP-RES-02, DP-RES-03): every unfinished task whose time has passed goes to today's
+  // free time (or tomorrow's, or the Inbox), in the order they were planned
+  function replan(records, input, now) {
+    const fields = input || {};
+    const target = fields.to === null || fields.to === undefined ? 'today' : String(fields.to).toLowerCase();
+    if (REPLAN_TARGETS.indexOf(target) === -1) {
+      return { refused: 'bad-target', text: 'Say Today, Tomorrow or Inbox' };
+    }
+    const clock = clockOf(now);
+    const tasks = tasksOf(records, clock.zone);
+    const candidates = replanCandidates(tasks, clock);
+    if (candidates.length === 0) {
+      return { refused: 'nothing', text: 'Nothing to Replan' };
+    }
+    const targetDay = target === 'tomorrow' ? addDays(clock.today, 1) : clock.today;
+    const skipKeys = [];
+    for (const task of candidates) {
+      skipKeys.push(task.key);
+    }
+    const busy = busyTimes(tasks, targetDay, skipKeys);
+    let cursor = searchFrom(records, targetDay, clock);
+    const ops = [];
+    for (const task of candidates) {
+      let place;
+      if (target === 'inbox') {
+        place = { inbox: true };
+      } else if (task.allDay) {
+        place = { day: targetDay, allDay: true };
+      } else {
+        const start = firstFreeStart(busy, cursor, task.duration);
+        busy.push({ start: start, end: start + Math.max(task.duration, 1) });
+        cursor = start + task.duration;
+        place = { day: targetDay, start: start };
+      }
+      const value = placed(task.value, place, clock.zone, now);
+      value.replanCount = (Number(task.value.replanCount) || 0) + 1;
+      ops.push(setOp(task.key, value));
+    }
+    return { ops: ops, text: 'Replanned ' + candidates.length };
+  }
+
+  // Shift the rest (DP-RES-04): every unfinished timed task from a task (or from now) to the end
+  // of its day moves by the same minutes
+  function shift(records, input, now) {
+    const fields = input || {};
+    const minutes = Number(fields.minutes);
+    if (!Number.isInteger(minutes) || minutes === 0 || Math.abs(minutes) > SHIFT_MAX_MINUTES) {
+      return { refused: 'bad-duration', text: 'Say How Long' };
+    }
+    const clock = clockOf(now);
+    let day;
+    let from;
+    const namesTask = typeof fields.key === 'string' || cleanText(fields.title, TITLE_MAX) !== '';
+    if (namesTask) {
+      const found = findTask(records, fields, clock);
+      if (!found.task) {
+        return found;
+      }
+      if (found.task.inbox || found.task.allDay) {
+        return { refused: 'not-timed', text: 'Pick a Task with a Time' };
+      }
+      day = found.task.day;
+      from = found.task.start;
+    } else {
+      const saidDay = dayFromInput(fields.day, clock);
+      if (saidDay === undefined) {
+        return { refused: 'bad-day', text: 'Say a Day' };
+      }
+      day = saidDay === null ? clock.today : saidDay;
+      from = day === clock.today ? clock.minutes : 0;
+    }
+    const ops = [];
+    for (const task of tasksOf(records, clock.zone)) {
+      if (task.day === day && !task.inbox && !task.allDay && !task.done && task.start >= from) {
+        const value = placed(task.value, { day: day, start: task.start + minutes }, clock.zone, now);
+        ops.push(setOp(task.key, value));
+      }
+    }
+    if (ops.length === 0) {
+      return { refused: 'nothing', text: 'Nothing to Shift' };
+    }
+    const count = ops.length === 1 ? '1 Task ' : ops.length + ' Tasks ';
+    const direction = minutes > 0 ? ' Later' : ' Earlier';
+    return { ops: ops, text: 'Moved ' + count + durationText(Math.abs(minutes)) + direction };
+  }
+
+  // Every plan by verb: each is a voice tool (manifest.json agent.tools "<id>.<verb>") and a page action
+  const PLANS = {
+    add: add,
+    edit: edit,
+    move: move,
+    resize: resize,
+    complete: complete,
+    uncomplete: uncomplete,
+    remove: remove,
+    to_inbox: toInbox,
+    replan: replan,
+    shift: shift
+  };
+
+  // The shell's Done (a notification's button, a widget tick) writes only done and completedAt;
+  // the page adds doneDay, the local day it was done, when it next opens (records.md 3.5)
+  function settleOps(records, now) {
+    const zone = clockOf(now).zone;
+    const ops = [];
+    for (const record of withPrefix(records, ITEM_PREFIX)) {
+      const value = record.value || {};
+      const doneAtMs = typeof value.completedAt === 'string' ? Date.parse(value.completedAt) : NaN;
+      if (value.done === true && !value.doneDay && !Number.isNaN(doneAtMs)) {
+        const next = copyJson(value);
+        next.doneDay = wallClock(doneAtMs, zone).date;
+        ops.push(setOp(record.key, next));
+      }
+    }
+    return ops;
+  }
+
+  /* ---------- What the page shows ---------- */
+
+  function bubbleHeight(duration) {
+    if (duration <= 15) {
+      return BUBBLE_MIN;
+    }
+    return Math.round(Math.min(BUBBLE_MIN + (duration - 15) * BUBBLE_PER_MINUTE, BUBBLE_MAX));
+  }
+
+  // One task as the page draws it. kind: 'timed' | 'allDay' | 'overdue' | 'inbox'.
+  // actions: the buttons on its row, each a plan's verb with the input the tap sends.
+  function taskRow(task, kind, clock, selectedDay) {
+    const isToday = task.day === clock.today;
+    const current = kind === 'timed' && isToday && !task.done && task.start <= clock.minutes && clock.minutes < task.end;
+    const ended = kind === 'timed' && (task.day < clock.today || (isToday && task.end <= clock.minutes));
+    let note = '';
+    if (kind === 'timed') {
+      note = current ? durationText(task.end - clock.minutes) + ' left' : rangeText(task.start, task.duration);
+    } else if (kind === 'allDay') {
+      note = 'All Day';
+    } else if (kind === 'overdue') {
+      note = task.allDay ? dayText(task.day) : dayText(task.day) + ', ' + timeText(task.start);
+    } else {
+      note = durationText(task.duration);
+    }
+    const actions = [];
+    if (current) {
+      actions.push({ action: 'resize', label: '+' + EXTEND_MINUTES + 'm', primary: false, input: { duration: task.duration + EXTEND_MINUTES } });
+    }
+    if (kind === 'overdue') {
+      actions.push({ action: 'move', label: 'Today', primary: false, input: { day: 'today' } });
+    }
+    if (kind === 'inbox') {
+      actions.push({ action: 'move', label: 'Plan', primary: false, input: { day: selectedDay, allDay: false } });
+    }
+    actions.push(task.done ? { action: 'uncomplete', label: 'Not Done', primary: true } : { action: 'complete', label: 'Done', primary: true });
+    const fill = current ? Math.round(((clock.minutes - task.start) / Math.max(task.duration, 1)) * 100) : 0;
+    return {
+      key: task.key,
+      kind: kind,
+      title: task.title,
+      note: note,
+      late: kind === 'overdue',
+      done: task.done,
+      current: current,
+      past: ended || task.done,
+      fill: fill,
+      icon: task.value.icon || DEFAULT_ICON,
+      colour: paletteNameOf(task.value.colour),
+      height: kind === 'timed' ? bubbleHeight(task.duration) : BUBBLE_MIN,
+      start: task.start,
+      end: task.end,
+      duration: task.duration,
+      replanned: Number(task.value.replanCount) || 0,
+      actions: actions
+    };
+  }
+
+  function anchorRank(entry) {
+    if (entry.kind === 'anchor') {
+      return entry.which === 'wake' ? 0 : 2;
+    }
+    return 1;
+  }
+
+  function byMinutesThenRank(first, second) {
+    if (first.minutes !== second.minutes) {
+      return first.minutes - second.minutes;
+    }
+    return anchorRank(first) - anchorRank(second);
+  }
+
+  // The day as a string of entries (DP-DAY-01): Wake Up, the tasks, Bedtime; with the free time
+  // between them (DP-TIME-04), a note where tasks overlap (DP-TIME-08) and the now line (DP-TIME-01)
+  function timelineItems(timedRows, wake, sleep, clock, isToday) {
+    const entries = [{ kind: 'anchor', which: 'wake', minutes: wake, end: wake, title: 'Wake Up', icon: '⏰' }];
+    for (const row of timedRows) {
+      entries.push({ kind: 'task', minutes: row.start, end: row.end, row: row });
+    }
+    entries.push({ kind: 'anchor', which: 'sleep', minutes: sleep, end: sleep, title: 'Bedtime', icon: '🌙' });
+    entries.sort(byMinutesThenRank);
+    const items = [];
+    let cursor = null;
+    let previousKind = null;
+    for (const entry of entries) {
+      if (cursor !== null) {
+        if (entry.kind === 'task' && previousKind === 'task' && entry.minutes < cursor) {
+          items.push({ kind: 'overlap' });
+        } else if (entry.minutes - cursor >= GAP_MIN_MINUTES) {
+          items.push({ kind: 'gap', from: cursor, to: entry.minutes, minutes: entry.minutes - cursor, past: isToday && entry.minutes <= clock.minutes });
+        }
+      }
+      items.push(entry);
+      cursor = cursor === null ? entry.end : Math.max(cursor, entry.end);
+      previousKind = entry.kind;
+    }
+    let running = false;
+    for (const row of timedRows) {
+      if (row.current) {
+        running = true;
+      }
+    }
+    if (!isToday || running) {
+      return items;
+    }
+    // The now line goes before the first entry still to come; free time it cuts is counted from now
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      const upcoming = (item.kind === 'task' || item.kind === 'anchor') && item.minutes > clock.minutes;
+      if (!upcoming) {
+        continue;
+      }
+      let at = index;
+      const before = items[index - 1];
+      if (before && before.kind === 'gap') {
+        at = index - 1;
+        before.from = Math.max(before.from, clock.minutes);
+        before.minutes = before.to - before.from;
+        before.past = false;
+      }
+      items.splice(at, 0, { kind: 'now', minutes: clock.minutes, text: shortTimeText(clock.minutes) });
+      return items;
+    }
+    items.push({ kind: 'now', minutes: clock.minutes, text: shortTimeText(clock.minutes) });
+    return items;
+  }
+
+  // The day's load (DP-TIME-06): planned time against the time awake
+  function capacityOf(timedRows, wake, sleep) {
+    let planned = 0;
+    for (const row of timedRows) {
+      planned += row.duration;
+    }
+    const awake = Math.max(sleep - wake, 1);
+    const free = Math.max(awake - planned, 0);
+    const ratio = planned / awake;
+    let level = 'ok';
+    if (ratio > 1) {
+      level = 'over';
+    } else if (ratio > 0.8) {
+      level = 'warn';
+    }
+    let text = durationText(planned) + ' planned · ' + durationText(free) + ' free';
+    if (planned === 0) {
+      text = durationText(awake) + ' free';
+    } else if (level === 'over') {
+      text = durationText(planned) + ' planned · Over by ' + durationText(planned - awake);
+    }
+    return { planned: planned, free: free, level: level, text: text };
+  }
+
+  function dotsFor(tasks, day) {
+    const dots = [];
+    for (const task of tasks) {
+      if (task.day === day && dots.length < DOTS_PER_DAY) {
+        dots.push(paletteNameOf(task.value.colour));
+      }
+    }
+    return dots;
+  }
+
+  function firstOfWeek(records, day) {
+    const back = (weekdayOf(day) - weekStartDay(records) + 7) % 7;
+    return addDays(day, -back);
+  }
+
+  // The week strip (DP-NAV-01): the selected day's week, each day with its task colours
+  function weekStrip(records, tasks, selectedDay, clock) {
+    const first = firstOfWeek(records, selectedDay);
+    const days = [];
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = addDays(first, offset);
+      days.push({
+        date: date,
+        weekday: weekdayText(date),
+        number: Number(date.slice(8)),
+        isToday: date === clock.today,
+        isSelected: date === selectedDay,
+        dots: dotsFor(tasks, date)
+      });
+    }
+    return days;
+  }
+
+  // Everything the page shows for a day. options.day: 'YYYY-MM-DD' (today when absent).
+  function view(records, now, options) {
+    const clock = clockOf(now);
+    const day = options && typeof options.day === 'string' ? options.day : clock.today;
+    const isToday = day === clock.today;
+    const tasks = tasksOf(records, clock.zone);
+    const wake = wakeMinutes(records);
+    const sleep = sleepMinutes(records);
+    const dayTimed = [];
+    const dayAllDay = [];
+    const overdue = [];
+    const inbox = [];
+    for (const task of tasks) {
+      if (task.inbox) {
+        inbox.push(task);
+      } else if (task.day === day) {
+        if (task.allDay) {
+          dayAllDay.push(task);
+        } else {
+          dayTimed.push(task);
+        }
+      } else if (isToday && task.day < clock.today && !task.done) {
+        overdue.push(task);
+      }
+    }
+    dayTimed.sort(byStart);
+    overdue.sort(byDayThenStart);
+    inbox.sort(byInboxOrder);
+    const timedRows = [];
+    for (const task of dayTimed) {
+      timedRows.push(taskRow(task, 'timed', clock, day));
+    }
+    const allDayRows = [];
+    for (const task of dayAllDay) {
+      allDayRows.push(taskRow(task, 'allDay', clock, day));
+    }
+    const overdueRows = [];
+    for (const task of overdue) {
+      overdueRows.push(taskRow(task, 'overdue', clock, day));
+    }
+    const inboxRows = [];
+    for (const task of inbox) {
+      inboxRows.push(taskRow(task, 'inbox', clock, day));
+    }
+    const rows = allDayRows.concat(timedRows, overdueRows, inboxRows);
+    return {
+      day: day,
+      today: clock.today,
+      isToday: isToday,
+      nowMinutes: clock.minutes,
+      wake: wake,
+      sleep: sleep,
+      week: weekStrip(records, tasks, day, clock),
+      allDay: allDayRows,
+      items: timelineItems(timedRows, wake, sleep, clock, isToday),
+      overdue: overdueRows,
+      replanCount: isToday ? replanCandidates(tasks, clock).length : 0,
+      inbox: inboxRows,
+      capacity: capacityOf(timedRows, wake, sleep),
+      rows: rows,
+      empty: EMPTY_TEXT,
+      inboxEmpty: INBOX_EMPTY_TEXT
+    };
+  }
+
+  // The week view (DP-NAV-03): seven columns, each day's tasks in time order, all-day first
+  function weekView(records, now, day) {
+    const clock = clockOf(now);
+    const tasks = tasksOf(records, clock.zone);
+    const first = firstOfWeek(records, day);
+    const columns = [];
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = addDays(first, offset);
+      const onDay = [];
+      for (const task of tasks) {
+        if (task.day === date) {
+          onDay.push(task);
+        }
+      }
+      onDay.sort(byDayThenStart);
+      const items = [];
+      for (const task of onDay) {
+        items.push({ key: task.key, title: task.title, icon: task.value.icon || DEFAULT_ICON, colour: paletteNameOf(task.value.colour), done: task.done });
+      }
+      columns.push({ date: date, weekday: weekdayText(date), number: Number(date.slice(8)), isToday: date === clock.today, items: items });
+    }
+    return { first: first, last: addDays(first, 6), columns: columns };
+  }
+
+  // The month (DP-NAV-04): weeks of days, each with its task colours; null pads the first week
+  function monthView(records, now, monthDay, selectedDay) {
+    const clock = clockOf(now);
+    const tasks = tasksOf(records, clock.zone);
+    const firstDay = monthDay.slice(0, 8) + '01';
+    const lead = (weekdayOf(firstDay) - weekStartDay(records) + 7) % 7;
+    const cells = [];
+    for (let index = 0; index < lead; index += 1) {
+      cells.push(null);
+    }
+    let date = firstDay;
+    while (date.slice(0, 7) === firstDay.slice(0, 7)) {
+      cells.push({ date: date, number: Number(date.slice(8)), isToday: date === clock.today, isSelected: date === selectedDay, dots: dotsFor(tasks, date) });
+      date = addDays(date, 1);
+    }
+    const weekdays = [];
+    const weekFirst = firstOfWeek(records, firstDay);
+    for (let offset = 0; offset < 7; offset += 1) {
+      weekdays.push(weekdayText(addDays(weekFirst, offset)));
+    }
+    return { month: firstDay, previous: addDays(firstDay, -1).slice(0, 8) + '01', next: date, weekdays: weekdays, cells: cells };
+  }
+
+  /* ---------- The widget (docs/WIDGETS.md): small at least ---------- */
+
+  // The fallback glance: today's open tasks, all-day first, then by time
+  function glance(records, now) {
+    const shown = view(records, now);
+    const items = [];
+    for (const row of shown.rows) {
+      const isToday = row.kind === 'allDay' || row.kind === 'timed';
+      if (items.length < 5 && isToday && !row.done) {
+        const note = row.kind === 'allDay' ? 'All Day' : timeText(row.start);
+        items.push({ title: String(row.title).slice(0, 80), note: String(note).slice(0, 80) });
+      }
+    }
+    return { $type: SIDEKICK_ID + '.glance', items: items };
+  }
+
+  const ACCENT = { light: '#4F5BD5', dark: '#8C98F5' };
+  // Today's tasks of this Sidekick, read by the shell from the reminder: records themselves, so
+  // the widget moves on at each task's time and at midnight without the page open
+  const TODAY_SOURCE = { records: ITEM_PREFIX, when: 'today', where: { $type: ITEM_TYPE }, limit: 50 };
+
+  function widgetHeader(style) {
+    return {
+      spacing: 4,
+      hstack: [
+        { symbol: 'calendar.day.timeline.left', color: ACCENT, size: 13 },
+        { text: 'Today', style: style, color: ACCENT },
+        { spacer: true },
+        { text: '$today.done/$today.count', style: 'caption', color: 'secondary', if: '$today.count' }
+      ]
+    };
+  }
+
+  function widgetRow() {
+    return {
+      spacing: 8,
+      hstack: [
+        { tick: '$item', size: 16, color: ACCENT },
+        { text: '$item.title', style: 'body', lines: 1 },
+        { spacer: true },
+        { text: '$item.time', style: 'caption', color: { if: '$item.late', then: { light: '#C7372B', dark: '#FF6B5E' }, else: 'secondary' }, if: '$item.time' }
+      ]
+    };
+  }
+
+  // Small: what is next and when; nothing today: "No Tasks"; all ticked: "All Done"
+  function smallWidget() {
+    const next = {
+      spacing: 2,
+      align: 'leading',
+      if: '$today.next',
+      vstack: [
+        { text: 'Up Next', style: 'caption', color: 'secondary' },
+        { text: '$today.next.title', style: 'headline', lines: 2 },
+        { text: '$today.next.time', style: 'caption', color: ACCENT, if: '$today.next.time' }
+      ]
+    };
+    const allDone = { vstack: [{ text: 'All Done', style: 'headline', unless: '$today.next' }], if: '$today.count' };
+    const nothing = { text: EMPTY_TEXT, style: 'headline', color: 'secondary', unless: '$today.count' };
+    return { spacing: 6, align: 'leading', vstack: [widgetHeader('caption'), { spacer: true }, next, allDone, nothing, { spacer: true }] };
+  }
+
+  function listWidget(limit) {
+    return {
+      spacing: 6,
+      align: 'leading',
+      vstack: [
+        widgetHeader('headline'),
+        { list: '$today.items', limit: limit, spacing: 6, row: widgetRow(), empty: 'All Done', more: '+$more more' },
+        { spacer: true }
+      ]
+    };
+  }
+
+  function widgetRecord() {
+    return {
+      version: WIDGET_VERSION,
+      name: 'Daily Planner',
+      tint: '#4F5BD5',
+      sources: { today: TODAY_SOURCE },
+      small: smallWidget(),
+      medium: listWidget(4),
+      large: listWidget(9)
+    };
+  }
+
+  /* ---------- For jess: a short summary of the records (titles and times only) ---------- */
+
+  function context(records, now) {
+    const shown = view(records, now);
+    const today = [];
+    for (const row of shown.allDay) {
+      today.push(row.title + ' (all day' + (row.done ? ', done' : '') + ')');
+    }
+    for (const item of shown.items) {
+      if (item.kind === 'task') {
+        today.push(timeText(item.row.start) + ' ' + item.row.title + ' (' + durationText(item.row.duration) + (item.row.done ? ', done' : '') + ')');
+      }
+    }
+    const overdue = [];
+    for (const row of shown.overdue) {
+      overdue.push(row.title + ' (' + row.note + ')');
+    }
+    const inbox = [];
+    for (const row of shown.inbox) {
+      inbox.push(row.title + (row.done ? ' (done)' : ''));
+    }
+    return { today: today.slice(0, 60), overdue: overdue.slice(0, 30), inbox: inbox.slice(0, 60), count: shown.rows.length };
+  }
+
+  /* ---------- Applying ops (shared plumbing; no need to change) ---------- */
+
+  function recordsAfter(records, ops) {
+    const byKey = {};
+    const order = [];
+    for (const record of records || []) {
+      byKey[record.key] = record.value;
+      order.push(record.key);
+    }
+    for (const change of ops) {
+      if (change.op === 'delete') {
+        delete byKey[change.key];
+      } else {
+        if (!Object.prototype.hasOwnProperty.call(byKey, change.key)) {
+          order.push(change.key);
+        }
+        byKey[change.key] = change.value;
+      }
+    }
+    const after = [];
+    for (const key of order) {
+      if (Object.prototype.hasOwnProperty.call(byKey, key)) {
+        after.push({ key: key, value: byKey[key] });
+      }
+    }
+    return after;
+  }
+
+  function recordValue(records, key) {
+    for (const record of records || []) {
+      if (record.key === key) {
+        return record.value;
+      }
+    }
+    return null;
+  }
+
+  function sameGlance(first, second) {
+    return Boolean(first) && Boolean(second) && JSON.stringify(first.items) === JSON.stringify(second.items);
+  }
+
+  // The ops plus the glance write when the change moves what the widget shows
+  function withGlance(records, ops, now) {
+    const after = recordsAfter(records, ops);
+    const wanted = glance(after, now);
+    if (sameGlance(recordValue(after, GLANCE_KEY), wanted)) {
+      return ops;
+    }
+    return ops.concat([{ op: 'set', key: GLANCE_KEY, value: wanted }]);
+  }
+
+  // The ops that put back what ops changed (the page's Undo)
+  function undoOps(records, ops) {
+    const undo = [];
+    const seen = {};
+    for (const change of ops) {
+      if (seen[change.key]) {
+        continue;
+      }
+      seen[change.key] = true;
+      const before = recordValue(records, change.key);
+      if (before === null) {
+        undo.push({ op: 'delete', key: change.key });
+      } else {
+        undo.push({ op: 'set', key: change.key, value: copyJson(before) });
+      }
+    }
+    return undo;
+  }
+
+  /* ---------- Samples: the core test runs every call on these records ---------- */
+  // One call (at least) for every tool; each record written must fit manifest.json "types".
+  // now is 09:00 in Los Angeles: Gym is running, Write Report is later today, Breakfast is done,
+  // Call Bank was two days ago and not done, Buy Stamps is in the Inbox, Pay Rent is all day.
+  const SAMPLES = {
+    now: '2026-12-03T17:00:00.000Z',
+    records: [
+      { key: 'reminder:gym01', value: { $type: ITEM_TYPE, title: 'Gym', colour: '#5DB37E', icon: '💪', at: '2026-12-03T16:30:00.000Z', timeZone: 'America/Los_Angeles', duration: 60, done: false, createdAt: '2026-12-02T18:00:00.000Z', updatedAt: '2026-12-02T18:00:00.000Z' } },
+      { key: 'reminder:rep02', value: { $type: ITEM_TYPE, title: 'Write Report', colour: '#4F8EDB', icon: '💻', at: '2026-12-03T19:00:00.000Z', timeZone: 'America/Los_Angeles', duration: 90, done: false, createdAt: '2026-12-02T18:01:00.000Z', updatedAt: '2026-12-02T18:01:00.000Z' } },
+      { key: 'reminder:brk03', value: { $type: ITEM_TYPE, title: 'Breakfast', colour: '#F5A04A', icon: '🍳', at: '2026-12-03T15:30:00.000Z', timeZone: 'America/Los_Angeles', duration: 30, done: true, completedAt: '2026-12-03T16:05:00.000Z', doneDay: '2026-12-03', createdAt: '2026-12-02T18:02:00.000Z', updatedAt: '2026-12-03T16:05:00.000Z' } },
+      { key: 'reminder:bnk04', value: { $type: ITEM_TYPE, title: 'Call Bank', colour: '#3FA7A3', icon: '📞', at: '2026-12-01T17:00:00.000Z', timeZone: 'America/Los_Angeles', duration: 15, done: false, createdAt: '2026-11-30T18:00:00.000Z', updatedAt: '2026-11-30T18:00:00.000Z' } },
+      { key: 'reminder:stm05', value: { $type: ITEM_TYPE, title: 'Buy Stamps', colour: '#E5B530', icon: '🛒', duration: 15, done: false, createdAt: '2026-12-01T18:00:00.000Z', updatedAt: '2026-12-01T18:00:00.000Z' } },
+      { key: 'reminder:rnt06', value: { $type: ITEM_TYPE, title: 'Pay Rent', colour: '#D96BA8', icon: '⭐', at: '2026-12-03T16:00:00.000Z', allDay: true, timeZone: 'America/Los_Angeles', duration: 0, done: false, createdAt: '2026-12-01T18:00:00.000Z', updatedAt: '2026-12-01T18:00:00.000Z' } }
+    ],
+    calls: [
+      { tool: 'add', input: { title: 'Call Mom', day: 'today', start: '18:00', duration: null, allDay: null, inbox: null } },
+      { tool: 'add', input: { title: 'Renew Passport', day: null, start: null, duration: null, allDay: null, inbox: null } },
+      { tool: 'edit', input: { title: 'Gym', newTitle: 'Gym Class', colour: 'blue', icon: null } },
+      { tool: 'move', input: { title: 'Write Report', day: 'tomorrow', start: '10:00', allDay: null } },
+      { tool: 'resize', input: { title: 'Gym', duration: 90, by: null } },
+      { tool: 'complete', input: { title: 'Gym' } },
+      { tool: 'uncomplete', input: { title: 'Breakfast' } },
+      { tool: 'remove', input: { title: 'Buy Stamps' } },
+      { tool: 'to_inbox', input: { title: 'Write Report' } },
+      { tool: 'replan', input: { to: 'today' } },
+      { tool: 'shift', input: { title: null, minutes: 30, day: 'today' } }
+    ]
+  };
+
+  return {
+    SIDEKICK_ID: SIDEKICK_ID,
+    ITEM_PREFIX: ITEM_PREFIX,
+    ITEM_TYPE: ITEM_TYPE,
+    HIDDEN_PREFIX: HIDDEN_PREFIX,
+    GLANCE_KEY: GLANCE_KEY,
+    WIDGET_KEY: WIDGET_KEY,
+    SETTINGS_KEY: SETTINGS_KEY,
+    WIDGET_VERSION: WIDGET_VERSION,
+    DAY_MS: DAY_MS,
+    FORM: FORM,
+    ADD_LABEL: ADD_LABEL,
+    HOW: HOW,
+    PALETTE: PALETTE,
+    ICONS: ICONS,
+    DURATION_CHOICES: DURATION_CHOICES,
+    SHIFT_CHOICES: SHIFT_CHOICES,
+    PLANS: PLANS,
+    SAMPLES: SAMPLES,
+    findTask: findTask,
+    settleOps: settleOps,
+    setting: setting,
+    clockOf: clockOf,
+    addDays: addDays,
+    clockText: clockText,
+    timeText: timeText,
+    durationText: durationText,
+    snapNearest: snapNearest,
+    guessLook: guessLook,
+    paletteNameOf: paletteNameOf,
+    freeStart: freeStart,
+    view: view,
+    weekView: weekView,
+    monthView: monthView,
+    glance: glance,
+    widgetRecord: widgetRecord,
+    context: context,
+    recordsAfter: recordsAfter,
+    withGlance: withGlance,
+    undoOps: undoOps
+  };
+})();
+/* copied from index.html: end */
+
+// SidekickApp: draws SidekickLogic.view as a day timeline, a week, an inbox; runs a plan for every
+// tap or drag; keeps the widget current. The add sheet and the edit sheet sit in their own layer,
+// so the clock and the Undo bar redraw without touching what is being typed.
+var SidekickApp = (function runSidekickPage() {
+  'use strict';
+
+  const Logic = SidekickLogic;
+  const NAME = "Daily Planner";
+  const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  const TOAST_MS = 6000;
+  // The clock line, progress fill and time left move on their own (DP-TIME-01 to 03)
+  const CLOCK_MS = 30000;
+  // Hold this long on a bubble to lift it (DP-RES-01)
+  const HOLD_MS = 450;
+  const HOLD_SLOP_PX = 8;
+  // Dragging a lifted bubble: one minute for every two points, on the 5-minute marks
+  const MINUTES_PER_PX = 0.5;
+  // The shell owns swipes that start at the left edge (back to the home grid)
+  const EDGE_PX = 20;
+  const SWIPE_PX = 60;
+  // A tap inside a sheet just before its field loses focus is a tap on the sheet, not a close
+  const SHEET_TAP_MS = 500;
+  const WAKE_CHOICES = ['05:00', '05:30', '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00'];
+  const SLEEP_CHOICES = ['21:00', '21:30', '22:00', '22:30', '23:00', '23:30', '00:00', '00:30', '01:00'];
+  const TICK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  const state = {
+    records: [],
+    tab: 'day',
+    day: null,
+    weekDay: null,
+    screen: 'main',
+    menu: false,
+    sheet: null,
+    toast: null,
+    homeScreen: false,
+    saving: false,
+    justTicked: null
+  };
+  let toastTimer = null;
+  let drag = null;
+  let swipe = null;
+  let lastSheetTap = 0;
+  let suppressClick = false;
+
+  // Characters that would end an attribute or start a tag, with what to write instead
+  const HTML_ESCAPES = [[/&/g, '&amp;'], [/</g, '&lt;'], [/>/g, '&gt;'], [/"/g, '&quot;']];
+
+  function escapeHtml(text) {
+    let escaped = String(text === null || text === undefined ? '' : text);
+    for (const escape of HTML_ESCAPES) {
+      escaped = escaped.replace(escape[0], escape[1]);
+    }
+    return escaped;
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function today() {
+    return Logic.clockOf(nowIso()).today;
+  }
+
+  function selectedDay() {
+    return state.day || today();
+  }
+
+  /* ---------- Reading and writing ---------- */
+
+  async function readAll() {
+    state.records = await store.query('');
+  }
+
+  async function applyOps(ops) {
+    for (const change of ops) {
+      if (change.op === 'delete') {
+        await store.delete(change.key);
+      } else {
+        await store.set(change.key, change.value);
+      }
+    }
+  }
+
+  // Runs one plan as a tap would: the same ops a voice tool returns, then Undo for a moment
+  async function runPlan(verb, input) {
+    const now = nowIso();
+    const planned = Logic.PLANS[verb](state.records, input, now);
+    if (planned.refused) {
+      showToast(planned.text, null);
+      renderToast();
+      return false;
+    }
+    const ops = Logic.withGlance(state.records, planned.ops, now);
+    const undo = Logic.undoOps(state.records, ops);
+    try {
+      await applyOps(ops);
+    } catch (error) {
+      console.warn(NAME + ': save refused', error);
+      showToast('Can’t Save', null);
+      await readAll();
+      renderAll();
+      return false;
+    }
+    await readAll();
+    state.justTicked = verb === 'complete' && input && input.key ? input.key : null;
+    showToast(planned.text, undo);
+    renderScreen();
+    renderToast();
+    return true;
+  }
+
+  async function undoLast() {
+    const toast = state.toast;
+    hideToast();
+    if (!toast || !toast.undo) {
+      renderToast();
+      return;
+    }
+    await applyOps(toast.undo);
+    await readAll();
+    await publishGlance();
+    renderAll();
+  }
+
+  // Fills in what the shell's Done leaves out (doneDay), once the page has the records
+  async function settleShellChanges() {
+    const ops = Logic.settleOps(state.records, nowIso());
+    if (ops.length === 0) {
+      return;
+    }
+    try {
+      await applyOps(ops);
+      await readAll();
+    } catch (error) {
+      console.warn(NAME + ': settle refused', error);
+    }
+  }
+
+  // The widget's glance, when time alone moved it (a day passing)
+  async function publishGlance() {
+    const ops = Logic.withGlance(state.records, [], nowIso());
+    if (ops.length === 0) {
+      return;
+    }
+    try {
+      await applyOps(ops);
+      await readAll();
+    } catch (error) {
+      console.warn(NAME + ': glance refused', error);
+    }
+  }
+
+  async function publishWidget() {
+    const wanted = Logic.widgetRecord();
+    const existing = await store.get(Logic.WIDGET_KEY);
+    if (existing && existing.version === wanted.version) {
+      return;
+    }
+    try {
+      await store.set(Logic.WIDGET_KEY, wanted);
+    } catch (error) {
+      console.warn(NAME + ': widget refused', error);
+    }
+  }
+
+  // Add Widget shows only on an app build with the Add to Home Screen steps (docs/WIDGETS.md)
+  async function shellShowsHomeScreenSteps() {
+    try {
+      const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'shell' }) };
+      const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      const reply = await response.json();
+      const kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      return kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function requestHomeScreen() {
+    const requestKey = 'request:h' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    await store.set(requestKey, { kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick', status: 'pending', createdAt: new Date().toISOString() });
+    const request = await store.get(requestKey);
+    if (request && request.status !== 'pending') {
+      await store.delete(requestKey);
+    }
+  }
+
+  // First open (DP-SET-01): wake-up time and bedtime, saved as settings the way set_setting saves them
+  async function saveDayBounds(wake, sleep) {
+    const current = await store.get(Logic.SETTINGS_KEY);
+    const changes = { 'day.wake': wake, 'day.sleep': sleep };
+    const value = MidasSettings.recordWith(SETTINGS_CATALOGUE, current, changes);
+    try {
+      await store.set(Logic.SETTINGS_KEY, value);
+    } catch (error) {
+      console.warn(NAME + ': settings refused', error);
+      showToast('Can’t Save', null);
+    }
+    await readAll();
+    renderAll();
+  }
+
+  /* ---------- Drawing: the parts ---------- */
+
+  function dayTitleHtml(date) {
+    const instant = new Date(Date.parse(date + 'T00:00:00Z'));
+    const dayAndMonth = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(instant);
+    return '<b>' + escapeHtml(dayAndMonth) + '</b> <span class="year">' + escapeHtml(date.slice(0, 4)) + '</span><span class="chev"> ›</span>';
+  }
+
+  function monthTitle(date) {
+    const instant = new Date(Date.parse(date.slice(0, 8) + '01T00:00:00Z'));
+    return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(instant);
+  }
+
+  function dotsHtml(dots) {
+    let html = '';
+    for (const colour of dots) {
+      html += '<i class="dot tc-' + escapeHtml(colour) + '"></i>';
+    }
+    return '<span class="dots">' + html + '</span>';
+  }
+
+  function weekStripHtml(week) {
+    let days = '';
+    for (const day of week) {
+      const classes = 'wday' + (day.isToday ? ' is-today' : '') + (day.isSelected ? ' is-selected' : '');
+      days += '<button class="' + classes + '" data-action="pick-day" data-day="' + day.date + '"><span class="wd">' + escapeHtml(day.weekday) + '</span><span class="wn">' + day.number + '</span>' + dotsHtml(day.dots) + '</button>';
+    }
+    return '<div class="week-strip" data-swipe="week">' + days + '</div>';
+  }
+
+  function helpButtonHtml() {
+    return '<button class="help" data-action="toggle-help" aria-label="Help">?</button>';
+  }
+
+  function tickHtml(row) {
+    let html = '';
+    for (const rowAction of row.actions) {
+      if (!rowAction.primary) {
+        continue;
+      }
+      const ticked = rowAction.action === 'uncomplete' ? ' ticked' : '';
+      html += '<button class="act tick' + ticked + '" data-action="' + escapeHtml(rowAction.action) + '" data-key="' + escapeHtml(row.key) + '" aria-label="' + escapeHtml(rowAction.label) + '">' + TICK_SVG + '</button>';
+    }
+    return html;
+  }
+
+  // The row's other buttons (+15m, Today, Plan); each sends its plan's input with the task's key
+  function extraActionsHtml(row) {
+    let html = '';
+    for (const rowAction of row.actions) {
+      if (rowAction.primary) {
+        continue;
+      }
+      const input = escapeHtml(JSON.stringify(rowAction.input || {}));
+      html += '<button class="act pill" data-action="' + escapeHtml(rowAction.action) + '" data-key="' + escapeHtml(row.key) + '" data-input="' + input + '">' + escapeHtml(rowAction.label) + '</button>';
+    }
+    return html ? '<div class="acts">' + html + '</div>' : '';
+  }
+
+  function rowClasses(row, extra) {
+    let classes = 'row ' + extra + ' tc-' + row.colour;
+    if (row.done) {
+      classes += ' done';
+    }
+    if (row.current) {
+      classes += ' current';
+    }
+    if (row.past) {
+      classes += ' past';
+    }
+    if (state.justTicked === row.key) {
+      classes += ' just-ticked';
+    }
+    return classes;
+  }
+
+  function bubbleHtml(row) {
+    // Only sizes go inline (--h, --fill); colours come from the row's tc-* class and :root
+    const sizes = '--h:' + row.height + 'px;--fill:' + row.fill + '%';
+    return '<button class="bubble" data-action="open-task" data-key="' + escapeHtml(row.key) + '" style="' + sizes + '" aria-label="' + escapeHtml(row.title) + '"><span class="ico">' + escapeHtml(row.icon) + '</span></button>';
+  }
+
+  function textHtml(row) {
+    const noteClass = row.late ? 'n late' : 'n';
+    return '<button class="text" data-action="open-task" data-key="' + escapeHtml(row.key) + '"><div class="' + noteClass + '">' + escapeHtml(row.note) + '</div><div class="t">' + escapeHtml(row.title) + '</div></button>';
+  }
+
+  // A timed task on the timeline: time column, bubble on the line, words, buttons, the circle
+  function timelineRowHtml(row) {
+    const endTime = row.duration >= 30 ? '<span class="gt end">' + escapeHtml(Logic.timeText(row.end).replace(/\s?[AaPp]\.?[Mm]\.?$/, '')) + '</span>' : '';
+    const gutter = '<div class="gutter"><span class="gt">' + escapeHtml(Logic.timeText(row.start).replace(/\s?[AaPp]\.?[Mm]\.?$/, '')) + '</span>' + endTime + '</div>';
+    return '<li class="' + rowClasses(row, 'tl-task') + '" data-key="' + escapeHtml(row.key) + '">' + gutter + '<div class="track">' + bubbleHtml(row) + '</div>' + textHtml(row) + extraActionsHtml(row) + tickHtml(row) + '</li>';
+  }
+
+  // An all-day, overdue or Inbox task: the bubble without the time column
+  function listRowHtml(row) {
+    return '<li class="' + rowClasses(row, 'list-row') + '" data-key="' + escapeHtml(row.key) + '"><div class="track">' + bubbleHtml(row) + '</div>' + textHtml(row) + extraActionsHtml(row) + tickHtml(row) + '</li>';
+  }
+
+  function anchorHtml(item) {
+    const gutter = '<div class="gutter"><span class="gt">' + escapeHtml(Logic.timeText(item.minutes).replace(/\s?[AaPp]\.?[Mm]\.?$/, '')) + '</span></div>';
+    const bubble = '<div class="track"><span class="bubble"><span class="ico">' + escapeHtml(item.icon) + '</span></span></div>';
+    const words = '<div class="text"><div class="n">' + escapeHtml(Logic.timeText(item.minutes)) + '</div><div class="t">' + escapeHtml(item.title) + '</div></div>';
+    return '<li class="row tl-anchor">' + gutter + bubble + words + '</li>';
+  }
+
+  function gapHtml(item) {
+    const past = item.past ? ' past' : '';
+    const words = '<span>' + escapeHtml(Logic.durationText(item.minutes)) + ' free</span>';
+    const addButton = item.past ? '' : '<button class="gap-add" data-action="add-at" data-start="' + item.from + '">+ Add</button>';
+    return '<li class="tl-gap"><div class="gutter"></div><div class="track dashed' + past + '"></div><div class="gap">' + words + addButton + '</div></li>';
+  }
+
+  function nowHtml(item) {
+    return '<li class="tl-now"><div class="gutter"><b class="now-time">' + escapeHtml(item.text) + '</b></div><div class="track"><i class="now-dot"></i></div><div class="now-rule"></div></li>';
+  }
+
+  function overlapHtml() {
+    return '<li class="tl-overlap"><div class="gutter"></div><div class="track"></div><p class="overlap">Tasks <b>Overlap</b></p></li>';
+  }
+
+  function timelineHtml(items) {
+    let html = '';
+    for (const item of items) {
+      if (item.kind === 'task') {
+        html += timelineRowHtml(item.row);
+      } else if (item.kind === 'anchor') {
+        html += anchorHtml(item);
+      } else if (item.kind === 'gap') {
+        html += gapHtml(item);
+      } else if (item.kind === 'now') {
+        html += nowHtml(item);
+      } else if (item.kind === 'overlap') {
+        html += overlapHtml();
+      }
+    }
+    return '<ol class="timeline">' + html + '</ol>';
+  }
+
+  function listHtml(rows) {
+    let html = '';
+    for (const row of rows) {
+      html += listRowHtml(row);
+    }
+    return '<ul class="list">' + html + '</ul>';
+  }
+
+  function timeOptionsHtml(choices, picked) {
+    let html = '';
+    for (const choice of choices) {
+      const minutes = Number(choice.slice(0, 2)) * 60 + Number(choice.slice(3));
+      const selected = choice === picked ? ' selected' : '';
+      html += '<option value="' + choice + '"' + selected + '>' + escapeHtml(Logic.timeText(minutes)) + '</option>';
+    }
+    return html;
+  }
+
+  // First open: no tasks and no settings yet
+  function needsWelcome() {
+    for (const record of state.records) {
+      if (record.key.indexOf(Logic.ITEM_PREFIX) === 0 || record.key === Logic.SETTINGS_KEY) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function welcomeHtml() {
+    const wake = Logic.setting(state.records, 'day.wake');
+    const sleep = Logic.setting(state.records, 'day.sleep');
+    return '<div class="welcome"><h2>Plan Your Day</h2>' +
+      '<label>Wake Up <select name="wake">' + timeOptionsHtml(WAKE_CHOICES, wake) + '</select></label>' +
+      '<label>Bedtime <select name="sleep">' + timeOptionsHtml(SLEEP_CHOICES, sleep) + '</select></label>' +
+      '<button class="go" data-action="start-day">Start</button></div>';
+  }
+
+  /* ---------- Drawing: the screens ---------- */
+
+  function dayScreenHtml() {
+    const shown = Logic.view(state.records, nowIso(), { day: selectedDay() });
+    const todayPill = shown.isToday ? '' : '<button class="today-pill" data-action="go-today">Today</button>';
+    const capacityClass = shown.capacity.level === 'ok' ? 'capacity' : 'capacity ' + shown.capacity.level;
+    const header = '<header class="head"><div class="bar"><h1 class="title"><button data-action="open-month">' + dayTitleHtml(shown.day) + '</button></h1><span class="head-tools">' + todayPill + helpButtonHtml() + '</span></div>' +
+      weekStripHtml(shown.week) + '<p class="' + capacityClass + '">' + escapeHtml(shown.capacity.text) + '</p></header>';
+    let body = '<div class="grabber"></div>';
+    if (needsWelcome()) {
+      body += welcomeHtml();
+    }
+    if (shown.allDay.length > 0) {
+      body += '<p class="group-label">All Day</p>' + listHtml(shown.allDay);
+    }
+    if (shown.replanCount > 0 || shown.overdue.length > 0) {
+      const replanButton = shown.replanCount > 0 ? '<button class="replan" data-action="replan">Replan ' + shown.replanCount + '</button>' : '';
+      body += '<div class="bar"><p class="group-label">' + (shown.overdue.length > 0 ? 'Overdue' : 'Unfinished') + '</p>' + replanButton + '</div>' + listHtml(shown.overdue);
+    }
+    body += timelineHtml(shown.items);
+    return header + '<section class="sheet-body" data-swipe="day">' + body + '</section>';
+  }
+
+  function inboxScreenHtml() {
+    const shown = Logic.view(state.records, nowIso(), { day: selectedDay() });
+    const header = '<header class="head"><div class="bar"><h1 class="title">Inbox</h1><span class="head-tools">' + helpButtonHtml() + '</span></div></header>';
+    let body = '<div class="grabber"></div>';
+    if (shown.inbox.length === 0) {
+      body += '<div class="inbox-empty"><p>' + escapeHtml(shown.inboxEmpty) + '</p><button class="empty-add" data-action="new-inbox">New Inbox Task</button></div>';
+    } else {
+      body += listHtml(shown.inbox);
+    }
+    return header + '<section class="sheet-body">' + body + '</section>';
+  }
+
+  function weekColumnHtml(column) {
+    let items = '';
+    for (const item of column.items) {
+      const done = item.done ? ' done' : '';
+      items += '<button class="mini tc-' + escapeHtml(item.colour) + done + '" data-action="open-task" data-key="' + escapeHtml(item.key) + '" aria-label="' + escapeHtml(item.title) + '">' + escapeHtml(item.icon) + '</button>';
+    }
+    const classes = 'wcol' + (column.isToday ? ' is-today' : '');
+    return '<div class="' + classes + '"><button class="wday" data-action="pick-day" data-day="' + column.date + '"><span class="wd">' + escapeHtml(column.weekday) + '</span><span class="wn">' + column.number + '</span></button>' + items + '</div>';
+  }
+
+  function weekScreenHtml() {
+    const shown = Logic.weekView(state.records, nowIso(), state.weekDay || selectedDay());
+    const range = shortDayText(shown.first) + ' – ' + shortDayText(shown.last);
+    const nav = '<span class="week-nav"><button data-action="week-back" aria-label="Previous Week">‹</button><button data-action="week-next" aria-label="Next Week">›</button></span>';
+    const header = '<header class="head"><div class="bar"><h1 class="title">' + escapeHtml(range) + '</h1><span class="head-tools">' + nav + helpButtonHtml() + '</span></div></header>';
+    let columns = '';
+    for (const column of shown.columns) {
+      columns += weekColumnHtml(column);
+    }
+    return header + '<section class="sheet-body" data-swipe="week-view"><div class="week-grid">' + columns + '</div></section>';
+  }
+
+  function shortDayText(date) {
+    const options = { day: 'numeric', month: 'short', timeZone: 'UTC' };
+    return new Intl.DateTimeFormat(undefined, options).format(new Date(Date.parse(date + 'T00:00:00Z')));
+  }
+
+  function tabsHtml() {
+    const inboxCount = Logic.view(state.records, nowIso(), { day: selectedDay() }).inbox.length;
+    const count = inboxCount > 0 ? ' <span class="count">' + inboxCount + '</span>' : '';
+    const tabs = [['inbox', 'Inbox' + count], ['day', 'Timeline'], ['week', 'Week']];
+    let html = '';
+    for (const tab of tabs) {
+      const on = state.tab === tab[0] ? ' on' : '';
+      html += '<button class="tab' + on + '" data-action="tab" data-tab="' + tab[0] + '">' + tab[1] + '</button>';
+    }
+    return '<nav class="tabs">' + html + '</nav><button class="plus" data-action="new-task" aria-label="Add">+</button>';
+  }
+
+  function menuHtml() {
+    let html = '<div class="menu-catch" data-action="close-menu"></div><div class="menu" role="menu">';
+    if (state.homeScreen) {
+      html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+    }
+    html += '<button role="menuitem" data-action="show-how">How ' + escapeHtml(NAME) + ' Works</button>';
+    return html + '</div>';
+  }
+
+  function howHtml() {
+    let lines = '';
+    for (const line of Logic.HOW) {
+      lines += '<p>' + escapeHtml(line) + '</p>';
+    }
+    return '<div class="bar how"><button class="link" data-action="back">‹ ' + escapeHtml(NAME) + '</button></div><div class="how"><h1 class="title">How ' + escapeHtml(NAME) + ' Works</h1>' + lines + '</div>';
+  }
+
+  /* ---------- Drawing: the sheets ---------- */
+
+  function chipHtml(action, attribute, value, label, on, extraClass) {
+    const classes = 'chip' + (extraClass ? ' ' + extraClass : '') + (on ? ' on' : '');
+    return '<button type="button" class="' + classes + '" data-action="' + action + '" ' + attribute + '="' + escapeHtml(value) + '">' + escapeHtml(label) + '</button>';
+  }
+
+  function iconChipsHtml(picked) {
+    let html = '';
+    for (const icon of Logic.ICONS) {
+      html += chipHtml('pick-icon', 'data-icon', icon, icon, icon === picked, 'icon');
+    }
+    return '<div class="chips icons">' + html + '</div>';
+  }
+
+  function colourChipsHtml(picked) {
+    let html = '';
+    for (const entry of Logic.PALETTE) {
+      const on = entry.name === picked ? ' on' : '';
+      html += '<button type="button" class="swatch tc-' + entry.name + on + '" data-action="pick-colour" data-colour="' + entry.name + '" aria-label="' + entry.name + '"></button>';
+    }
+    return '<div class="chips colours">' + html + '</div>';
+  }
+
+  function durationChipsHtml(picked) {
+    let html = '';
+    for (const minutes of Logic.DURATION_CHOICES) {
+      html += chipHtml('pick-duration', 'data-minutes', String(minutes), Logic.durationText(minutes), minutes === picked, '');
+    }
+    return '<div class="chips durations">' + html + '</div>';
+  }
+
+  function whenChipsHtml(when) {
+    return '<div class="chips when">' +
+      chipHtml('pick-when', 'data-when', 'timed', 'Time', when === 'timed', '') +
+      chipHtml('pick-when', 'data-when', 'allDay', 'All Day', when === 'allDay', '') +
+      chipHtml('pick-when', 'data-when', 'inbox', 'Inbox', when === 'inbox', '') + '</div>';
+  }
+
+  function whenRowHtml(draft) {
+    const dayHidden = draft.when === 'inbox' ? ' hidden' : '';
+    const timeHidden = draft.when === 'timed' ? '' : ' hidden';
+    return '<div class="when-row"' + dayHidden + '><input type="date" name="day" value="' + escapeHtml(draft.day) + '"><input type="time" name="start" step="300" value="' + escapeHtml(draft.start) + '"' + timeHidden + '></div>';
+  }
+
+  function sheetTopHtml(draft) {
+    const colour = draft.colour || Logic.paletteNameOf(Logic.guessLook(draft.title).colour);
+    const icon = draft.icon || Logic.guessLook(draft.title).icon;
+    return '<div class="sheet-top tc-' + escapeHtml(colour) + '"><span class="bubble sheet-bubble"><span class="ico">' + escapeHtml(icon) + '</span></span>' +
+      '<input class="title-input" name="title" placeholder="Title" enterkeyhint="done" autocomplete="off" maxlength="200" value="' + escapeHtml(draft.title) + '"></div>';
+  }
+
+  // The add sheet (DP-ADD-01, 02): title, icon, colour, when, how long. Saved by Add, Return or
+  // closing the sheet with a title typed (typed text is never lost).
+  function addSheetHtml(draft) {
+    return '<div class="scrim" data-action="close-sheet"></div><form class="add sheet" data-action="add" autocomplete="off"><div class="grabber"></div>' +
+      sheetTopHtml(draft) + iconChipsHtml(draft.icon) + colourChipsHtml(draft.colour) +
+      '<p class="sheet-label">When</p>' + whenChipsHtml(draft.when) + whenRowHtml(draft) +
+      '<p class="sheet-label">How Long</p>' + durationChipsHtml(draft.duration) +
+      '<button class="go" type="submit">' + escapeHtml(Logic.ADD_LABEL) + '</button></form>';
+  }
+
+  function taskFor(key) {
+    for (const record of state.records) {
+      if (record.key === key) {
+        return record.value;
+      }
+    }
+    return null;
+  }
+
+  function rowFor(key) {
+    const shown = Logic.view(state.records, nowIso(), { day: selectedDay() });
+    for (const row of shown.rows) {
+      if (row.key === key) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  // The edit sheet: every picker runs its own plan at once (edit, move, resize, to_inbox), the
+  // title is saved on Save, Return or close; the buttons below are complete, shift and remove
+  function editSheetHtml(sheet) {
+    const value = taskFor(sheet.key);
+    if (!value) {
+      return '';
+    }
+    const zoneDay = value.at ? Logic.clockOf(value.at) : null;
+    const startMinutes = value.at && !value.allDay ? zoneOfTask(value) : null;
+    const when = !value.at ? 'inbox' : value.allDay ? 'allDay' : 'timed';
+    const draft = {
+      title: sheet.title,
+      icon: value.icon || '⭐',
+      colour: Logic.paletteNameOf(value.colour),
+      when: when,
+      day: zoneDay ? zoneDay.today : selectedDay(),
+      start: startMinutes === null ? '' : Logic.clockText(startMinutes),
+      duration: Number(value.duration) || 0
+    };
+    const key = escapeHtml(sheet.key);
+    const doneButton = value.done ?
+      '<button type="button" class="act" data-action="uncomplete" data-key="' + key + '">Not Done</button>' :
+      '<button type="button" class="act" data-action="complete" data-key="' + key + '">Done</button>';
+    let shiftButtons = '';
+    if (when === 'timed') {
+      for (const minutes of Logic.SHIFT_CHOICES) {
+        shiftButtons += '<button type="button" class="act" data-action="shift" data-key="' + key + '" data-minutes="' + minutes + '">+' + escapeHtml(Logic.durationText(minutes)) + ' From Here</button>';
+      }
+    }
+    const inboxButton = when === 'inbox' ? '' : '<button type="button" class="act" data-action="to_inbox" data-key="' + key + '">Move to Inbox</button>';
+    return '<div class="scrim" data-action="close-sheet"></div><form class="add sheet edit-sheet" data-action="edit" data-key="' + key + '" autocomplete="off"><div class="grabber"></div>' +
+      sheetTopHtml(draft) + iconChipsHtml(draft.icon) + colourChipsHtml(draft.colour) +
+      '<p class="sheet-label">When</p>' + whenChipsHtml(draft.when) + whenRowHtml(draft) +
+      '<p class="sheet-label">How Long</p>' + durationChipsHtml(draft.duration) +
+      '<div class="sheet-acts">' + doneButton + shiftButtons + inboxButton + '<button type="button" class="act warn" data-action="remove" data-key="' + key + '">Remove</button></div>' +
+      '<button class="go" type="submit">Save</button></form>';
+  }
+
+  // A task's start on the phone's clock, in minutes since midnight
+  function zoneOfTask(value) {
+    return Logic.clockOf(value.at).minutes;
+  }
+
+  function monthSheetHtml(sheet) {
+    const shown = Logic.monthView(state.records, nowIso(), sheet.month, selectedDay());
+    let grid = '';
+    for (const weekday of shown.weekdays) {
+      grid += '<span class="md">' + escapeHtml(weekday) + '</span>';
+    }
+    for (const cell of shown.cells) {
+      if (cell === null) {
+        grid += '<span></span>';
+        continue;
+      }
+      const classes = 'mday' + (cell.isToday ? ' is-today' : '') + (cell.isSelected ? ' is-selected' : '');
+      grid += '<button class="' + classes + '" data-action="pick-day" data-day="' + cell.date + '"><span class="wn">' + cell.number + '</span>' + dotsHtml(cell.dots) + '</button>';
+    }
+    const back = '<button data-action="month-to" data-month="' + shown.previous + '" aria-label="Previous Month">‹</button>';
+    const next = '<button data-action="month-to" data-month="' + shown.next + '" aria-label="Next Month">›</button>';
+    const nav = '<span class="head-tools"><button class="today-pill" data-action="go-today">Today</button><span class="week-nav">' + back + next + '</span></span>';
+    return '<div class="scrim" data-action="close-sheet"></div><div class="sheet month"><div class="grabber"></div><div class="month-head"><h2>' + escapeHtml(monthTitle(shown.month)) + '</h2>' + nav + '</div><div class="month-grid">' + grid + '</div></div>';
+  }
+
+  /* ---------- Rendering the layers ---------- */
+
+  function renderScreen() {
+    const screen = document.getElementById('screen');
+    if (!screen) {
+      return;
+    }
+    let html = '';
+    if (state.screen === 'how') {
+      html = howHtml();
+    } else if (state.tab === 'inbox') {
+      html = inboxScreenHtml();
+    } else if (state.tab === 'week') {
+      html = weekScreenHtml();
+    } else {
+      html = dayScreenHtml();
+    }
+    if (state.screen !== 'how') {
+      html += tabsHtml();
+    }
+    screen.innerHTML = html + (state.menu ? menuHtml() : '');
+    state.justTicked = null;
+  }
+
+  function renderSheet() {
+    const layer = document.getElementById('sheet-layer');
+    if (!layer) {
+      return;
+    }
+    const sheet = state.sheet;
+    if (!sheet) {
+      layer.innerHTML = '';
+    } else if (sheet.kind === 'add') {
+      layer.innerHTML = addSheetHtml(sheet.draft);
+    } else if (sheet.kind === 'edit') {
+      layer.innerHTML = editSheetHtml(sheet);
+      if (!taskFor(sheet.key)) {
+        state.sheet = null;
+      }
+    } else if (sheet.kind === 'month') {
+      layer.innerHTML = monthSheetHtml(sheet);
+    }
+  }
+
+  function renderToast() {
+    const layer = document.getElementById('toast-layer');
+    if (!layer) {
+      return;
+    }
+    if (!state.toast) {
+      layer.innerHTML = '';
+      return;
+    }
+    const undo = state.toast.undo ? '<button data-action="undo">Undo</button>' : '';
+    layer.innerHTML = '<div class="toast" role="status"><span>' + escapeHtml(state.toast.text) + '</span>' + undo + '</div>';
+  }
+
+  function renderAll() {
+    renderScreen();
+    renderSheet();
+    renderToast();
+  }
+
+  // Kept for the shared tests and the repair runner: render() draws everything
+  function render() {
+    renderAll();
+  }
+
+  function showToast(text, undo) {
+    state.toast = { text: text, undo: undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToastAndDraw, TOAST_MS);
+  }
+
+  function hideToast() {
+    state.toast = null;
+    clearTimeout(toastTimer);
+  }
+
+  function hideToastAndDraw() {
+    hideToast();
+    renderToast();
+  }
+
+  /* ---------- The sheets: opening, picking, saving ---------- */
+
+  function openAddSheet(when, startText) {
+    const day = selectedDay();
+    const duration = Number(Logic.setting(state.records, 'tasks.length'));
+    const start = startText || Logic.freeStart(state.records, nowIso(), day, duration);
+    state.sheet = { kind: 'add', draft: { title: '', icon: null, colour: null, when: when, day: day, start: start, duration: duration } };
+    state.menu = false;
+    renderSheet();
+    focusTitle();
+  }
+
+  function openEditSheet(key) {
+    const value = taskFor(key);
+    if (!value) {
+      return;
+    }
+    state.sheet = { kind: 'edit', key: key, title: String(value.title || '') };
+    state.menu = false;
+    renderSheet();
+  }
+
+  function focusTitle() {
+    const input = document.querySelector('#sheet-layer .title-input');
+    if (input) {
+      input.focus();
+    }
+  }
+
+  function sheetForm() {
+    return document.querySelector('#sheet-layer form.add');
+  }
+
+  // Keeps the sheet's typed title in state, so a redraw never loses it
+  function onInput(event) {
+    const target = event.target;
+    if (!state.sheet || !target || target.name !== 'title') {
+      return;
+    }
+    if (state.sheet.kind === 'add') {
+      state.sheet.draft.title = target.value;
+      refreshSheetLook();
+    } else if (state.sheet.kind === 'edit') {
+      state.sheet.title = target.value;
+    }
+  }
+
+  // The add sheet's bubble follows the title until an icon or colour is picked
+  function refreshSheetLook() {
+    const draft = state.sheet.draft;
+    const top = document.querySelector('#sheet-layer .sheet-top');
+    if (!top) {
+      return;
+    }
+    const look = Logic.guessLook(draft.title);
+    const colour = draft.colour || Logic.paletteNameOf(look.colour);
+    top.className = 'sheet-top tc-' + colour;
+    const icon = top.querySelector('.ico');
+    if (icon) {
+      icon.textContent = draft.icon || look.icon;
+    }
+  }
+
+  // Marks the picked chip in a group without redrawing the sheet (the keyboard stays up)
+  function markChip(element) {
+    const group = element.parentElement;
+    for (const sibling of group.children) {
+      sibling.classList.remove('on');
+    }
+    element.classList.add('on');
+  }
+
+  function showWhenRow(when) {
+    const row = document.querySelector('#sheet-layer .when-row');
+    if (!row) {
+      return;
+    }
+    row.hidden = when === 'inbox';
+    const startInput = row.querySelector('input[name="start"]');
+    if (startInput) {
+      startInput.hidden = when !== 'timed';
+    }
+  }
+
+  async function pickInSheet(action, element) {
+    const sheet = state.sheet;
+    if (!sheet) {
+      return;
+    }
+    if (sheet.kind === 'add') {
+      pickInDraft(action, element, sheet.draft);
+      return;
+    }
+    if (sheet.kind === 'edit') {
+      await pickInEdit(action, element, sheet);
+    }
+  }
+
+  function pickInDraft(action, element, draft) {
+    if (action === 'pick-icon') {
+      draft.icon = element.getAttribute('data-icon');
+      refreshSheetLook();
+    } else if (action === 'pick-colour') {
+      draft.colour = element.getAttribute('data-colour');
+      refreshSheetLook();
+    } else if (action === 'pick-duration') {
+      draft.duration = Number(element.getAttribute('data-minutes'));
+    } else if (action === 'pick-when') {
+      draft.when = element.getAttribute('data-when');
+      showWhenRow(draft.when);
+    }
+    markChip(element);
+  }
+
+  // In the edit sheet each picker is its own plan, with Undo
+  async function pickInEdit(action, element, sheet) {
+    const key = sheet.key;
+    if (action === 'pick-icon') {
+      await runPlan('edit', { key: key, icon: element.getAttribute('data-icon') });
+    } else if (action === 'pick-colour') {
+      await runPlan('edit', { key: key, colour: element.getAttribute('data-colour') });
+    } else if (action === 'pick-duration') {
+      await runPlan('resize', { key: key, duration: Number(element.getAttribute('data-minutes')) });
+    } else if (action === 'pick-when') {
+      await moveFromSheet(key, element.getAttribute('data-when'));
+    }
+    renderSheet();
+  }
+
+  async function moveFromSheet(key, when) {
+    const form = sheetForm();
+    const day = form && form.elements.day ? form.elements.day.value : selectedDay();
+    if (when === 'inbox') {
+      await runPlan('to_inbox', { key: key });
+    } else if (when === 'allDay') {
+      await runPlan('move', { key: key, day: day || selectedDay(), allDay: true });
+    } else {
+      await runPlan('move', { key: key, day: day || selectedDay(), allDay: false });
+    }
+  }
+
+  // The edit sheet's day and time inputs move the task when they change
+  async function onChange(event) {
+    const target = event.target;
+    const sheet = state.sheet;
+    if (!sheet || sheet.kind !== 'edit' || !target || (target.name !== 'day' && target.name !== 'start')) {
+      if (sheet && sheet.kind === 'add' && target && (target.name === 'day' || target.name === 'start')) {
+        sheet.draft[target.name] = target.value;
+      }
+      return;
+    }
+    const form = sheetForm();
+    const day = form.elements.day.value;
+    const start = form.elements.start && !form.elements.start.hidden ? form.elements.start.value : null;
+    if (!day) {
+      return;
+    }
+    await runPlan('move', { key: sheet.key, day: day, start: start || null });
+    renderSheet();
+  }
+
+  function draftInput(draft, form) {
+    const title = form && form.elements.title ? form.elements.title.value : draft.title;
+    const day = form && form.elements.day ? form.elements.day.value : draft.day;
+    const start = form && form.elements.start ? form.elements.start.value : draft.start;
+    return {
+      title: title,
+      day: draft.when === 'inbox' ? null : day || selectedDay(),
+      start: draft.when === 'timed' ? start || null : null,
+      duration: draft.duration,
+      allDay: draft.when === 'allDay',
+      inbox: draft.when === 'inbox',
+      colour: draft.colour,
+      icon: draft.icon
+    };
+  }
+
+  // Saves the sheet once, however it ends: Add or Save, Return, closing it, leaving the page.
+  // An add sheet with no title closes without a task; an edit sheet saves a changed title.
+  async function saveSheet() {
+    const sheet = state.sheet;
+    if (state.saving || !sheet || (sheet.kind !== 'add' && sheet.kind !== 'edit')) {
+      return;
+    }
+    const form = sheetForm();
+    state.saving = true;
+    try {
+      if (sheet.kind === 'add') {
+        const input = draftInput(sheet.draft, form);
+        if (String(input.title).trim() === '') {
+          closeSheet();
+          return;
+        }
+        const saved = await runPlan('add', input);
+        if (saved) {
+          closeSheet();
+        }
+      } else {
+        const value = taskFor(sheet.key);
+        const title = String(sheet.title).trim();
+        if (value && title !== '' && title !== value.title) {
+          await runPlan('edit', { key: sheet.key, newTitle: title });
+        }
+        closeSheet();
+      }
+    } finally {
+      state.saving = false;
+    }
+  }
+
+  function closeSheet() {
+    state.sheet = null;
+    renderSheet();
+  }
+
+  function onSubmit(event) {
+    event.preventDefault();
+    const form = event.target.closest('form.add');
+    if (form) {
+      saveSheet();
+    }
+  }
+
+  // Typing ends by the keyboard closing too: save, unless a tap inside the sheet moved the focus
+  function onFocusOut(event) {
+    const form = event.target.closest && event.target.closest('form.add');
+    if (!form || event.target.name !== 'title') {
+      return;
+    }
+    const next = event.relatedTarget;
+    if (next && form.contains(next)) {
+      return;
+    }
+    setTimeout(saveIfSheetLeft, 0);
+  }
+
+  function saveIfSheetLeft() {
+    if (Date.now() - lastSheetTap < SHEET_TAP_MS) {
+      return;
+    }
+    if (state.sheet && state.sheet.kind === 'add' && String(state.sheet.draft.title).trim() === '') {
+      return;
+    }
+    saveSheet();
+  }
+
+  function onKeyDown(event) {
+    // Enter while composing (Japanese, emoji search) belongs to the keyboard
+    if (event.key === 'Enter' && event.isComposing) {
+      event.stopPropagation();
+    }
+  }
+
+  /* ---------- Taps ---------- */
+
+  function inputOf(element) {
+    const key = element.getAttribute('data-key');
+    const raw = element.getAttribute('data-input');
+    const input = raw ? JSON.parse(raw) : {};
+    if (key) {
+      input.key = key;
+    }
+    return input;
+  }
+
+  function pickDay(date) {
+    state.day = date === today() ? null : date;
+    state.weekDay = null;
+    state.tab = 'day';
+  }
+
+  async function handleAction(action, element) {
+    const key = element ? element.getAttribute('data-key') : null;
+    if (action === 'toggle-help') {
+      state.menu = !state.menu;
+    } else if (action === 'close-menu') {
+      state.menu = false;
+    } else if (action === 'add-home-screen') {
+      state.menu = false;
+      await requestHomeScreen();
+    } else if (action === 'show-how') {
+      state.menu = false;
+      state.screen = 'how';
+    } else if (action === 'back') {
+      state.screen = 'main';
+    } else if (action === 'undo') {
+      await undoLast();
+      return;
+    } else if (action === 'tab') {
+      state.tab = element.getAttribute('data-tab');
+      state.weekDay = null;
+    } else if (action === 'pick-day') {
+      pickDay(element.getAttribute('data-day'));
+      closeSheet();
+    } else if (action === 'go-today') {
+      pickDay(today());
+      closeSheet();
+    } else if (action === 'open-month') {
+      state.sheet = { kind: 'month', month: selectedDay() };
+      renderSheet();
+      return;
+    } else if (action === 'month-to') {
+      state.sheet = { kind: 'month', month: element.getAttribute('data-month') };
+      renderSheet();
+      return;
+    } else if (action === 'week-back' || action === 'week-next') {
+      const step = action === 'week-back' ? -7 : 7;
+      state.weekDay = Logic.addDays(state.weekDay || selectedDay(), step);
+    } else if (action === 'new-task') {
+      openAddSheet(state.tab === 'inbox' ? 'inbox' : 'timed', null);
+      return;
+    } else if (action === 'new-inbox') {
+      openAddSheet('inbox', null);
+      return;
+    } else if (action === 'add-at') {
+      openAddSheet('timed', Logic.clockText(Number(element.getAttribute('data-start'))));
+      return;
+    } else if (action === 'open-task') {
+      openEditSheet(key);
+      return;
+    } else if (action === 'close-sheet') {
+      await saveSheet();
+      closeSheet();
+      return;
+    } else if (action === 'pick-icon' || action === 'pick-colour' || action === 'pick-duration' || action === 'pick-when') {
+      await pickInSheet(action, element);
+      return;
+    } else if (action === 'start-day') {
+      const welcome = element.closest('.welcome');
+      await saveDayBounds(welcome.querySelector('select[name="wake"]').value, welcome.querySelector('select[name="sleep"]').value);
+      return;
+    } else if (action === 'shift') {
+      await runPlan('shift', { key: key, minutes: Number(element.getAttribute('data-minutes')) });
+      renderSheet();
+      return;
+    } else if (action === 'remove' || action === 'to_inbox') {
+      const done = await runPlan(action, { key: key });
+      if (done && action === 'remove') {
+        closeSheet();
+      } else {
+        renderSheet();
+      }
+      return;
+    } else if (action === 'replan') {
+      await runPlan('replan', { to: 'today' });
+      return;
+    } else if (action === 'edit') {
+      await saveSheet();
+      return;
+    } else if (action !== 'add' && Object.prototype.hasOwnProperty.call(Logic.PLANS, action)) {
+      await runPlan(action, inputOf(element));
+      renderSheet();
+      return;
+    }
+    renderScreen();
+  }
+
+  function onClick(event) {
+    if (suppressClick) {
+      suppressClick = false;
+      event.preventDefault();
+      return;
+    }
+    const element = event.target.closest('[data-action]');
+    if (!element || element.tagName === 'FORM' || element.tagName === 'INPUT' || element.tagName === 'SELECT') {
+      return;
+    }
+    handleAction(element.getAttribute('data-action'), element);
+  }
+
+  function onPointerDownInSheet(event) {
+    if (event.target.closest && event.target.closest('#sheet-layer .sheet')) {
+      lastSheetTap = Date.now();
+    }
+  }
+
+  /* ---------- Drag a task to a new time (DP-RES-01) ---------- */
+
+  function onPointerDown(event) {
+    onPointerDownInSheet(event);
+    const bubble = event.target.closest && event.target.closest('.tl-task .bubble');
+    if (!bubble || event.clientX < EDGE_PX || state.sheet) {
+      return;
+    }
+    const row = bubble.closest('.tl-task');
+    const shownRow = rowFor(row.getAttribute('data-key'));
+    if (!shownRow) {
+      return;
+    }
+    drag = { key: shownRow.key, row: row, startX: event.clientX, startY: event.clientY, start: shownRow.start, minutes: shownRow.start, active: false, label: null };
+    drag.timer = setTimeout(liftBubble, HOLD_MS);
+  }
+
+  function liftBubble() {
+    if (!drag) {
+      return;
+    }
+    drag.active = true;
+    drag.row.classList.add('lifted');
+    const label = document.createElement('span');
+    label.className = 'drag-time';
+    label.textContent = Logic.timeText(drag.start);
+    drag.row.appendChild(label);
+    drag.label = label;
+  }
+
+  function onPointerMove(event) {
+    if (!drag) {
+      return;
+    }
+    const movedX = event.clientX - drag.startX;
+    const movedY = event.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.abs(movedX) > HOLD_SLOP_PX || Math.abs(movedY) > HOLD_SLOP_PX) {
+        cancelDrag();
+      }
+      return;
+    }
+    drag.minutes = Logic.snapNearest(drag.start + movedY * MINUTES_PER_PX);
+    drag.row.style.transform = 'translateY(' + movedY + 'px)';
+    drag.label.textContent = Logic.timeText(drag.minutes);
+  }
+
+  // While a bubble is lifted the page does not scroll
+  function onTouchMove(event) {
+    if (drag && drag.active) {
+      event.preventDefault();
+    }
+  }
+
+  async function onPointerUp() {
+    if (!drag) {
+      return;
+    }
+    const finished = drag;
+    cancelDrag();
+    if (!finished.active) {
+      return;
+    }
+    suppressClick = true;
+    setTimeout(allowClicks, 400);
+    if (finished.minutes === finished.start) {
+      renderScreen();
+      return;
+    }
+    await runPlan('move', { key: finished.key, day: selectedDay(), start: Logic.clockText(finished.minutes) });
+  }
+
+  function allowClicks() {
+    suppressClick = false;
+  }
+
+  function cancelDrag() {
+    if (!drag) {
+      return;
+    }
+    clearTimeout(drag.timer);
+    if (drag.row) {
+      drag.row.classList.remove('lifted');
+      drag.row.style.transform = '';
+      if (drag.label) {
+        drag.label.remove();
+      }
+    }
+    drag = null;
+  }
+
+  /* ---------- Swipe the week strip or the day to change days ---------- */
+
+  function onTouchStart(event) {
+    const area = event.target.closest && event.target.closest('[data-swipe]');
+    const touch = event.touches[0];
+    if (!area || !touch || touch.clientX < EDGE_PX) {
+      swipe = null;
+      return;
+    }
+    swipe = { area: area.getAttribute('data-swipe'), x: touch.clientX, y: touch.clientY };
+  }
+
+  function onTouchEnd(event) {
+    const started = swipe;
+    swipe = null;
+    const touch = event.changedTouches[0];
+    if (!started || !touch || (drag && drag.active)) {
+      return;
+    }
+    const movedX = touch.clientX - started.x;
+    const movedY = touch.clientY - started.y;
+    if (Math.abs(movedX) < SWIPE_PX || Math.abs(movedY) > Math.abs(movedX) / 2) {
+      return;
+    }
+    const forward = movedX < 0;
+    if (started.area === 'week') {
+      pickDay(Logic.addDays(selectedDay(), forward ? 7 : -7));
+    } else if (started.area === 'day') {
+      pickDay(Logic.addDays(selectedDay(), forward ? 1 : -1));
+    } else if (started.area === 'week-view') {
+      state.weekDay = Logic.addDays(state.weekDay || selectedDay(), forward ? 7 : -7);
+    }
+    renderScreen();
+  }
+
+  /* ---------- The page coming and going ---------- */
+
+  // Back on screen: a voice tool, a notification's Done or the widget may have changed something.
+  // Leaving: a half-typed task is saved.
+  async function onVisible() {
+    if (document.visibilityState !== 'visible') {
+      if (state.sheet && state.sheet.kind === 'add' && String(state.sheet.draft.title).trim() !== '') {
+        await saveSheet();
+      }
+      return;
+    }
+    await readAll();
+    await settleShellChanges();
+    await publishGlance();
+    renderScreen();
+  }
+
+  function onClockTick() {
+    if (drag || document.visibilityState !== 'visible') {
+      return;
+    }
+    renderScreen();
+    publishGlance();
+  }
+
+  function readSettingsRecord() {
+    return store.get(Logic.SETTINGS_KEY);
+  }
+
+  // A setting changed (by voice, a setting repair, another device): behaviour settings change
+  // what view() returns, so read again and redraw. The engine draws the look settings itself.
+  async function redrawForSettings() {
+    await readAll();
+    renderScreen();
+  }
+
+  async function start() {
+    const main = document.getElementById('main');
+    main.innerHTML = '<div id="screen"></div><div id="sheet-layer"></div><div id="toast-layer"></div>';
+    MidasSettings.watch({ catalogue: SETTINGS_CATALOGUE, read: readSettingsRecord, onChange: redrawForSettings });
+    document.addEventListener('click', onClick);
+    document.addEventListener('submit', onSubmit);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('input', onInput);
+    document.addEventListener('change', onChange);
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', cancelDrag);
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd, { passive: true });
+    setInterval(onClockTick, CLOCK_MS);
+    await readAll();
+    await settleShellChanges();
+    renderAll();
+    await publishGlance();
+    await publishWidget();
+    state.homeScreen = await shellShowsHomeScreenSteps();
+    renderScreen();
+  }
+
+  const ready = start();
+
+  function whenReady() {
+    return ready;
+  }
+
+  function currentState() {
+    return state;
+  }
+
+  return { whenReady: whenReady, state: currentState, act: handleAction, render: render };
+})();
+</script>
+</body>
+</html>

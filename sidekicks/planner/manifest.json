@@ -1,0 +1,1761 @@
+{
+  "id": "planner",
+  "name": "Daily Planner",
+  "icon": {
+    "symbol": "calendar.day.timeline.left",
+    "background": "#5B6CF0",
+    "backgroundDark": "#404CA8"
+  },
+  "reads": [],
+  "types": {
+    "reminder:": {
+      "$type": "planner.item",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "colour",
+          "duration",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "type": "string",
+            "format": "time-zone"
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "doneDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "order": {
+            "type": "number"
+          },
+          "replanCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "alerts": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "minutes"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "before"
+                  ]
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 180
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "hidden:": {
+      "$type": "planner.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "glance:": {
+      "$type": "planner.glance",
+      "schema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "planner.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "accentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.show": {
+            "type": "boolean"
+          },
+          "addBox.show": {
+            "type": "boolean"
+          },
+          "rows.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowNote.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.show": {
+            "type": "boolean"
+          },
+          "removeButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "removeButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "removeButton.show": {
+            "type": "boolean"
+          },
+          "rows.order": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "oldest",
+              "az"
+            ]
+          },
+          "sheet.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "bubble.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "bubble.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "line.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "completeButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "completeButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "completeButton.show": {
+            "type": "boolean"
+          },
+          "uncompleteButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "uncompleteButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "uncompleteButton.show": {
+            "type": "boolean"
+          },
+          "resizeButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "resizeButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "resizeButton.show": {
+            "type": "boolean"
+          },
+          "moveButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "moveButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "moveButton.show": {
+            "type": "boolean"
+          },
+          "gap.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "gap.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "gap.show": {
+            "type": "boolean"
+          },
+          "nowLine.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "nowLine.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "nowLine.show": {
+            "type": "boolean"
+          },
+          "weekStrip.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "weekStrip.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "weekStrip.show": {
+            "type": "boolean"
+          },
+          "capacity.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "capacity.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "capacity.show": {
+            "type": "boolean"
+          },
+          "groupLabel.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "groupLabel.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "replan.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "replan.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "replan.show": {
+            "type": "boolean"
+          },
+          "tabs.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "tabs.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "addButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "addButton.show": {
+            "type": "boolean"
+          },
+          "anchors.show": {
+            "type": "boolean"
+          },
+          "day.wake": {
+            "type": "string",
+            "enum": [
+              "05:00",
+              "05:30",
+              "06:00",
+              "06:30",
+              "07:00",
+              "07:30",
+              "08:00",
+              "08:30",
+              "09:00",
+              "09:30",
+              "10:00"
+            ]
+          },
+          "day.sleep": {
+            "type": "string",
+            "enum": [
+              "21:00",
+              "21:30",
+              "22:00",
+              "22:30",
+              "23:00",
+              "23:30",
+              "00:00",
+              "00:30",
+              "01:00"
+            ]
+          },
+          "tasks.length": {
+            "type": "string",
+            "enum": [
+              "15",
+              "30",
+              "45",
+              "60"
+            ]
+          },
+          "alerts.before": {
+            "type": "string",
+            "enum": [
+              "none",
+              "5",
+              "10",
+              "15",
+              "30"
+            ]
+          },
+          "week.start": {
+            "type": "string",
+            "enum": [
+              "monday",
+              "sunday"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#F2F2F5",
+        "darkDefault": "#000000",
+        "role": "background"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Main colour (buttons, today)",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent",
+        "default": "#4F5BD5",
+        "darkDefault": "#8C98F5",
+        "role": "background"
+      },
+      {
+        "key": "accentText.colour",
+        "label": "Main button text colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent-ink",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "accent.colour"
+        ]
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#1C1C1E",
+        "role": "text",
+        "darkDefault": "#F5F5F7",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "title.show",
+        "label": "Big title",
+        "type": "show",
+        "part": "title",
+        "selector": ".title",
+        "default": true
+      },
+      {
+        "key": "sheet.colour",
+        "label": "Timeline background colour",
+        "type": "colour",
+        "part": "sheet-body",
+        "selector": ":root",
+        "css": "--sheet",
+        "default": "#FFFFFF",
+        "darkDefault": "#1C1C1E",
+        "role": "background"
+      },
+      {
+        "key": "bubble.colour",
+        "label": "Bubble colour (tasks still to come)",
+        "type": "colour",
+        "part": "bubble",
+        "selector": ":root",
+        "css": "--bubble",
+        "default": "#E9E9EE",
+        "darkDefault": "#2C2C2E",
+        "role": "background"
+      },
+      {
+        "key": "bubble.size",
+        "label": "Bubble size",
+        "type": "size",
+        "part": "bubble",
+        "selector": ".bubble",
+        "default": "m"
+      },
+      {
+        "key": "line.colour",
+        "label": "Line between tasks colour",
+        "type": "colour",
+        "part": "line",
+        "selector": ":root",
+        "css": "--line",
+        "default": "#D6D6DC",
+        "darkDefault": "#3A3A3C",
+        "role": "background"
+      },
+      {
+        "key": "rowTitle.colour",
+        "label": "Task title colour",
+        "type": "colour",
+        "part": "row-title",
+        "selector": ".row .t",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "sheet.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.size",
+        "label": "Task title size",
+        "type": "size",
+        "part": "row-title",
+        "selector": ".row .t",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.colour",
+        "label": "Time under each task colour",
+        "type": "colour",
+        "part": "row-note",
+        "selector": ".row .n",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "sheet.colour"
+        ]
+      },
+      {
+        "key": "rowNote.size",
+        "label": "Time under each task size",
+        "type": "size",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.show",
+        "label": "Time under each task",
+        "type": "show",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": true
+      },
+      {
+        "key": "completeButton.colour",
+        "label": "Done circle colour",
+        "type": "colour",
+        "part": "complete-button",
+        "selector": ".row .act[data-action=\"complete\"]",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "sheet.colour"
+        ]
+      },
+      {
+        "key": "completeButton.size",
+        "label": "Done circle size",
+        "type": "size",
+        "part": "complete-button",
+        "selector": ".row .act[data-action=\"complete\"]",
+        "default": "m"
+      },
+      {
+        "key": "completeButton.show",
+        "label": "Done circle",
+        "type": "show",
+        "part": "complete-button",
+        "selector": ".row .act[data-action=\"complete\"]",
+        "default": true,
+        "tools": [
+          "planner.complete"
+        ]
+      },
+      {
+        "key": "uncompleteButton.colour",
+        "label": "Ticked circle colour",
+        "type": "colour",
+        "part": "uncomplete-button",
+        "selector": ".row .act[data-action=\"uncomplete\"]",
+        "css": "color",
+        "default": "#FFFFFF",
+        "darkDefault": "#FFFFFF",
+        "role": "text",
+        "on": []
+      },
+      {
+        "key": "uncompleteButton.size",
+        "label": "Ticked circle size",
+        "type": "size",
+        "part": "uncomplete-button",
+        "selector": ".row .act[data-action=\"uncomplete\"]",
+        "default": "m"
+      },
+      {
+        "key": "uncompleteButton.show",
+        "label": "Ticked circle",
+        "type": "show",
+        "part": "uncomplete-button",
+        "selector": ".row .act[data-action=\"uncomplete\"]",
+        "default": true,
+        "tools": [
+          "planner.uncomplete"
+        ]
+      },
+      {
+        "key": "resizeButton.colour",
+        "label": "+15m button colour",
+        "type": "colour",
+        "part": "resize-button",
+        "selector": ".row .act[data-action=\"resize\"]",
+        "css": "color",
+        "default": "#4F5BD5",
+        "darkDefault": "#8C98F5",
+        "role": "text",
+        "on": []
+      },
+      {
+        "key": "resizeButton.size",
+        "label": "+15m button size",
+        "type": "size",
+        "part": "resize-button",
+        "selector": ".row .act[data-action=\"resize\"]",
+        "default": "m"
+      },
+      {
+        "key": "resizeButton.show",
+        "label": "+15m button",
+        "type": "show",
+        "part": "resize-button",
+        "selector": ".row .act[data-action=\"resize\"]",
+        "default": true,
+        "tools": [
+          "planner.resize"
+        ]
+      },
+      {
+        "key": "moveButton.colour",
+        "label": "Today and Plan buttons colour",
+        "type": "colour",
+        "part": "move-button",
+        "selector": ".row .act[data-action=\"move\"]",
+        "css": "color",
+        "default": "#4F5BD5",
+        "darkDefault": "#8C98F5",
+        "role": "text",
+        "on": []
+      },
+      {
+        "key": "moveButton.size",
+        "label": "Today and Plan buttons size",
+        "type": "size",
+        "part": "move-button",
+        "selector": ".row .act[data-action=\"move\"]",
+        "default": "m"
+      },
+      {
+        "key": "moveButton.show",
+        "label": "Today and Plan buttons",
+        "type": "show",
+        "part": "move-button",
+        "selector": ".row .act[data-action=\"move\"]",
+        "default": true,
+        "tools": [
+          "planner.move"
+        ]
+      },
+      {
+        "key": "removeButton.colour",
+        "label": "Remove button colour",
+        "type": "colour",
+        "part": "remove-button",
+        "selector": ".sheet-acts .act[data-action=\"remove\"]",
+        "css": "color",
+        "default": "#C7372B",
+        "darkDefault": "#FF6B5E",
+        "role": "text",
+        "on": []
+      },
+      {
+        "key": "removeButton.size",
+        "label": "Remove button size",
+        "type": "size",
+        "part": "remove-button",
+        "selector": ".sheet-acts .act[data-action=\"remove\"]",
+        "default": "m"
+      },
+      {
+        "key": "removeButton.show",
+        "label": "Remove button",
+        "type": "show",
+        "part": "remove-button",
+        "selector": ".sheet-acts .act[data-action=\"remove\"]",
+        "default": true,
+        "tools": [
+          "planner.remove"
+        ]
+      },
+      {
+        "key": "gap.colour",
+        "label": "Free time line colour",
+        "type": "colour",
+        "part": "gap",
+        "selector": ".gap",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "sheet.colour"
+        ]
+      },
+      {
+        "key": "gap.size",
+        "label": "Free time line size",
+        "type": "size",
+        "part": "gap",
+        "selector": ".gap",
+        "default": "m"
+      },
+      {
+        "key": "gap.show",
+        "label": "Free time lines",
+        "type": "show",
+        "part": "gap",
+        "selector": ".tl-gap",
+        "default": true
+      },
+      {
+        "key": "nowLine.colour",
+        "label": "Now line colour",
+        "type": "colour",
+        "part": "tl-now",
+        "selector": ":root",
+        "css": "--now",
+        "default": "#4F5BD5",
+        "darkDefault": "#8C98F5",
+        "role": "background"
+      },
+      {
+        "key": "nowLine.size",
+        "label": "Now line size",
+        "type": "size",
+        "part": "tl-now",
+        "selector": ".tl-now",
+        "default": "m"
+      },
+      {
+        "key": "nowLine.show",
+        "label": "Now line",
+        "type": "show",
+        "part": "tl-now",
+        "selector": ".tl-now",
+        "default": true
+      },
+      {
+        "key": "weekStrip.colour",
+        "label": "Week strip colour",
+        "type": "colour",
+        "part": "week-strip",
+        "selector": ".week-strip",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "weekStrip.size",
+        "label": "Week strip size",
+        "type": "size",
+        "part": "week-strip",
+        "selector": ".week-strip",
+        "default": "m"
+      },
+      {
+        "key": "weekStrip.show",
+        "label": "Week strip",
+        "type": "show",
+        "part": "week-strip",
+        "selector": ".week-strip",
+        "default": true
+      },
+      {
+        "key": "capacity.colour",
+        "label": "Planned and free time colour",
+        "type": "colour",
+        "part": "capacity",
+        "selector": ".capacity",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "capacity.size",
+        "label": "Planned and free time size",
+        "type": "size",
+        "part": "capacity",
+        "selector": ".capacity",
+        "default": "m"
+      },
+      {
+        "key": "capacity.show",
+        "label": "Planned and free time",
+        "type": "show",
+        "part": "capacity",
+        "selector": ".capacity",
+        "default": true
+      },
+      {
+        "key": "groupLabel.colour",
+        "label": "All Day and Overdue labels colour",
+        "type": "colour",
+        "part": "group-label",
+        "selector": ".group-label",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "sheet.colour"
+        ]
+      },
+      {
+        "key": "groupLabel.size",
+        "label": "All Day and Overdue labels size",
+        "type": "size",
+        "part": "group-label",
+        "selector": ".group-label",
+        "default": "m"
+      },
+      {
+        "key": "replan.colour",
+        "label": "Replan button colour",
+        "type": "colour",
+        "part": "replan",
+        "selector": ".replan",
+        "css": "background",
+        "default": "#4F5BD5",
+        "darkDefault": "#8C98F5",
+        "role": "background"
+      },
+      {
+        "key": "replan.size",
+        "label": "Replan button size",
+        "type": "size",
+        "part": "replan",
+        "selector": ".replan",
+        "default": "m"
+      },
+      {
+        "key": "replan.show",
+        "label": "Replan button",
+        "type": "show",
+        "part": "replan",
+        "selector": ".replan",
+        "default": true,
+        "tools": [
+          "planner.replan"
+        ]
+      },
+      {
+        "key": "tabs.colour",
+        "label": "Tab bar colour",
+        "type": "colour",
+        "part": "tabs",
+        "selector": ":root",
+        "css": "--tabbar",
+        "default": "#FFFFFF",
+        "darkDefault": "#2C2C2E",
+        "role": "background"
+      },
+      {
+        "key": "tabs.size",
+        "label": "Tab bar size",
+        "type": "size",
+        "part": "tabs",
+        "selector": ".tabs",
+        "default": "m"
+      },
+      {
+        "key": "addButton.size",
+        "label": "Add button size",
+        "type": "size",
+        "part": "plus",
+        "selector": ".plus",
+        "default": "m"
+      },
+      {
+        "key": "addButton.show",
+        "label": "Add button",
+        "type": "show",
+        "part": "plus",
+        "selector": ".plus",
+        "default": true,
+        "tools": [
+          "planner.add"
+        ]
+      },
+      {
+        "key": "anchors.show",
+        "label": "Wake Up and Bedtime",
+        "type": "show",
+        "part": "anchor",
+        "selector": ".tl-anchor",
+        "default": true
+      },
+      {
+        "key": "undoBar.colour",
+        "label": "Undo bar colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.textColour",
+        "label": "Undo bar text colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast-ink",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "undoBar.colour"
+        ]
+      },
+      {
+        "key": "day.wake",
+        "label": "Wake-up time",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "05:00",
+          "05:30",
+          "06:00",
+          "06:30",
+          "07:00",
+          "07:30",
+          "08:00",
+          "08:30",
+          "09:00",
+          "09:30",
+          "10:00"
+        ],
+        "default": "07:00"
+      },
+      {
+        "key": "day.sleep",
+        "label": "Bedtime",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "21:00",
+          "21:30",
+          "22:00",
+          "22:30",
+          "23:00",
+          "23:30",
+          "00:00",
+          "00:30",
+          "01:00"
+        ],
+        "default": "23:00"
+      },
+      {
+        "key": "tasks.length",
+        "label": "Length of a new task in minutes",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "15",
+          "30",
+          "45",
+          "60"
+        ],
+        "default": "15"
+      },
+      {
+        "key": "alerts.before",
+        "label": "Alert before a task starts (minutes)",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "none",
+          "5",
+          "10",
+          "15",
+          "30"
+        ],
+        "default": "none"
+      },
+      {
+        "key": "week.start",
+        "label": "First day of the week",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "monday",
+          "sunday"
+        ],
+        "default": "monday"
+      }
+    ]
+  },
+  "agent": {
+    "description": "A daily planner: the day as a timeline of tasks with times and lengths, an Inbox for tasks without a time, and Replan for unfinished ones.",
+    "rules": [
+      "One task per request, named by its title as listed; two tasks that fit the words: do not act.",
+      "Days are 'today', 'tomorrow', a weekday name or YYYY-MM-DD; times are HH:MM in 24 hours. Copy them as said; never do date arithmetic beyond that.",
+      "A task with no day and no time goes to the Inbox.",
+      "Remove hides a task; Undo on the page brings it back.",
+      "Lengths and shifts are whole minutes."
+    ],
+    "notFor": [
+      "Medicine and doses someone is caring for: the care Sidekick, when the user has one.",
+      "A plain to-do list without times: the To-Do Sidekick, when the user has one.",
+      "Alarms that ring through silent mode: the Alarm Sidekick, when the user has one."
+    ],
+    "examples": [
+      "Add gym at 6 pm for an hour",
+      "Put renew passport in my inbox",
+      "Rename gym to gym class and make it blue",
+      "Move write report to tomorrow at 10",
+      "Make the meeting 45 minutes",
+      "I finished the gym",
+      "Untick breakfast",
+      "Remove buy stamps",
+      "Move write report to the inbox",
+      "Replan my unfinished tasks",
+      "Push the rest of my day back 30 minutes",
+      "What's on my day?"
+    ],
+    "tools": [
+      {
+        "name": "planner.add",
+        "description": "Add a task, at a time, all day or to the Inbox.",
+        "_meta": {
+          "midas/page-actions": [
+            "add",
+            "new-task"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "day",
+            "start",
+            "duration",
+            "allDay",
+            "inbox"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task, in the person's words, without the when words. First letter capital."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "'today', 'tomorrow', a weekday or YYYY-MM-DD; null when not said."
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Start time HH:MM in 24 hours; null when not said."
+            },
+            "duration": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Length in minutes; null when not said."
+            },
+            "allDay": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "true when said all day, else null."
+            },
+            "inbox": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "true when said inbox or later, else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.edit",
+        "description": "Rename a task, or change its colour or icon.",
+        "_meta": {
+          "midas/page-actions": [
+            "edit",
+            "pick-colour",
+            "pick-icon"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "newTitle",
+            "colour",
+            "icon"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            },
+            "newTitle": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The new title, else null."
+            },
+            "colour": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "coral, orange, yellow, green, teal, blue, indigo or pink; else null."
+            },
+            "icon": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "One emoji, else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.move",
+        "description": "Move a task to another day or time, or plan an Inbox task.",
+        "_meta": {
+          "midas/page-actions": [
+            "move",
+            "moveFromSheet",
+            "onPointerUp"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "day",
+            "start",
+            "allDay"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "'today', 'tomorrow', a weekday or YYYY-MM-DD; null to keep its day."
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "New start HH:MM in 24 hours; null to keep its time or take the first free time."
+            },
+            "allDay": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "true to make it all day, false to give it a time, else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.resize",
+        "description": "Change how long a task is.",
+        "_meta": {
+          "midas/page-actions": [
+            "resize",
+            "pick-duration"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "duration",
+            "by"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            },
+            "duration": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "The new length in minutes, else null."
+            },
+            "by": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Minutes to add (negative to take off), else null."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.complete",
+        "description": "Tick a task as done.",
+        "_meta": {
+          "midas/page-actions": [
+            "complete"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.uncomplete",
+        "description": "Untick a done task.",
+        "_meta": {
+          "midas/page-actions": [
+            "uncomplete"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.remove",
+        "description": "Remove a task. Undo on the page brings it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.to_inbox",
+        "description": "Take a task off its day and put it in the Inbox.",
+        "_meta": {
+          "midas/page-actions": [
+            "to_inbox"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "The task's title, as listed (a part is enough when only one task has it)."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.replan",
+        "description": "Move every unfinished task whose time has passed to today, tomorrow or the Inbox.",
+        "_meta": {
+          "midas/page-actions": [
+            "replan"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ],
+          "properties": {
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "'today', 'tomorrow' or 'inbox'; null means today."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.shift",
+        "description": "Push every unfinished task later (or earlier) by some minutes: from a task, or from now.",
+        "_meta": {
+          "midas/page-actions": [
+            "shift"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "minutes",
+            "day"
+          ],
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The task to shift from, with every later task that day; null for from now."
+            },
+            "minutes": {
+              "type": "integer",
+              "description": "Minutes later; negative for earlier."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "'today', 'tomorrow' or YYYY-MM-DD when no task is named; null means today."
+            }
+          }
+        }
+      },
+      {
+        "name": "planner.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "allText.colour",
+                "page.size",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "title.show",
+                "sheet.colour",
+                "bubble.colour",
+                "bubble.size",
+                "line.colour",
+                "rowTitle.colour",
+                "rowTitle.size",
+                "rowNote.colour",
+                "rowNote.size",
+                "rowNote.show",
+                "completeButton.colour",
+                "completeButton.size",
+                "completeButton.show",
+                "uncompleteButton.colour",
+                "uncompleteButton.size",
+                "uncompleteButton.show",
+                "resizeButton.colour",
+                "resizeButton.size",
+                "resizeButton.show",
+                "moveButton.colour",
+                "moveButton.size",
+                "moveButton.show",
+                "removeButton.colour",
+                "removeButton.size",
+                "removeButton.show",
+                "gap.colour",
+                "gap.size",
+                "gap.show",
+                "nowLine.colour",
+                "nowLine.size",
+                "nowLine.show",
+                "weekStrip.colour",
+                "weekStrip.size",
+                "weekStrip.show",
+                "capacity.colour",
+                "capacity.size",
+                "capacity.show",
+                "groupLabel.colour",
+                "groupLabel.size",
+                "replan.colour",
+                "replan.size",
+                "replan.show",
+                "tabs.colour",
+                "tabs.size",
+                "addButton.size",
+                "addButton.show",
+                "anchors.show",
+                "undoBar.colour",
+                "undoBar.textColour",
+                "day.wake",
+                "day.sleep",
+                "tasks.length",
+                "alerts.before",
+                "week.start"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "The page and the voice tools run the same plans (SidekickLogic.PLANS, one per tool verb); tools.js holds SidekickLogic copied from the page character for character.",
+      "Delete means hide (founder, 2026-11-28): a removed task moves to a hidden: record ({ hiddenAt, key, value }) before it leaves reminder:; never remove a person's data outright.",
+      "A task is a reminder: record of type planner.item: the shell books its start notification from at and its early alerts from alerts, and the widget's today source reads it. No at means Inbox. Changing at drops snoozedUntil, snoozes and doneThrough; Done writes done, completedAt and doneDay.",
+      "The widget (widget:main) reads reminder: records of type planner.item through a today source; bump WIDGET_VERSION whenever widgetRecord() changes. glance:self is rewritten by every change.",
+      "Task colours are classes (tc-<name>) over :root variables; inline styles carry only sizes (--h, --fill), never colours."
+    ]
+  },
+  "primitive": "daily-planner"
+}
