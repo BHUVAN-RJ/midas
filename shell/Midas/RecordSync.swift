@@ -345,13 +345,23 @@ struct RemoteRecordSyncAPI: RecordSyncAPI {
         let ops: [Op]
     }
 
-    static func pushRequest(platformOrigin: URL, ops: [PendingOp], token: String?) throws -> URLRequest {
+    /// Sidekicks in Claude (founder, 2026-12-03): every sync tells the server the phone's time
+    /// zone, so "tomorrow at 9" asked in Claude is worked out where the person is
+    /// (backend/src/sync.ts `TIME_ZONE_HEADER`).
+    static let timeZoneHeader = "X-Midas-Time-Zone"
+
+    static func setTimeZone(_ timeZone: TimeZone, on request: inout URLRequest) {
+        request.setValue(timeZone.identifier, forHTTPHeaderField: timeZoneHeader)
+    }
+
+    static func pushRequest(platformOrigin: URL, ops: [PendingOp], token: String?, timeZone: TimeZone = .current) throws -> URLRequest {
         var request = URLRequest(url: platformOrigin.appending(path: "sync/push"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
+        setTimeZone(timeZone, on: &request)
         var bodyOps: [PushBody.Op] = []
         for pendingOp in ops {
             let bodyOp = PushBody.Op(opId: pendingOp.opId, sidekickId: pendingOp.sidekickId, key: pendingOp.key, value: pendingOp.value, deleted: pendingOp.deleted, clientTime: pendingOp.clientTime, sidekickVersion: pendingOp.sidekickVersion)
@@ -361,7 +371,7 @@ struct RemoteRecordSyncAPI: RecordSyncAPI {
         return request
     }
 
-    static func pullRequest(platformOrigin: URL, after seq: Int, token: String?) -> URLRequest {
+    static func pullRequest(platformOrigin: URL, after seq: Int, token: String?, timeZone: TimeZone = .current) -> URLRequest {
         let pullURL = platformOrigin.appending(path: "sync/pull")
         let afterItem = URLQueryItem(name: "after", value: String(seq))
         var request = URLRequest(url: pullURL.appending(queryItems: [afterItem]))
@@ -369,6 +379,7 @@ struct RemoteRecordSyncAPI: RecordSyncAPI {
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
+        setTimeZone(timeZone, on: &request)
         return request
     }
 

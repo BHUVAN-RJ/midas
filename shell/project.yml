@@ -20,7 +20,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "47"
+    CURRENT_PROJECT_VERSION: "48"
     # AlarmKit is iOS 26; weak so the app still launches on iOS 17 to 25 (alarm reminders are then
     # Time Sensitive notifications, founder 2026-10-24).
     OTHER_LDFLAGS: "$(inherited) -weak_framework AlarmKit"
@@ -89,7 +89,9 @@ targets:
         # Background refresh tops up booked reminders when Midas is not opened (notification engine).
         # audio: a voice note keeps recording locked and after leaving its Sidekick (founder,
         # 2026-11-28, docs/primitives/voice-notes/build-contract.md item 5).
-        UIBackgroundModes: [fetch, audio]
+        # remote-notification: a silent push after Claude changed a Sidekick wakes Midas to pull
+        # (Sidekicks in Claude, founder 2026-12-03; BackgroundSyncPush.swift).
+        UIBackgroundModes: [fetch, audio, remote-notification]
         BGTaskSchedulerPermittedIdentifiers: [com.bhuvanrj.midas.reminders-refresh]
         # Only standard HTTPS, which is exempt; answers export compliance on upload.
         ITSAppUsesNonExemptEncryption: false

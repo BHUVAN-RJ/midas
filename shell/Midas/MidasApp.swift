@@ -459,6 +459,8 @@ struct SidekickListView: View {
     private func destination(for sidekick: SidekickEntry) -> some View {
         if SettingsPage.isSettings(sidekick) {
             SettingsView(userName: userName, sidekicks: MakeSidekick.listedEntries(directory.entries), account: account)
+        } else if ConnectedAppsPage.isConnectedApps(sidekick) {
+            ConnectedAppsView(center: ShellServices.shared.connectedApps)
         } else if MakeSidekick.isMake(sidekick) {
             MakeHomeView(center: make)
         } else if MakeSidekick.isInbox(sidekick) {

@@ -153,6 +153,8 @@ struct SettingsView: View {
     let account: AccountCenter
     /// The AI switch (founder, 2026-11-02): off stops jess and Edit sending; on asks "Allow AI?".
     var aiConsent: AIConsentCenter = ShellServices.shared.aiConsent
+    /// Sidekicks in Claude (founder, 2026-12-03): the apps allowed to use the Sidekicks.
+    var openConnectedApps: @MainActor () -> Void = ConnectedAppsPage.openFromSettings
     @State private var asksDeleteAccount = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -173,6 +175,9 @@ struct SettingsView: View {
                 // Sidekicks connected to each other (founder, 2026-11-28); absent until one asks
                 CrossSidekickSettingsSection(services: CrossSidekickServices.shared)
                 aiSwitchRow(tokens)
+                Spacer()
+                    .frame(height: 34)
+                ConnectedAppsSettingsRow(tokens: tokens, action: openConnectedApps)
                 Spacer()
                     .frame(height: 34)
                 actionRow(SettingsCopy.signOut, color: tokens.ink.color, tokens: tokens, isLast: false, action: signOut)

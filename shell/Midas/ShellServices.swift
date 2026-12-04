@@ -46,6 +46,8 @@ final class ShellServices {
     let pushRegistration: PushRegistration
     /// Settings: deleting a Sidekick, Sign Out, Delete Account (founder, 2026-10-31).
     let account: AccountCenter
+    /// Settings → Connected Apps: Claude and other apps using the Sidekicks (founder, 2026-12-03).
+    let connectedApps: ConnectedAppsCenter
     /// The Alarm Sidekick's requests: preview a sound, ask for alarms (founder, 2026-11-28).
     let alarmRequests: AlarmShellRequests
     /// "Allow AI?" (Apple 5.1.2(i), founder 2026-11-02): asked before jess or Edit sends anything.
@@ -273,6 +275,8 @@ final class ShellServices {
         self.pushRegistration = PushRegistration(system: LivePushSystem(), send: registerToken)
         let accountAPI = RemoteAccountAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         self.account = AccountCenter(dependencies: Self.liveAccountDependencies(api: accountAPI, store: store, directory: directory, recordSync: recordSync, notificationEngine: notificationEngine, sidekickWidgets: sidekickWidgets, router: router))
+        let connectedAppsAPI = RemoteConnectedAppsAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        self.connectedApps = ConnectedAppsCenter(api: connectedAppsAPI)
     }
 
     /// The live steps of Settings' flows (AccountCenter).
@@ -594,6 +598,18 @@ final class ShellAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
 
     // No Push capability on the App ID, or no network: Make works without pushes.
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {}
+
+    // A silent push after Claude changed a Sidekick (BackgroundSyncPush.swift): pull, re-book,
+    // redraw, then tell iOS. The completion-handler form, answered on the main thread, for the
+    // reason given above the notification callbacks below.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        let isSyncRequest = BackgroundSyncPush.isSyncRequest(userInfo)
+        let handler = BackgroundSyncPushHandler.live()
+        Task { @MainActor in
+            let result = await handler.handle(isSyncRequest: isSyncRequest)
+            completionHandler(result)
+        }
+    }
 
     // Both notification callbacks use the completion-handler form and call it on the main thread.
     // The async form hands the answer back to iOS from a background thread, and UIKit aborts the
