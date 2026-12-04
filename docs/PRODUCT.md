@@ -1702,6 +1702,16 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 1baebbe, bb6fc41; tests `reminders-next7`, `reminders-circle-colour`, `reminders-next7-empty-days`.
 Built 2026-10-11; not yet tried on a phone.
 
+### Plan additions, 2026-12-03: Daily Planner Sidekick (founder)
+
+Founder, 2026-12-03: "We have done research for daily planner, and all we need to do is build a
+sidekick and publish it." Built from `docs/primitives/daily-planner/` (core set that runs on
+today's shell; Structured is the main reference, midas-intel `docs/research/daily-planner/`).
+Id `planner`, name Daily Planner. Staging first; assigned to every real staging account and every
+new sign-up in the same deploy, with Recipes, Groceries, Timer and Daily Progress added to the
+sign-up list too ("when I say assign all the sidekicks, that means all the sidekicks",
+2026-12-03). Daily Progress stays a separate Sidekick (it reads To-Do and Timer).
+
 ### Plan additions, 2026-12-03: Sidekicks in Claude, a remote MCP connector (founder)
 
 Founder, 2026-12-03: "Let's just fucking build it. Let's build the Claude ... connectors as well",
