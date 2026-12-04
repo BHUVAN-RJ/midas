@@ -7,6 +7,7 @@ import { registerMcpHandler } from "../src/connector-oauth";
 import type { ConnectorProps } from "../src/connector-oauth";
 import { CLAUDE_CONNECTOR_LINES, CLAUDE_WHO_SEES_LINE, PRIVACY_PAGE } from "../src/public-pages";
 import { makeFakeKv } from "./helpers/fake-kv";
+import { rpcMessage } from "./helpers/mcp-client";
 import { makeMigratedD1 } from "./helpers/migrated-d1";
 import { makeSoftAuthenticator } from "./helpers/soft-authenticator";
 
@@ -240,6 +241,10 @@ async function callMcp(env: TestEnv, accessToken: string | null, origin?: string
     headers.Origin = origin;
   }
   return call(env, "/mcp", { headers, json: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } });
+}
+
+function toolNameOf(tool: { name: string }): string {
+  return tool.name;
 }
 
 function grantRows(env: TestEnv, userId: string) {
@@ -554,11 +559,29 @@ describe("a token's props are its own person's", () => {
     expect(seenProps).toEqual([{ userId: priya.userId, grantId: grantRows(env, priya.userId)[0].grant_id }]);
   });
 
-  it("until connector-mcp.ts registers its handler, a valid call answers 503", async () => {
+  it("with no stand-in registered, a valid token reaches connector-mcp.ts and lists its three tools", async () => {
     const env = makeEnv();
+    // index.ts registers connector-mcp.ts's handleMcp only when no handler is set
+    registerMcpHandler(null);
     const priya = await signUp(env, "Priya");
     const connection = await connectClaude(env, priya);
-    expect((await callMcp(env, connection.tokens.access_token)).status).toBe(503);
+    const response = await call(env, "/mcp", {
+      headers: {
+        Authorization: `Bearer ${connection.tokens.access_token}`,
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+        // The Workers runtime always sets Host; Node's Request does not, and handleMcp checks it
+        Host: HOST,
+      },
+      json: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+    });
+    expect(response.status).toBe(200);
+    const message = await rpcMessage(response);
+    const listedTools = message.result.tools as Array<{ name: string }>;
+    const toolNames = listedTools.map(toolNameOf);
+    toolNames.sort();
+    expect(toolNames).toEqual(["describe_sidekick", "list_sidekicks", "run_action"]);
+    expect(seenProps).toEqual([]);
   });
 
   it("connecting Claude again replaces the earlier connection", async () => {

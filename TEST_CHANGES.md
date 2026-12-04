@@ -7,6 +7,29 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-03: connector /mcp 503 placeholder replaced by the real handler's tools/list, worktree merge-lanes, branch merge/connector (ACCEPTED)
+
+- Asked by: the integrator of "Sidekicks in Claude" in worktree merge-lanes (merge/connector, owned by the lead), 2026-12-03,
+  HEAD 380e0b1, clean tree.
+- Test: backend/test/connector-oauth.test.ts, "a token's props are its own person's" > "until connector-mcp.ts registers
+  its handler, a valid call answers 503".
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-03: Sidekicks in Claude, a remote MCP connector (founder)": "Three
+  tools: `list_sidekicks`, `describe_sidekick`, `run_action`". The plan's work split (section 12, verify fix 11) has A
+  ship the OAuth layer with a stub /mcp, D fill connector-mcp.ts and the lead wire them. The 503 test was A's placeholder
+  for "not wired yet". The lead's wiring is now in backend/src/index.ts (registerMcpOnce, commit 407dae9): every connector
+  request registers handleMcp when no handler is set, so worker.fetch can no longer reach the 503 state. The request now
+  reaches D's handleMcp, which answers 403 because Node's Request has no Host header (the Workers runtime always sets one).
+  The test's premise ended with the wiring it stood in for; the code is right.
+- Change: the case becomes "with no stand-in registered, a valid token reaches connector-mcp.ts and lists its three
+  tools". It clears the handler (registerMcpHandler(null)), signs up, connects Claude, POSTs tools/list to /mcp through
+  worker.fetch with the Host and MCP-Protocol-Version headers the runtime and Claude send. It expects 200, the tool
+  names exactly ["describe_sidekick", "list_sidekicks", "run_action"], and the recording stand-in not called. Adds the
+  import of rpcMessage from test/helpers/mcp-client and a small toolNameOf helper. No other test touched. The 503 branch
+  in src/connector-oauth.ts stays as a guard and is no longer reachable through the Worker, so no test covers it.
+- Proof: src/index.ts checked against HEAD, then `await registerMcpOnce(connector);` commented out. The test failed with
+  "expected 503 to be 200". index.ts was copied back and checked against HEAD again (git diff clean).
+- After: test/connector-oauth.test.ts 30 passed. Full suite not run here; the integrator runs it.
+
 ## 2026-12-03: connector test runner reads replies as task B's runner does, worktree merge-lanes, branch merge/connector (ACCEPTED)
 
 - Asked by: the integrator of "Sidekicks in Claude" in worktree merge-lanes (merge/connector, owned by the lead), 2026-12-03,
