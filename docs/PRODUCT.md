@@ -1461,7 +1461,9 @@ Out (down the line, not v1 and not v2):
   records is in when it is the direct result of a person's tap (section 2, "Plan additions,
   2026-11-28: classic Sidekicks round").
 - Siri exposure and MCP exposure of Sidekicks, and reaching the generator from an outside
-  assistant. All need the manifest action layer first.
+  assistant. All need the manifest action layer first. Changed 2026-12-03 (founder): MCP exposure
+  of Sidekicks to Claude is in (section 5, "Plan additions, 2026-12-03: Sidekicks in Claude").
+  Siri and the generator from outside stay out.
 - Outside service connectors (for example Gmail), device data connectors, widgets.
 - A rollback interface for users (2026-10-04).
 - Voice input (typed only; changed 2026-10-13: voice is in, Reminders first), metering and billing, any public directory or URL, capability
@@ -1699,6 +1701,23 @@ Days is due tomorrow, all day. Reminders imported from Apple keep their Apple li
 so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing rule. Commits
 1baebbe, bb6fc41; tests `reminders-next7`, `reminders-circle-colour`, `reminders-next7-empty-days`.
 Built 2026-10-11; not yet tried on a phone.
+
+### Plan additions, 2026-12-03: Sidekicks in Claude, a remote MCP connector (founder)
+
+Founder, 2026-12-03: "Let's just fucking build it. Let's build the Claude ... connectors as well",
+then "I just want it to be connected to Claude. Fuck ChatGPT. Yes, one allow covers all the
+sidekicks." What is built (staging only until he says live):
+- One remote MCP server on the Midas API (`/mcp`), OAuth by Cloudflare `workers-oauth-provider`,
+  sign-in with the Midas passkey. One Allow covers every Sidekick, to see and change.
+- Three tools: `list_sidekicks`, `describe_sidekick`, `run_action`. `run_action` runs the
+  Sidekick's own `tools.js` on the server, in a sandbox, with the person's records, time zone and
+  language; writes go through the same checked ops as the phone; the phone is told to sync.
+- Claude only. ChatGPT is not a target.
+- Sandbox: the Cloudflare account is on the free plan, so tools.js runs in QuickJS inside the
+  Worker. Dynamic Worker Loader (Workers Paid, $5/month) stays a one-setting switch if QuickJS hits
+  the free plan's CPU limit.
+- Delete Account and Disconnect (Settings, Connected Apps) cut Claude off at once.
+- Full plan and the 23 verify fixes: midas-intel `docs/plans/2026-12-03-connector.md`.
 
 ### Plan additions, 2026-12-03: every install sees the first run (founder)
 
