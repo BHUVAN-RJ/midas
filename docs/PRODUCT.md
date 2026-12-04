@@ -1700,6 +1700,14 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 1baebbe, bb6fc41; tests `reminders-next7`, `reminders-circle-colour`, `reminders-next7-empty-days`.
 Built 2026-10-11; not yet tried on a phone.
 
+### Plan additions, 2026-12-03: every install sees the first run (founder)
+
+Founder, 2026-12-03: "my account got carried over because of the passkey ... We have to remove that rule,
+and every install sees the same thing." A fresh install clears the Keychain session left by a deleted
+install (`InstallMarker`, `midas.install.marker`) and starts as a guest at step 1; signing in with the
+passkey at the end brings the account back. Updates (other `midas.*` keys present) stay signed in. The
+top-right Continue to Sign In stays as it is; no Skip button.
+
 ### Plan additions, 2026-11-30: build 47 fixes and picks (founder)
 
 Founder, 2026-11-30: "Merge T1, T2, T3 to the main for build 47", "each sidekick should have a repair
