@@ -1817,6 +1817,36 @@ behavior-side settings."
 - **Each Sidekick has behaviour settings**, made and built-in alike; the 14 built-in ones are a separate
   round (founder to say when).
 
+### Plan additions, 2026-12-18/19: staging round, Photo Reel, Grounding, Journal, Habits, platform pieces (founder)
+
+Brief: `docs/briefs/staging-round-2026-12-19.md`. Research and the founder's decisions: midas-intel
+`docs/research/staging-round-2026-12-18-BRIEF.md`, `photo-feed/`, `grounding/`, `journal/`, `habits/`.
+Founder said build 2026-12-19.
+
+- **Every Sidekick opens offline** (founder, 2026-12-18): the shell keeps the last good bundle of each
+  Sidekick on the phone and opens it when the server cannot be reached.
+- **Face ID lock per Sidekick** (founder, 2026-12-18; CONCERNS §31). A page toggles it with the request
+  `sidekick.lock` `{ locked }` (unlock asks Face ID); the shell lists the kind and a `locked` field in
+  `{ op: "shell" }`. The shell sends the locked set to the server (`PUT /me/sidekick-locks`); server pushes
+  for a locked Sidekick drop their body text, and connector calls into it are refused.
+- **Haptics for pages** (founder, 2026-12-18, "build vibrations"): request kinds `haptics.play`
+  `{ pattern }` and `haptics.stop`, listed in `{ op: "shell" }`.
+- **No file size cap** (founder, 2026-12-18: "Let's not cap the video size"): a page's `putFile` takes
+  any size; large files go from the page in parts to a file on disk and upload to R2 in parts. The
+  20 MB page cap is removed.
+- **Shared files:** a file referenced by a record in a space is readable by every member and that
+  space's web guests. Guests sign in on the Midas website with a passkey made on their first visit.
+- **Server reminder queue** (founder, 2026-12-19): the server sends any due reminder the phone did not
+  book with iOS, so the 64-per-app limit no longer caps reminders.
+- **Photo Reel:** private posts (photos, video) and 24 h Stories with friends; comments, no likes, no
+  DMs, no follow requests (sharing = mutual follow); own name and look, Instagram's layout.
+- **Grounding:** many grounding activities with full-screen visuals and haptics, breath holds included,
+  calm modern palettes (no purple), no 988 button, wellness words only.
+- **Journal:** guided questions, one at a time; month calendar with dots; no AI; day starts 4 am.
+- **Habits:** a few habits at a time, added whenever he types one; shared with friends who can view.
+- **Every Sidekick has light and dark built in** (founder, 2026-12-19), following the system with a
+  manual switch.
+
 ## 6. Current state and next steps
 
 ### Open, 2026-11-30: build 47 on main (lead session)
