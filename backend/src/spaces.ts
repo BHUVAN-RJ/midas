@@ -359,7 +359,11 @@ export async function planSpaceOps(input: PushContextInput, ops: CleanOp[], rawV
 // ---------------------------------------------------------------------------------------------
 // Pushes to the other members with Midas, at most one per sender per space per window.
 
-type DeviceRow = { token: string; env: ApnsEnvironment; bundle_id: string; user_id: string };
+type DeviceRow = { token: string; env: ApnsEnvironment; bundle_id: string; user_id: string; locked: number | null };
+
+// What a member whose copy of the Sidekick is Face ID locked sees instead of the notice (founder,
+// 2026-12-18: a locked Sidekick's notifications hide body text).
+export const LOCKED_NOTICE_TEXT = "New activity";
 
 export async function sendSpaceNotices(db: D1Database, env: SpaceBindings, notices: SpaceNotice[], nowMs: number): Promise<number> {
   const config = apnsConfigFromEnv(env);
@@ -384,8 +388,10 @@ export async function sendSpaceNotices(db: D1Database, env: SpaceBindings, notic
     await logStatement.run();
     const devicesStatement = boundStatement(
       db,
-      `SELECT d.token, d.env, d.bundle_id, d.user_id FROM push_devices d
+      `SELECT d.token, d.env, d.bundle_id, d.user_id, l.locked FROM push_devices d
        JOIN space_people p ON p.user_id = d.user_id
+       JOIN spaces s ON s.id = p.space_id
+       LEFT JOIN sidekick_locks l ON l.user_id = d.user_id AND l.sidekick_id = s.sidekick_id
        WHERE p.space_id = ? AND p.person_id != ? AND p.left_at IS NULL AND p.removed_at IS NULL AND d.disabled_at IS NULL
        ORDER BY d.token`,
       notice.spaceId,
@@ -394,7 +400,8 @@ export async function sendSpaceNotices(db: D1Database, env: SpaceBindings, notic
     const devices = await devicesStatement.all<DeviceRow>();
     for (const device of devices.results) {
       const apnsDevice: ApnsDevice = { token: device.token, env: device.env, bundleId: device.bundle_id };
-      const payload = { aps: { alert: { body: notice.text }, sound: "default", "thread-id": notice.spaceId }, space: { id: notice.spaceId } };
+      const noticeText = device.locked === 1 ? LOCKED_NOTICE_TEXT : notice.text;
+      const payload = { aps: { alert: { body: noticeText }, sound: "default", "thread-id": notice.spaceId }, space: { id: notice.spaceId } };
       const outcome = await sendApnsPush(fetchImpl, config, apnsDevice, payload, nowMs);
       if (outcome.kind === "sent" || outcome.kind === "moved") {
         sent += 1;

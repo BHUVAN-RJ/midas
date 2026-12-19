@@ -413,6 +413,11 @@ alone can need 50). The phone stays first: the server only sends what the phone 
   occurrences through `doneThrough`), and the item's own `snoozedUntil`. **Left to the phone
   (v1):** early alerts, hourly times (`everyHours`), `listen` reminders (the server cannot see
   quiet), entries in `snoozes`, and Alarms (AlarmKit is outside the 64).
+- **Face ID lock** (founder, 2026-12-18; shape agreed with platform-shell 2026-12-19): the phone
+  sends the full set of locked Sidekicks (`PUT /me/sidekick-locks { locked: [ids] }`, `GET` the
+  same). A locked Sidekick's server pushes keep the title and Sidekick name and drop the body (a
+  space notice reads "New activity"); connector calls into it are refused ("sidekick is locked").
+  Code: `backend/src/sidekick-locks.ts`, migration `0027_sidekick_locks.sql`.
 - Code: `backend/src/reminder-queue.ts` (queue, cron, sending), `backend/src/reminder-schedule.ts`
   (occurrences, ported from `ReminderSchedule.swift`), `shell/Midas/ReminderServerQueue.swift`.
   Cron: `* * * * *` in `wrangler.jsonc` (the daily jobs keep `0 15 * * *`).
