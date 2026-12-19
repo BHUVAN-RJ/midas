@@ -1,0 +1,2326 @@
+{
+  "id": "journal",
+  "name": "Journal",
+  "icon": {
+    "symbol": "book.closed",
+    "background": "#9CAF88",
+    "backgroundDark": "#6D7A5F"
+  },
+  "reads": [],
+  "types": {
+    "answer:": {
+      "$type": "journal.answer",
+      "schema": {
+        "type": "object",
+        "required": [
+          "day",
+          "set",
+          "questionId",
+          "question",
+          "text",
+          "updatedAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "set": {
+            "type": "string",
+            "enum": [
+              "evening",
+              "weekly"
+            ]
+          },
+          "questionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "order": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "more:": {
+      "$type": "journal.more",
+      "schema": {
+        "type": "object",
+        "required": [
+          "answer",
+          "n",
+          "text"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "questions:": {
+      "$type": "journal.questions",
+      "schema": {
+        "type": "object",
+        "required": [
+          "set",
+          "items"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "set": {
+            "type": "string",
+            "enum": [
+              "evening",
+              "weekly"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "day:": {
+      "$type": "journal.day",
+      "schema": {
+        "type": "object",
+        "required": [
+          "day"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "skipOnThisDay": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "hidden:": {
+      "$type": "journal.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "glance:": {
+      "$type": "journal.glance",
+      "schema": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "week": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "lookBack": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "written": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "journal.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "accentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.show": {
+            "type": "boolean"
+          },
+          "fields.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "dateLine.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "dateLine.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "dateLine.show": {
+            "type": "boolean"
+          },
+          "calendarButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "calendarButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "stepCount.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "stepCount.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "stepCount.show": {
+            "type": "boolean"
+          },
+          "bigQuestion.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "bigQuestion.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "bigAnswer.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "bigAnswer.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "backButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "backButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "card.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "card.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "question.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "question.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "answer.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "answer.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "saved.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "saved.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "saved.show": {
+            "type": "boolean"
+          },
+          "sectionTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "sectionTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "lookCard.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "lookCard.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "lookCard.show": {
+            "type": "boolean"
+          },
+          "lookTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "lookTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "go.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "go.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "onThisDay.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "onThisDay.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "onThisDay.show": {
+            "type": "boolean"
+          },
+          "onThisDayDate.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "onThisDayDate.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "onThisDayQuestion.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "onThisDayQuestion.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "search.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "search.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "search.show": {
+            "type": "boolean"
+          },
+          "monthName.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "monthName.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "monthButtons.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "monthButtons.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "weekdays.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "weekdays.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "days.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "days.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "dots.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "dots.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "dots.show": {
+            "type": "boolean"
+          },
+          "results.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "results.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "resultDays.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "resultDays.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "weekQuestions.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "weekQuestions.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "weekNotes.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "weekNotes.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "weekDays.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "weekDays.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "onThisDayButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "onThisDayButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "onThisDayButton.show": {
+            "type": "boolean"
+          },
+          "deleteDay.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "deleteDay.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "deleteDay.show": {
+            "type": "boolean"
+          },
+          "setButtons.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "setButtons.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "questionRows.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "questionRows.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "questionText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "questionText.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "moveButtons.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "moveButtons.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "moveButtons.show": {
+            "type": "boolean"
+          },
+          "removeQuestion.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "removeQuestion.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "removeQuestion.show": {
+            "type": "boolean"
+          },
+          "addQuestion.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "addQuestion.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "addQuestion.show": {
+            "type": "boolean"
+          },
+          "day.start": {
+            "type": "string",
+            "enum": [
+              "midnight",
+              "2am",
+              "4am",
+              "6am"
+            ]
+          },
+          "lookBack.day": {
+            "type": "string",
+            "enum": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ]
+          },
+          "week.start": {
+            "type": "string",
+            "enum": [
+              "sunday",
+              "monday"
+            ]
+          },
+          "look.mode": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "background"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Main colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent",
+        "default": "#9CAF88",
+        "darkDefault": "#B5C6A4",
+        "role": "background"
+      },
+      {
+        "key": "accentText.colour",
+        "label": "Main button text colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent-ink",
+        "default": "#111111",
+        "darkDefault": "#111111",
+        "role": "text",
+        "on": [
+          "accent.colour",
+          "go.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "title.show",
+        "label": "Big title",
+        "type": "show",
+        "part": "title",
+        "selector": ".title",
+        "default": true
+      },
+      {
+        "key": "fields.colour",
+        "label": "Search box, chips and buttons background",
+        "type": "colour",
+        "part": "fields",
+        "selector": ":root",
+        "css": "--bg2",
+        "default": "#F3F2EF",
+        "darkDefault": "#1C1C1E",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.colour",
+        "label": "Undo bar colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.textColour",
+        "label": "Undo bar text colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast-ink",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "text",
+        "on": [
+          "undoBar.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "dateLine.colour",
+        "label": "Date under the title colour",
+        "type": "colour",
+        "part": "date-line",
+        "selector": ".date-line",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "dateLine.size",
+        "label": "Date under the title size",
+        "type": "size",
+        "part": "date-line",
+        "selector": ".date-line",
+        "default": "m"
+      },
+      {
+        "key": "dateLine.show",
+        "label": "Date under the title",
+        "type": "show",
+        "part": "date-line",
+        "selector": ".date-line",
+        "default": true
+      },
+      {
+        "key": "calendarButton.colour",
+        "label": "Calendar button colour",
+        "type": "colour",
+        "part": "chip",
+        "selector": ".chip",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "fields.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "calendarButton.size",
+        "label": "Calendar button size",
+        "type": "size",
+        "part": "chip",
+        "selector": ".chip",
+        "default": "m"
+      },
+      {
+        "key": "stepCount.colour",
+        "label": "Question number colour",
+        "type": "colour",
+        "part": "step-count",
+        "selector": ".step-count",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "stepCount.size",
+        "label": "Question number size",
+        "type": "size",
+        "part": "step-count",
+        "selector": ".step-count",
+        "default": "m"
+      },
+      {
+        "key": "stepCount.show",
+        "label": "Question number",
+        "type": "show",
+        "part": "step-count",
+        "selector": ".step-count",
+        "default": true
+      },
+      {
+        "key": "bigQuestion.colour",
+        "label": "Big question colour",
+        "type": "colour",
+        "part": "big-q",
+        "selector": ".big-q",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "bigQuestion.size",
+        "label": "Big question size",
+        "type": "size",
+        "part": "big-q",
+        "selector": ".big-q",
+        "default": "m"
+      },
+      {
+        "key": "bigAnswer.colour",
+        "label": "Big answer box text colour",
+        "type": "colour",
+        "part": "big-answer",
+        "selector": ".big-answer",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "card.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "bigAnswer.size",
+        "label": "Big answer box size",
+        "type": "size",
+        "part": "big-answer",
+        "selector": ".big-answer",
+        "default": "m"
+      },
+      {
+        "key": "backButton.colour",
+        "label": "Back button text colour",
+        "type": "colour",
+        "part": "back-btn",
+        "selector": ".back-btn",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "fields.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "backButton.size",
+        "label": "Back button size",
+        "type": "size",
+        "part": "back-btn",
+        "selector": ".back-btn",
+        "default": "m"
+      },
+      {
+        "key": "card.colour",
+        "label": "Question cards colour",
+        "type": "colour",
+        "part": "card",
+        "selector": ":root",
+        "css": "--card",
+        "default": "#F7F6F3",
+        "darkDefault": "#161617",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "card.size",
+        "label": "Question cards size",
+        "type": "size",
+        "part": "card",
+        "selector": ".card",
+        "default": "m"
+      },
+      {
+        "key": "question.colour",
+        "label": "Questions colour",
+        "type": "colour",
+        "part": "question",
+        "selector": ".question",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "card.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "question.size",
+        "label": "Questions size",
+        "type": "size",
+        "part": "question",
+        "selector": ".question",
+        "default": "m"
+      },
+      {
+        "key": "answer.colour",
+        "label": "Answers colour",
+        "type": "colour",
+        "part": "answer",
+        "selector": ".answer",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "card.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "answer.size",
+        "label": "Answers size",
+        "type": "size",
+        "part": "answer",
+        "selector": ".answer",
+        "default": "m"
+      },
+      {
+        "key": "saved.colour",
+        "label": "Saved label colour",
+        "type": "colour",
+        "part": "status",
+        "selector": ".status",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "saved.size",
+        "label": "Saved label size",
+        "type": "size",
+        "part": "status",
+        "selector": ".status",
+        "default": "m"
+      },
+      {
+        "key": "saved.show",
+        "label": "Saved label",
+        "type": "show",
+        "part": "status",
+        "selector": ".status",
+        "default": true
+      },
+      {
+        "key": "sectionTitle.colour",
+        "label": "Section titles colour",
+        "type": "colour",
+        "part": "section-title",
+        "selector": ".section-title",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "sectionTitle.size",
+        "label": "Section titles size",
+        "type": "size",
+        "part": "section-title",
+        "selector": ".section-title",
+        "default": "m"
+      },
+      {
+        "key": "lookCard.colour",
+        "label": "Look Back card edge colour",
+        "type": "colour",
+        "part": "look-card",
+        "selector": ".look-card",
+        "css": "border-color",
+        "default": "#9CAF88",
+        "darkDefault": "#B5C6A4",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "lookCard.size",
+        "label": "Look Back card size",
+        "type": "size",
+        "part": "look-card",
+        "selector": ".look-card",
+        "default": "m"
+      },
+      {
+        "key": "lookCard.show",
+        "label": "Look Back card",
+        "type": "show",
+        "part": "look-card",
+        "selector": ".look-card",
+        "default": true
+      },
+      {
+        "key": "lookTitle.colour",
+        "label": "Look Back card title colour",
+        "type": "colour",
+        "part": "look-title",
+        "selector": ".look-title",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "lookTitle.size",
+        "label": "Look Back card title size",
+        "type": "size",
+        "part": "look-title",
+        "selector": ".look-title",
+        "default": "m"
+      },
+      {
+        "key": "go.colour",
+        "label": "Start and Add buttons colour",
+        "type": "colour",
+        "part": "go",
+        "selector": ".go",
+        "css": "background-color",
+        "default": "#9CAF88",
+        "darkDefault": "#B5C6A4",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "go.size",
+        "label": "Start and Add buttons size",
+        "type": "size",
+        "part": "go",
+        "selector": ".go",
+        "default": "m"
+      },
+      {
+        "key": "onThisDay.colour",
+        "label": "On This Day cards colour",
+        "type": "colour",
+        "part": "otd",
+        "selector": ":root",
+        "css": "--soft",
+        "default": "#F2F5EF",
+        "darkDefault": "#1A2116",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "onThisDay.size",
+        "label": "On This Day cards size",
+        "type": "size",
+        "part": "otd",
+        "selector": ".otd",
+        "default": "m"
+      },
+      {
+        "key": "onThisDay.show",
+        "label": "On This Day",
+        "type": "show",
+        "part": "otd",
+        "selector": ".otd, .otd-title",
+        "default": true
+      },
+      {
+        "key": "onThisDayDate.colour",
+        "label": "On This Day date colour",
+        "type": "colour",
+        "part": "otd-when",
+        "selector": ".otd-when",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "onThisDay.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "onThisDayDate.size",
+        "label": "On This Day date size",
+        "type": "size",
+        "part": "otd-when",
+        "selector": ".otd-when",
+        "default": "m"
+      },
+      {
+        "key": "onThisDayQuestion.colour",
+        "label": "On This Day questions colour",
+        "type": "colour",
+        "part": "otd-q",
+        "selector": ".otd-q",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "onThisDay.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "onThisDayQuestion.size",
+        "label": "On This Day questions size",
+        "type": "size",
+        "part": "otd-q",
+        "selector": ".otd-q",
+        "default": "m"
+      },
+      {
+        "key": "search.colour",
+        "label": "Search box text colour",
+        "type": "colour",
+        "part": "search",
+        "selector": ".search",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "fields.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "search.size",
+        "label": "Search box size",
+        "type": "size",
+        "part": "search",
+        "selector": ".search",
+        "default": "m"
+      },
+      {
+        "key": "search.show",
+        "label": "Search box",
+        "type": "show",
+        "part": "search",
+        "selector": ".search",
+        "default": true
+      },
+      {
+        "key": "monthName.colour",
+        "label": "Month name colour",
+        "type": "colour",
+        "part": "month-name",
+        "selector": ".month-name",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "monthName.size",
+        "label": "Month name size",
+        "type": "size",
+        "part": "month-name",
+        "selector": ".month-name",
+        "default": "m"
+      },
+      {
+        "key": "monthButtons.colour",
+        "label": "Month arrows colour",
+        "type": "colour",
+        "part": "month-btn",
+        "selector": ".month-btn",
+        "css": "color",
+        "default": "#56703F",
+        "darkDefault": "#B5C6A4",
+        "role": "text"
+      },
+      {
+        "key": "monthButtons.size",
+        "label": "Month arrows size",
+        "type": "size",
+        "part": "month-btn",
+        "selector": ".month-btn",
+        "default": "m"
+      },
+      {
+        "key": "weekdays.colour",
+        "label": "Weekday letters colour",
+        "type": "colour",
+        "part": "weekday",
+        "selector": ".weekday",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "weekdays.size",
+        "label": "Weekday letters size",
+        "type": "size",
+        "part": "weekday",
+        "selector": ".weekday",
+        "default": "m"
+      },
+      {
+        "key": "days.colour",
+        "label": "Calendar days colour",
+        "type": "colour",
+        "part": "cell",
+        "selector": ".cell",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "days.size",
+        "label": "Calendar days size",
+        "type": "size",
+        "part": "cell",
+        "selector": ".cell",
+        "default": "m"
+      },
+      {
+        "key": "dots.colour",
+        "label": "Dots under written days colour",
+        "type": "colour",
+        "part": "dot",
+        "selector": ".dot",
+        "css": "background-color",
+        "default": "#56703F",
+        "darkDefault": "#B5C6A4",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "dots.size",
+        "label": "Dots under written days size",
+        "type": "size",
+        "part": "dot",
+        "selector": ".dot",
+        "default": "m"
+      },
+      {
+        "key": "dots.show",
+        "label": "Dots under written days",
+        "type": "show",
+        "part": "dot",
+        "selector": ".dot",
+        "default": true
+      },
+      {
+        "key": "results.colour",
+        "label": "Search results colour",
+        "type": "colour",
+        "part": "hit",
+        "selector": ".hit",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "results.size",
+        "label": "Search results size",
+        "type": "size",
+        "part": "hit",
+        "selector": ".hit",
+        "default": "m"
+      },
+      {
+        "key": "resultDays.colour",
+        "label": "Search result days colour",
+        "type": "colour",
+        "part": "hit-day",
+        "selector": ".hit-day",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "resultDays.size",
+        "label": "Search result days size",
+        "type": "size",
+        "part": "hit-day",
+        "selector": ".hit-day",
+        "default": "m"
+      },
+      {
+        "key": "weekQuestions.colour",
+        "label": "This Week questions colour",
+        "type": "colour",
+        "part": "week-q",
+        "selector": ".week-q",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "weekQuestions.size",
+        "label": "This Week questions size",
+        "type": "size",
+        "part": "week-q",
+        "selector": ".week-q",
+        "default": "m"
+      },
+      {
+        "key": "weekNotes.colour",
+        "label": "This Week answers colour",
+        "type": "colour",
+        "part": "week-note",
+        "selector": ".week-note",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "weekNotes.size",
+        "label": "This Week answers size",
+        "type": "size",
+        "part": "week-note",
+        "selector": ".week-note",
+        "default": "m"
+      },
+      {
+        "key": "weekDays.colour",
+        "label": "This Week days colour",
+        "type": "colour",
+        "part": "week-day",
+        "selector": ".week-day",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "weekDays.size",
+        "label": "This Week days size",
+        "type": "size",
+        "part": "week-day",
+        "selector": ".week-day",
+        "default": "m"
+      },
+      {
+        "key": "onThisDayButton.colour",
+        "label": "Hide From On This Day button colour",
+        "type": "colour",
+        "part": "day-btn",
+        "selector": ".day-btn",
+        "css": "color",
+        "default": "#56703F",
+        "darkDefault": "#B5C6A4",
+        "role": "text"
+      },
+      {
+        "key": "onThisDayButton.size",
+        "label": "Day buttons size",
+        "type": "size",
+        "part": "day-btn",
+        "selector": ".day-btn",
+        "default": "m"
+      },
+      {
+        "key": "onThisDayButton.show",
+        "label": "Hide From On This Day button",
+        "type": "show",
+        "part": "day-btn",
+        "selector": ".otd-btn",
+        "default": true,
+        "tools": [
+          "journal.hide_on_this_day"
+        ]
+      },
+      {
+        "key": "deleteDay.colour",
+        "label": "Delete Day button colour",
+        "type": "colour",
+        "part": "delete-day",
+        "selector": ".delete-day",
+        "css": "color",
+        "default": "#C0392B",
+        "darkDefault": "#FF6B5E",
+        "role": "text"
+      },
+      {
+        "key": "deleteDay.size",
+        "label": "Delete Day button size",
+        "type": "size",
+        "part": "delete-day",
+        "selector": ".delete-day",
+        "default": "m"
+      },
+      {
+        "key": "deleteDay.show",
+        "label": "Delete Day button",
+        "type": "show",
+        "part": "delete-day",
+        "selector": ".delete-day",
+        "default": true,
+        "tools": [
+          "journal.remove"
+        ]
+      },
+      {
+        "key": "setButtons.colour",
+        "label": "Evening and Look Back buttons colour",
+        "type": "colour",
+        "part": "seg-btn",
+        "selector": ".seg-btn",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text",
+        "on": [
+          "fields.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "setButtons.size",
+        "label": "Evening and Look Back buttons size",
+        "type": "size",
+        "part": "seg-btn",
+        "selector": ".seg-btn",
+        "default": "m"
+      },
+      {
+        "key": "questionRows.colour",
+        "label": "Question rows colour",
+        "type": "colour",
+        "part": "q-row",
+        "selector": ".q-row",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "questionRows.size",
+        "label": "Question rows size",
+        "type": "size",
+        "part": "q-row",
+        "selector": ".q-row",
+        "default": "m"
+      },
+      {
+        "key": "questionText.colour",
+        "label": "Question words colour",
+        "type": "colour",
+        "part": "q-text",
+        "selector": ".q-text",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "questionText.size",
+        "label": "Question words size",
+        "type": "size",
+        "part": "q-text",
+        "selector": ".q-text",
+        "default": "m"
+      },
+      {
+        "key": "moveButtons.colour",
+        "label": "Move buttons colour",
+        "type": "colour",
+        "part": "q-btn",
+        "selector": ".q-btn",
+        "css": "color",
+        "default": "#56703F",
+        "darkDefault": "#B5C6A4",
+        "role": "text"
+      },
+      {
+        "key": "moveButtons.size",
+        "label": "Move buttons size",
+        "type": "size",
+        "part": "q-btn",
+        "selector": ".q-btn",
+        "default": "m"
+      },
+      {
+        "key": "moveButtons.show",
+        "label": "Move buttons",
+        "type": "show",
+        "part": "q-btn",
+        "selector": ".move-q",
+        "default": true,
+        "tools": [
+          "journal.move_question"
+        ]
+      },
+      {
+        "key": "removeQuestion.colour",
+        "label": "Remove buttons colour",
+        "type": "colour",
+        "part": "remove-q",
+        "selector": ".remove-q",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "removeQuestion.size",
+        "label": "Remove buttons size",
+        "type": "size",
+        "part": "remove-q",
+        "selector": ".remove-q",
+        "default": "m"
+      },
+      {
+        "key": "removeQuestion.show",
+        "label": "Remove buttons",
+        "type": "show",
+        "part": "remove-q",
+        "selector": ".remove-q",
+        "default": true,
+        "tools": [
+          "journal.remove_question"
+        ]
+      },
+      {
+        "key": "addQuestion.colour",
+        "label": "Add Question box text colour",
+        "type": "colour",
+        "part": "add-question",
+        "selector": ".add-question",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour",
+        "on": [
+          "fields.colour"
+        ],
+        "contrast": "text"
+      },
+      {
+        "key": "addQuestion.size",
+        "label": "Add Question box size",
+        "type": "size",
+        "part": "add-question",
+        "selector": ".add-question",
+        "default": "m"
+      },
+      {
+        "key": "addQuestion.show",
+        "label": "Add Question box",
+        "type": "show",
+        "part": "add-question",
+        "selector": ".add-question",
+        "default": true,
+        "tools": [
+          "journal.add_question"
+        ]
+      },
+      {
+        "key": "day.start",
+        "label": "When a day starts (before it, it is still the day before)",
+        "type": "choice",
+        "part": "day",
+        "values": [
+          "midnight",
+          "2am",
+          "4am",
+          "6am"
+        ],
+        "default": "4am"
+      },
+      {
+        "key": "lookBack.day",
+        "label": "Day of the week for Look Back on the Week",
+        "type": "choice",
+        "part": "look-back",
+        "values": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ],
+        "default": "sunday"
+      },
+      {
+        "key": "week.start",
+        "label": "First day of the week in the calendar",
+        "type": "choice",
+        "part": "calendar",
+        "values": [
+          "sunday",
+          "monday"
+        ],
+        "default": "sunday"
+      },
+      {
+        "key": "look.mode",
+        "label": "Light or dark (System follows the iPhone)",
+        "type": "choice",
+        "part": "look",
+        "values": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "default": "system"
+      }
+    ]
+  },
+  "agent": {
+    "description": "A journal with guided questions each evening and a weekly look-back, written in the person's own words. No AI reads it: tools write and arrange, they never read entries back.",
+    "rules": [
+      "Write the person's words exactly as said; never add, summarise or reword them.",
+      "Never read, quote or summarise what is written in the journal; there is no tool for it.",
+      "When no question is named, write it as a note (question null).",
+      "The journal can be locked with Face ID from its ? menu (Lock With Face ID). While locked, the Midas app refuses tool calls into it. There is no tool to lock or unlock it: say it is locked and that it opens with Face ID in the app."
+    ],
+    "notFor": [
+      "Reading back, searching or summarising entries (done on the page only).",
+      "Reminders to journal (Reminders Sidekick).",
+      "Mood tracking or habits (Habits Sidekick)."
+    ],
+    "examples": [
+      "Journal: the walk by the beach went well because I left the phone home.",
+      "Add a question to my journal: who did I talk to today?",
+      "Remove the first thing tomorrow question from my journal.",
+      "Move the grateful question first in my weekly look-back.",
+      "Delete yesterday's journal entry.",
+      "Leave December 19 2025 out of On This Day."
+    ],
+    "tools": [
+      {
+        "name": "journal.write",
+        "description": "Write in the journal: the person's words under one of the questions (or as a note), today or a past day. Adds under what is there.",
+        "_meta": {
+          "midas/page-actions": [
+            "write"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "day",
+            "set",
+            "question",
+            "text",
+            "replace"
+          ],
+          "properties": {
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "YYYY-MM-DD, today or yesterday; null for today (a day starts at 4 AM)."
+            },
+            "set": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "evening (the default) or weekly (Look Back on the Week)."
+            },
+            "question": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Which question: a few of its words or its number; null for a plain note."
+            },
+            "text": {
+              "type": "string",
+              "description": "The words to write, exactly as said."
+            },
+            "replace": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "true replaces the whole answer; null or false adds under it."
+            }
+          }
+        }
+      },
+      {
+        "name": "journal.remove",
+        "description": "Delete a day's entry. Undo brings it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "day",
+            "set"
+          ],
+          "properties": {
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "YYYY-MM-DD, today or yesterday; null for today (a day starts at 4 AM)."
+            },
+            "set": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "evening or weekly; null for the whole day."
+            }
+          }
+        }
+      },
+      {
+        "name": "journal.hide_on_this_day",
+        "description": "Leave a day out of On This Day, or put it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "hide_on_this_day"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "day",
+            "hide"
+          ],
+          "properties": {
+            "day": {
+              "type": "string",
+              "description": "YYYY-MM-DD, today or yesterday."
+            },
+            "hide": {
+              "type": "boolean",
+              "description": "true leaves it out; false shows it again."
+            }
+          }
+        }
+      },
+      {
+        "name": "journal.add_question",
+        "description": "Add a question to the evening set or the weekly Look Back.",
+        "_meta": {
+          "midas/page-actions": [
+            "add_question"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "set",
+            "text",
+            "position"
+          ],
+          "properties": {
+            "set": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "evening (the default) or weekly (Look Back on the Week)."
+            },
+            "text": {
+              "type": "string",
+              "description": "The question, as said."
+            },
+            "position": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Where it goes, 1 is first; null puts it last."
+            }
+          }
+        }
+      },
+      {
+        "name": "journal.remove_question",
+        "description": "Remove a question. Answers already written keep it.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove_question"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "set",
+            "question"
+          ],
+          "properties": {
+            "set": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "evening (the default) or weekly (Look Back on the Week)."
+            },
+            "question": {
+              "type": "string",
+              "description": "A few of its words or its number."
+            }
+          }
+        }
+      },
+      {
+        "name": "journal.move_question",
+        "description": "Move a question to another place in its set.",
+        "_meta": {
+          "midas/page-actions": [
+            "move_question"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "set",
+            "question",
+            "to"
+          ],
+          "properties": {
+            "set": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "evening (the default) or weekly (Look Back on the Week)."
+            },
+            "question": {
+              "type": "string",
+              "description": "A few of its words or its number."
+            },
+            "to": {
+              "type": "integer",
+              "description": "The new place, 1 is first."
+            }
+          }
+        }
+      },
+      {
+        "name": "journal.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "allText.colour",
+                "page.size",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "title.show",
+                "fields.colour",
+                "undoBar.colour",
+                "undoBar.textColour",
+                "dateLine.colour",
+                "dateLine.size",
+                "dateLine.show",
+                "calendarButton.colour",
+                "calendarButton.size",
+                "stepCount.colour",
+                "stepCount.size",
+                "stepCount.show",
+                "bigQuestion.colour",
+                "bigQuestion.size",
+                "bigAnswer.colour",
+                "bigAnswer.size",
+                "backButton.colour",
+                "backButton.size",
+                "card.colour",
+                "card.size",
+                "question.colour",
+                "question.size",
+                "answer.colour",
+                "answer.size",
+                "saved.colour",
+                "saved.size",
+                "saved.show",
+                "sectionTitle.colour",
+                "sectionTitle.size",
+                "lookCard.colour",
+                "lookCard.size",
+                "lookCard.show",
+                "lookTitle.colour",
+                "lookTitle.size",
+                "go.colour",
+                "go.size",
+                "onThisDay.colour",
+                "onThisDay.size",
+                "onThisDay.show",
+                "onThisDayDate.colour",
+                "onThisDayDate.size",
+                "onThisDayQuestion.colour",
+                "onThisDayQuestion.size",
+                "search.colour",
+                "search.size",
+                "search.show",
+                "monthName.colour",
+                "monthName.size",
+                "monthButtons.colour",
+                "monthButtons.size",
+                "weekdays.colour",
+                "weekdays.size",
+                "days.colour",
+                "days.size",
+                "dots.colour",
+                "dots.size",
+                "dots.show",
+                "results.colour",
+                "results.size",
+                "resultDays.colour",
+                "resultDays.size",
+                "weekQuestions.colour",
+                "weekQuestions.size",
+                "weekNotes.colour",
+                "weekNotes.size",
+                "weekDays.colour",
+                "weekDays.size",
+                "onThisDayButton.colour",
+                "onThisDayButton.size",
+                "onThisDayButton.show",
+                "deleteDay.colour",
+                "deleteDay.size",
+                "deleteDay.show",
+                "setButtons.colour",
+                "setButtons.size",
+                "questionRows.colour",
+                "questionRows.size",
+                "questionText.colour",
+                "questionText.size",
+                "moveButtons.colour",
+                "moveButtons.size",
+                "moveButtons.show",
+                "removeQuestion.colour",
+                "removeQuestion.size",
+                "removeQuestion.show",
+                "addQuestion.colour",
+                "addQuestion.size",
+                "addQuestion.show",
+                "day.start",
+                "lookBack.day",
+                "week.start",
+                "look.mode"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "The page and the voice tools run the same plans (SidekickLogic.PLANS, one per tool verb); tools.js holds SidekickLogic copied from the page character for character.",
+      "One record per answer: answer:<day>-<set>-<questionId> ({ day, set, questionId, question, text, parts, order, createdAt, updatedAt, timeZone }); day is the journal day (day.start, default 4 AM), never the calendar date of the write.",
+      "A long answer is split, never cut: text holds the first piece, more:<day>-<set>-<questionId>-<n> hold the rest (n = 1..parts), each under 40,000 bytes of JSON; fullText joins them.",
+      "Every keystroke pause saves (SAVE_PAUSE_MS) through the write plan with replace true; typed text lives in drafts until the store has it, and leaving the page saves every draft.",
+      "Questions live in questions:evening and questions:weekly ({ set, items: [{ id, text }] }); DEFAULT_QUESTIONS until the first change. An answer keeps its own question words.",
+      "Delete means hide (founder, 2026-11-28): a deleted answer moves to a hidden: record ({ hiddenAt, key, value }) first; its more: pieces stay; Undo restores. Never remove a person's data outright.",
+      "No AI (founder, 2026-12-18): no tool returns what was written; context() gives counts and question words only. The widget shows status and counts, never a word of an entry.",
+      "No streak (founder, 2026-12-19): the calendar marks written days; nothing counts a run of days or says one was lost.",
+      "The widget reads glance:self, which every change rewrites (SidekickLogic.withGlance); widget:main is rewritten when WIDGET_VERSION changes.",
+      "look.mode (System, Light, Dark in the ? menu) sets data-look on the page root; the :root[data-look] blocks repeat the light and dark colours."
+    ]
+  }
+}

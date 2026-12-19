@@ -121,6 +121,13 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "planner-block-outside": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "outside.md"), about: "Daily Planner: notifications, widget, Live Activity, Watch" },
     "planner-analysis": { path: join(intelRoot, "docs", "research", "daily-planner", "ANALYSIS.md"), about: "What users love and leave in daily planner apps" },
     "planner-structured": { path: join(intelRoot, "docs", "research", "daily-planner", "structured-ui-teardown.md"), about: "Structured, screen by screen: the look the planner follows" },
+    // Journal (staging round, founder 2026-12-18/19): its primitive and research, for its own agent
+    "journal-primitive": { path: join(repoRoot, "docs", "primitives", "journal", "README.md"), about: "Journal: the block index (every option, core or on request) and where each lives" },
+    "journal-records": { path: join(repoRoot, "docs", "primitives", "journal", "records.md"), about: "Journal: every record shape, the 4 AM day, long answers in pieces" },
+    "journal-recipe": { path: join(repoRoot, "docs", "primitives", "journal", "recipe.md"), about: "Journal: the default questions, screens, look and the build order" },
+    "journal-checklist": { path: join(repoRoot, "docs", "primitives", "journal", "checklist.md"), about: "Journal: the completeness checklist from the research, with status and test for each" },
+    "journal-analysis": { path: join(intelRoot, "docs", "research", "journal", "ANALYSIS.md"), about: "Journaling: what works, why people stop, privacy, AI, checklist against Midas" },
+    "journal-apps": { path: join(intelRoot, "docs", "research", "journal", "APPS.md"), about: "Journal apps compared: what users love and leave" },
   };
 }
 
