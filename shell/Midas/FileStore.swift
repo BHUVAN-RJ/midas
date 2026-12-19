@@ -200,17 +200,41 @@ enum FileTransferError: Error, Equatable {
     case serverError(statusCode: Int)
 }
 
-/// POST /files and GET /files/<id> with the user's session.
+/// POST /files and GET /files/<id> with the user's session. A file over one request's limit goes
+/// up in parts through /files/uploads (staging round, founder 2026-12-19: no size cap); the server
+/// keeps the open upload, so a retry after a lost connection sends only the parts it is missing.
 struct RemoteFileTransfer: FileTransfer {
     static let fileIdHeader = "X-Midas-File-Id"
+    /// One request's limit on the server (backend/src/files.ts MAX_FILE_BYTES); larger goes in parts.
+    static let singleRequestBytes = 20 * 1024 * 1024
+    /// The part size the phone asks for (R2: at least 5 MiB, all parts but the last the same).
+    static let partBytes = 8 * 1024 * 1024
 
     let platformOrigin: URL
     let session: URLSession
     let sessionToken: @Sendable () -> String?
+    var singleRequestBytes: Int = RemoteFileTransfer.singleRequestBytes
+    var partBytes: Int = RemoteFileTransfer.partBytes
+
+    /// What POST /files/uploads answers: the open upload and the parts the server has, or done.
+    struct UploadStart: Decodable {
+        struct Part: Decodable {
+            let partNumber: Int
+            let size: Int
+        }
+        let done: Bool
+        let uploadId: String?
+        let partSize: Int?
+        let parts: [Part]?
+    }
 
     func upload(fileId: String, data: Data, contentType: String) async throws {
         guard let token = sessionToken() else {
             throw FileTransferError.signInRequired
+        }
+        if data.count > singleRequestBytes {
+            try await uploadInParts(fileId: fileId, data: data, contentType: contentType, token: token)
+            return
         }
         var request = URLRequest(url: platformOrigin.appending(path: "files"))
         request.httpMethod = "POST"
@@ -219,6 +243,73 @@ struct RemoteFileTransfer: FileTransfer {
         request.setValue(fileId, forHTTPHeaderField: Self.fileIdHeader)
         request.httpBody = data
         let (_, response) = try await session.data(for: request)
+        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+        switch statusCode {
+        case 200...299:
+            return
+        case 401:
+            throw FileTransferError.signInRequired
+        case 400, 413:
+            throw FileTransferError.refused(statusCode: statusCode)
+        default:
+            throw FileTransferError.serverError(statusCode: statusCode)
+        }
+    }
+
+    /// The part numbers still to send: every part the server does not hold at its expected size.
+    static func missingParts(totalBytes: Int, partSize: Int, held: [UploadStart.Part]) -> [Int] {
+        let partCount = (totalBytes + partSize - 1) / partSize
+        var heldSizes: [Int: Int] = [:]
+        for part in held {
+            heldSizes[part.partNumber] = part.size
+        }
+        var missing: [Int] = []
+        for partNumber in 1...max(partCount, 1) {
+            let expected = partNumber < partCount ? partSize : totalBytes - partSize * (partCount - 1)
+            if heldSizes[partNumber] != expected {
+                missing.append(partNumber)
+            }
+        }
+        return missing
+    }
+
+    private func uploadInParts(fileId: String, data: Data, contentType: String, token: String) async throws {
+        var startRequest = URLRequest(url: platformOrigin.appending(path: "files/uploads"))
+        startRequest.httpMethod = "POST"
+        startRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        startRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let startBody: [String: Any] = ["fileId": fileId, "contentType": contentType, "partSize": partBytes]
+        startRequest.httpBody = try JSONSerialization.data(withJSONObject: startBody)
+        let (startData, startResponse) = try await session.data(for: startRequest)
+        try Self.check(startResponse)
+        let start = try JSONDecoder().decode(UploadStart.self, from: startData)
+        if start.done {
+            return
+        }
+        guard let uploadId = start.uploadId, let partSize = start.partSize, partSize > 0 else {
+            throw FileTransferError.serverError(statusCode: 0)
+        }
+        let missing = Self.missingParts(totalBytes: data.count, partSize: partSize, held: start.parts ?? [])
+        for partNumber in missing {
+            let lower = (partNumber - 1) * partSize
+            let upper = min(lower + partSize, data.count)
+            var partRequest = URLRequest(url: platformOrigin.appending(path: "files/uploads/\(uploadId)/parts/\(partNumber)"))
+            partRequest.httpMethod = "PUT"
+            partRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            partRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            let (_, partResponse) = try await session.upload(for: partRequest, from: data.subdata(in: lower..<upper))
+            try Self.check(partResponse)
+        }
+        var completeRequest = URLRequest(url: platformOrigin.appending(path: "files/uploads/\(uploadId)/complete"))
+        completeRequest.httpMethod = "POST"
+        completeRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (_, completeResponse) = try await session.data(for: completeRequest)
+        try Self.check(completeResponse)
+    }
+
+    /// 2xx passes; 401 asks for sign-in; 400 and 413 are refusals; anything else (a lost upload
+    /// included) is tried again on the next sync.
+    private static func check(_ response: URLResponse) throws {
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch statusCode {
         case 200...299:
