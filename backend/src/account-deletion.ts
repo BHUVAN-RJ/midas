@@ -317,11 +317,38 @@ export async function hasConnectorTables(db: D1Database): Promise<boolean> {
   return Number(row?.count ?? 0) === CONNECTOR_COUNT_QUERIES.length;
 }
 
+// Server reminder queue and Face ID lock (0026, 0027; founder 2026-12-18/19, PRODUCT.md "Plan
+// additions, 2026-12-18/19"): what the person's phone booked, their queued reminders, what the
+// server sent them, and their locks. Deleted for real like every other row (founder, 2026-11-02;
+// App Store 5.1.1(v)). Only where both migrations have run, so an older database still deletes.
+const REMINDER_QUEUE_TABLES = ["reminder_phone_reports", "reminder_queue", "reminder_pushes", "sidekick_locks"];
+
+const REMINDER_QUEUE_COUNT_QUERIES: CountQuery[] = [
+  { name: "reminder_phone_reports", sql: "SELECT COUNT(*) AS count FROM reminder_phone_reports WHERE user_id = ?", params: (userId) => [userId] },
+  { name: "reminder_queue", sql: "SELECT COUNT(*) AS count FROM reminder_queue WHERE user_id = ?", params: (userId) => [userId] },
+  { name: "reminder_pushes", sql: "SELECT COUNT(*) AS count FROM reminder_pushes WHERE user_id = ?", params: (userId) => [userId] },
+  { name: "sidekick_locks", sql: "SELECT COUNT(*) AS count FROM sidekick_locks WHERE user_id = ?", params: (userId) => [userId] },
+];
+
+export async function hasReminderQueueTables(db: D1Database): Promise<boolean> {
+  const statement = boundStatement(
+    db,
+    "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN (SELECT value FROM json_each(?))",
+    JSON.stringify(REMINDER_QUEUE_TABLES),
+  );
+  const row = await statement.first<{ count: number }>();
+  return Number(row?.count ?? 0) === REMINDER_QUEUE_TABLES.length;
+}
+
 async function countQueriesFor(db: D1Database): Promise<CountQuery[]> {
-  if (!(await hasConnectorTables(db))) {
-    return COUNT_QUERIES;
+  const queries = [...COUNT_QUERIES];
+  if (await hasConnectorTables(db)) {
+    queries.push(...CONNECTOR_COUNT_QUERIES);
   }
-  return [...COUNT_QUERIES, ...CONNECTOR_COUNT_QUERIES];
+  if (await hasReminderQueueTables(db)) {
+    queries.push(...REMINDER_QUEUE_COUNT_QUERIES);
+  }
+  return queries;
 }
 
 export type PersonCounts = Record<string, number>;
@@ -441,12 +468,25 @@ function connectorRowStatements(db: D1Database, userId: string): LabelledStateme
   ];
 }
 
+// The reminder queue's and the locks' rows (0026, 0027); none names users(id).
+function reminderQueueRowStatements(db: D1Database, userId: string): LabelledStatement[] {
+  return [
+    { name: "reminder_phone_reports", statement: boundStatement(db, "DELETE FROM reminder_phone_reports WHERE user_id = ?", userId) },
+    { name: "reminder_queue", statement: boundStatement(db, "DELETE FROM reminder_queue WHERE user_id = ?", userId) },
+    { name: "reminder_pushes", statement: boundStatement(db, "DELETE FROM reminder_pushes WHERE user_id = ?", userId) },
+    { name: "sidekick_locks", statement: boundStatement(db, "DELETE FROM sidekick_locks WHERE user_id = ?", userId) },
+  ];
+}
+
 // One batch, one transaction: children before parents (D1 enforces the foreign keys), users last.
 // withConnector: the database has migration 0024's tables (hasConnectorTables).
-export function personRowStatements(db: D1Database, userId: string, withConnector = false): LabelledStatement[] {
+// withReminderQueue: it has 0026 and 0027's tables (hasReminderQueueTables).
+export function personRowStatements(db: D1Database, userId: string, withConnector = false, withReminderQueue = false): LabelledStatement[] {
   const connectorStatements = withConnector ? connectorRowStatements(db, userId) : [];
+  const reminderQueueStatements = withReminderQueue ? reminderQueueRowStatements(db, userId) : [];
   return [
     ...connectorStatements,
+    ...reminderQueueStatements,
     { name: "repair_events", statement: boundStatement(db, "DELETE FROM repair_events WHERE report_id IN (SELECT id FROM repair_reports WHERE user_id = ?)", userId) },
     {
       name: "jess_pending_requests",
@@ -566,6 +606,7 @@ export async function carryOutDeletion(env: DeletionBindings, request: RequestRo
     addCounts(counts, "R2 edit files", objects.editFiles.length);
 
     const withConnector = await hasConnectorTables(db);
+    const withReminderQueue = await hasReminderQueueTables(db);
     if (withConnector) {
       // Claude's tokens go from KV too; D1's rows (the wall every MCP call checks) go in the batch
       await revokeAllConnectorGrants(env, userId, nowIso);
@@ -579,7 +620,7 @@ export async function carryOutDeletion(env: DeletionBindings, request: RequestRo
       nowIso,
       JSON.stringify(reportIds),
     );
-    const labelled = [...inboxStatements(db, founderId, userId, inboxRows, nowIso), ...personRowStatements(db, userId, withConnector)];
+    const labelled = [...inboxStatements(db, founderId, userId, inboxRows, nowIso), ...personRowStatements(db, userId, withConnector, withReminderQueue)];
     const statements = [doneStatement];
     for (const entry of labelled) {
       statements.push(entry.statement);
