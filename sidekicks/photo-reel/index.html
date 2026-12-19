@@ -1920,12 +1920,13 @@ var SidekickLogic = (function createSidekickLogic() {
       }
       for (const id of Object.keys(originals)) {
         const original = originals[id];
+        // Only spaces that hold my post: the server lets the post's author write a copy there
         for (const spaceId of mine.spaceIds) {
           const key = sharedKey(spaceId, COMMENT_PREFIX + id);
           if (spaceId === original.spaceId || recordValue(records, key)) {
             continue;
           }
-          const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: authorName(records, original), post: mine.id, text: original.value.text, createdAt: original.value.createdAt, copyOf: { space: original.spaceId, key: original.key } };
+          const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: authorName(records, original), post: mine.id, text: original.value.text, createdAt: original.value.createdAt, copyOf: { space: original.spaceId, key: COMMENT_PREFIX + id } };
           if (original.value.replyTo) {
             value.replyTo = original.value.replyTo;
           }

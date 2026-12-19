@@ -27,8 +27,8 @@ stuff with friends", no likes, no DMs, comments kept, video with no size cap, la
 Instagram for muscle memory) from the create-sidekick scaffold and the Photo Reel primitive
 (`node {{INTEL_TOOL}} read reel-records`, `reel-checklist`, `reel-recipe`, `reel-primitive`, and
 the `reel-block-*` entries; `reel-apps` and `reel-analysis` for the research). When a request is an
-option those files describe, build it the way they say. Likes, like counts and direct messages
-are out by the founder's decision: a request for them is a change the founder decides, so finish
+option those files describe, build it the way they say.
+Likes, like counts and direct messages are out by the founder's decision: a request for them is a change the founder decides, so finish
 as `unsupported` naming it. It grows through repairs like this one. The page has three parts:
 
 - `SidekickLogic`, between `/* copied from index.html: begin */` and `/* copied from index.html: end */`:
