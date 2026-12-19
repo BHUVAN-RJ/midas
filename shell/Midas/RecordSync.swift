@@ -192,12 +192,13 @@ final class RecordSync {
             return
         }
         for fileId in fileStore.pendingUploads() {
-            guard let file = fileStore.data(for: fileId) else {
+            guard let file = fileStore.storedFile(for: fileId) else {
                 // The bytes are gone (the folder was cleared); nothing can be sent for it.
                 try fileStore.markUploaded(fileId)
                 continue
             }
-            try await fileTransfer.upload(fileId: fileId, data: file.data, contentType: file.contentType)
+            // From disk: a large file is read one part at a time, never whole (RemoteFileTransfer)
+            try await fileTransfer.upload(fileId: fileId, fileURL: file.url, size: file.size, contentType: file.contentType)
             try fileStore.markUploaded(fileId)
         }
     }

@@ -101,6 +101,19 @@ final class FileStore {
         return (data, meta.contentType)
     }
 
+    /// A saved file's place on disk, size and type, for an upload that reads it in parts; nil when
+    /// its bytes or meta are gone.
+    func storedFile(for fileId: String) -> (url: URL, size: Int, contentType: String)? {
+        guard Self.isValidFileId(fileId), let meta = meta(for: fileId) else {
+            return nil
+        }
+        let url = fileURL(fileId)
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            return nil
+        }
+        return (url, size, meta.contentType)
+    }
+
     func meta(for fileId: String) -> Meta? {
         guard let metaData = try? Data(contentsOf: metaURL(fileId)) else {
             return nil
@@ -210,8 +223,64 @@ protocol FileTransfer: Sendable {
     /// Stores the file on the server under its id (a repeat of the same id is fine). Throws when
     /// the server could not be reached or refused; the file stays queued.
     func upload(fileId: String, data: Data, contentType: String) async throws
+    /// The same for a file on disk of `size` bytes. RemoteFileTransfer reads a large file one part
+    /// at a time from disk; other transfers read it whole (the default below).
+    func upload(fileId: String, fileURL: URL, size: Int, contentType: String) async throws
     /// The owner's file, or nil when the server has no such file.
     func download(fileId: String) async throws -> (data: Data, contentType: String)?
+}
+
+extension FileTransfer {
+    func upload(fileId: String, fileURL: URL, size: Int, contentType: String) async throws {
+        let data = try Data(contentsOf: fileURL, options: [.alwaysMapped])
+        try await upload(fileId: fileId, data: data, contentType: contentType)
+    }
+}
+
+/// Where the bytes of a file being sent in parts come from. Each call reads one part only.
+protocol FilePartSource: AnyObject, Sendable {
+    func read(offset: Int, count: Int) throws -> Data
+}
+
+/// Reads parts from a file on disk with a FileHandle (seek, then read one part), so a file of any
+/// size is never in memory whole. Keeps the largest single read and the total, for the tests.
+final class FileHandlePartSource: FilePartSource, @unchecked Sendable {
+    private let handle: FileHandle
+    private let lock = NSLock()
+    private(set) var largestRead = 0
+    private(set) var totalRead = 0
+
+    init(fileURL: URL) throws {
+        handle = try FileHandle(forReadingFrom: fileURL)
+    }
+
+    deinit {
+        try? handle.close()
+    }
+
+    func read(offset: Int, count: Int) throws -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        try handle.seek(toOffset: UInt64(offset))
+        let part = try handle.read(upToCount: count) ?? Data()
+        largestRead = max(largestRead, part.count)
+        totalRead += part.count
+        return part
+    }
+}
+
+/// Parts of bytes already in memory (the `upload(fileId:data:)` path).
+final class DataPartSource: FilePartSource, @unchecked Sendable {
+    private let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    func read(offset: Int, count: Int) throws -> Data {
+        let upper = min(offset + count, data.count)
+        return data.subdata(in: offset..<upper)
+    }
 }
 
 enum FileTransferError: Error, Equatable {
@@ -253,7 +322,7 @@ struct RemoteFileTransfer: FileTransfer {
             throw FileTransferError.signInRequired
         }
         if data.count > singleRequestBytes {
-            try await uploadInParts(fileId: fileId, data: data, contentType: contentType, token: token)
+            try await uploadInParts(fileId: fileId, source: DataPartSource(data: data), totalBytes: data.count, contentType: contentType, token: token)
             return
         }
         var request = URLRequest(url: platformOrigin.appending(path: "files"))
@@ -293,7 +362,27 @@ struct RemoteFileTransfer: FileTransfer {
         return missing
     }
 
-    private func uploadInParts(fileId: String, data: Data, contentType: String, token: String) async throws {
+    /// A file on disk: up to one request's limit it goes whole; larger, each part is read from disk
+    /// as it is sent (FileHandle seek and read), never the whole file.
+    func upload(fileId: String, fileURL: URL, size: Int, contentType: String) async throws {
+        if size <= singleRequestBytes {
+            let data = try Data(contentsOf: fileURL)
+            try await upload(fileId: fileId, data: data, contentType: contentType)
+            return
+        }
+        let source = try FileHandlePartSource(fileURL: fileURL)
+        try await upload(fileId: fileId, source: source, totalBytes: size, contentType: contentType)
+    }
+
+    /// Sends `totalBytes` from `source` in parts (the tests pass their own source to watch reads).
+    func upload(fileId: String, source: FilePartSource, totalBytes: Int, contentType: String) async throws {
+        guard let token = sessionToken() else {
+            throw FileTransferError.signInRequired
+        }
+        try await uploadInParts(fileId: fileId, source: source, totalBytes: totalBytes, contentType: contentType, token: token)
+    }
+
+    private func uploadInParts(fileId: String, source: FilePartSource, totalBytes: Int, contentType: String, token: String) async throws {
         var startRequest = URLRequest(url: platformOrigin.appending(path: "files/uploads"))
         startRequest.httpMethod = "POST"
         startRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -309,15 +398,17 @@ struct RemoteFileTransfer: FileTransfer {
         guard let uploadId = start.uploadId, let partSize = start.partSize, partSize > 0 else {
             throw FileTransferError.serverError(statusCode: 0)
         }
-        let missing = Self.missingParts(totalBytes: data.count, partSize: partSize, held: start.parts ?? [])
+        let missing = Self.missingParts(totalBytes: totalBytes, partSize: partSize, held: start.parts ?? [])
         for partNumber in missing {
-            let lower = (partNumber - 1) * partSize
-            let upper = min(lower + partSize, data.count)
+            let offset = (partNumber - 1) * partSize
+            let count = min(partSize, totalBytes - offset)
+            // One part in memory at a time
+            let partData = try source.read(offset: offset, count: count)
             var partRequest = URLRequest(url: platformOrigin.appending(path: "files/uploads/\(uploadId)/parts/\(partNumber)"))
             partRequest.httpMethod = "PUT"
             partRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             partRequest.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-            let (_, partResponse) = try await session.upload(for: partRequest, from: data.subdata(in: lower..<upper))
+            let (_, partResponse) = try await session.upload(for: partRequest, from: partData)
             try Self.check(partResponse)
         }
         var completeRequest = URLRequest(url: platformOrigin.appending(path: "files/uploads/\(uploadId)/complete"))
