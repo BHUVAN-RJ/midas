@@ -7,6 +7,39 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-19: guest IP hash "erased within 48 hours" allows the reminder queue's minute cron, worktree reminder-queue, branch agent/reminder-queue (ACCEPTED)
+
+- Asked by: the reminder-queue agent on the lead session's behalf, 2026-12-19, after 62d084a (wrangler.jsonc: crons
+  ["0 15 * * *", "* * * * *"] at top level and in env.staging) turned the case red.
+- Test: backend/test/privacy-guest-ip-hash-2026-11-30.test.ts "'erased within 48 hours' holds: the cron runs daily
+  and clears hashes older than 24 hours".
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-18/19" (68fd240): "Server reminder queue (founder, 2026-12-19):
+  the server sends any due reminder the phone did not book with iOS"; docs/NOTIFICATIONS.md 6.7: "A cron every
+  minute reads new ops into `reminder_queue`". The old check required every cron to be daily ("M H * * *"); the
+  minute cron is a founder decision, not a regression. The 48-hour promise still needs a daily run that erases.
+- Change: the check is now per "crons" list instead of flattened: (1) every list (top level, each environment) has
+  at least one daily cron /^\d+ \d+ \* \* \*$/; (2) every other cron equals REMINDER_QUEUE_CRON from
+  src/reminder-queue.ts; (3) new: for each daily cron found in wrangler.jsonc, worker.scheduled (default export of
+  src/index.ts) is called with that cron on a DB holding a guest_signups row 30 hours old: the REMINDER_QUEUE_CRON run
+  leaves the hash, the daily-cron run sets it to null. The removeStaleGuests 23 h / 47.5 h checks are unchanged. The
+  case asserts more than before (it now checks the scheduled handler's routing, which it never did).
+- Proof (each restored by copying back a backup; shasum src/index.ts 043cffc2..., wrangler.jsonc fca1f11f...
+  identical before and after, no diff in src/ or wrangler.jsonc from these steps): (A) handleScheduled's daily path
+  with `cleaning = Promise.resolve()` instead of removeStaleGuests: failed, "expected [ Array(1) ] to deeply equal
+  [ null ]". (B) top-level crons plus "*/5 * * * *": failed, expected '*/5 * * * *' to be '* * * * *'. (C) env.staging
+  crons ["* * * * *"] (no daily cron): failed, "expected 0 to be greater than 0". (D) every cron routed to the reminder
+  queue only: failed, hash not erased. (E) every cron routed to the daily jobs (minute cron too): failed, "expected
+  [ null ] to deeply equal [ Array(1) ]".
+- Before (backend, HEAD test file, under load avg ~700): 4 failed, 3777 passed: this case, plus runner-cancel,
+  sidekick-user-copies and sidekicks-catalog, which pass alone (24/24). After (scripts/test-all.sh on a temporary
+  iPhone 17 Pro, load avg ~700; the worktree also held another session's uncommitted icon-mark edits in src/sidekicks.ts,
+  scripts/bundle-tools.mjs and shell/, not part of this change): test guard 42 OK; backend 326 files, 3782 passed,
+  1 failed: runner-copy-tests "an added test file is allowed..." timed out at 5000 ms (passed 3 of 4 runs alone);
+  this case passes; typecheck clean. Shell 1703 executed, 5 failures (1 unexpected): SidekickDirectoryParsingTests
+  testParsesTheBackendReply (symbolMark field from the other session's uncommitted SidekickEntry edit),
+  CareRemindersHourlyRepeatTests (page load timeout) and JessWorklogLinkTests (onScreen false), WebView timing under
+  load. midas-intel 31 OK.
+
 ## 2026-12-19: account deletion covers the reminder queue and Face ID lock tables, worktree reminder-queue, branch agent/reminder-queue (ACCEPTED)
 
 - Asked by: the lead session, 2026-12-19, after df71816 (backend/src/account-deletion.ts deletes the four new tables'
