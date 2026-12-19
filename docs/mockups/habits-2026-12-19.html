@@ -88,7 +88,7 @@ body { margin:0; background:var(--page); color:var(--ink); font:15px/1.4 -apple-
   <div class="picks">
     <h1>Habits</h1>
     <p class="sub">Tap a row to see it. Defaults marked; the build uses them until you pick.</p>
-    <div class="mode"><button data-mode="light" class="on">Light</button><button data-mode="dark">Dark</button></div>
+    <div class="mode"><button data-mode="system" class="on">System</button><button data-mode="light">Light</button><button data-mode="dark">Dark</button></div>
 
     <div class="q" data-q="today">
       <h2>1 · Today screen</h2>
@@ -124,6 +124,10 @@ body { margin:0; background:var(--page); color:var(--ink); font:15px/1.4 -apple-
 </div>
 <script>
 var picks = { today: 'cards', progress: 'cal', friends: 'under' };
+var mode = 'system';
+// Pick labels in the URL (#today=T1&progress=P2&friends=F1&mode=system) so the lead reads them
+var LABELS = { today: { cards: 'T1', week: 'T2', tiles: 'T3' }, progress: { heat: 'P1', cal: 'P2', path: 'P3' }, friends: { under: 'F1', tab: 'F2' } };
+var systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 var HABITS = [
   { name: 'Read 10 pages', cue: 'After dinner', total: 41, run: 9, done: true, week: [1,1,0,1,1,1,0] },
   { name: 'Stretch', cue: 'After I wake up', total: 18, run: 4, done: false, week: [1,0,1,1,0,0,0] },
@@ -277,20 +281,70 @@ function onPick(event) {
   for (var index = 0; index < buttons.length; index += 1) { buttons[index].classList.remove('on'); }
   option.classList.add('on');
   picks[question.getAttribute('data-q')] = option.getAttribute('data-v');
+  writeHash();
   drawAll();
+}
+
+function writeHash() {
+  var parts = [];
+  for (var question in LABELS) {
+    parts.push(question + '=' + LABELS[question][picks[question]]);
+  }
+  parts.push('mode=' + mode);
+  history.replaceState(null, '', '#' + parts.join('&'));
+}
+
+function readHash() {
+  var pairs = location.hash.replace(/^#/, '').split('&');
+  for (var index = 0; index < pairs.length; index += 1) {
+    var pair = pairs[index].split('=');
+    var question = pair[0];
+    if (question === 'mode' && ['system', 'light', 'dark'].indexOf(pair[1]) !== -1) {
+      mode = pair[1];
+    }
+    if (!LABELS[question]) { continue; }
+    for (var value in LABELS[question]) {
+      if (LABELS[question][value] === pair[1]) { picks[question] = value; }
+    }
+  }
+}
+
+function showPicks() {
+  var questions = document.querySelectorAll('.q[data-q]');
+  for (var index = 0; index < questions.length; index += 1) {
+    var options = questions[index].querySelectorAll('.opt');
+    var wanted = picks[questions[index].getAttribute('data-q')];
+    for (var optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
+      options[optionIndex].classList.toggle('on', options[optionIndex].getAttribute('data-v') === wanted);
+    }
+  }
+  var modes = document.querySelectorAll('[data-mode]');
+  for (var modeIndex = 0; modeIndex < modes.length; modeIndex += 1) {
+    modes[modeIndex].classList.toggle('on', modes[modeIndex].getAttribute('data-mode') === mode);
+  }
+}
+
+function applyMode() {
+  var dark = mode === 'dark' || (mode === 'system' && systemDark.matches);
+  document.body.classList.toggle('dark', dark);
 }
 
 function onMode(event) {
   var button = event.target.closest('[data-mode]');
   if (!button) { return; }
-  var dark = button.getAttribute('data-mode') === 'dark';
-  document.body.classList.toggle('dark', dark);
-  var all = document.querySelectorAll('[data-mode]');
-  for (var index = 0; index < all.length; index += 1) { all[index].classList.toggle('on', all[index] === button); }
+  mode = button.getAttribute('data-mode');
+  applyMode();
+  showPicks();
+  writeHash();
 }
 
 document.addEventListener('click', onPick);
 document.addEventListener('click', onMode);
+systemDark.addEventListener('change', applyMode);
+readHash();
+showPicks();
+applyMode();
+writeHash();
 drawAll();
 </script>
 </body>
