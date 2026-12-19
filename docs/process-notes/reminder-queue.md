@@ -41,10 +41,10 @@ the phone's booking window" as deferred (2026-10-07). No branch had started it.
 
 - `wrangler.jsonc`: cron `* * * * *` added by the lead on agent/staging-round (62d084a). Without
   it nothing sends.
-- Account deletion does not clear `reminder_phone_reports`, `reminder_queue`, `reminder_pushes`,
-  `sidekick_locks` (ids and times only; record text is read from `ops`, which deletion clears).
-  Adding them needs `ACCOUNT_DELETION_DELETES` in the test helper changed: test-guardian, dated
-  decision.
+- Account deletion (lead, 2026-12-19): Delete Account and the stale-guest discard now delete the
+  person's rows in `reminder_phone_reports`, `reminder_queue`, `reminder_pushes`, `sidekick_locks`
+  (df71816), counted in the preview and the check. `ACCOUNT_DELETION_DELETES` and the deletion
+  tests updated through test-guardian (founder rule 2026-11-02; plan additions 2026-12-18/19).
 - Real APNs from a Worker (HTTP/2) still unproven on staging (apns.ts risk note).
 - Backend suite: `runner-cancel.test.ts` and the WebKit shield tests failed once under load
   (other agents running suites); on rerun the full suite passed 3779/3779.
