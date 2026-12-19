@@ -307,6 +307,22 @@ Other store errors: `body is not JSON`, `missing op`, `unknown op <op>`, `missin
   `{ op: "shell" }` answers `alarms: "authorized" | "denied" | "notDetermined" | "unsupported"`
   (AlarmKit's `authorizationState`; unsupported before iOS 26) and lists both kinds in `requests`,
   so the page can say when alarms are off (declined alarms arrive as Time Sensitive notifications).
+- **Haptics requests (staging round, founder 2026-12-18; shell/Midas/HapticsRequests.swift).** Not a
+  notification, but the same request shape; Grounding's breathing works with eyes closed:
+
+  | Request `request:<id>` | The shell | Answer in the record |
+  |---|---|---|
+  | `{ kind: "haptics.play", pattern: [{ at, style, intensity?, durationMs? }], status: "pending" }` | plays the pattern with Core Haptics, only while that Sidekick's page is on screen; a new play replaces the one playing; it stops when the page leaves or Midas leaves the screen. `at` ms from start (0 to 3 600 000), `style` `light` `medium` `heavy` `soft` `rigid` (soft round, rigid crisp), `intensity` 0 to 1 (else the style's), `durationMs` a continuous buzz (cut to 30 000, Core Haptics' limit), none a tap; at most 2 000 events | `status: "done"` once playing; `"failed"` with `error` `not in front`, `no haptics on this phone`, `could not play` or the pattern's fault (`pattern[3]: style must be ...`) |
+  | `{ kind: "haptics.stop", status: "pending" }` | stops what this Sidekick plays | `status: "done"` |
+
+  Both are listed by `{ op: "shell" }` in `requests`; a page on an older build hides its haptics
+  switch. The simulator has no haptics: requests there fail with `no haptics on this phone`.
+- **A Sidekick locked with Face ID (staging round, founder 2026-12-18; shell/Midas/SidekickLock.swift).**
+  Its reminders' notifications show the title, the Sidekick's name and the time, never the notes
+  (the engine empties `notes` before planning and re-books when a lock is added or removed). The
+  shell sends the lock set to the server (`PUT /me/sidekick-locks`, full set, on every change and
+  every app open); server pushes for a locked Sidekick then carry the title and the Sidekick's name,
+  no body, and connector calls into it are refused (reminder-queue, 2026-12-19).
 - **Tapping** the notification opens the Sidekick that wrote the record.
 - While Midas is open, notifications still appear as banners.
 - The first time any Sidekick writes something that needs booking, Midas asks for notification

@@ -264,7 +264,8 @@ final class SidekickDirectory {
         return cacheFileURL.deletingLastPathComponent().appending(path: "\(baseName)-owner.json")
     }
 
-    /// Every file the list is kept in on the phone.
+    /// Every file the list is kept in on the phone, and the folder of saved Sidekick pages
+    /// (offline open, founder 2026-12-18), which leaves with the list.
     static func allCacheFileURLs(besides cacheFileURL: URL) -> [URL] {
         [
             cacheFileURL,
@@ -272,6 +273,7 @@ final class SidekickDirectory {
             agentsCacheFileURL(besides: cacheFileURL),
             readsCacheFileURL(besides: cacheFileURL),
             ownerCacheFileURL(besides: cacheFileURL),
+            SidekickBundleCache.directoryURL(besidesListCacheFile: cacheFileURL),
         ]
     }
 

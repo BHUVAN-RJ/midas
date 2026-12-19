@@ -242,6 +242,15 @@ A fill's `content` counts toward the pieces and the depth like any child.
 No scrolling, typing, web views or video in any widget (iOS). Smaller limits parked:
 `docs/concerns/2026-10-13-glance-widget.md`.
 
+## A Sidekick locked with Face ID (staging round, founder 2026-12-18)
+
+A locked Sidekick's widgets show the locked face: a lock over the Sidekick's name, the same for
+small, medium and large, no buttons; a tap opens the Sidekick, which asks Face ID. None of its
+records go to the App Group (the tap preview's snapshot leaves it out). Adding or removing the lock
+redraws the widget at once. Built in `SidekickWidgetPublisher.filledWidgets`
+(`SidekickLockedWidget.filled`, shell/Midas/SidekickLock.swift); the page and its `widget:`
+records do not change.
+
 ## Hydration additions (founder, 2026-10-25)
 
 Day keys, `format`, the streak source, `fill` and `background` were added for the Water Sidekick

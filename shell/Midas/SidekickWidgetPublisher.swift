@@ -26,6 +26,9 @@ final class SidekickWidgetPublisher {
     /// Wraps the writes of one queued tap, with the time it was tapped: the notification engine
     /// starts a listening reminder's quiet from then (NotificationEngine.noteWrites(tappedAt:)).
     var writingQueuedTap: @MainActor (_ tappedAt: Date, _ writeTap: () -> Void) -> Void = SidekickWidgetPublisher.writeWithoutNote
+    /// A Sidekick locked with Face ID (SidekickLock.swift): its widgets show the locked face and
+    /// none of its records go to the App Group. Nil: nothing is locked.
+    var isLocked: (@MainActor (_ sidekickId: String) -> Bool)?
 
     init(fileURL: URL?, store: LocalRecordStore,
          sidekicks: @escaping @MainActor () -> [(id: String, name: String)],
@@ -111,6 +114,14 @@ final class SidekickWidgetPublisher {
             guard !widgetRecords.isEmpty else {
                 continue
             }
+            if isLocked?(sidekick.id) == true {
+                for widgetRecord in widgetRecords {
+                    let widgetId = String(widgetRecord.key.dropFirst(SidekickWidgetShared.recordPrefix.count))
+                    let widgetName = widgetRecord.value["name"]?.stringValue ?? widgetId
+                    widgets.append(SidekickLockedWidget.filled(sidekickId: sidekick.id, sidekickName: sidekick.name, widgetId: widgetId, name: widgetName))
+                }
+                continue
+            }
             let sidekickRecords = store.query(sidekickId: sidekick.id, keyPrefix: "")
             for widgetRecord in widgetRecords {
                 let filledWidget = filler.fill(sidekickId: sidekick.id, sidekickName: sidekick.name, record: widgetRecord,
@@ -124,7 +135,7 @@ final class SidekickWidgetPublisher {
     /// The records of every Sidekick the user has that has a widget, for the widget's tap preview.
     func recordsSnapshot() -> SidekickWidgetRecordsSnapshot {
         var snapshotSidekicks: [SidekickWidgetRecordsSnapshot.Sidekick] = []
-        for sidekick in sidekicks() {
+        for sidekick in sidekicks() where isLocked?(sidekick.id) != true {
             let widgetRecords = store.query(sidekickId: sidekick.id, keyPrefix: SidekickWidgetShared.recordPrefix)
             guard !widgetRecords.isEmpty else {
                 continue
