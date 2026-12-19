@@ -115,7 +115,11 @@ What they mean:
   of JSON. `fullText` joins them; a delete leaves them in place.
 - `questions:evening`, `questions:weekly`: the person's questions in order (`items: [{ id, text }]`);
   `DEFAULT_QUESTIONS` until the first change.
-- `day:<YYYY-MM-DD>`: a day's flags (`skipOnThisDay`: left out of On This Day).
+- `day:<YYYY-MM-DD>`: a day's flags (`skipOnThisDay`: left out of On This Day) and counts (`answered`,
+  `questions`: evening questions answered and asked), kept by `dayCountOps` after every plan.
+- `reminder:evening`: the optional evening reminder (`reminder.on`, off by default; `reminder.time`),
+  written by `reminderOps`; it listens to `day:{today}` and is quiet once `answered` reaches
+  `questions`. Never put entry words in it.
 - No AI: never add a tool or context field that returns what was written, and never put entry text
   on the widget or in a notification.
 - `hidden:<prefix>-<id>`: delete means hide (founder, 2026-11-28): a removed record is kept here

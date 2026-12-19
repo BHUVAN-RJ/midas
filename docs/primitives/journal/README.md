@@ -35,6 +35,6 @@ stop, privacy, AI, the 35-item checklist against Midas) and `APPS.md` (the apps)
 | Voice: jess writes the person's words; never reads them back | core | outside |
 | Mood in one tap | on request | writing |
 | Photos on an entry (`store.putFile`) | on request | writing |
-| Evening reminder that stays quiet once written | on request (reminder queue) | outside |
+| Evening reminder, quiet once tonight is answered (off by default, 9 PM) | core | outside |
 | Export (text / JSON) and import (Day One, Apple Journal) | on request | looking-back |
 | Recently Deleted screen | on request (hidden: records already kept) | records |

@@ -726,7 +726,7 @@ var MidasSettings = (function createMidasSettings() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = MidasSettings;
 }
-var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","darkDefault":"#000000","role":"background"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink2"],"default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"accent.colour","label":"Main colour","type":"colour","part":"accent","selector":":root","css":"--accent","default":"#9CAF88","darkDefault":"#B5C6A4","role":"background"},{"key":"accentText.colour","label":"Main button text colour","type":"colour","part":"accent","selector":":root","css":"--accent-ink","default":"#111111","darkDefault":"#111111","role":"text","on":["accent.colour","go.colour"],"contrast":"text"},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".title","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".title","default":"m"},{"key":"title.weight","label":"Big title weight (bold)","type":"weight","part":"title","selector":".title","default":"auto"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".title","default":true},{"key":"fields.colour","label":"Search box, chips and buttons background","type":"colour","part":"fields","selector":":root","css":"--bg2","default":"#F3F2EF","darkDefault":"#1C1C1E","role":"background","on":[]},{"key":"undoBar.colour","label":"Undo bar colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"background","on":[]},{"key":"undoBar.textColour","label":"Undo bar text colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast-ink","default":"#FFFFFF","darkDefault":"#000000","role":"text","on":["undoBar.colour"],"contrast":"text"},{"key":"dateLine.colour","label":"Date under the title colour","type":"colour","part":"date-line","selector":".date-line","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"dateLine.size","label":"Date under the title size","type":"size","part":"date-line","selector":".date-line","default":"m"},{"key":"dateLine.show","label":"Date under the title","type":"show","part":"date-line","selector":".date-line","default":true},{"key":"calendarButton.colour","label":"Calendar button colour","type":"colour","part":"chip","selector":".chip","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["fields.colour"],"contrast":"text"},{"key":"calendarButton.size","label":"Calendar button size","type":"size","part":"chip","selector":".chip","default":"m"},{"key":"stepCount.colour","label":"Question number colour","type":"colour","part":"step-count","selector":".step-count","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"stepCount.size","label":"Question number size","type":"size","part":"step-count","selector":".step-count","default":"m"},{"key":"stepCount.show","label":"Question number","type":"show","part":"step-count","selector":".step-count","default":true},{"key":"bigQuestion.colour","label":"Big question colour","type":"colour","part":"big-q","selector":".big-q","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"bigQuestion.size","label":"Big question size","type":"size","part":"big-q","selector":".big-q","default":"m"},{"key":"bigAnswer.colour","label":"Big answer box text colour","type":"colour","part":"big-answer","selector":".big-answer","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["card.colour"],"contrast":"text"},{"key":"bigAnswer.size","label":"Big answer box size","type":"size","part":"big-answer","selector":".big-answer","default":"m"},{"key":"backButton.colour","label":"Back button text colour","type":"colour","part":"back-btn","selector":".back-btn","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["fields.colour"],"contrast":"text"},{"key":"backButton.size","label":"Back button size","type":"size","part":"back-btn","selector":".back-btn","default":"m"},{"key":"card.colour","label":"Question cards colour","type":"colour","part":"card","selector":":root","css":"--card","default":"#F7F6F3","darkDefault":"#161617","role":"background","on":[]},{"key":"card.size","label":"Question cards size","type":"size","part":"card","selector":".card","default":"m"},{"key":"question.colour","label":"Questions colour","type":"colour","part":"question","selector":".question","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["card.colour"],"contrast":"text"},{"key":"question.size","label":"Questions size","type":"size","part":"question","selector":".question","default":"m"},{"key":"answer.colour","label":"Answers colour","type":"colour","part":"answer","selector":".answer","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["card.colour"],"contrast":"text"},{"key":"answer.size","label":"Answers size","type":"size","part":"answer","selector":".answer","default":"m"},{"key":"saved.colour","label":"Saved label colour","type":"colour","part":"status","selector":".status","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"saved.size","label":"Saved label size","type":"size","part":"status","selector":".status","default":"m"},{"key":"saved.show","label":"Saved label","type":"show","part":"status","selector":".status","default":true},{"key":"sectionTitle.colour","label":"Section titles colour","type":"colour","part":"section-title","selector":".section-title","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"sectionTitle.size","label":"Section titles size","type":"size","part":"section-title","selector":".section-title","default":"m"},{"key":"lookCard.colour","label":"Look Back card edge colour","type":"colour","part":"look-card","selector":".look-card","css":"border-color","default":"#9CAF88","darkDefault":"#B5C6A4","role":"background","on":[]},{"key":"lookCard.size","label":"Look Back card size","type":"size","part":"look-card","selector":".look-card","default":"m"},{"key":"lookCard.show","label":"Look Back card","type":"show","part":"look-card","selector":".look-card","default":true},{"key":"lookTitle.colour","label":"Look Back card title colour","type":"colour","part":"look-title","selector":".look-title","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"lookTitle.size","label":"Look Back card title size","type":"size","part":"look-title","selector":".look-title","default":"m"},{"key":"go.colour","label":"Start and Add buttons colour","type":"colour","part":"go","selector":".go","css":"background-color","default":"#9CAF88","darkDefault":"#B5C6A4","role":"background","on":[]},{"key":"go.size","label":"Start and Add buttons size","type":"size","part":"go","selector":".go","default":"m"},{"key":"onThisDay.colour","label":"On This Day cards colour","type":"colour","part":"otd","selector":":root","css":"--soft","default":"#F2F5EF","darkDefault":"#1A2116","role":"background","on":[]},{"key":"onThisDay.size","label":"On This Day cards size","type":"size","part":"otd","selector":".otd","default":"m"},{"key":"onThisDay.show","label":"On This Day","type":"show","part":"otd","selector":".otd, .otd-title","default":true},{"key":"onThisDayDate.colour","label":"On This Day date colour","type":"colour","part":"otd-when","selector":".otd-when","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["onThisDay.colour"],"contrast":"text"},{"key":"onThisDayDate.size","label":"On This Day date size","type":"size","part":"otd-when","selector":".otd-when","default":"m"},{"key":"onThisDayQuestion.colour","label":"On This Day questions colour","type":"colour","part":"otd-q","selector":".otd-q","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["onThisDay.colour"],"contrast":"text"},{"key":"onThisDayQuestion.size","label":"On This Day questions size","type":"size","part":"otd-q","selector":".otd-q","default":"m"},{"key":"search.colour","label":"Search box text colour","type":"colour","part":"search","selector":".search","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["fields.colour"],"contrast":"text"},{"key":"search.size","label":"Search box size","type":"size","part":"search","selector":".search","default":"m"},{"key":"search.show","label":"Search box","type":"show","part":"search","selector":".search","default":true},{"key":"monthName.colour","label":"Month name colour","type":"colour","part":"month-name","selector":".month-name","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"monthName.size","label":"Month name size","type":"size","part":"month-name","selector":".month-name","default":"m"},{"key":"monthButtons.colour","label":"Month arrows colour","type":"colour","part":"month-btn","selector":".month-btn","css":"color","default":"#56703F","darkDefault":"#B5C6A4","role":"text"},{"key":"monthButtons.size","label":"Month arrows size","type":"size","part":"month-btn","selector":".month-btn","default":"m"},{"key":"weekdays.colour","label":"Weekday letters colour","type":"colour","part":"weekday","selector":".weekday","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"weekdays.size","label":"Weekday letters size","type":"size","part":"weekday","selector":".weekday","default":"m"},{"key":"days.colour","label":"Calendar days colour","type":"colour","part":"cell","selector":".cell","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"days.size","label":"Calendar days size","type":"size","part":"cell","selector":".cell","default":"m"},{"key":"dots.colour","label":"Dots under written days colour","type":"colour","part":"dot","selector":".dot","css":"background-color","default":"#56703F","darkDefault":"#B5C6A4","role":"background","on":[]},{"key":"dots.size","label":"Dots under written days size","type":"size","part":"dot","selector":".dot","default":"m"},{"key":"dots.show","label":"Dots under written days","type":"show","part":"dot","selector":".dot","default":true},{"key":"results.colour","label":"Search results colour","type":"colour","part":"hit","selector":".hit","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"results.size","label":"Search results size","type":"size","part":"hit","selector":".hit","default":"m"},{"key":"resultDays.colour","label":"Search result days colour","type":"colour","part":"hit-day","selector":".hit-day","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"resultDays.size","label":"Search result days size","type":"size","part":"hit-day","selector":".hit-day","default":"m"},{"key":"weekQuestions.colour","label":"This Week questions colour","type":"colour","part":"week-q","selector":".week-q","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"weekQuestions.size","label":"This Week questions size","type":"size","part":"week-q","selector":".week-q","default":"m"},{"key":"weekNotes.colour","label":"This Week answers colour","type":"colour","part":"week-note","selector":".week-note","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"weekNotes.size","label":"This Week answers size","type":"size","part":"week-note","selector":".week-note","default":"m"},{"key":"weekDays.colour","label":"This Week days colour","type":"colour","part":"week-day","selector":".week-day","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"weekDays.size","label":"This Week days size","type":"size","part":"week-day","selector":".week-day","default":"m"},{"key":"onThisDayButton.colour","label":"Hide From On This Day button colour","type":"colour","part":"day-btn","selector":".day-btn","css":"color","default":"#56703F","darkDefault":"#B5C6A4","role":"text"},{"key":"onThisDayButton.size","label":"Day buttons size","type":"size","part":"day-btn","selector":".day-btn","default":"m"},{"key":"onThisDayButton.show","label":"Hide From On This Day button","type":"show","part":"day-btn","selector":".otd-btn","default":true,"tools":["journal.hide_on_this_day"]},{"key":"deleteDay.colour","label":"Delete Day button colour","type":"colour","part":"delete-day","selector":".delete-day","css":"color","default":"#C0392B","darkDefault":"#FF6B5E","role":"text"},{"key":"deleteDay.size","label":"Delete Day button size","type":"size","part":"delete-day","selector":".delete-day","default":"m"},{"key":"deleteDay.show","label":"Delete Day button","type":"show","part":"delete-day","selector":".delete-day","default":true,"tools":["journal.remove"]},{"key":"setButtons.colour","label":"Evening and Look Back buttons colour","type":"colour","part":"seg-btn","selector":".seg-btn","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["fields.colour"],"contrast":"text"},{"key":"setButtons.size","label":"Evening and Look Back buttons size","type":"size","part":"seg-btn","selector":".seg-btn","default":"m"},{"key":"questionRows.colour","label":"Question rows colour","type":"colour","part":"q-row","selector":".q-row","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"questionRows.size","label":"Question rows size","type":"size","part":"q-row","selector":".q-row","default":"m"},{"key":"questionText.colour","label":"Question words colour","type":"colour","part":"q-text","selector":".q-text","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"questionText.size","label":"Question words size","type":"size","part":"q-text","selector":".q-text","default":"m"},{"key":"moveButtons.colour","label":"Move buttons colour","type":"colour","part":"q-btn","selector":".q-btn","css":"color","default":"#56703F","darkDefault":"#B5C6A4","role":"text"},{"key":"moveButtons.size","label":"Move buttons size","type":"size","part":"q-btn","selector":".q-btn","default":"m"},{"key":"moveButtons.show","label":"Move buttons","type":"show","part":"q-btn","selector":".move-q","default":true,"tools":["journal.move_question"]},{"key":"removeQuestion.colour","label":"Remove buttons colour","type":"colour","part":"remove-q","selector":".remove-q","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"removeQuestion.size","label":"Remove buttons size","type":"size","part":"remove-q","selector":".remove-q","default":"m"},{"key":"removeQuestion.show","label":"Remove buttons","type":"show","part":"remove-q","selector":".remove-q","default":true,"tools":["journal.remove_question"]},{"key":"addQuestion.colour","label":"Add Question box text colour","type":"colour","part":"add-question","selector":".add-question","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["fields.colour"],"contrast":"text"},{"key":"addQuestion.size","label":"Add Question box size","type":"size","part":"add-question","selector":".add-question","default":"m"},{"key":"addQuestion.show","label":"Add Question box","type":"show","part":"add-question","selector":".add-question","default":true,"tools":["journal.add_question"]},{"key":"day.start","label":"When a day starts (before it, it is still the day before)","type":"choice","part":"day","values":["midnight","2am","4am","6am"],"default":"4am"},{"key":"lookBack.day","label":"Day of the week for Look Back on the Week","type":"choice","part":"look-back","values":["sunday","monday","tuesday","wednesday","thursday","friday","saturday"],"default":"sunday"},{"key":"week.start","label":"First day of the week in the calendar","type":"choice","part":"calendar","values":["sunday","monday"],"default":"sunday"},{"key":"look.mode","label":"Light or dark (System follows the iPhone)","type":"choice","part":"look","values":["system","light","dark"],"default":"system"}]};
+var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","darkDefault":"#000000","role":"background"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink2"],"default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"accent.colour","label":"Main colour","type":"colour","part":"accent","selector":":root","css":"--accent","default":"#9CAF88","darkDefault":"#B5C6A4","role":"background"},{"key":"accentText.colour","label":"Main button text colour","type":"colour","part":"accent","selector":":root","css":"--accent-ink","default":"#111111","darkDefault":"#111111","role":"text","on":["accent.colour","go.colour"],"contrast":"text"},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".title","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".title","default":"m"},{"key":"title.weight","label":"Big title weight (bold)","type":"weight","part":"title","selector":".title","default":"auto"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".title","default":true},{"key":"fields.colour","label":"Search box, chips and buttons background","type":"colour","part":"fields","selector":":root","css":"--bg2","default":"#F3F2EF","darkDefault":"#1C1C1E","role":"background","on":[]},{"key":"undoBar.colour","label":"Undo bar colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"background","on":[]},{"key":"undoBar.textColour","label":"Undo bar text colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast-ink","default":"#FFFFFF","darkDefault":"#000000","role":"text","on":["undoBar.colour"],"contrast":"text"},{"key":"dateLine.colour","label":"Date under the title colour","type":"colour","part":"date-line","selector":".date-line","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"dateLine.size","label":"Date under the title size","type":"size","part":"date-line","selector":".date-line","default":"m"},{"key":"dateLine.show","label":"Date under the title","type":"show","part":"date-line","selector":".date-line","default":true},{"key":"calendarButton.colour","label":"Calendar button colour","type":"colour","part":"chip","selector":".chip","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["fields.colour"],"contrast":"text"},{"key":"calendarButton.size","label":"Calendar button size","type":"size","part":"chip","selector":".chip","default":"m"},{"key":"stepCount.colour","label":"Question number colour","type":"colour","part":"step-count","selector":".step-count","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"stepCount.size","label":"Question number size","type":"size","part":"step-count","selector":".step-count","default":"m"},{"key":"stepCount.show","label":"Question number","type":"show","part":"step-count","selector":".step-count","default":true},{"key":"bigQuestion.colour","label":"Big question colour","type":"colour","part":"big-q","selector":".big-q","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"bigQuestion.size","label":"Big question size","type":"size","part":"big-q","selector":".big-q","default":"m"},{"key":"bigAnswer.colour","label":"Big answer box text colour","type":"colour","part":"big-answer","selector":".big-answer","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["card.colour"],"contrast":"text"},{"key":"bigAnswer.size","label":"Big answer box size","type":"size","part":"big-answer","selector":".big-answer","default":"m"},{"key":"backButton.colour","label":"Back button text colour","type":"colour","part":"back-btn","selector":".back-btn","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["fields.colour"],"contrast":"text"},{"key":"backButton.size","label":"Back button size","type":"size","part":"back-btn","selector":".back-btn","default":"m"},{"key":"card.colour","label":"Question cards colour","type":"colour","part":"card","selector":":root","css":"--card","default":"#F7F6F3","darkDefault":"#161617","role":"background","on":[]},{"key":"card.size","label":"Question cards size","type":"size","part":"card","selector":".card","default":"m"},{"key":"question.colour","label":"Questions colour","type":"colour","part":"question","selector":".question","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["card.colour"],"contrast":"text"},{"key":"question.size","label":"Questions size","type":"size","part":"question","selector":".question","default":"m"},{"key":"answer.colour","label":"Answers colour","type":"colour","part":"answer","selector":".answer","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["card.colour"],"contrast":"text"},{"key":"answer.size","label":"Answers size","type":"size","part":"answer","selector":".answer","default":"m"},{"key":"saved.colour","label":"Saved label colour","type":"colour","part":"status","selector":".status","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"saved.size","label":"Saved label size","type":"size","part":"status","selector":".status","default":"m"},{"key":"saved.show","label":"Saved label","type":"show","part":"status","selector":".status","default":true},{"key":"sectionTitle.colour","label":"Section titles colour","type":"colour","part":"section-title","selector":".section-title","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"sectionTitle.size","label":"Section titles size","type":"size","part":"section-title","selector":".section-title","default":"m"},{"key":"lookCard.colour","label":"Look Back card edge colour","type":"colour","part":"look-card","selector":".look-card","css":"border-color","default":"#9CAF88","darkDefault":"#B5C6A4","role":"background","on":[]},{"key":"lookCard.size","label":"Look Back card size","type":"size","part":"look-card","selector":".look-card","default":"m"},{"key":"lookCard.show","label":"Look Back card","type":"show","part":"look-card","selector":".look-card","default":true},{"key":"lookTitle.colour","label":"Look Back card title colour","type":"colour","part":"look-title","selector":".look-title","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"lookTitle.size","label":"Look Back card title size","type":"size","part":"look-title","selector":".look-title","default":"m"},{"key":"go.colour","label":"Start and Add buttons colour","type":"colour","part":"go","selector":".go","css":"background-color","default":"#9CAF88","darkDefault":"#B5C6A4","role":"background","on":[]},{"key":"go.size","label":"Start and Add buttons size","type":"size","part":"go","selector":".go","default":"m"},{"key":"onThisDay.colour","label":"On This Day cards colour","type":"colour","part":"otd","selector":":root","css":"--soft","default":"#F2F5EF","darkDefault":"#1A2116","role":"background","on":[]},{"key":"onThisDay.size","label":"On This Day cards size","type":"size","part":"otd","selector":".otd","default":"m"},{"key":"onThisDay.show","label":"On This Day","type":"show","part":"otd","selector":".otd, .otd-title","default":true},{"key":"onThisDayDate.colour","label":"On This Day date colour","type":"colour","part":"otd-when","selector":".otd-when","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["onThisDay.colour"],"contrast":"text"},{"key":"onThisDayDate.size","label":"On This Day date size","type":"size","part":"otd-when","selector":".otd-when","default":"m"},{"key":"onThisDayQuestion.colour","label":"On This Day questions colour","type":"colour","part":"otd-q","selector":".otd-q","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["onThisDay.colour"],"contrast":"text"},{"key":"onThisDayQuestion.size","label":"On This Day questions size","type":"size","part":"otd-q","selector":".otd-q","default":"m"},{"key":"search.colour","label":"Search box text colour","type":"colour","part":"search","selector":".search","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["fields.colour"],"contrast":"text"},{"key":"search.size","label":"Search box size","type":"size","part":"search","selector":".search","default":"m"},{"key":"search.show","label":"Search box","type":"show","part":"search","selector":".search","default":true},{"key":"monthName.colour","label":"Month name colour","type":"colour","part":"month-name","selector":".month-name","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"monthName.size","label":"Month name size","type":"size","part":"month-name","selector":".month-name","default":"m"},{"key":"monthButtons.colour","label":"Month arrows colour","type":"colour","part":"month-btn","selector":".month-btn","css":"color","default":"#56703F","darkDefault":"#B5C6A4","role":"text"},{"key":"monthButtons.size","label":"Month arrows size","type":"size","part":"month-btn","selector":".month-btn","default":"m"},{"key":"weekdays.colour","label":"Weekday letters colour","type":"colour","part":"weekday","selector":".weekday","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"weekdays.size","label":"Weekday letters size","type":"size","part":"weekday","selector":".weekday","default":"m"},{"key":"days.colour","label":"Calendar days colour","type":"colour","part":"cell","selector":".cell","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"days.size","label":"Calendar days size","type":"size","part":"cell","selector":".cell","default":"m"},{"key":"dots.colour","label":"Dots under written days colour","type":"colour","part":"dot","selector":".dot","css":"background-color","default":"#56703F","darkDefault":"#B5C6A4","role":"background","on":[]},{"key":"dots.size","label":"Dots under written days size","type":"size","part":"dot","selector":".dot","default":"m"},{"key":"dots.show","label":"Dots under written days","type":"show","part":"dot","selector":".dot","default":true},{"key":"results.colour","label":"Search results colour","type":"colour","part":"hit","selector":".hit","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"results.size","label":"Search results size","type":"size","part":"hit","selector":".hit","default":"m"},{"key":"resultDays.colour","label":"Search result days colour","type":"colour","part":"hit-day","selector":".hit-day","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"resultDays.size","label":"Search result days size","type":"size","part":"hit-day","selector":".hit-day","default":"m"},{"key":"weekQuestions.colour","label":"This Week questions colour","type":"colour","part":"week-q","selector":".week-q","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"weekQuestions.size","label":"This Week questions size","type":"size","part":"week-q","selector":".week-q","default":"m"},{"key":"weekNotes.colour","label":"This Week answers colour","type":"colour","part":"week-note","selector":".week-note","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"weekNotes.size","label":"This Week answers size","type":"size","part":"week-note","selector":".week-note","default":"m"},{"key":"weekDays.colour","label":"This Week days colour","type":"colour","part":"week-day","selector":".week-day","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"weekDays.size","label":"This Week days size","type":"size","part":"week-day","selector":".week-day","default":"m"},{"key":"onThisDayButton.colour","label":"Hide From On This Day button colour","type":"colour","part":"day-btn","selector":".day-btn","css":"color","default":"#56703F","darkDefault":"#B5C6A4","role":"text"},{"key":"onThisDayButton.size","label":"Day buttons size","type":"size","part":"day-btn","selector":".day-btn","default":"m"},{"key":"onThisDayButton.show","label":"Hide From On This Day button","type":"show","part":"day-btn","selector":".otd-btn","default":true,"tools":["journal.hide_on_this_day"]},{"key":"deleteDay.colour","label":"Delete Day button colour","type":"colour","part":"delete-day","selector":".delete-day","css":"color","default":"#C0392B","darkDefault":"#FF6B5E","role":"text"},{"key":"deleteDay.size","label":"Delete Day button size","type":"size","part":"delete-day","selector":".delete-day","default":"m"},{"key":"deleteDay.show","label":"Delete Day button","type":"show","part":"delete-day","selector":".delete-day","default":true,"tools":["journal.remove"]},{"key":"setButtons.colour","label":"Evening and Look Back buttons colour","type":"colour","part":"seg-btn","selector":".seg-btn","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text","on":["fields.colour"],"contrast":"text"},{"key":"setButtons.size","label":"Evening and Look Back buttons size","type":"size","part":"seg-btn","selector":".seg-btn","default":"m"},{"key":"questionRows.colour","label":"Question rows colour","type":"colour","part":"q-row","selector":".q-row","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"questionRows.size","label":"Question rows size","type":"size","part":"q-row","selector":".q-row","default":"m"},{"key":"questionText.colour","label":"Question words colour","type":"colour","part":"q-text","selector":".q-text","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour"},{"key":"questionText.size","label":"Question words size","type":"size","part":"q-text","selector":".q-text","default":"m"},{"key":"moveButtons.colour","label":"Move buttons colour","type":"colour","part":"q-btn","selector":".q-btn","css":"color","default":"#56703F","darkDefault":"#B5C6A4","role":"text"},{"key":"moveButtons.size","label":"Move buttons size","type":"size","part":"q-btn","selector":".q-btn","default":"m"},{"key":"moveButtons.show","label":"Move buttons","type":"show","part":"q-btn","selector":".move-q","default":true,"tools":["journal.move_question"]},{"key":"removeQuestion.colour","label":"Remove buttons colour","type":"colour","part":"remove-q","selector":".remove-q","css":"color","default":"#6E6E73","darkDefault":"#98989F","role":"text"},{"key":"removeQuestion.size","label":"Remove buttons size","type":"size","part":"remove-q","selector":".remove-q","default":"m"},{"key":"removeQuestion.show","label":"Remove buttons","type":"show","part":"remove-q","selector":".remove-q","default":true,"tools":["journal.remove_question"]},{"key":"addQuestion.colour","label":"Add Question box text colour","type":"colour","part":"add-question","selector":".add-question","css":"color","default":"#1C1C1E","darkDefault":"#F5F5F7","role":"text","follows":"allText.colour","on":["fields.colour"],"contrast":"text"},{"key":"addQuestion.size","label":"Add Question box size","type":"size","part":"add-question","selector":".add-question","default":"m"},{"key":"addQuestion.show","label":"Add Question box","type":"show","part":"add-question","selector":".add-question","default":true,"tools":["journal.add_question"]},{"key":"day.start","label":"When a day starts (before it, it is still the day before)","type":"choice","part":"day","values":["midnight","2am","4am","6am"],"default":"4am"},{"key":"lookBack.day","label":"Day of the week for Look Back on the Week","type":"choice","part":"look-back","values":["sunday","monday","tuesday","wednesday","thursday","friday","saturday"],"default":"sunday"},{"key":"week.start","label":"First day of the week in the calendar","type":"choice","part":"calendar","values":["sunday","monday"],"default":"sunday"},{"key":"look.mode","label":"Light or dark (System follows the iPhone)","type":"choice","part":"look","values":["system","light","dark"],"default":"system"},{"key":"reminder.on","label":"Evening reminder (quiet once tonight's questions are answered)","type":"choice","part":"reminder","values":["off","on"],"default":"off"},{"key":"reminder.time","label":"Evening reminder time","type":"choice","part":"reminder","values":["19:00","20:00","21:00","22:00","23:00"],"default":"21:00"}]};
 /* copied from index.html: end */
 
 var MidasSidekickTools = (function createSidekickTools() {
@@ -758,6 +758,10 @@ var SidekickLogic = (function createSidekickLogic() {
   const QUESTIONS_PREFIX = 'questions:';
   // A day's own flags (left out of On This Day): day:<YYYY-MM-DD>
   const DAY_PREFIX = 'day:';
+  const REMINDER_TIME_LABELS = { '19:00': '7 PM', '20:00': '8 PM', '21:00': '9 PM', '22:00': '10 PM', '23:00': '11 PM' };
+  // The optional evening reminder (off until turned on): the phone's notification engine books it
+  const REMINDER_KEY = 'reminder:evening';
+  const REMINDER_TITLE = 'Tonight’s Questions';
   // Delete means hide: a deleted answer is kept in a hidden: record (founder, 2026-11-28)
   const HIDDEN_PREFIX = 'hidden:';
   // What the widget shows, written by the page and the tools after every change
@@ -819,7 +823,7 @@ var SidekickLogic = (function createSidekickLogic() {
   const ADD_LABEL = 'Add';
   const EMPTY_TEXT = 'No Entries';
   // "How Journal Works": a few short lines (docs/WRITING.md)
-  const HOW = ['Answer tonight’s questions. Every word saves as you type.', 'Look Back on the Week comes on Sundays.', 'Edit Questions is in the ? menu.'];
+  const HOW = ['Answer tonight’s questions. Every word saves as you type.', 'Look Back on the Week comes on Sundays.', 'Edit Questions is in the ? menu.', 'Evening Reminder in the ? menu: once tonight’s questions are answered, it stays quiet.'];
 
   /* ---------- Small helpers ---------- */
 
@@ -1236,11 +1240,99 @@ var SidekickLogic = (function createSidekickLogic() {
     return hits;
   }
 
+  /* ---------- The evening reminder (docs/NOTIFICATIONS.md 4, 6.6) ---------- */
+
+  // day:<day> keeps how many evening questions have an answer and how many there are. The
+  // reminder listens to it (field answered, the day's own goal questions), so it goes quiet once
+  // every one of tonight's questions is answered. Written only when a count changes.
+  function dayCountOps(records, ops, day, now) {
+    const after = recordsAfter(records, ops);
+    const questions = questionsOf(after, 'evening');
+    let answered = 0;
+    for (const question of questions) {
+      if (recordValue(after, answerKey(day, 'evening', question.id))) {
+        answered += 1;
+      }
+    }
+    const key = DAY_PREFIX + day;
+    const existing = recordValue(after, key);
+    const hasCounts = existing && typeof existing.answered === 'number';
+    if (hasCounts && existing.answered === answered && existing.questions === questions.length) {
+      return [];
+    }
+    if (!hasCounts && answered === 0) {
+      return [];
+    }
+    const value = Object.assign({}, existing || {}, {
+      $type: SIDEKICK_ID + '.day',
+      day: day,
+      answered: answered,
+      questions: questions.length,
+      updatedAt: now
+    });
+    return [{ op: 'set', key: key, value: value }];
+  }
+
+  // A plan's result with day:<day> brought in line after its ops
+  function withDayCounts(result, records, day, now) {
+    if (!result || result.refused || !day) {
+      return result;
+    }
+    const extra = dayCountOps(records, result.ops, day, now);
+    return { ops: result.ops.concat(extra), text: result.text };
+  }
+
+  // The reminder record as the settings want it, or null when it is off
+  function reminderValue(records, now) {
+    if (setting(records, 'reminder.on') !== 'on') {
+      return null;
+    }
+    const parts = String(setting(records, 'reminder.time')).split(':');
+    const at = new Date(now);
+    at.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+    return {
+      $type: SIDEKICK_ID + '.reminder',
+      title: REMINDER_TITLE,
+      at: at.toISOString(),
+      repeat: { every: 'day' },
+      reminderType: 'normal',
+      timeZone: deviceZone(),
+      listen: { key: DAY_PREFIX + '{today}', field: 'answered', goal: 1, dayGoalField: 'questions' }
+    };
+  }
+
+  // Keeps reminder:evening in line with the settings: set when on and changed, deleted when off.
+  // The page runs it on open and after a setting changes (a setting set by jess books it on the
+  // next open, like Daily Progress).
+  function reminderOps(records, now) {
+    const existing = recordValue(records, REMINDER_KEY);
+    const wanted = reminderValue(records, now);
+    if (!wanted) {
+      return existing ? [{ op: 'delete', key: REMINDER_KEY }] : [];
+    }
+    if (existing && existing.at) {
+      const before = new Date(existing.at);
+      const after = new Date(wanted.at);
+      const sameTime = before.getHours() === after.getHours() && before.getMinutes() === after.getMinutes();
+      const sameListen = JSON.stringify(existing.listen) === JSON.stringify(wanted.listen);
+      if (sameTime && sameListen && existing.title === wanted.title) {
+        return [];
+      }
+    }
+    return [{ op: 'set', key: REMINDER_KEY, value: wanted }];
+  }
+
+  // What the ? menu and Make It Yours show: { on, time, label }
+  function reminderView(records) {
+    const time = String(setting(records, 'reminder.time'));
+    return { on: setting(records, 'reminder.on') === 'on', time: time, label: REMINDER_TIME_LABELS[time] || time };
+  }
+
   /* ---------- Plans: one per action, named by the tool's verb ---------- */
 
   // Writes one answer. replace: the page's autosave (the text is the whole answer); otherwise the
   // words are added under what is there (voice: "add to my journal ...").
-  function write(records, input, now) {
+  function writeAnswer(records, input, now) {
     const day = dayFromInput(records, input && input.day, now);
     if (!day) {
       return { refused: 'bad-day', text: 'Say a Day' };
@@ -1334,7 +1426,7 @@ var SidekickLogic = (function createSidekickLogic() {
 
   // Deletes a day's answers (or one set's): each goes to a hidden: record first; Undo restores.
   // Long answers' more: pieces stay where they are, so Undo needs only the answer back.
-  function remove(records, input, now) {
+  function removeAnswers(records, input, now) {
     const today = journalDay(records, now);
     let day = null;
     let set = null;
@@ -1382,16 +1474,22 @@ var SidekickLogic = (function createSidekickLogic() {
     const key = DAY_PREFIX + day;
     const existing = recordValue(records, key);
     if (hide) {
-      const value = { $type: SIDEKICK_ID + '.day', day: day, skipOnThisDay: true, updatedAt: now };
+      // The day's answered counts (the reminder's listen) stay in the record
+      const value = Object.assign({}, existing || {}, { $type: SIDEKICK_ID + '.day', day: day, skipOnThisDay: true, updatedAt: now });
       return { ops: [{ op: 'set', key: key, value: value }], text: 'Hidden From On This Day' };
     }
-    if (!existing) {
+    if (!existing || !existing.skipOnThisDay) {
       return { ops: [], text: 'Shown in On This Day' };
+    }
+    if (typeof existing.answered === 'number') {
+      const kept = Object.assign({}, existing, { updatedAt: now });
+      delete kept.skipOnThisDay;
+      return { ops: [{ op: 'set', key: key, value: kept }], text: 'Shown in On This Day' };
     }
     return { ops: [{ op: 'delete', key: key }], text: 'Shown in On This Day' };
   }
 
-  function add_question(records, input, now) {
+  function addQuestion(records, input, now) {
     const set = cleanSet(input && input.set);
     if (!set) {
       return { refused: 'bad-set', text: 'Evening or Look Back?' };
@@ -1412,7 +1510,7 @@ var SidekickLogic = (function createSidekickLogic() {
   }
 
   // Removes a question from the set; answers already written keep it
-  function remove_question(records, input, now) {
+  function removeQuestion(records, input, now) {
     const set = cleanSet(input && input.set);
     if (!set) {
       return { refused: 'bad-set', text: 'Evening or Look Back?' };
@@ -1452,6 +1550,33 @@ var SidekickLogic = (function createSidekickLogic() {
     questions.splice(from, 1);
     questions.splice(index, 0, found.question);
     return { ops: questionsOps(set, questions, now), text: 'Moved Question' };
+  }
+
+  // The day an answer plan touches (a key from a tap, or a day said by voice)
+  function dayOfInput(records, input, now) {
+    if (input && typeof input.key === 'string' && input.key.indexOf(ANSWER_PREFIX) === 0) {
+      const answer = recordValue(records, input.key);
+      return answer ? answer.day : null;
+    }
+    return dayFromInput(records, input && input.day, now);
+  }
+
+  // Each plan that changes what counts as answered brings day:<day> in line (the reminder's listen)
+  function write(records, input, now) {
+    return withDayCounts(writeAnswer(records, input, now), records, dayOfInput(records, input, now), now);
+  }
+
+  function remove(records, input, now) {
+    return withDayCounts(removeAnswers(records, input, now), records, dayOfInput(records, input, now), now);
+  }
+
+  // Adding or removing an evening question changes tonight's goal
+  function add_question(records, input, now) {
+    return withDayCounts(addQuestion(records, input, now), records, journalDay(records, now), now);
+  }
+
+  function remove_question(records, input, now) {
+    return withDayCounts(removeQuestion(records, input, now), records, journalDay(records, now), now);
   }
 
   // Every plan by verb: each is a voice tool (manifest.json agent.tools "<id>.<verb>") and a page action
@@ -1573,6 +1698,7 @@ var SidekickLogic = (function createSidekickLogic() {
       entry: entryFor(records, today, today),
       onThisDay: onThisDay(records, today),
       daysWritten: daysWritten(records).length,
+      reminder: reminderView(records),
       rows: [],
       empty: EMPTY_TEXT
     };
@@ -1640,7 +1766,7 @@ var SidekickLogic = (function createSidekickLogic() {
       byKey[record.key] = record.value;
       order.push(record.key);
     }
-    for (const change of ops) {
+    for (const change of ops || []) {
       if (change.op === 'delete') {
         delete byKey[change.key];
       } else {
@@ -1737,6 +1863,11 @@ var SidekickLogic = (function createSidekickLogic() {
     ADD_LABEL: ADD_LABEL,
     HOW: HOW,
     PLANS: PLANS,
+    REMINDER_KEY: REMINDER_KEY,
+    reminderOps: reminderOps,
+    reminderValue: reminderValue,
+    reminderView: reminderView,
+    dayCountOps: dayCountOps,
     SAMPLES: SAMPLES,
     MONTHS: MONTHS,
     setting: setting,

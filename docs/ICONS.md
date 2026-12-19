@@ -53,4 +53,4 @@ Sidekicks without drawn artwork: the manifest's `symbol` in white on `background
 | Sidekick | Symbol | Light | Dark |
 |---|---|---|---|
 | Daily Planner (`planner`, 2026-12-03) | `calendar.day.timeline.left` | `#5B6CF0` | `#404CA8` |
-| Journal (`journal`, 2026-12-19) | `book.closed` | `#9CAF88` | `#6D7A5F` |
+| Journal (`journal`, 2026-12-19) | `book.closed` (ink mark, `icon.mark`) | `#9CAF88` | `#6D7A5F` |

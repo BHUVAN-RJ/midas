@@ -4,7 +4,8 @@
   "icon": {
     "symbol": "book.closed",
     "background": "#9CAF88",
-    "backgroundDark": "#6D7A5F"
+    "backgroundDark": "#6D7A5F",
+    "mark": "ink"
   },
   "reads": [],
   "types": {
@@ -164,7 +165,130 @@
           "skipOnThisDay": {
             "type": "boolean"
           },
+          "answered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0
+          },
           "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "reminder:": {
+      "$type": "journal.reminder",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "at"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "type": "object",
+            "required": [
+              "every"
+            ],
+            "properties": {
+              "every": {
+                "type": "string",
+                "enum": [
+                  "day"
+                ]
+              }
+            }
+          },
+          "reminderType": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "timeSensitive",
+              "alarm"
+            ]
+          },
+          "listen": {
+            "type": "object",
+            "required": [
+              "key",
+              "field"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "goal": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "dayGoalField": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "quietMinutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              }
+            }
+          },
+          "snoozedUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snoozes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "doneThrough": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastDoneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
             "type": "string",
             "format": "date-time"
           }
@@ -866,6 +990,23 @@
               "system",
               "light",
               "dark"
+            ]
+          },
+          "reminder.on": {
+            "type": "string",
+            "enum": [
+              "off",
+              "on"
+            ]
+          },
+          "reminder.time": {
+            "type": "string",
+            "enum": [
+              "19:00",
+              "20:00",
+              "21:00",
+              "22:00",
+              "23:00"
             ]
           }
         }
@@ -1934,6 +2075,31 @@
           "dark"
         ],
         "default": "system"
+      },
+      {
+        "key": "reminder.on",
+        "label": "Evening reminder (quiet once tonight's questions are answered)",
+        "type": "choice",
+        "part": "reminder",
+        "values": [
+          "off",
+          "on"
+        ],
+        "default": "off"
+      },
+      {
+        "key": "reminder.time",
+        "label": "Evening reminder time",
+        "type": "choice",
+        "part": "reminder",
+        "values": [
+          "19:00",
+          "20:00",
+          "21:00",
+          "22:00",
+          "23:00"
+        ],
+        "default": "21:00"
       }
     ]
   },
@@ -2296,7 +2462,9 @@
                 "day.start",
                 "lookBack.day",
                 "week.start",
-                "look.mode"
+                "look.mode",
+                "reminder.on",
+                "reminder.time"
               ],
               "description": "The setting, from the list."
             },
@@ -2320,7 +2488,8 @@
       "No AI (founder, 2026-12-18): no tool returns what was written; context() gives counts and question words only. The widget shows status and counts, never a word of an entry.",
       "No streak (founder, 2026-12-19): the calendar marks written days; nothing counts a run of days or says one was lost.",
       "The widget reads glance:self, which every change rewrites (SidekickLogic.withGlance); widget:main is rewritten when WIDGET_VERSION changes.",
-      "look.mode (System, Light, Dark in the ? menu) sets data-look on the page root; the :root[data-look] blocks repeat the light and dark colours."
+      "look.mode (System, Light, Dark in the ? menu) sets data-look on the page root; the :root[data-look] blocks repeat the light and dark colours.",
+      "Evening reminder (reminder.on, default off; reminder.time, default 21:00): reminder:evening repeats daily and listens to day:{today} (field answered, dayGoalField questions), so it is quiet once every evening question has an answer. write, remove, add_question and remove_question keep day:<day> answered and questions in line (dayCountOps); the page runs reminderOps on open and after a setting changes. The reminder never holds a word of an entry."
     ]
   }
 }

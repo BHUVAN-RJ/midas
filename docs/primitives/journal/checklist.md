@@ -23,7 +23,7 @@ hand 2026-12-19 (H).
 | 14 | Several entries a day | built in part: answers can be added to all day; voice adds under | L |
 | 15 | After-midnight rule | built: `day.start`, default 4 AM | L "before 4 AM", "midnight" |
 | 16 | Back-date, write yesterday | built: calendar day screen; voice "yesterday" | L "writes yesterday" |
-| 17 | Daily reminder only if not written | left: needs the server reminder queue (reminder-queue agent); add when it lands | — |
+| 17 | Daily reminder only if not written | built: optional evening reminder (off by default, 9 PM), quiet once tonight's questions are answered (`listen`) | `journal-reminder.test.ts` |
 | 18 | No streak punishment | built: no streak at all (founder) | — |
 | 19 | On This Day in page | built (page); widget shows no entry text by choice | L "On This Day" |
 | 20 | Hide days from On This Day | built | L |

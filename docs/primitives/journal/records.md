@@ -17,7 +17,8 @@ later, or travelling, never moves it. `timeZone` records where it was written.
 | `answer:<day>-<set>-<questionId>` | `journal.answer` | `day` (YYYY-MM-DD), `set` (`evening` \| `weekly`), `questionId`, `question` (the words when written, ≤ 200), `text` (first piece), `parts` (number of `more:` pieces), `order`, `createdAt`, `updatedAt`, `timeZone` |
 | `more:<day>-<set>-<questionId>-<n>` | `journal.more` | `answer` (its answer key), `n` (1..parts), `text` |
 | `questions:evening`, `questions:weekly` | `journal.questions` | `set`, `items: [{ id, text }]` (≤ 12), `updatedAt` |
-| `day:<YYYY-MM-DD>` | `journal.day` | `day`, `skipOnThisDay`, `updatedAt` |
+| `day:<YYYY-MM-DD>` | `journal.day` | `day`, `skipOnThisDay`, `answered` (evening questions with an answer), `questions` (how many there are), `updatedAt` |
+| `reminder:evening` | `journal.reminder` | the shell's reminder fields: `title`, `at`, `repeat`, `reminderType`, `timeZone`, `listen` |
 | `hidden:answer-<...>` | `journal.hidden` | `hiddenAt`, `key`, `value` (the answer as it was) |
 | `glance:self` | `journal.glance` | `day`, `status`, `week`, `lookBack`, `written` (never entry text) |
 | `settings:self` | `settings` | catalogue values, incl. `day.start`, `lookBack.day`, `week.start`, `look.mode` |

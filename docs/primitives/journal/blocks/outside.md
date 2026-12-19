@@ -31,8 +31,13 @@ Tools write and arrange only: `write`, `remove`, `hide_on_this_day`, `add_questi
 `remove_question`, `move_question`, `set_setting`. `context` gives today's day, whether it is
 written, the count of days and the question words. No tool returns entry text.
 
-## Notifications
+## Evening reminder (lead, 2026-12-19)
 
-None this round. An evening reminder that stays quiet once written needs the server reminder queue
-(staging round, reminder-queue agent) or `listen` on a day key under the 4 AM rule; add it when
-asked. Its text must never hold entry words.
+Optional, off until turned on: ? → "Remind Me at 9 PM" (or Make It Yours `reminder.on`), time
+`reminder.time` (7 to 11 PM, default 9 PM). The page writes `reminder:evening` (`repeat: day`,
+`reminderType: normal`, title "Tonight’s Questions", never entry words) on open and after a setting
+changes; the phone's notification engine books it (docs/NOTIFICATIONS.md 4). It listens to
+`day:{today}` (`field: answered`, `dayGoalField: questions`): every plan that changes tonight's
+answers or questions rewrites that day's counts, so the reminder is quiet once every evening question
+is answered. Look Back answers and notes do not count. Turned on by jess, it is booked on the next
+open.

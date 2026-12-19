@@ -14,6 +14,7 @@ section 5 "Journal". Research: midas-intel `docs/research/journal/`.
 - Lead: light and dark built in plus a manual switch (founder) → `look.mode` + ? menu Look row.
 - Lead: platform-shell's `sidekick.lock` → ? menu "Lock With Face ID" / "Unlock", hidden on old
   shells; agent block says it can be locked; no lock or unlock tool.
+- Lead: ink mark on Sage (DESIGN 2.3) and an optional evening reminder through `reminder:` + `listen`.
 - A date in my new `journal-logic` test was wrong (Dec 13 is inside the 7 days); the guard hook
   blocks edits to any existing test file, so test-guardian made the one-line fix.
 
@@ -35,9 +36,9 @@ section 5 "Journal". Research: midas-intel `docs/research/journal/`.
 | After Done (A3) | every answer as editable cards + "One at a Time" | nothing hidden once written |
 | Delete | Delete Day (Undo), writes `hidden:` per answer; `more:` pieces stay | delete-means-hide rule |
 | Emptying an answer | deletes that answer record and its pieces | the person removed the words; not a delete of data they kept |
-| Reminder | none this round | needs the server reminder queue (reminder-queue agent) or `listen` under the 4 AM rule; noted in blocks/outside.md |
+| Reminder | optional evening reminder, off by default, 9 PM (7 to 11 PM), ? menu toggle; quiet once every evening question is answered (`listen` on `day:{today}` answered vs questions) | lead, 2026-12-19: the phone's engine books `reminder:` records, as To-Do and Daily Progress do |
 | Mood, photos, export, import | not built (on request) | not in the brief; listed in the primitive README |
-| Icon | `book.closed` on Sage `#9CAF88` (tile palette) | calm, DESIGN.md 2.3 |
+| Icon | `book.closed` on Sage `#9CAF88`, ink mark (`icon.mark: "ink"`) | DESIGN.md 2.3 (lead, 2026-12-19); the shell still draws every symbol white until it reads `mark` |
 
 ## Checks
 
@@ -49,6 +50,10 @@ section 5 "Journal". Research: midas-intel `docs/research/journal/`.
 - Not done: renders of the widget (needs the shell), a device run.
 
 ## Left / for the lead
+
+- Tile mark: the manifest says `icon.mark: "ink"`, but `shell/Shared/SidekickIcon.swift` draws every
+  symbol tile `.white`, and `backend/src/sidekicks.ts` lists only symbol and backgrounds. The ink
+  symbol shows once the shell (platform) reads `mark` (not in Journal's files).
 
 - Widget renders (docs/WIDGETS.md done check 3) need the app; blueprint is in `docs/primitives/journal/blocks/outside.md`.
 - `docs/ICONS.md` row (lead's file? not touched).
