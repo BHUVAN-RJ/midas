@@ -78,11 +78,15 @@ final class SidekickFilesChannelTests: XCTestCase {
         XCTAssertEqual(files.pendingUploads(), [fileId])
 
         XCTAssertEqual(channel.handleFilePut(sidekickId: "reminders", body: Data(), contentType: "image/jpeg").statusCode, 400)
-        let tooBig = Data(count: FileStore.maxFileBytes + 1)
-        let refused = channel.handleFilePut(sidekickId: "reminders", body: tooBig, contentType: "image/jpeg")
-        XCTAssertEqual(refused.statusCode, 400)
-        XCTAssertEqual(refused.body["error"], .string("file is over \(FileStore.maxFileBytes) bytes"))
-        XCTAssertEqual(files.pendingUploads(), [fileId], "a refused file is not kept")
+        // No size cap (founder, 2026-12-18, docs/PRODUCT.md "Plan additions, 2026-12-18/19"): a file over
+        // FileStore.maxFileBytes is kept whole and queued, not refused.
+        let big = Data(count: FileStore.maxFileBytes + 1)
+        let bigReply = channel.handleFilePut(sidekickId: "reminders", body: big, contentType: "image/jpeg")
+        XCTAssertEqual(bigReply.statusCode, 200)
+        let bigReference = try XCTUnwrap(bigReply.body["ref"]?.stringValue)
+        let bigId = try XCTUnwrap(FileStore.fileId(fromReference: bigReference))
+        XCTAssertEqual(files.data(for: bigId)?.data.count, FileStore.maxFileBytes + 1)
+        XCTAssertEqual(files.pendingUploads(), [fileId, bigId])
         XCTAssertEqual(channel.handleFilePut(sidekickId: "reminders", body: Data("x".utf8), contentType: nil).body["ok"], .bool(true))
 
         let withoutFiles = SidekickStoreChannel(store: store)

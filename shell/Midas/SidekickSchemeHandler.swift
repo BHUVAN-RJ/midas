@@ -34,6 +34,12 @@ final class SidekickSchemeHandler: NSObject, WKURLSchemeHandler {
             answerFilePut(sidekickId: sidekickId, url: requestURL, task: urlSchemeTask)
             return
         }
+        // A part of a large file (FileParts.swift), before the GET of a file by id
+        if requestPath.hasPrefix(SidekickStoreChannel.filePartsPath + "/") {
+            let uploadId = String(requestPath.dropFirst(SidekickStoreChannel.filePartsPath.count + 1))
+            answerFilePart(sidekickId: sidekickId, uploadId: uploadId, url: requestURL, task: urlSchemeTask)
+            return
+        }
         if requestPath.hasPrefix(SidekickStoreChannel.filesPath + "/") {
             let fileId = String(requestPath.dropFirst(SidekickStoreChannel.filesPath.count + 1))
             let taskId = ObjectIdentifier(urlSchemeTask)
@@ -96,9 +102,33 @@ final class SidekickSchemeHandler: NSObject, WKURLSchemeHandler {
             respond(to: task, url: url, statusCode: 404, body: Data(), extraHeaders: [:])
             return
         }
-        let body = Self.readBody(of: task.request)
         let contentType = task.request.value(forHTTPHeaderField: "Content-Type")
-        let reply = storeChannel.handleFilePut(sidekickId: sidekickId, body: body, contentType: contentType)
+        let reply: SidekickStoreChannel.Reply
+        // A large body comes as a stream: copied to disk in pieces, never held whole (no size cap)
+        if task.request.httpBody == nil, let bodyStream = task.request.httpBodyStream, let fileParts = storeChannel.fileParts,
+           let streamedFileURL = fileParts.writeStream(bodyStream) {
+            reply = storeChannel.handleFilePut(sidekickId: sidekickId, fileURL: streamedFileURL, contentType: contentType)
+        } else {
+            let body = Self.readBody(of: task.request)
+            reply = storeChannel.handleFilePut(sidekickId: sidekickId, body: body, contentType: contentType)
+        }
+        let replyBody = (try? JSONEncoder().encode(reply.body)) ?? Data()
+        respond(to: task, url: url, statusCode: reply.statusCode, body: replyBody, extraHeaders: jsonHeaders)
+    }
+
+    private func answerFilePart(sidekickId: String, uploadId: String, url: URL, task: WKURLSchemeTask) {
+        let jsonHeaders = ["Content-Type": "application/json"]
+        guard let storeChannel, task.request.httpMethod == "POST" else {
+            respond(to: task, url: url, statusCode: 404, body: Data(), extraHeaders: [:])
+            return
+        }
+        var offset: Int?
+        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        for queryItem in queryItems where queryItem.name == "offset" {
+            offset = queryItem.value.flatMap(Int.init)
+        }
+        let body = Self.readBody(of: task.request)
+        let reply = storeChannel.handleFilePart(sidekickId: sidekickId, uploadId: uploadId, offset: offset, body: body)
         let replyBody = (try? JSONEncoder().encode(reply.body)) ?? Data()
         respond(to: task, url: url, statusCode: reply.statusCode, body: replyBody, extraHeaders: jsonHeaders)
     }

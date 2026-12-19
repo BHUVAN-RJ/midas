@@ -21,7 +21,10 @@ extension ShellRequests {
     /// Every request kind this build carries out, as `{ op: "shell" }` lists them. Sharing's
     /// space.* kinds and open.link added (founder, 2026-11-30): ShellServices always wires both.
     /// The alarm kinds are not here: they are listed only when the alarm part is wired.
+    /// haptics.play, haptics.stop and sidekick.lock added (staging round, founder 2026-12-18/19,
+    /// docs/briefs/staging-round-2026-12-19.md section 3): ShellServices always wires them.
     static let supportedKinds = [importAppleRemindersKind, homeScreenWidgetKind] + voiceNoteKinds + SpaceRequestKind.all + [openLinkKind]
+        + hapticsKinds + [sidekickLockKind]
 }
 
 /// Which gallery entry the sheet walks to: Sidekick (the asking Sidekick's widget) or Sidekicks
@@ -57,6 +60,10 @@ struct ShellRequestDispatch {
     var spaces: SpaceRequestCenter? = nil
     /// open.link: a payment app opened from a page (Split's Settle). Nil when not wired.
     var openLinks: OpenLinkRequestCenter? = nil
+    /// haptics.play / haptics.stop (HapticsRequests.swift). Nil when not wired.
+    var haptics: HapticsRequestCenter? = nil
+    /// sidekick.lock: the Face ID lock from the Sidekick's own menu (SidekickLock.swift). Nil when not wired.
+    var locks: SidekickLockCenter? = nil
 
     func handleRequestWritten(sidekickId: String, key: String, value: JSONValue) {
         if let alarmRequests, AlarmShellRequests.claims(kind: value["kind"]?.stringValue) {
@@ -65,6 +72,14 @@ struct ShellRequestDispatch {
         }
         if let spaces, SpaceRequestCenter.handles(kind: value["kind"]?.stringValue) {
             spaces.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if let haptics, HapticsRequestCenter.claims(kind: value["kind"]?.stringValue) {
+            haptics.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
+            return
+        }
+        if let locks, value["kind"]?.stringValue == ShellRequests.sidekickLockKind {
+            locks.handleRequestWritten(sidekickId: sidekickId, key: key, value: value)
             return
         }
         if let openLinks, value["kind"]?.stringValue == OpenLinkRequestCenter.kind {
