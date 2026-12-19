@@ -172,8 +172,8 @@ body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.
   <div class="phone"><div class="screen" id="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div><div id="app"></div></div></div>
   <div class="side">
     <h1>Photo Reel</h1>
-    <p class="sub">Prototype, 2026-12-19. Tap the rows to pick; tap inside the phone to move around. Build goes ahead with the first row of each.</p>
-    <div class="modes"><button data-mode="light" class="on">Light</button><button data-mode="dark">Dark</button></div>
+    <p class="sub">Prototype, 2026-12-19. Tap the rows to pick; tap inside the phone to move around. Build goes ahead with the first row of each. System, Light and Dark are also in the app’s ? menu.</p>
+    <div class="modes"><button data-mode="system" class="on">System</button><button data-mode="light">Light</button><button data-mode="dark">Dark</button></div>
     <div class="screens" id="screens"></div>
     <p class="taps" id="taps"></p>
     <div id="picks"></div>
@@ -210,7 +210,36 @@ body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.
     { id: 'profile', name: 'Profile', taps: 'A friend\'s grid: tap their name. My grid: Profile tab.' },
     { id: 'friends', name: 'Friends', taps: 'Add a friend: Friends, Add Friend, name, Invite (Messages). Mutual: both see each other.' }
   ];
-  var state = { screen: 'feed', mode: 'light', look: 'paper', feed: 'full', ring: 'round', title: 'sans' };
+  var state = { screen: 'feed', mode: 'system', look: 'paper', feed: 'full', ring: 'round', title: 'sans' };
+  var systemDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  // Light or dark as drawn: the manual switch, else the system setting (founder, 2026-12-19)
+  function drawnMode() {
+    if (state.mode === 'system') {
+      return systemDark && systemDark.matches ? 'dark' : 'light';
+    }
+    return state.mode;
+  }
+
+  // Every pick is in the address (#look=paper&feed=full...) so the lead reads them from the tab URL
+  function writeHash() {
+    var parts = [];
+    PICKS.forEach(function hashPart(group) { parts.push(group.id + '=' + state[group.id]); });
+    parts.push('mode=' + state.mode);
+    history.replaceState(null, '', '#' + parts.join('&'));
+  }
+
+  function readHash() {
+    var text = window.location.hash.replace(/^#/, '');
+    text.split('&').forEach(function hashPair(pair) {
+      var bits = pair.split('=');
+      var known = bits[0] === 'mode' ? ['system', 'light', 'dark'] : null;
+      PICKS.forEach(function pickIds(group) {
+        if (group.id === bits[0]) { known = group.options.map(function optionId(option) { return option.id; }); }
+      });
+      if (known && known.indexOf(bits[1]) !== -1) { state[bits[0]] = bits[1]; }
+    });
+  }
 
   var FRIENDS = [
     { n: 'Aman', a: 'a1', seen: false }, { n: 'Priya', a: 'a2', seen: false },
@@ -315,7 +344,7 @@ body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.
 
   function drawPhone() {
     var screen = document.getElementById('screen');
-    screen.className = 'screen look-' + state.look + (state.mode === 'dark' ? ' dark' : '');
+    screen.className = 'screen look-' + state.look + (drawnMode() === 'dark' ? ' dark' : '');
     document.getElementById('app').innerHTML = screenHtml();
   }
 
@@ -352,6 +381,7 @@ body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.
   function draw() {
     drawPhone();
     drawSide();
+    writeHash();
   }
 
   function onClick(event) {
@@ -364,7 +394,7 @@ body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.
     if (screenButton) { state.screen = screenButton.getAttribute('data-screen'); }
     if (mode) { state.mode = mode.getAttribute('data-mode'); }
     if (event.target.id === 'copy') {
-      var text = 'Photo Reel picks (2026-12-19)\n' + picksText();
+      var text = 'Photo Reel picks (2026-12-19)\n' + picksText() + '\nAppearance: ' + state.mode + '\n' + window.location.hash;
       document.getElementById('picked').textContent = text;
       if (navigator.clipboard) { navigator.clipboard.writeText(text).catch(function ignore() {}); }
       return;
@@ -372,7 +402,8 @@ body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.
     if (go || pick || screenButton || mode) { draw(); }
   }
 
-  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { state.mode = 'dark'; }
+  readHash();
+  if (systemDark && systemDark.addEventListener) { systemDark.addEventListener('change', draw); }
   document.addEventListener('click', onClick);
   draw();
 })();
