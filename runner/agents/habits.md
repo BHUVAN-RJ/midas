@@ -204,8 +204,9 @@ This copy carries its own tests in `tests/` and its own `tests/TEST_CHANGES.md`.
 every file in `tests/` against your `sidekick/` files. `habits-core.test.ts` checks the plumbing
 (gate, no zoom, dark, engine, samples, widget); the others check what the page does.
 
-- **A preference repair adds no test** (founder, 2026-11-26): a change of font, colour, size,
-  wording, layout or what is shown is the person's taste. Make the change and add no test file.
+- **A preference repair adds no test** (founder, 2026-11-26): a change of
+  font, colour, size, wording, layout or what is shown is the person's taste. Make the change and
+  add no test file.
 - **Add** a test for a new feature or a fixed bug: a new file in `tests/`, named
   `habits-<topic>.test.ts` (vitest; read the page from `../../sidekicks/habits/index.html`, which the
   check points at your `sidekick/`). It must be able to fail for the reason it exists, and checks
