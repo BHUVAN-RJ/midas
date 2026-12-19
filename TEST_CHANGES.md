@@ -7,6 +7,40 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-19: account deletion covers the reminder queue and Face ID lock tables, worktree reminder-queue, branch agent/reminder-queue (ACCEPTED)
+
+- Asked by: the lead session, 2026-12-19, after df71816 (backend/src/account-deletion.ts deletes the four new tables'
+  rows when they exist; guest discard too) turned four existing cases red.
+- Tests: backend/test/helpers/sql-safety.ts ACCOUNT_DELETION_DELETES; backend/test/no-data-loss.test.ts "allows
+  account deletion's exact statements in src/account-deletion.ts only" (and, through the list, "the Worker deletes
+  only a used sign-in challenge..." and "account deletion's deletes are in src/account-deletion.ts, and only there");
+  backend/test/account-deletion.test.ts "removes every row and object of theirs..." and "the preview changes nothing
+  and finds exactly the seeded data".
+- Reason: docs/PRODUCT.md "Carrying out a deletion (founder, 2026-11-02, "Go ahead and build"): account deletion
+  removes the person's rows for real" (App Store 5.1.1(v)), and docs/PRODUCT.md "Plan additions, 2026-12-18/19"
+  (68fd240): "Face ID lock per Sidekick (founder, 2026-12-18 ...) The shell sends the locked set to the server
+  (`PUT /me/sidekick-locks`)" and "Server reminder queue (founder, 2026-12-19): the server sends any due reminder the
+  phone did not book with iOS". These added migrations 0026 (reminder_phone_reports, reminder_queue, reminder_pushes)
+  and 0027 (sidekick_locks), all keyed by user_id. The code is right; the tests predate the tables.
+- Change: ACCOUNT_DELETION_DELETES gains a comment line and the four exact statements
+  "DELETE FROM reminder_phone_reports|reminder_queue|reminder_pushes|sidekick_locks WHERE user_id = ?". The length
+  check goes 21 -> 25. In account-deletion.test.ts seedPerson inserts one row per new table for each person (the
+  person and both look-alikes), `expected` gains the four names with count 1, and everythingButPerson's table list
+  gains the four tables, so the look-alikes' rows are checked unchanged. Nothing was loosened: every new count is an
+  exact 1, and the "only theirs" snapshot now covers more.
+- Proof: (1) removed the sidekick_locks delete from reminderQueueRowStatements in src/account-deletion.ts: 5 cases
+  failed, among them "account deletion's deletes are in src/account-deletion.ts, and only there" (length 24, expected
+  25), "removes every row and object of theirs..." (allZero false) and "the check names what is left..." (nonZero
+  ['sidekick_locks', 'R2 files']). (2) bound the reminder_queue delete to the look-alike "abXc" instead of userId:
+  "other people (look-alike ids too) ... stay exactly as they were" failed. After each, the file was copied back from
+  a backup; shasum 90e68ec998309eb62e307410af71a0cb9d3b1b61 before and after, no diff in src/.
+- Before the change: backend 5 failed (these 4 cases, plus privacy-guest-ip-hash-2026-11-30 "'erased within 48 hours'
+  holds: the cron runs daily...", which fails on the every-minute cron of 62d084a and is not part of this request),
+  3776 passed. After (scripts/test-all.sh on a temporary iPhone 17 Pro, both pool sims held by other worktrees):
+  test guard 42 OK; backend 325 files, 3779 passed, 2 failed: the privacy-guest-ip-hash cron case above (still
+  failing, separate) and runner-cancel "the watch stops a long agent soon after the cancel" (rerun alone: 6/6 pass;
+  load from other agents' suites); typecheck clean when run on its own; shell 1699 tests, 0 failures; midas-intel 31 OK.
+
 ## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
 
 - Asked by: the lead session, 2026-12-04, after merging agent/daily-planner into origin/main (merge 8e3bd2d) turned the
