@@ -138,6 +138,20 @@ the test can still fail for the reason it exists.
   test guard 42 OK; backend 325 files, 3779 passed, 2 failed: the privacy-guest-ip-hash cron case above (still
   failing, separate) and runner-cancel "the watch stops a long agent soon after the cancel" (rerun alone: 6/6 pass;
   load from other agents' suites); typecheck clean when run on its own; shell 1699 tests, 0 failures; midas-intel 31 OK.
+## 2026-12-19: Journal Look Back week, the test's own dates were inside the week, worktree journal, branch agent/journal (ACCEPTED)
+
+- Asked by: the journal agent (staging round, docs/briefs/staging-round-2026-12-19.md, founder's go 2026-12-19), for
+  its own new, not yet committed test file.
+- Test: backend/test/journal-logic.test.ts, "the week's notes gather the last 7 days under each evening question".
+- Reason: the test is wrong, not the code. Its name says the last 7 days; SidekickLogic.weekNotes
+  (sidekicks/journal/tools.js) takes addDays(today, -6) through today inclusive, which is 7 days: for 2026-12-19 that is
+  12-13..12-19. The test wrote on 12-13, 12-14 and 12-19 (all inside) and expected 2, so it failed (3). It meant one
+  day outside the week.
+- Change: the days written become 2026-12-12 (7 days before, outside), 2026-12-13 (the week's first day) and
+  2026-12-19, with a comment saying so. The expectation toBe(2) is unchanged; the test now pins both edges.
+- Proof: in sidekicks/journal/tools.js, `addDays(today, -6)` changed to -7 (week of 8 days): the test failed, "expected 3
+  to be 2". Changed to -5 (week of 6 days): failed, "expected 1 to be 2". File restored from a copy each time; shasum
+  cf51c54f... identical before and after.
 
 ## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
 

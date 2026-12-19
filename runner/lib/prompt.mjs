@@ -52,6 +52,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   planner: "planner",
   // Founder, 2026-12-19: Grounding (staging round, docs/briefs/staging-round-2026-12-19.md).
   grounding: "grounding",
+  // Staging round, founder 2026-12-18/19: Journal (guided questions, no AI).
+  journal: "journal",
 };
 
 // A Sidekick Make built for one person (founder, 2026-11-30) has its own repair agent, written by
