@@ -67,6 +67,12 @@ header.top h1 { margin: 0; font-size: 22px; }
 .days .day b { display: block; }
 .days .day span { color: var(--ink2); font-size: 14px; }
 .search { background: var(--bg2); border-radius: 10px; padding: 9px 12px; color: var(--ink2); margin: 0 0 14px; }
+.sk .menu { position: absolute; top: 100px; right: 14px; width: 250px; background: var(--card); border-radius: 13px; box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; z-index: 4; }
+.sk .mi { padding: 12px 16px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; }
+.sk .mi:last-child { border-bottom: 0; }
+.sk .segs { display: inline-flex; background: var(--bg2); border-radius: 8px; padding: 2px; }
+.sk .lk { font-size: 13px; padding: 3px 8px; border-radius: 6px; color: var(--ink2); }
+.sk .lk.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .notes { max-width: 380px; color: var(--ink2); font-size: 13px; }
 </style>
 </head>
@@ -88,9 +94,33 @@ var PICKS = [
     { id: 'B1', name: 'Month, dots', note: 'A dot under days with an entry', isDefault: true },
     { id: 'B2', name: 'Month, filled', note: 'Days with an entry are shaded' },
     { id: 'B3', name: 'List of days', note: 'Newest first, first line of each day' }
+  ] },
+  { id: 'look', title: 'Light and dark (? menu, Look)', options: [
+    { id: 'system', name: 'System', note: 'Follows the iPhone setting', isDefault: true },
+    { id: 'light', name: 'Light', note: 'Always light' },
+    { id: 'dark', name: 'Dark', note: 'Always dark' }
   ] }
 ];
-var chosen = { today: 'A1', cal: 'B1' };
+var chosen = { today: 'A1', cal: 'B1', look: 'system' };
+
+// Picks live in the tab's address (#today=A1&cal=B1&look=system) so the lead can read them
+function readHash() {
+  var pairs = window.location.hash.replace(/^#/, '').split('&');
+  for (var index = 0; index < pairs.length; index++) {
+    var pair = pairs[index].split('=');
+    if (pair.length === 2 && Object.prototype.hasOwnProperty.call(chosen, pair[0])) {
+      chosen[pair[0]] = decodeURIComponent(pair[1]);
+    }
+  }
+}
+
+function writeHash() {
+  var parts = [];
+  for (var name in chosen) {
+    parts.push(name + '=' + encodeURIComponent(chosen[name]));
+  }
+  history.replaceState(null, '', '#' + parts.join('&'));
+}
 
 var QUESTIONS = [
   ['What went well today, and why?', 'Finished the journal prototype. Slept enough, so the morning was calm.'],
@@ -129,7 +159,7 @@ function todayBody(look) {
     }
   }
   html += '</div><div class="saved">Saved</div>';
-  html += '<div class="section">On This Day</div><div class="otd"><div class="when">1 year ago · Thu, Dec 19, 2025</div>Moved into the new place. Boxes everywhere, still happy.</div>';
+  html += '<div class="section">On This Day</div><div class="otd"><div class="when">1 year ago · Fri, Dec 19, 2025</div>Moved into the new place. Boxes everywhere, still happy.</div>';
   return html;
 }
 
@@ -137,7 +167,7 @@ function todayScreen(look, dark) {
   var lookBack = '<div class="lookback"><b>Look Back on the Week</b><span class="btn">Start</span></div>';
   return '<div class="screen sk' + (dark ? ' dark' : '') + '"><div class="pad">' +
     '<div class="bar"><span class="chip">▦</span><span class="chip">?</span></div>' +
-    '<div class="title">Journal</div><div class="date">Friday, December 19</div>' +
+    '<div class="title">Journal</div><div class="date">Saturday, December 19</div>' +
     (look === 'A3' ? '' : lookBack) + todayBody(look) + '</div></div>';
 }
 
@@ -170,10 +200,10 @@ function monthGrid(look) {
 
 function dayList() {
   var rows = [
-    ['Fri, Dec 19', 'Finished the journal prototype.'],
-    ['Thu, Dec 18', 'Long call about the staging apps.'],
-    ['Wed, Dec 17', 'Ran by the beach, first time this month.'],
-    ['Tue, Dec 16', 'Quiet day. Read most of the evening.']
+    ['Sat, Dec 19', 'Finished the journal prototype.'],
+    ['Fri, Dec 18', 'Long call about the staging apps.'],
+    ['Thu, Dec 17', 'Ran by the beach, first time this month.'],
+    ['Wed, Dec 16', 'Quiet day. Read most of the evening.']
   ];
   var html = '<div class="days">';
   for (var index = 0; index < rows.length; index++) {
@@ -194,12 +224,37 @@ function phone(label, screenHtml) {
   return '<div class="phone-wrap"><p>' + label + '</p><div class="phone"><div class="island"></div>' + screenHtml + '</div></div>';
 }
 
+// The ? menu with the Look switch, drawn over a Today screen
+function menuScreen(dark) {
+  var options = ['System', 'Light', 'Dark'];
+  var segs = '';
+  for (var index = 0; index < options.length; index++) {
+    var on = options[index].toLowerCase() === chosen.look ? ' on' : '';
+    segs += '<span class="lk' + on + '">' + options[index] + '</span>';
+  }
+  var menu = '<div class="menu"><div class="mi">Add Widget</div><div class="mi">Look Back Now</div><div class="mi">Edit Questions</div><div class="mi look">Look<span class="segs">' + segs + '</span></div><div class="mi">How Journal Works</div></div>';
+  var screen = todayScreen(chosen.today, dark);
+  // The screen ends with its pad and its own closing tags: the menu goes inside the screen
+  return screen.slice(0, screen.length - '</div>'.length) + menu + '</div>';
+}
+
 function drawPhones() {
   var html = '';
-  html += phone('Today, light', todayScreen(chosen.today, false));
-  html += phone('Today, dark', todayScreen(chosen.today, true));
-  html += phone('Calendar, light', calendarScreen(chosen.cal, false));
-  html += phone('Calendar, dark', calendarScreen(chosen.cal, true));
+  var showLight = chosen.look !== 'dark';
+  var showDark = chosen.look !== 'light';
+  if (showLight) {
+    html += phone('Today, light', todayScreen(chosen.today, false));
+  }
+  if (showDark) {
+    html += phone('Today, dark', todayScreen(chosen.today, true));
+  }
+  if (showLight) {
+    html += phone('Calendar, light', calendarScreen(chosen.cal, false));
+  }
+  if (showDark) {
+    html += phone('Calendar, dark', calendarScreen(chosen.cal, true));
+  }
+  html += phone('? menu: the Look switch', menuScreen(chosen.look === 'dark'));
   document.getElementById('phones').innerHTML = html;
 }
 
@@ -226,11 +281,14 @@ function onPick(event) {
     return;
   }
   chosen[button.getAttribute('data-group')] = button.getAttribute('data-option');
+  writeHash();
   drawPicks();
   drawPhones();
 }
 
 document.addEventListener('click', onPick);
+readHash();
+writeHash();
 drawPicks();
 drawPhones();
 </script>
