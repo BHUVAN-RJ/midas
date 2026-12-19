@@ -31,6 +31,9 @@ final class NotificationEngine {
     private var latestRefresh: Task<Void, Never>?
     /// Set while the app writes widget taps that waited in the queue (noteWrites(tappedAt:)).
     private var tapTimeOfCurrentWrites: Date?
+    /// A Sidekick locked with Face ID (SidekickLock.swift): its notifications carry no notes, only
+    /// the title and time (founder, 2026-12-18). Nil: nothing is locked.
+    var isLocked: (@MainActor (_ sidekickId: String) -> Bool)?
 
     init(store: LocalRecordStore, booking: NotificationBooking, stateFileURL: URL,
          calendarProvider: @escaping @MainActor () -> Calendar = NotificationEngine.currentPhoneCalendar,
@@ -252,7 +255,7 @@ final class NotificationEngine {
     }
 
     private func performRefresh() async {
-        let records = currentReminderRecords()
+        let records = Self.hidingNotes(of: currentReminderRecords(), isLocked: isLocked)
         let now = clock()
         let alarmsAllowed = await alarmsAllowed(for: records)
         let planner = ReminderPlanner(schedule: ReminderSchedule(calendar: calendarProvider()))
@@ -400,6 +403,22 @@ final class NotificationEngine {
 
     /// Every stored reminder, each expanded into the notifications it stands for (its own time,
     /// its hourly times, its early alerts). A listening reminder's repeats carry its quiet.
+    /// The records with a locked Sidekick's notes emptied, so the notification body hides them.
+    static func hidingNotes(of records: [ReminderRecord], isLocked: (@MainActor (_ sidekickId: String) -> Bool)?) -> [ReminderRecord] {
+        guard let isLocked else {
+            return records
+        }
+        var shownRecords: [ReminderRecord] = []
+        for record in records {
+            var shownRecord = record
+            if isLocked(record.identity.sidekickId) {
+                shownRecord.notes = ""
+            }
+            shownRecords.append(shownRecord)
+        }
+        return shownRecords
+    }
+
     private func currentReminderRecords() -> [ReminderRecord] {
         let storedRecords = store.queryAllSidekicks(keyPrefix: ReminderRecord.keyPrefix)
         let calendar = calendarProvider()

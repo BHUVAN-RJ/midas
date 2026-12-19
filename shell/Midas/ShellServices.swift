@@ -56,6 +56,15 @@ final class ShellServices {
     /// the Live Activity and "New Voice Note".
     let voiceNotes: VoiceNoteRecorder
     private let voiceNoteInterruptions: VoiceNoteInterruptionWatch
+    /// Every Sidekick page's loader: the server first, the page saved on the phone when the server
+    /// cannot be reached (offline open, founder 2026-12-18).
+    let bundleLoader: OfflineFirstSidekickBundleLoader
+    /// Keeps a saved page for every Sidekick on the list, after each list refresh.
+    let bundlePrefetcher: SidekickBundlePrefetcher
+    /// Face ID lock per Sidekick (founder, 2026-12-18; CONCERNS §31 item 1).
+    let locks: SidekickLockCenter
+    /// haptics.play / haptics.stop for the page in front (founder, 2026-12-18).
+    let haptics: HapticsRequestCenter
 
     /// Records the shell reads, checked when a Sidekick writes them: a bad reminder or a broken
     /// `widget:` description is refused with the reason.
@@ -97,6 +106,26 @@ final class ShellServices {
         let directory = SidekickDirectory(cacheFileURL: directoryCacheURL, fetcher: directoryFetcher)
         self.directory = directory
         self.router = SidekickRouter(directory: directory)
+        // Offline open: the saved page keeps the version the list showed when it was saved
+        let bundleCache = SidekickBundleCache(directoryURL: SidekickBundleCache.directoryURL(besidesListCacheFile: directoryCacheURL))
+        let remoteBundles = RemoteSidekickBundleLoader(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        let listedVersions = ListedSidekickVersions()
+        let bundleLoader = OfflineFirstSidekickBundleLoader(fetcher: remoteBundles, cache: bundleCache, listedVersion: listedVersions.version(forSidekickId:))
+        self.bundleLoader = bundleLoader
+        listedVersions.replace(with: directory.entries)
+        self.bundlePrefetcher = SidekickBundlePrefetcher(loader: bundleLoader, listedVersions: listedVersions)
+        let locks = SidekickLockCenter(fileURL: SidekickLockCenter.defaultFileURL(), unlocker: DeviceOwnerUnlocker(), store: store)
+        self.locks = locks
+        func lockPromptName(_ sidekickId: String) -> String {
+            directory.entry(withId: sidekickId)?.name ?? sidekickId
+        }
+        locks.sidekickName = lockPromptName
+        func isLocked(_ sidekickId: String) -> Bool {
+            locks.isLocked(sidekickId)
+        }
+        storeChannel.lockStatus = isLocked
+        let haptics = HapticsRequestCenter(store: store, player: CoreHapticsPlayer())
+        self.haptics = haptics
         // The notifications' subtitle is the Sidekick's name as on its home tile (layout A, founder
         // 2026-10-24); Alarm reminders ring through AlarmKit on iOS 26 and later.
         func sidekickNames() -> [String: String] {
@@ -156,6 +185,9 @@ final class ShellServices {
         self.spaceAPI = spaceAPI
         // Split's Settle opens Venmo, Cash App or PayPal (docs/primitives/split-bills/shell/open-pay-links.md)
         requestDispatch.openLinks = OpenLinkRequestCenter(store: store, openURL: OpenLinkRequestCenter.openWithSystem)
+        // Grounding's breathing (haptics) and the lock from a Sidekick's own menu (founder, 2026-12-18)
+        requestDispatch.haptics = haptics
+        requestDispatch.locks = locks
         self.storeChannel.requestObserver = requestDispatch.handleRequestWritten
         // A page's Widget button shows only until its widget is on the Home Screen (founder, 2026-10-27)
         self.storeChannel.widgetPlacement = HomeScreenWidgetPlacement.live()
@@ -178,6 +210,18 @@ final class ShellServices {
         // The Sidekick widget: every Sidekick's `widget:` records, filled from its records.
         let sidekickWidgets = SidekickWidgetPublisher.live(store: store, directory: directory)
         self.sidekickWidgets = sidekickWidgets
+        // A locked Sidekick's widget shows the locked face (founder, 2026-12-18)
+        sidekickWidgets.isLocked = isLocked
+        notificationEngine.isLocked = isLocked
+        // A lock added or removed: the widget and the booked notifications are redone at once
+        let engineForLocks = self.notificationEngine
+        func redoAfterLockChange() {
+            sidekickWidgets.publish()
+            Task { @MainActor in
+                await engineForLocks.refresh()
+            }
+        }
+        locks.onLocksChanged = redoAfterLockChange
         // Taps queued by the widget are written by the first publish, possibly long after they were
         // tapped: the engine watches the store from here so their write is noted, at the tap's time.
         let notificationEngine = self.notificationEngine
@@ -187,7 +231,7 @@ final class ShellServices {
         sidekickWidgets.publish()
         let voiceAPI = RemoteVoiceReminderAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let jessAPI = RemoteJessRouter(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
-        let jessRouter = JessRouter(dependencies: Self.liveJessRouterDependencies(store: store, directory: directory, tools: sidekickTools, api: jessAPI))
+        let jessRouter = JessRouter(dependencies: Self.liveJessRouterDependencies(store: store, directory: directory, tools: sidekickTools, api: jessAPI, locks: locks))
         let jessResults = JessResults(file: JessResultsFile(fileURL: JessResultsFile.defaultFileURL()), dependencies: Self.liveJessResultsDependencies(router: jessRouter, api: jessAPI))
         self.jessResults = jessResults
         var voiceDependencies = Self.liveVoiceReminderDependencies(store: store, api: voiceAPI)
@@ -395,11 +439,14 @@ final class ShellServices {
 
     /// The real pieces behind the jess router: the listed Sidekicks with an agent block, their
     /// tools.js from the library, their records from the phone's store, the one shell writer.
-    private static func liveJessRouterDependencies(store: LocalRecordStore, directory: SidekickDirectory, tools: SidekickToolsLibrary, api: JessRouting) -> JessRouterDependencies {
+    private static func liveJessRouterDependencies(store: LocalRecordStore, directory: SidekickDirectory, tools: SidekickToolsLibrary, api: JessRouting,
+                                                   locks: SidekickLockCenter) -> JessRouterDependencies {
         let writer = RecordWriter(store: store)
+        // A Sidekick locked with Face ID and not unlocked now is left out: jess is not told about
+        // it, reads none of its records and writes none (founder, 2026-12-18; CONCERNS §31)
         func sidekicks() -> [JessSidekickSource] {
             var sources: [JessSidekickSource] = []
-            for entry in directory.entries {
+            for entry in directory.entries where !locks.isClosed(entry.id) {
                 guard let agent = directory.agent(forSidekickId: entry.id) else {
                     continue
                 }
@@ -411,9 +458,15 @@ final class ShellServices {
             try await tools.engine(sidekickId: sidekickId, version: version)
         }
         func records(sidekickId: String) -> [LocalRecord] {
-            store.query(sidekickId: sidekickId, keyPrefix: "")
+            guard !locks.isClosed(sidekickId) else {
+                return []
+            }
+            return store.query(sidekickId: sidekickId, keyPrefix: "")
         }
         func apply(sidekickId: String, ops: [SidekickToolOp]) throws {
+            guard !locks.isClosed(sidekickId) else {
+                throw RecordRefusal(reason: SidekickLockRefusal.reason)
+            }
             try writer.apply(sidekickId: sidekickId, ops: ops)
         }
         func now() -> Date {

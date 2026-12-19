@@ -10,7 +10,7 @@ typealias ReservedRecordValidator = @MainActor (JSONValue) -> String?
 ///
 /// Requests: {"op":"set","key":k,"value":v} | {"op":"get","key":k} | {"op":"delete","key":k}
 ///           | {"op":"query","prefix":p} | {"op":"update","key":k,"patch":p} (JSON Merge Patch)
-///           | {"op":"shell"}: what this build can do, `{ requests: [kinds], alarms? }`; an older
+///           | {"op":"shell"}: what this build can do, `{ requests: [kinds], alarms?, locked? }`; an older
 ///             build answers "unknown op shell" (docs/WIDGETS.md, "Add to Home Screen"; `alarms`
 ///             is AlarmKit's permission, AlarmShellRequests.swift)
 ///           | {"op":"widget-placed"}: `{ placed: true|false }`, whether this Sidekick's widget is on
@@ -56,6 +56,9 @@ final class SidekickStoreChannel {
     /// The alarm requests (preview a sound, ask for alarms) and AlarmKit's permission for
     /// `{ op: "shell" }`; nil in a channel without them, which then lists neither.
     var alarmRequests: AlarmShellRequests?
+    /// Whether the asking Sidekick is locked with Face ID, answered by `{ op: "shell" }` as
+    /// `locked` (SidekickLock.swift); nil leaves `locked` out.
+    var lockStatus: (@MainActor (_ sidekickId: String) -> Bool)?
 
     static let widgetPlacedOperation = "widget-placed"
 
@@ -99,7 +102,11 @@ final class SidekickStoreChannel {
         case "update":
             return handleUpdate(sidekickId: sidekickId, request: request)
         case "shell":
-            return Self.success(Self.shellCapabilities(alarmRequests: alarmRequests))
+            var capabilities = Self.shellCapabilities(alarmRequests: alarmRequests)
+            if let lockStatus {
+                capabilities["locked"] = .bool(lockStatus(sidekickId))
+            }
+            return Self.success(capabilities)
         case "focus":
             // Given once: a reload or the next open shows the page as usual
             let focus = pendingFocus.removeValue(forKey: sidekickId)

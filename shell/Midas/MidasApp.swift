@@ -107,6 +107,8 @@ struct MidasApp: App {
                 await ShellServices.shared.directory.refresh()
                 // Signing in or out, a Reminders Sidekick added or removed, or a new day.
                 ShellServices.shared.sidekickWidgets.publish()
+                // Every Sidekick's page saved on the phone, so each opens offline (founder, 2026-12-18)
+                await Self.saveSidekickPagesIfSignedIn()
             }
             Task { @MainActor in
                 // A request iOS stopped while Midas was away: finished now, exactly once
@@ -126,13 +128,28 @@ struct MidasApp: App {
                 await ShellServices.shared.repairCenter.check()
                 ShellServices.shared.repairCenter.startPolling()
             }
+        case .inactive:
+            // Haptics play only while Midas is in front
+            ShellServices.shared.haptics.appLeftFront()
         case .background:
             BackgroundRefresh.scheduleNext()
+            // Every locked Sidekick asks Face ID again after the person leaves (founder, 2026-12-18)
+            ShellServices.shared.locks.appLeft()
+            ShellServices.shared.haptics.appLeftFront()
             // A question that comes back now waits on its "1 question" tag (founder, 2026-11-22)
             ShellServices.shared.repairCenter.appWentToBackground()
         default:
             break
         }
+    }
+
+    @MainActor
+    private static func saveSidekickPagesIfSignedIn() async {
+        guard ShellServices.currentSessionToken() != nil else {
+            return
+        }
+        let services = ShellServices.shared
+        await services.bundlePrefetcher.refresh(entries: services.directory.entries)
     }
 
     @MainActor
@@ -575,12 +592,65 @@ struct SidekickScreen: View {
     @State private var repairSession: RepairSession?
     @State private var chrome = RepairChrome()
     @State private var ownPage = SidekickPageHandle()
+    /// Face ID lock (founder, 2026-12-18): a closed Sidekick shows its locked face, not its page.
+    var locks: SidekickLockCenter = ShellServices.shared.locks
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isAskingToUnlock = false
 
     private var page: SidekickPageHandle {
         sharedPage ?? ownPage
     }
 
     var body: some View {
+        // The page is not made until Face ID passed, so nothing of it runs or shows before
+        if locks.isClosed(sidekick.id) {
+            SidekickLockedCover(sidekick: sidekick, onUnlock: askToUnlock)
+                .toolbar(.hidden, for: .navigationBar)
+                .background {
+                    SwipeBackEnabler()
+                        .frame(width: 0, height: 0)
+                }
+                .task {
+                    askToUnlockWhenInFront()
+                }
+                .onChange(of: scenePhase, askToUnlockOnReturn)
+        } else {
+            sidekickPage
+                // Covered in the app switcher and while Midas is not in front
+                .overlay {
+                    if locks.isLocked(sidekick.id) && scenePhase != .active {
+                        SidekickLockedCover(sidekick: sidekick, onUnlock: askToUnlock)
+                    }
+                }
+        }
+    }
+
+    private func askToUnlockWhenInFront() {
+        guard scenePhase == .active else {
+            return
+        }
+        askToUnlock()
+    }
+
+    private func askToUnlockOnReturn(_ oldPhase: ScenePhase, _ newPhase: ScenePhase) {
+        if newPhase == .active {
+            askToUnlock()
+        }
+    }
+
+    private func askToUnlock() {
+        guard !isAskingToUnlock else {
+            return
+        }
+        isAskingToUnlock = true
+        let sidekickId = sidekick.id
+        Task { @MainActor in
+            await locks.unlockToOpen(sidekickId)
+            isAskingToUnlock = false
+        }
+    }
+
+    private var sidekickPage: some View {
         // Also takes the web view to the bottom edge (`ignoresSafeArea`), between the repair
         // layer's two parts
         SidekickWebView(sidekickId: sidekick.id, page: page, onRepairSession: showRepair, onSwipeProgress: chrome.swipeProgressed, onRepairUnavailable: chrome.swipeLetGo)
@@ -616,10 +686,13 @@ struct SidekickScreen: View {
     private func sidekickAppeared() {
         repairCenter.sidekickOpened(sidekick.id)
         ShellServices.shared.sidekickWidgets.noteOpened(sidekickId: sidekick.id)
+        // Its haptics play while its page is in front (founder, 2026-12-18)
+        ShellServices.shared.haptics.sidekickCameToFront(sidekick.id)
     }
 
     private func sidekickDisappeared() {
         repairCenter.sidekickClosed(sidekick.id)
+        ShellServices.shared.haptics.sidekickLeftFront(sidekick.id)
     }
 
     private func showRepair(_ session: RepairSession) {
@@ -737,7 +810,8 @@ struct SidekickWebView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let bundleLoader = RemoteSidekickBundleLoader(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        // The server first, the page saved on the phone when it cannot be reached (offline open)
+        let bundleLoader = ShellServices.shared.bundleLoader
         let webView = SidekickWebViewFactory.makeWebView(bundleLoader: bundleLoader, platformOrigin: PlatformConfig.platformOrigin, storeChannel: ShellServices.shared.storeChannel)
         let coordinator = context.coordinator
         webView.navigationDelegate = coordinator.navigationGuard

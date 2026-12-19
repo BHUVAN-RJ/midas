@@ -155,6 +155,8 @@ struct SettingsView: View {
     var aiConsent: AIConsentCenter = ShellServices.shared.aiConsent
     /// Sidekicks in Claude (founder, 2026-12-03): the apps allowed to use the Sidekicks.
     var openConnectedApps: @MainActor () -> Void = ConnectedAppsPage.openFromSettings
+    /// Face ID lock per Sidekick (founder, 2026-12-18): the lock at the end of each row.
+    var locks: SidekickLockCenter = ShellServices.shared.locks
     @State private var asksDeleteAccount = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -235,6 +237,9 @@ struct SettingsView: View {
                 .font(.system(size: 17))
                 .foregroundStyle(tokens.ink.color)
             Spacer()
+            if SidekickLockSettings.canLock(sidekick) {
+                lockButton(sidekick, tokens: tokens)
+            }
         }
         .padding(.horizontal, 16)
         .frame(height: 52)
@@ -245,7 +250,34 @@ struct SettingsView: View {
                     .padding(.leading, 58)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Tap to lock at once; tap a closed lock to take it off, which asks Face ID first.
+    private func lockButton(_ sidekick: SidekickEntry, tokens: RepairTokens) -> some View {
+        let isLocked = locks.isLocked(sidekick.id)
+        return Button {
+            toggleLock(sidekick.id)
+        } label: {
+            Image(systemName: isLocked ? "lock.fill" : "lock.open")
+                .font(.system(size: 17, weight: isLocked ? .semibold : .regular))
+                .foregroundStyle(isLocked ? tokens.ink.color : tokens.ink2.color)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(SidekickLockCopy.lockSwitch)
+        .accessibilityValue(isLocked ? "On" : "Off")
+    }
+
+    private func toggleLock(_ sidekickId: String) {
+        if locks.isLocked(sidekickId) {
+            Task { @MainActor in
+                await locks.removeLock(sidekickId)
+            }
+        } else {
+            locks.lock(sidekickId)
+        }
     }
 
     private func hairline(_ tokens: RepairTokens) -> some View {

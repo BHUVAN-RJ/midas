@@ -67,8 +67,9 @@ struct ReminderRecord: Equatable, Sendable {
     let identity: ReminderIdentity
     let at: Date
     let title: String
-    /// The item's notes: the notification text ("" for none).
-    let notes: String
+    /// The item's notes: the notification text ("" for none). Emptied for a Sidekick locked with
+    /// Face ID before planning (NotificationEngine.hidingNotes).
+    var notes: String
     let repeatRule: RepeatRule?
     let timeZone: TimeZone?
     let done: Bool
