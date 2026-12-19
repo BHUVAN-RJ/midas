@@ -24,6 +24,8 @@ final class NotificationEngine {
     private let alarms: AlarmBooking?
     /// Each Sidekick's name as on its home tile, the notifications' subtitle.
     private let sidekickNames: @MainActor () -> [String: String]
+    /// The server reminder queue (docs/NOTIFICATIONS.md 6.7); nil sends nothing to the server.
+    private let serverQueue: ReminderServerQueue?
     private let stateFileURL: URL
     private let calendarProvider: @MainActor () -> Calendar
     private let clock: @MainActor () -> Date
@@ -36,12 +38,14 @@ final class NotificationEngine {
          calendarProvider: @escaping @MainActor () -> Calendar = NotificationEngine.currentPhoneCalendar,
          clock: @escaping @MainActor () -> Date = NotificationEngine.currentTime,
          alarms: AlarmBooking? = nil,
-         sidekickNames: @escaping @MainActor () -> [String: String] = NotificationEngine.noSidekickNames) {
+         sidekickNames: @escaping @MainActor () -> [String: String] = NotificationEngine.noSidekickNames,
+         serverQueue: ReminderServerQueue? = nil) {
         self.store = store
         self.recordWriter = RecordWriter(store: store)
         self.booking = booking
         self.alarms = alarms
         self.sidekickNames = sidekickNames
+        self.serverQueue = serverQueue
         self.stateFileURL = stateFileURL
         self.calendarProvider = calendarProvider
         self.clock = clock
@@ -255,6 +259,12 @@ final class NotificationEngine {
         let records = currentReminderRecords()
         let now = clock()
         let alarmsAllowed = await alarmsAllowed(for: records)
+        let phoneZone = calendarProvider().timeZone
+        // What the server delivered while Midas was not running is handled, not missed (6.7).
+        if let serverQueue {
+            let serverSends = await serverQueue.serverSends(bookings: state.bookings, timeZone: phoneZone, names: sidekickNames(), now: now)
+            state.ledger = ReminderServerQueue.ledger(state.ledger, afterServerSends: serverSends, now: now)
+        }
         let planner = ReminderPlanner(schedule: ReminderSchedule(calendar: calendarProvider()))
         let plan = planner.plan(records: records, ledger: state.ledger, previousBookings: state.bookings, now: now,
                                 sidekickNames: sidekickNames(), alarmsAllowed: alarmsAllowed)
@@ -278,7 +288,19 @@ final class NotificationEngine {
         state.bookings = appliedNotifications + appliedAlarms
         forgetOldListenWrites(now: now)
         saveState()
+        // The server sends what iOS does not hold, so it hears of every change to what iOS holds.
+        // Sent after the run, so a banner or a background push never waits on the network.
+        if let serverQueue {
+            let bookings = state.bookings
+            let names = sidekickNames()
+            pendingServerReport = Task { @MainActor in
+                await serverQueue.reportIfChanged(bookings: bookings, timeZone: phoneZone, names: names, now: now)
+            }
+        }
     }
+
+    /// The report the last run sent to the server, for tests to wait on.
+    private(set) var pendingServerReport: Task<Void, Never>?
 
     /// AlarmKit is asked once, the first time an Alarm reminder needs booking (founder,
     /// 2026-10-24). Declined, or no AlarmKit (before iOS 26): Alarm reminders are Time Sensitive
