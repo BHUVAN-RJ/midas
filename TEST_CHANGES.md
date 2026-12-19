@@ -152,6 +152,26 @@ the test can still fail for the reason it exists.
 - Proof: in sidekicks/journal/tools.js, `addDays(today, -6)` changed to -7 (week of 8 days): the test failed, "expected 3
   to be 2". Changed to -5 (week of 6 days): failed, "expected 1 to be 2". File restored from a copy each time; shasum
   cf51c54f... identical before and after.
+## 2026-12-19: Photo Reel comment copy names its original by the server's key form, worktree photo-reel, branch agent/photo-reel (ACCEPTED)
+
+- Asked by: the photo-reel agent, 2026-12-19, relaying the lead session's message of the same day. The test file is
+  new today (untracked, written by the photo-reel agent in this session).
+- Test: backend/test/photo-reel-logic.test.ts, "my page copies a friend's comment on my post into my other friend
+  spaces, naming the original".
+- Reason: the test was wrong. It expected `copyOf.key` to be the space-prefixed key (`~sp_.../comment:c1`). The server
+  rule (agent/media-guests 2ddd254, "mirrored comments by the post author (copyOf), lead 2026-12-19",
+  backend/src/spaces.ts `isMirroredComment`) accepts a copy only when `copyOf.key` starts with `comment:` (the key inside
+  the space), so a copy carrying the old value would be refused ("by must be the writer"). The media-guests test
+  photo-reel-mirrored-comments-2026-12-19.test.ts uses `key: "comment:p1:c1"`. The page (commit 2f74c4d) now writes
+  `COMMENT_PREFIX + id`.
+- Change: `copyOf: { space: AMAN, key: \`~${AMAN}/comment:c1\` }` became `copyOf: { space: AMAN, key: "comment:c1" }`.
+  Nothing else; the same exact-match check on by, post, text, copyOf.space and copyOf.key stays.
+- Proof: ran the test against a copy of sidekicks/photo-reel (tools.js holds the logic) in /tmp. Unbroken: 25 passed.
+  (1) put back the old form, `key: sharedKey(original.spaceId, COMMENT_PREFIX + id)`: this case failed, `"key":
+  "comment:c1"` expected, `"~sp_aaaaaaaaaaaa/comment:c1"` received. (2) removed copyOf from the copy: this case and "copies
+  are not counted twice..." failed. Temp copy and temp test file deleted; the real tools.js and index.html shasums were
+  unchanged before and after (498e958..., d383f1b...).
+- File alone: before 1 failed (this line), 24 passed; after 25 passed.
 
 ## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
 

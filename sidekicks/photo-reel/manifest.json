@@ -1,0 +1,1879 @@
+{
+  "id": "photo-reel",
+  "name": "Photo Reel",
+  "icon": {
+    "symbol": "photo.stack",
+    "background": "#FF6347",
+    "backgroundDark": "#B34532"
+  },
+  "reads": [],
+  "agent": {
+    "description": "Photo Reel: a private photo feed with friends. Posts, stories for 24 hours and comments; no likes, no messages, no strangers.",
+    "rules": [
+      "Friends see each other: adding a friend shares both ways; a friend's friends never see me.",
+      "Only my own posts can be deleted or edited. Comments on my post I may delete.",
+      "Comment and reply go to the person named; with no name, to my own latest post or comment.",
+      "Posting needs photos picked in Photo Reel; by voice say Pick Photos First.",
+      "Invites, removing and leaving finish when Photo Reel is next on screen; the invite goes through Messages.",
+      "Never say group; say friends.",
+      "Face ID lock is turned on or off only by the person in the ? menu; no tool locks or unlocks Photo Reel, and while it is locked tools are refused."
+    ],
+    "notFor": [
+      "Likes, messages to one person, following strangers, Reels or anything public.",
+      "Reporting or blocking (not in Photo Reel yet)."
+    ],
+    "examples": [
+      "Post these photos with the caption tahoe weekend",
+      "Add the sunset as my story",
+      "Comment on Aman's post: this is unreal",
+      "Reply to Priya: the rim trail",
+      "Delete my last post",
+      "Delete Sam's comment on my post",
+      "Change my caption to tahoe, day two",
+      "Call me Bhuvan on Photo Reel",
+      "Add Priya to Photo Reel",
+      "Send Aman's invite again",
+      "Remove Leo from Photo Reel",
+      "Make the captions bigger"
+    ],
+    "tools": [
+      {
+        "name": "photo-reel.post",
+        "description": "Post photos or videos with a caption to every friend. Needs saved photo files; by voice without photos it answers Pick Photos First.",
+        "_meta": {
+          "midas/page-actions": [
+            "share"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "caption",
+            "media"
+          ],
+          "properties": {
+            "caption": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The caption, as said; null for none."
+            },
+            "media": {
+              "type": "array",
+              "description": "Photos and videos already saved as files (file:<id>), in order. Never made up.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "kind",
+                  "thumb",
+                  "w",
+                  "h"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "description": "file:<id>"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "photo",
+                      "video"
+                    ]
+                  },
+                  "thumb": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A small copy, file:<id>, or null."
+                  },
+                  "w": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "h": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.post_story",
+        "description": "Add one photo or video as a story friends see for 24 hours.",
+        "_meta": {
+          "midas/page-actions": [
+            "share"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "caption",
+            "media"
+          ],
+          "properties": {
+            "caption": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A short line on the story; null for none."
+            },
+            "media": {
+              "type": "array",
+              "description": "Photos and videos already saved as files (file:<id>), in order. Never made up.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "kind",
+                  "thumb",
+                  "w",
+                  "h"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "description": "file:<id>"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "photo",
+                      "video"
+                    ]
+                  },
+                  "thumb": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "A small copy, file:<id>, or null."
+                  },
+                  "w": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "h": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.comment",
+        "description": "Comment on a friend's latest post (or my own latest when no name is said). Everyone who sees the post sees the comment.",
+        "_meta": {
+          "midas/page-actions": [
+            "open-comments"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person",
+            "text"
+          ],
+          "properties": {
+            "person": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The friend's name as said; null for my own."
+            },
+            "text": {
+              "type": "string",
+              "description": "The comment, as said."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.reply",
+        "description": "Reply to the latest comment from a person (or my own latest comment).",
+        "_meta": {
+          "midas/page-actions": [
+            "reply-to"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person",
+            "text"
+          ],
+          "properties": {
+            "person": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The friend's name as said; null for my own."
+            },
+            "text": {
+              "type": "string",
+              "description": "The reply, as said."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.delete_post",
+        "description": "Delete my latest post (only my own). Undo brings it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "delete-post"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person"
+          ],
+          "properties": {
+            "person": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Always null: only my own posts."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.delete_comment",
+        "description": "Delete my latest comment, or a person's latest comment on my post. Undo brings it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "delete-comment"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person"
+          ],
+          "properties": {
+            "person": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The friend's name as said; null for my own."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.edit_caption",
+        "description": "Change the caption of my latest post.",
+        "_meta": {
+          "midas/page-actions": [
+            "save-caption"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person",
+            "caption"
+          ],
+          "properties": {
+            "person": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Always null: only my own posts."
+            },
+            "caption": {
+              "type": "string",
+              "description": "The new caption, as said."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.set_name",
+        "description": "Set the name friends see on my posts and comments.",
+        "_meta": {
+          "midas/page-actions": [
+            "edit-name"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "My name, as said."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.add_friend",
+        "description": "Add a friend: we see each other's posts and stories. Sends an invite through Messages when Photo Reel is next open.",
+        "_meta": {
+          "midas/page-actions": [
+            "add-friend"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The friend's name, as said."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.invite_again",
+        "description": "Send a friend's invite again (only while they have not joined).",
+        "_meta": {
+          "midas/page-actions": [
+            "invite-again"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The friend's name."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.remove_friend",
+        "description": "Remove a friend: they stop seeing my posts and I stop seeing theirs.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove-friend"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The friend's name."
+            }
+          }
+        }
+      },
+      {
+        "name": "photo-reel.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "allText.colour",
+                "page.size",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "title.show",
+                "surface.colour",
+                "storyRingSeen.colour",
+                "tabBar.colour",
+                "sheet.colour",
+                "photoBox.colour",
+                "undoBar.colour",
+                "undoBar.textColour",
+                "author.colour",
+                "author.size",
+                "when.colour",
+                "when.size",
+                "when.show",
+                "newBadge.colour",
+                "newBadge.size",
+                "newBadge.show",
+                "caption.colour",
+                "caption.size",
+                "caption.show",
+                "commentLink.colour",
+                "commentLink.size",
+                "commentLink.show",
+                "commentButton.colour",
+                "commentButton.size",
+                "commentButton.show",
+                "storyName.colour",
+                "storyName.size",
+                "storyName.show",
+                "countBadge.colour",
+                "countBadge.size",
+                "countBadge.show",
+                "tabLabel.colour",
+                "tabLabel.size",
+                "tabLabel.show",
+                "commentText.colour",
+                "commentText.size",
+                "smallButton.colour",
+                "smallButton.size",
+                "friendName.colour",
+                "friendName.size",
+                "friendNote.colour",
+                "friendNote.size",
+                "friendNote.show",
+                "emptyLine.colour",
+                "emptyLine.size",
+                "page.theme",
+                "comments.preview",
+                "notify.friends",
+                "friends.seeOld"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "types": {
+    "post:": {
+      "$type": "photo-reel.post",
+      "schema": {
+        "type": "object",
+        "required": [
+          "by",
+          "media",
+          "createdAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "media": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "kind"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^file:"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "photo",
+                    "video"
+                  ]
+                },
+                "thumb": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^file:"
+                },
+                "w": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "h": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2200
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "editedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notify": {
+            "type": "string",
+            "maxLength": 140
+          }
+        }
+      }
+    },
+    "story:": {
+      "$type": "photo-reel.story",
+      "schema": {
+        "type": "object",
+        "required": [
+          "by",
+          "media",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "media": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "kind"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^file:"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "photo",
+                    "video"
+                  ]
+                },
+                "thumb": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^file:"
+                },
+                "w": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "h": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notify": {
+            "type": "string",
+            "maxLength": 140
+          }
+        }
+      }
+    },
+    "comment:": {
+      "$type": "photo-reel.comment",
+      "schema": {
+        "type": "object",
+        "required": [
+          "by",
+          "post",
+          "text",
+          "createdAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "post": {
+            "type": "string",
+            "maxLength": 70
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "replyTo": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "notify": {
+            "type": "string",
+            "maxLength": 140
+          },
+          "copyOf": {
+            "type": "object",
+            "required": [
+              "space",
+              "key"
+            ],
+            "properties": {
+              "space": {
+                "type": "string",
+                "pattern": "^sp_[A-Za-z0-9]{12,32}$"
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
+          }
+        }
+      }
+    },
+    "profile:": {
+      "$type": "photo-reel.profile",
+      "schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "seen:": {
+      "$type": "photo-reel.seen",
+      "schema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "feedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stories": {
+            "type": "array",
+            "maxItems": 300,
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            }
+          }
+        }
+      }
+    },
+    "space:": {
+      "$type": "photo-reel.membership",
+      "schema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "me": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "guest": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "pending:": {
+      "$type": "photo-reel.pending",
+      "schema": {
+        "type": "object",
+        "required": [
+          "kind",
+          "spaceId"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invite",
+              "leave",
+              "remove"
+            ]
+          },
+          "spaceId": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^sp_[A-Za-z0-9]{12,32}$"
+          },
+          "personId": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "hidden:": {
+      "$type": "photo-reel.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "glance:": {
+      "$type": "photo-reel.glance",
+      "schema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          },
+          "fresh": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "photo-reel.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "accentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.show": {
+            "type": "boolean"
+          },
+          "surface.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "storyRingSeen.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "tabBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "sheet.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "photoBox.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "author.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "author.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "when.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "when.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "when.show": {
+            "type": "boolean"
+          },
+          "newBadge.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "newBadge.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "newBadge.show": {
+            "type": "boolean"
+          },
+          "caption.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "caption.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "caption.show": {
+            "type": "boolean"
+          },
+          "commentLink.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "commentLink.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "commentLink.show": {
+            "type": "boolean"
+          },
+          "commentButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "commentButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "commentButton.show": {
+            "type": "boolean"
+          },
+          "storyName.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "storyName.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "storyName.show": {
+            "type": "boolean"
+          },
+          "countBadge.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "countBadge.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "countBadge.show": {
+            "type": "boolean"
+          },
+          "tabLabel.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "tabLabel.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "tabLabel.show": {
+            "type": "boolean"
+          },
+          "commentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "commentText.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "smallButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "smallButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "friendName.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "friendName.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "friendNote.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "friendNote.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "friendNote.show": {
+            "type": "boolean"
+          },
+          "emptyLine.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "emptyLine.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "page.theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ]
+          },
+          "comments.preview": {
+            "type": "string",
+            "enum": [
+              "2",
+              "all",
+              "none"
+            ]
+          },
+          "notify.friends": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          },
+          "friends.seeOld": {
+            "type": "string",
+            "enum": [
+              "all",
+              "new"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "repair": {
+    "keep": [
+      "The page and the voice tools run the same plans (SidekickLogic.PLANS, one per tool verb); tools.js holds SidekickLogic copied from the page character for character.",
+      "Who sees whom: one shared space of two people per friendship (docs/SHARING.md); my posts and stories are written into every friend space, a friend's only into ours. Never one space for all friends: friends of a friend must not see me.",
+      "Shared keys are ~<spaceId>/post:<id>, story:<id>, comment:<id> (a comment names its post in post); the same post id in every space is one post. Every shared value carries by = my person id in that space (meIn).",
+      "Comments on my post are copied into my other friend spaces with copyOf { space, key } naming the original (commentCopyOps; server rule, media-guests 2026-12-19); a copy leaves when its original is deleted.",
+      "Delete means hide (founder, 2026-11-28): a removed post or comment moves to a hidden: record ({ hiddenAt, key, value }) before it leaves; only its author deletes a post.",
+      "No likes, no like counts, no messages (founder, 2026-12-18).",
+      "Photos are shrunk to 2048 px JPEG with an OffscreenCanvas (metadata dropped) before store.putFile; videos are put as they are (no size cap).",
+      "The widget lists glance:self, which every change rewrites (SidekickLogic.withGlance); widget:main is rewritten when WIDGET_VERSION changes.",
+      "Invites, leaving and removing go through pending: records the page turns into space.* requests.",
+      "Light and dark follow the phone; page.theme (? menu) forces one (founder, 2026-12-19)."
+    ]
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#000000"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Main colour (buttons, New, story rings)",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": [
+          "--accent",
+          "--ring"
+        ],
+        "default": "#D63A20",
+        "role": "background",
+        "darkDefault": "#FF7A62"
+      },
+      {
+        "key": "accentText.colour",
+        "label": "Main button text colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent-ink",
+        "default": "#FFFFFF",
+        "role": "text",
+        "darkDefault": "#000000",
+        "contrast": "text",
+        "on": [
+          "accent.colour"
+        ]
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "title.show",
+        "label": "Big title",
+        "type": "show",
+        "part": "title",
+        "selector": ".title",
+        "default": true
+      },
+      {
+        "key": "surface.colour",
+        "label": "Buttons and boxes colour",
+        "type": "colour",
+        "part": "surface",
+        "selector": ":root",
+        "css": "--bg2",
+        "default": "#F3F2EF",
+        "role": "background",
+        "darkDefault": "#1C1C1C",
+        "on": []
+      },
+      {
+        "key": "storyRingSeen.colour",
+        "label": "Seen story ring colour",
+        "type": "colour",
+        "part": "story-ring",
+        "selector": ":root",
+        "css": "--ring-seen",
+        "default": "#C9C9C9",
+        "role": "background",
+        "darkDefault": "#3A3A3A",
+        "on": []
+      },
+      {
+        "key": "tabBar.colour",
+        "label": "Bottom bar colour",
+        "type": "colour",
+        "part": "tab-bar",
+        "selector": ":root",
+        "css": "--tab",
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#000000",
+        "on": []
+      },
+      {
+        "key": "sheet.colour",
+        "label": "Comments sheet colour",
+        "type": "colour",
+        "part": "sheet",
+        "selector": ":root",
+        "css": "--sheet",
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#121212",
+        "on": []
+      },
+      {
+        "key": "photoBox.colour",
+        "label": "Colour behind photos",
+        "type": "colour",
+        "part": "photo-box",
+        "selector": ":root",
+        "css": "--media",
+        "default": "#ECEBE8",
+        "role": "background",
+        "darkDefault": "#1C1C1C",
+        "on": []
+      },
+      {
+        "key": "undoBar.colour",
+        "label": "Undo bar colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast",
+        "default": "#111111",
+        "role": "background",
+        "darkDefault": "#F5F5F5",
+        "on": []
+      },
+      {
+        "key": "undoBar.textColour",
+        "label": "Undo bar text colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast-ink",
+        "default": "#FFFFFF",
+        "role": "text",
+        "darkDefault": "#000000",
+        "contrast": "text",
+        "on": [
+          "undoBar.colour"
+        ]
+      },
+      {
+        "key": "author.colour",
+        "label": "Names on posts and comments colour",
+        "type": "colour",
+        "part": "author",
+        "selector": ".author",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "author.size",
+        "label": "Names on posts and comments size",
+        "type": "size",
+        "part": "author",
+        "selector": ".author",
+        "default": "m"
+      },
+      {
+        "key": "when.colour",
+        "label": "Times and counts colour",
+        "type": "colour",
+        "part": "when",
+        "selector": ".when",
+        "css": "color",
+        "default": "#6B6B6B",
+        "role": "text",
+        "darkDefault": "#A3A3A3"
+      },
+      {
+        "key": "when.size",
+        "label": "Times and counts size",
+        "type": "size",
+        "part": "when",
+        "selector": ".when",
+        "default": "m"
+      },
+      {
+        "key": "when.show",
+        "label": "Times and counts",
+        "type": "show",
+        "part": "when",
+        "selector": ".when",
+        "default": true
+      },
+      {
+        "key": "newBadge.colour",
+        "label": "New label colour",
+        "type": "colour",
+        "part": "new-badge",
+        "selector": ".new-badge",
+        "css": "color",
+        "default": "#D63A20",
+        "role": "text",
+        "darkDefault": "#FF7A62"
+      },
+      {
+        "key": "newBadge.size",
+        "label": "New label size",
+        "type": "size",
+        "part": "new-badge",
+        "selector": ".new-badge",
+        "default": "m"
+      },
+      {
+        "key": "newBadge.show",
+        "label": "New label",
+        "type": "show",
+        "part": "new-badge",
+        "selector": ".new-badge",
+        "default": true
+      },
+      {
+        "key": "caption.colour",
+        "label": "Caption colour",
+        "type": "colour",
+        "part": "caption",
+        "selector": ".caption",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "caption.size",
+        "label": "Caption size",
+        "type": "size",
+        "part": "caption",
+        "selector": ".caption",
+        "default": "m"
+      },
+      {
+        "key": "caption.show",
+        "label": "Captions in the feed",
+        "type": "show",
+        "part": "caption",
+        "selector": ".caption",
+        "default": true
+      },
+      {
+        "key": "commentLink.colour",
+        "label": "View all comments colour",
+        "type": "colour",
+        "part": "comment-link",
+        "selector": ".comment-link",
+        "css": "color",
+        "default": "#6B6B6B",
+        "role": "text",
+        "darkDefault": "#A3A3A3"
+      },
+      {
+        "key": "commentLink.size",
+        "label": "View all comments size",
+        "type": "size",
+        "part": "comment-link",
+        "selector": ".comment-link",
+        "default": "m"
+      },
+      {
+        "key": "commentLink.show",
+        "label": "View all comments",
+        "type": "show",
+        "part": "comment-link",
+        "selector": ".comment-link",
+        "default": true
+      },
+      {
+        "key": "commentButton.colour",
+        "label": "Comment button colour",
+        "type": "colour",
+        "part": "comment-button",
+        "selector": ".comment-button",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "commentButton.size",
+        "label": "Comment button size",
+        "type": "size",
+        "part": "comment-button",
+        "selector": ".comment-button",
+        "default": "m"
+      },
+      {
+        "key": "commentButton.show",
+        "label": "Comment button",
+        "type": "show",
+        "part": "comment-button",
+        "selector": ".comment-button",
+        "default": true,
+        "tools": [
+          "photo-reel.comment"
+        ]
+      },
+      {
+        "key": "storyName.colour",
+        "label": "Names under stories colour",
+        "type": "colour",
+        "part": "story-name",
+        "selector": ".story-name",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "storyName.size",
+        "label": "Names under stories size",
+        "type": "size",
+        "part": "story-name",
+        "selector": ".story-name",
+        "default": "m"
+      },
+      {
+        "key": "storyName.show",
+        "label": "Names under stories",
+        "type": "show",
+        "part": "story-name",
+        "selector": ".story-name",
+        "default": true
+      },
+      {
+        "key": "countBadge.colour",
+        "label": "Photo count (1/6) colour",
+        "type": "colour",
+        "part": "count-badge",
+        "selector": ".count-badge",
+        "css": "color",
+        "default": "#FFFFFF",
+        "role": "text",
+        "darkDefault": "#FFFFFF",
+        "on": []
+      },
+      {
+        "key": "countBadge.size",
+        "label": "Photo count (1/6) size",
+        "type": "size",
+        "part": "count-badge",
+        "selector": ".count-badge",
+        "default": "m"
+      },
+      {
+        "key": "countBadge.show",
+        "label": "Photo count (1/6)",
+        "type": "show",
+        "part": "count-badge",
+        "selector": ".count-badge",
+        "default": true
+      },
+      {
+        "key": "tabLabel.colour",
+        "label": "Bottom bar words colour",
+        "type": "colour",
+        "part": "tab-label",
+        "selector": ".tab-label",
+        "css": "color",
+        "default": "#6B6B6B",
+        "role": "text",
+        "darkDefault": "#A3A3A3",
+        "on": [
+          "tabBar.colour"
+        ]
+      },
+      {
+        "key": "tabLabel.size",
+        "label": "Bottom bar words size",
+        "type": "size",
+        "part": "tab-label",
+        "selector": ".tab-label",
+        "default": "m"
+      },
+      {
+        "key": "tabLabel.show",
+        "label": "Bottom bar words",
+        "type": "show",
+        "part": "tab-label",
+        "selector": ".tab-label",
+        "default": true
+      },
+      {
+        "key": "commentText.colour",
+        "label": "Comment text colour",
+        "type": "colour",
+        "part": "comment-text",
+        "selector": ".comment-text",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "commentText.size",
+        "label": "Comment text size",
+        "type": "size",
+        "part": "comment-text",
+        "selector": ".comment-text",
+        "default": "m"
+      },
+      {
+        "key": "smallButton.colour",
+        "label": "Reply, Delete and Remove colour",
+        "type": "colour",
+        "part": "small-button",
+        "selector": ".small-button",
+        "css": "color",
+        "default": "#6B6B6B",
+        "role": "text",
+        "darkDefault": "#A3A3A3"
+      },
+      {
+        "key": "smallButton.size",
+        "label": "Reply, Delete and Remove size",
+        "type": "size",
+        "part": "small-button",
+        "selector": ".small-button",
+        "default": "m"
+      },
+      {
+        "key": "friendName.colour",
+        "label": "Friend names colour",
+        "type": "colour",
+        "part": "friend-name",
+        "selector": ".friend-name",
+        "css": "color",
+        "default": "#111111",
+        "role": "text",
+        "darkDefault": "#F5F5F5",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "friendName.size",
+        "label": "Friend names size",
+        "type": "size",
+        "part": "friend-name",
+        "selector": ".friend-name",
+        "default": "m"
+      },
+      {
+        "key": "friendNote.colour",
+        "label": "Invited or Friends note colour",
+        "type": "colour",
+        "part": "friend-note",
+        "selector": ".friend-note",
+        "css": "color",
+        "default": "#6B6B6B",
+        "role": "text",
+        "darkDefault": "#A3A3A3"
+      },
+      {
+        "key": "friendNote.size",
+        "label": "Invited or Friends note size",
+        "type": "size",
+        "part": "friend-note",
+        "selector": ".friend-note",
+        "default": "m"
+      },
+      {
+        "key": "friendNote.show",
+        "label": "Invited or Friends note",
+        "type": "show",
+        "part": "friend-note",
+        "selector": ".friend-note",
+        "default": true
+      },
+      {
+        "key": "emptyLine.colour",
+        "label": "No Posts line colour",
+        "type": "colour",
+        "part": "empty-line",
+        "selector": ".empty-line",
+        "css": "color",
+        "default": "#6B6B6B",
+        "role": "text",
+        "darkDefault": "#A3A3A3"
+      },
+      {
+        "key": "emptyLine.size",
+        "label": "No Posts line size",
+        "type": "size",
+        "part": "empty-line",
+        "selector": ".empty-line",
+        "default": "m"
+      },
+      {
+        "key": "page.theme",
+        "label": "Appearance (system, light or dark)",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "auto",
+          "light",
+          "dark"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "comments.preview",
+        "label": "Comments under a post in the feed (2 newest, all or none)",
+        "type": "choice",
+        "part": "comments",
+        "values": [
+          "2",
+          "all",
+          "none"
+        ],
+        "default": "2"
+      },
+      {
+        "key": "notify.friends",
+        "label": "Tell friends when I post (on or off)",
+        "type": "choice",
+        "part": "notify",
+        "values": [
+          "on",
+          "off"
+        ],
+        "default": "on"
+      },
+      {
+        "key": "friends.seeOld",
+        "label": "A new friend sees my earlier posts (all) or only new ones (new)",
+        "type": "choice",
+        "part": "friends",
+        "values": [
+          "all",
+          "new"
+        ],
+        "default": "all"
+      }
+    ]
+  }
+}

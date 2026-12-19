@@ -54,6 +54,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   grounding: "grounding",
   // Staging round, founder 2026-12-18/19: Journal (guided questions, no AI).
   journal: "journal",
+  // Founder, 2026-12-19: Photo Reel (staging round; private photo feed for friends, sharing = mutual).
+  "photo-reel": "photo-reel",
 };
 
 // A Sidekick Make built for one person (founder, 2026-11-30) has its own repair agent, written by

@@ -41,6 +41,7 @@ export const STAGING_EXTRA_SIDEKICK_IDS: readonly string[] = [
   "planner",
   "grounding",
   "journal",
+  "photo-reel",
 ];
 
 // Whether this Worker is the staging one (it serves the Midas Test app)
