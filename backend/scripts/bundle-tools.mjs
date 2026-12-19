@@ -72,6 +72,10 @@ export function validateManifest(manifest, sidekickId) {
     if (icon.backgroundDark !== undefined && !HEX_COLOR_PATTERN.test(String(icon.backgroundDark))) {
       problems.push("icon.backgroundDark must be a color like #B36800");
     }
+    // The symbol's colour (docs/DESIGN.md 2.3): "ink" on light tiles, "white" otherwise; optional.
+    if (icon.mark !== undefined && icon.mark !== "ink" && icon.mark !== "white") {
+      problems.push("icon.mark must be \"ink\" or \"white\"");
+    }
   }
   if (!Array.isArray(manifest.reads) || !manifest.reads.every(isRecordType)) {
     problems.push("reads must be a list of record types, e.g. [\"reminder\"]");

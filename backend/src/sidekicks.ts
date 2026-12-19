@@ -44,8 +44,9 @@ type ResolvedBundle = {
 type SidekickManifest = {
   id: string;
   name: string;
-  // backgroundDark: the tile in dark mode (docs/ICONS.md); absent on manifests before build 22
-  icon: { symbol: string; background: string; backgroundDark?: string };
+  // backgroundDark: the tile in dark mode (docs/ICONS.md); absent on manifests before build 22.
+  // mark: the symbol's colour, "ink" on light tiles (docs/DESIGN.md 2.3) or "white"; absent = white.
+  icon: { symbol: string; background: string; backgroundDark?: string; mark?: string };
   reads: string[];
 };
 
@@ -206,7 +207,26 @@ async function currentListing(bucket: R2Bucket, sidekickId: string, userId: stri
     return null;
   }
   const manifest = (await manifestObject.json()) as SidekickManifest;
-  return { ...manifest, id: sidekickId, version: resolved.pointer.version };
+  const icon = listedIcon(manifest.icon);
+  return { ...manifest, icon, id: sidekickId, version: resolved.pointer.version };
+}
+
+export const ICON_MARKS = ["ink", "white"] as const;
+export type IconMark = (typeof ICON_MARKS)[number];
+
+function isIconMark(value: unknown): value is IconMark {
+  return value === "ink" || value === "white";
+}
+
+// The tile symbol's colour (docs/DESIGN.md 2.3: ink on light tiles such as Sage) goes to the phone
+// as the manifest gives it; anything other than "ink" or "white" is left out, and the phone draws
+// a listing without one in white, as before.
+export function listedIcon(icon: SidekickManifest["icon"]): SidekickManifest["icon"] {
+  if (icon === null || typeof icon !== "object" || icon.mark === undefined || isIconMark(icon.mark)) {
+    return icon;
+  }
+  const { mark: _unknownMark, ...rest } = icon;
+  return rest;
 }
 
 // What jess offers for one of the user's Sidekicks (jess router, founder 2026-10-21): the name and
