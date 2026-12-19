@@ -12,6 +12,9 @@ export const GUEST_WEB_CSP = "default-src 'self' 'unsafe-inline' blob: data:; co
 
 export const GUEST_MANIFEST_PATH = "/g/manifest.webmanifest";
 export const LATER_STORAGE_KEY = "midas-passkey-later";
+// One request's limit (backend/src/files.ts MAX_FILE_BYTES) and the part size a browser sends.
+const SINGLE_REQUEST_BYTES = 20 * 1024 * 1024;
+const WEB_PART_BYTES = 8 * 1024 * 1024;
 
 // base64url <-> bytes, and the WebAuthn JSON both pages send. Older Safari has no
 // PublicKeyCredential.parseCreationOptionsFromJSON, so this is done by hand.
@@ -112,10 +115,52 @@ ${WEBAUTHN_HELPERS}
       if (!status.hasPasskey) { showSheet(); }
     } catch (error) { }
   }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', offerPasskey);
-  } else {
+  // Files over one request's limit go up in parts (no size cap, founder 2026-12-19). The page's
+  // own store (shell/sdk/midas-store.js, pasted unchanged into every bundle) sends one request, so
+  // its putFile is wrapped here, on the web only, once the page's scripts have run.
+  var singleRequestBytes = ${SINGLE_REQUEST_BYTES};
+  var partBytes = ${WEB_PART_BYTES};
+  function newFileId() {
+    var bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    var text = '';
+    for (var index = 0; index < bytes.length; index += 1) { text += bytes[index].toString(16).padStart(2, '0'); }
+    return text;
+  }
+  async function putFileInParts(blob) {
+    var start = await midasPost('/_midas/files/uploads', { fileId: newFileId(), contentType: blob.type || 'application/octet-stream', partSize: partBytes });
+    if (start.done) { return start.ref; }
+    var received = {};
+    for (var listed = 0; listed < start.parts.length; listed += 1) { received[start.parts[listed].partNumber] = true; }
+    var partCount = Math.ceil(blob.size / start.partSize);
+    for (var partNumber = 1; partNumber <= partCount; partNumber += 1) {
+      if (received[partNumber]) { continue; }
+      var slice = blob.slice((partNumber - 1) * start.partSize, partNumber * start.partSize);
+      var sent = await fetch('/_midas/files/uploads/' + start.uploadId + '/parts/' + partNumber, { method: 'PUT', body: await slice.arrayBuffer() });
+      if (!sent.ok) { throw new Error('upload failed'); }
+    }
+    var finished = await midasPost('/_midas/files/uploads/' + start.uploadId + '/complete');
+    return finished.ref;
+  }
+  function wrapPutFile() {
+    var pageStore = window.store;
+    if (!pageStore || typeof pageStore.putFile !== 'function' || pageStore.putFile.midasParts) { return; }
+    var onePut = pageStore.putFile;
+    function putFile(blob) {
+      if (blob && blob.size > singleRequestBytes) { return putFileInParts(blob); }
+      return onePut(blob);
+    }
+    putFile.midasParts = true;
+    pageStore.putFile = putFile;
+  }
+  function onReady() {
+    wrapPutFile();
     offerPasskey();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', onReady);
+  } else {
+    onReady();
   }
 })();
 `;
