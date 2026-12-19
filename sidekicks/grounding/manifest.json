@@ -1,0 +1,1775 @@
+{
+  "id": "grounding",
+  "name": "Grounding",
+  "icon": {
+    "symbol": "wind",
+    "background": "#8A5A3C",
+    "backgroundDark": "#5E3D29"
+  },
+  "reads": [],
+  "types": {
+    "session:": {
+      "$type": "grounding.session",
+      "schema": {
+        "type": "object",
+        "required": [
+          "exercise",
+          "startedAt",
+          "seconds"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "exercise": {
+            "type": "string",
+            "enum": [
+              "paced",
+              "sigh",
+              "box",
+              "478",
+              "chest",
+              "senses",
+              "butterfly",
+              "body",
+              "pmr",
+              "object",
+              "cold",
+              "orient",
+              "categories",
+              "place"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14400
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "start:": {
+      "$type": "grounding.start",
+      "schema": {
+        "type": "object",
+        "required": [
+          "exercise",
+          "requestedAt"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "exercise": {
+            "type": "string",
+            "enum": [
+              "paced",
+              "sigh",
+              "box",
+              "478",
+              "chest",
+              "senses",
+              "butterfly",
+              "body",
+              "pmr",
+              "object",
+              "cold",
+              "orient",
+              "categories",
+              "place"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "hidden:": {
+      "$type": "grounding.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "glance:": {
+      "$type": "grounding.glance",
+      "schema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "grounding.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "accentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.show": {
+            "type": "boolean"
+          },
+          "addBox.show": {
+            "type": "boolean"
+          },
+          "rows.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowNote.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.show": {
+            "type": "boolean"
+          },
+          "removeButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "removeButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "removeButton.show": {
+            "type": "boolean"
+          },
+          "rows.order": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "oldest",
+              "az"
+            ]
+          },
+          "start.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "startText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "start.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "stage.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "stage.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "picture.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "pictureSoft.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "picture.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "phase.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "phaseSmall.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "phase.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "phase.show": {
+            "type": "boolean"
+          },
+          "exName.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "exName.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "exName.show": {
+            "type": "boolean"
+          },
+          "holdNote.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "holdNote.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "holdNote.show": {
+            "type": "boolean"
+          },
+          "passes.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "passes.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "passes.show": {
+            "type": "boolean"
+          },
+          "quietButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "quietButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "senses.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "senses.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "pips.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "pips.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "pips.show": {
+            "type": "boolean"
+          },
+          "afterTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "afterTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rating.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rating.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "ends.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "ends.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "ends.show": {
+            "type": "boolean"
+          },
+          "noteBox.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "noteBox.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "noteBox.show": {
+            "type": "boolean"
+          },
+          "doneButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "doneButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "againButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "againButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "againButton.show": {
+            "type": "boolean"
+          },
+          "optionLabel.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "optionLabel.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "optionLabel.show": {
+            "type": "boolean"
+          },
+          "choice.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "choice.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "theme.palette": {
+            "type": "string",
+            "enum": [
+              "stone",
+              "sage",
+              "fog",
+              "forest",
+              "charcoal",
+              "clay"
+            ]
+          },
+          "theme.mode": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ]
+          },
+          "exercise.default": {
+            "type": "string",
+            "enum": [
+              "last",
+              "paced",
+              "sigh",
+              "box",
+              "478",
+              "chest",
+              "senses",
+              "butterfly",
+              "body",
+              "pmr",
+              "object",
+              "cold",
+              "orient",
+              "categories",
+              "place"
+            ]
+          },
+          "session.minutes": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "5"
+            ]
+          },
+          "breath.pace": {
+            "type": "string",
+            "enum": [
+              "slower",
+              "usual",
+              "faster"
+            ]
+          },
+          "haptics.mode": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          },
+          "sound.mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "tones"
+            ]
+          },
+          "open.start": {
+            "type": "string",
+            "enum": [
+              "home",
+              "last"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#F4F1EC",
+        "role": "background",
+        "darkDefault": "#171513"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Main button colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent",
+        "default": "#8A5A3C",
+        "role": "background",
+        "darkDefault": "#D9A77F"
+      },
+      {
+        "key": "accentText.colour",
+        "label": "Main button text colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent-ink",
+        "default": "#FFFFFF",
+        "role": "text",
+        "darkDefault": "#1E1610",
+        "contrast": "text",
+        "on": [
+          "accent.colour"
+        ]
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "title.show",
+        "label": "Big title",
+        "type": "show",
+        "part": "title",
+        "selector": ".title",
+        "default": true
+      },
+      {
+        "key": "rows.colour",
+        "label": "Rows colour",
+        "type": "colour",
+        "part": "rows",
+        "selector": ":root",
+        "css": "--card",
+        "default": "#FBFAF7",
+        "role": "background",
+        "darkDefault": "#211E1B",
+        "on": []
+      },
+      {
+        "key": "undoBar.colour",
+        "label": "Undo bar colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast",
+        "default": "#2B2723",
+        "role": "background",
+        "darkDefault": "#EFEAE3",
+        "on": []
+      },
+      {
+        "key": "undoBar.textColour",
+        "label": "Undo bar text colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast-ink",
+        "default": "#F4F1EC",
+        "role": "text",
+        "darkDefault": "#171513",
+        "contrast": "text",
+        "on": [
+          "undoBar.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.colour",
+        "label": "Row title colour",
+        "type": "colour",
+        "part": "row-title",
+        "selector": ".row .t",
+        "css": "color",
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3",
+        "follows": "allText.colour",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.size",
+        "label": "Row title size",
+        "type": "size",
+        "part": "row-title",
+        "selector": ".row .t",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.colour",
+        "label": "Note under each row colour",
+        "type": "colour",
+        "part": "row-note",
+        "selector": ".row .n",
+        "css": "color",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "rowNote.size",
+        "label": "Note under each row size",
+        "type": "size",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.show",
+        "label": "Note under each row",
+        "type": "show",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": true
+      },
+      {
+        "key": "removeButton.colour",
+        "label": "Remove button colour",
+        "type": "colour",
+        "part": "remove-button",
+        "selector": ".row .act[data-action=\"remove\"]",
+        "css": "color",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "removeButton.size",
+        "label": "Remove button size",
+        "type": "size",
+        "part": "remove-button",
+        "selector": ".row .act[data-action=\"remove\"]",
+        "default": "m"
+      },
+      {
+        "key": "removeButton.show",
+        "label": "Remove button",
+        "type": "show",
+        "part": "remove-button",
+        "selector": ".row .act[data-action=\"remove\"]",
+        "default": true,
+        "tools": [
+          "grounding.remove"
+        ]
+      },
+      {
+        "key": "start.colour",
+        "label": "Start button colour",
+        "type": "colour",
+        "part": "start",
+        "selector": ":root",
+        "css": "--start",
+        "default": "#8A5A3C",
+        "role": "background",
+        "darkDefault": "#D9A77F",
+        "on": []
+      },
+      {
+        "key": "startText.colour",
+        "label": "Start button text colour",
+        "type": "colour",
+        "part": "start",
+        "selector": ":root",
+        "css": "--start-ink",
+        "default": "#FFFFFF",
+        "role": "text",
+        "darkDefault": "#1E1610",
+        "contrast": "text",
+        "on": [
+          "start.colour"
+        ]
+      },
+      {
+        "key": "start.size",
+        "label": "Start button size",
+        "type": "size",
+        "part": "start",
+        "selector": ".start",
+        "default": "m"
+      },
+      {
+        "key": "stage.colour",
+        "label": "Exercise background colour",
+        "type": "colour",
+        "part": "stage",
+        "selector": ":root",
+        "css": "--stage",
+        "default": "#F4F1EC",
+        "role": "background",
+        "darkDefault": "#171513"
+      },
+      {
+        "key": "stage.size",
+        "label": "Exercise picture and words size",
+        "type": "size",
+        "part": "stage",
+        "selector": ".stage",
+        "default": "m"
+      },
+      {
+        "key": "picture.colour",
+        "label": "Breathing shape colour",
+        "type": "colour",
+        "part": "picture",
+        "selector": ".visual, .orb, .square, .pulse, .wings, .body, .squeeze, .pebble, .thermo, .sweep, .horizon",
+        "css": "--shape",
+        "default": "#C9A27E",
+        "role": "background",
+        "darkDefault": "#C99A70",
+        "on": []
+      },
+      {
+        "key": "pictureSoft.colour",
+        "label": "Breathing shape soft colour",
+        "type": "colour",
+        "part": "picture",
+        "selector": ".visual, .orb, .square, .pulse, .wings, .body, .squeeze, .pebble, .thermo, .sweep, .horizon",
+        "css": "--shape2",
+        "default": "#EADCCB",
+        "role": "background",
+        "darkDefault": "#3A3129",
+        "on": []
+      },
+      {
+        "key": "picture.size",
+        "label": "Breathing shape size",
+        "type": "size",
+        "part": "picture",
+        "selector": ".visual, .orb, .square, .pulse, .wings, .body, .squeeze, .pebble, .thermo, .sweep, .horizon",
+        "default": "m"
+      },
+      {
+        "key": "phase.colour",
+        "label": "Exercise words colour",
+        "type": "colour",
+        "part": "phase",
+        "selector": ":root",
+        "css": "--phase",
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3",
+        "on": [
+          "stage.colour"
+        ]
+      },
+      {
+        "key": "phaseSmall.colour",
+        "label": "Exercise count and small words colour",
+        "type": "colour",
+        "part": "phase",
+        "selector": ":root",
+        "css": "--count",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92",
+        "on": [
+          "stage.colour"
+        ]
+      },
+      {
+        "key": "phase.size",
+        "label": "Exercise words size",
+        "type": "size",
+        "part": "phase",
+        "selector": ".phase",
+        "default": "m"
+      },
+      {
+        "key": "phase.show",
+        "label": "Exercise words",
+        "type": "show",
+        "part": "phase",
+        "selector": ".phase",
+        "default": true
+      },
+      {
+        "key": "exName.colour",
+        "label": "Exercise name and time left colour",
+        "type": "colour",
+        "part": "ex-name",
+        "selector": ".ex-name",
+        "css": "color",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92",
+        "on": [
+          "stage.colour"
+        ]
+      },
+      {
+        "key": "exName.size",
+        "label": "Exercise name and time left size",
+        "type": "size",
+        "part": "ex-name",
+        "selector": ".ex-name",
+        "default": "m"
+      },
+      {
+        "key": "exName.show",
+        "label": "Exercise name and time left",
+        "type": "show",
+        "part": "ex-name",
+        "selector": ".ex-name",
+        "default": true
+      },
+      {
+        "key": "holdNote.colour",
+        "label": "Note under the exercise colour",
+        "type": "colour",
+        "part": "hold-note",
+        "selector": ".hold-note",
+        "css": "color",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92",
+        "on": [
+          "stage.colour"
+        ]
+      },
+      {
+        "key": "holdNote.size",
+        "label": "Note under the exercise size",
+        "type": "size",
+        "part": "hold-note",
+        "selector": ".hold-note",
+        "default": "m"
+      },
+      {
+        "key": "holdNote.show",
+        "label": "Note under the exercise",
+        "type": "show",
+        "part": "hold-note",
+        "selector": ".hold-note",
+        "default": true
+      },
+      {
+        "key": "passes.colour",
+        "label": "\"This will pass.\" colour",
+        "type": "colour",
+        "part": "passes",
+        "selector": ".passes",
+        "css": "color",
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3",
+        "on": [
+          "stage.colour"
+        ]
+      },
+      {
+        "key": "passes.size",
+        "label": "\"This will pass.\" size",
+        "type": "size",
+        "part": "passes",
+        "selector": ".passes",
+        "default": "m"
+      },
+      {
+        "key": "passes.show",
+        "label": "\"This will pass.\" line",
+        "type": "show",
+        "part": "passes",
+        "selector": ".passes",
+        "default": true
+      },
+      {
+        "key": "quietButton.colour",
+        "label": "Pause, Next and Stop buttons colour",
+        "type": "colour",
+        "part": "quiet",
+        "selector": ".quiet",
+        "css": "background",
+        "default": "#E7E1D7",
+        "role": "background",
+        "darkDefault": "#26221E",
+        "on": []
+      },
+      {
+        "key": "quietButton.size",
+        "label": "Pause, Next and Stop buttons size",
+        "type": "size",
+        "part": "quiet",
+        "selector": ".quiet",
+        "default": "m"
+      },
+      {
+        "key": "senses.colour",
+        "label": "5-4-3-2-1 words colour",
+        "type": "colour",
+        "part": "senses",
+        "selector": ".senses",
+        "css": "color",
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3",
+        "on": [
+          "stage.colour"
+        ]
+      },
+      {
+        "key": "senses.size",
+        "label": "5-4-3-2-1 size",
+        "type": "size",
+        "part": "senses",
+        "selector": ".senses",
+        "default": "m"
+      },
+      {
+        "key": "pips.colour",
+        "label": "Dots for each one found colour",
+        "type": "colour",
+        "part": "pips",
+        "selector": ".pips i",
+        "css": "background",
+        "default": "#E7E1D7",
+        "role": "background",
+        "darkDefault": "#26221E",
+        "on": []
+      },
+      {
+        "key": "pips.size",
+        "label": "Dots for each one found size",
+        "type": "size",
+        "part": "pips",
+        "selector": ".pips",
+        "default": "m"
+      },
+      {
+        "key": "pips.show",
+        "label": "Dots for each one found",
+        "type": "show",
+        "part": "pips",
+        "selector": ".pips",
+        "default": true
+      },
+      {
+        "key": "afterTitle.colour",
+        "label": "\"How Tense Now?\" colour",
+        "type": "colour",
+        "part": "after-title",
+        "selector": ".after-title",
+        "css": "color",
+        "default": "#2B2723",
+        "role": "text",
+        "darkDefault": "#EFEAE3",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "afterTitle.size",
+        "label": "\"How Tense Now?\" size",
+        "type": "size",
+        "part": "after-title",
+        "selector": ".after-title",
+        "default": "m"
+      },
+      {
+        "key": "rating.colour",
+        "label": "Number buttons colour",
+        "type": "colour",
+        "part": "rating",
+        "selector": ".rating",
+        "css": "background",
+        "default": "#FBFAF7",
+        "role": "background",
+        "darkDefault": "#211E1B",
+        "on": []
+      },
+      {
+        "key": "rating.size",
+        "label": "Number buttons size",
+        "type": "size",
+        "part": "rating",
+        "selector": ".rating",
+        "default": "m"
+      },
+      {
+        "key": "ends.colour",
+        "label": "\"0 calm\" and \"10 worst\" colour",
+        "type": "colour",
+        "part": "ends",
+        "selector": ".ends",
+        "css": "color",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92"
+      },
+      {
+        "key": "ends.size",
+        "label": "\"0 calm\" and \"10 worst\" size",
+        "type": "size",
+        "part": "ends",
+        "selector": ".ends",
+        "default": "m"
+      },
+      {
+        "key": "ends.show",
+        "label": "\"0 calm\" and \"10 worst\"",
+        "type": "show",
+        "part": "ends",
+        "selector": ".ends",
+        "default": true
+      },
+      {
+        "key": "noteBox.colour",
+        "label": "Note box colour",
+        "type": "colour",
+        "part": "note-box",
+        "selector": ".note-box input",
+        "css": "background",
+        "default": "#FBFAF7",
+        "role": "background",
+        "darkDefault": "#211E1B",
+        "on": []
+      },
+      {
+        "key": "noteBox.size",
+        "label": "Note box size",
+        "type": "size",
+        "part": "note-box",
+        "selector": ".note-box",
+        "default": "m"
+      },
+      {
+        "key": "noteBox.show",
+        "label": "Note box",
+        "type": "show",
+        "part": "note-box",
+        "selector": ".note-box",
+        "default": true
+      },
+      {
+        "key": "doneButton.colour",
+        "label": "Done button colour",
+        "type": "colour",
+        "part": "done-btn",
+        "selector": ".done-btn",
+        "css": "background",
+        "default": "#8A5A3C",
+        "role": "background",
+        "darkDefault": "#D9A77F",
+        "on": []
+      },
+      {
+        "key": "doneButton.size",
+        "label": "Done button size",
+        "type": "size",
+        "part": "done-btn",
+        "selector": ".done-btn",
+        "default": "m"
+      },
+      {
+        "key": "againButton.colour",
+        "label": "Again button colour",
+        "type": "colour",
+        "part": "again-btn",
+        "selector": ".again-btn",
+        "css": "background",
+        "default": "#E7E1D7",
+        "role": "background",
+        "darkDefault": "#26221E",
+        "on": []
+      },
+      {
+        "key": "againButton.size",
+        "label": "Again button size",
+        "type": "size",
+        "part": "again-btn",
+        "selector": ".again-btn",
+        "default": "m"
+      },
+      {
+        "key": "againButton.show",
+        "label": "Again button",
+        "type": "show",
+        "part": "again-btn",
+        "selector": ".again-btn",
+        "default": true
+      },
+      {
+        "key": "optionLabel.colour",
+        "label": "Small headings colour",
+        "type": "colour",
+        "part": "option-label",
+        "selector": ".option-label",
+        "css": "color",
+        "default": "#6B635A",
+        "role": "text",
+        "darkDefault": "#A69D92"
+      },
+      {
+        "key": "optionLabel.size",
+        "label": "Small headings size",
+        "type": "size",
+        "part": "option-label",
+        "selector": ".option-label",
+        "default": "m"
+      },
+      {
+        "key": "optionLabel.show",
+        "label": "Small headings",
+        "type": "show",
+        "part": "option-label",
+        "selector": ".option-label",
+        "default": true
+      },
+      {
+        "key": "choice.colour",
+        "label": "Option buttons colour",
+        "type": "colour",
+        "part": "choice",
+        "selector": ".choice",
+        "css": "background",
+        "default": "#FBFAF7",
+        "role": "background",
+        "darkDefault": "#211E1B",
+        "on": []
+      },
+      {
+        "key": "choice.size",
+        "label": "Option buttons size",
+        "type": "size",
+        "part": "choice",
+        "selector": ".choice",
+        "default": "m"
+      },
+      {
+        "key": "theme.palette",
+        "label": "Colours (stone, sage, fog, forest, charcoal, ink and clay)",
+        "type": "choice",
+        "part": "theme",
+        "values": [
+          "stone",
+          "sage",
+          "fog",
+          "forest",
+          "charcoal",
+          "clay"
+        ],
+        "default": "stone"
+      },
+      {
+        "key": "theme.mode",
+        "label": "Light or dark (automatic follows the phone)",
+        "type": "choice",
+        "part": "theme",
+        "values": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "default": "system"
+      },
+      {
+        "key": "exercise.default",
+        "label": "What Start begins (the last one, or a set one)",
+        "type": "choice",
+        "part": "exercise",
+        "values": [
+          "last",
+          "paced",
+          "sigh",
+          "box",
+          "478",
+          "chest",
+          "senses",
+          "butterfly",
+          "body",
+          "pmr",
+          "object",
+          "cold",
+          "orient",
+          "categories",
+          "place"
+        ],
+        "default": "last"
+      },
+      {
+        "key": "session.minutes",
+        "label": "How long a breathing exercise runs (minutes)",
+        "type": "choice",
+        "part": "session",
+        "values": [
+          "1",
+          "2",
+          "3",
+          "5"
+        ],
+        "default": "3"
+      },
+      {
+        "key": "breath.pace",
+        "label": "Breathing pace (slower, usual or faster)",
+        "type": "choice",
+        "part": "breath",
+        "values": [
+          "slower",
+          "usual",
+          "faster"
+        ],
+        "default": "usual"
+      },
+      {
+        "key": "haptics.mode",
+        "label": "Vibration on each step",
+        "type": "choice",
+        "part": "haptics",
+        "values": [
+          "on",
+          "off"
+        ],
+        "default": "on"
+      },
+      {
+        "key": "sound.mode",
+        "label": "Soft tone on each step",
+        "type": "choice",
+        "part": "sound",
+        "values": [
+          "off",
+          "tones"
+        ],
+        "default": "off"
+      },
+      {
+        "key": "open.start",
+        "label": "When Grounding opens: show Start, or start the last one right away",
+        "type": "choice",
+        "part": "open",
+        "values": [
+          "home",
+          "last"
+        ],
+        "default": "home"
+      }
+    ]
+  },
+  "agent": {
+    "description": "Calming exercises for anxiety, panic or overwhelm: breathing (paced, cyclic sigh, box, 4-7-8, hand on chest) and grounding (5-4-3-2-1, butterfly tap, body scan, tense and release, hold an object, cold water, look around, categories game, calm place), with a history of sessions and an optional 0 to 10 after.",
+    "rules": [
+      "When the person is panicking, anxious or overwhelmed and names no exercise, call grounding.start with exercise null: it starts what Start begins.",
+      "Wellness words only: never promise it cures or treats anything, never diagnose, never give medication advice.",
+      "The rating is how tense the person feels after: 0 calm, 10 worst. Never ask for it; save it only when said.",
+      "Grounding can be locked with Face ID from its ? menu (Lock with Face ID). No tool locks or unlocks it; while locked, calls into it are refused by Midas."
+    ],
+    "notFor": [
+      "Medical advice, diagnosis or crisis help.",
+      "Reminders to practise (use Reminders).",
+      "Journaling (use Journal)."
+    ],
+    "examples": [
+      "I'm panicking. (grounding.start)",
+      "Start box breathing. (grounding.start)",
+      "I did the cyclic sigh for 2 minutes, I feel like a 3 now. (grounding.log)",
+      "Rate my last session 2, note: on the train. (grounding.rate)",
+      "Remove my last session. (grounding.remove)",
+      "Make breathing slower. (grounding.set_setting breath.pace slower)",
+      "Use the sage colours. (grounding.set_setting theme.palette sage)"
+    ],
+    "tools": [
+      {
+        "name": "grounding.start",
+        "description": "Start an exercise: Grounding opens straight into it. With exercise null it starts what Start begins (the last one done unless set).",
+        "_meta": {
+          "midas/page-actions": [
+            "start"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exercise"
+          ],
+          "properties": {
+            "exercise": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The exercise as said: paced breathing, cyclic sigh, box, 4-7-8, hand on chest, 5-4-3-2-1, butterfly tap, body scan, tense and release, hold an object, cold water, look around, categories game, calm place; or null."
+            }
+          }
+        }
+      },
+      {
+        "name": "grounding.log",
+        "description": "Save an exercise the person did, with how long and an optional 0 to 10 after.",
+        "_meta": {
+          "midas/page-actions": [
+            "log"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exercise",
+            "minutes",
+            "rating"
+          ],
+          "properties": {
+            "exercise": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The exercise as said, or null for what Start begins."
+            },
+            "minutes": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "How long, in minutes; null for the usual length."
+            },
+            "rating": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "How tense after, 0 calm to 10 worst; null when not said."
+            }
+          }
+        }
+      },
+      {
+        "name": "grounding.rate",
+        "description": "Save how tense the person felt after a session (0 calm, 10 worst) and/or a short note; the latest session when key is null.",
+        "_meta": {
+          "midas/page-actions": [
+            "rate"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rating",
+            "note",
+            "key"
+          ],
+          "properties": {
+            "rating": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "0 to 10, or null to save only the note."
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "A short note (what set it off, where), or null."
+            },
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The session record key, or null for the latest."
+            }
+          }
+        }
+      },
+      {
+        "name": "grounding.remove",
+        "description": "Remove a session from the history (Undo brings it back); the latest when key is null.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The session record key, or null for the latest."
+            }
+          }
+        }
+      },
+      {
+        "name": "grounding.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "allText.colour",
+                "page.size",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "title.show",
+                "rows.colour",
+                "undoBar.colour",
+                "undoBar.textColour",
+                "rowTitle.colour",
+                "rowTitle.size",
+                "rowNote.colour",
+                "rowNote.size",
+                "rowNote.show",
+                "removeButton.colour",
+                "removeButton.size",
+                "removeButton.show",
+                "start.colour",
+                "startText.colour",
+                "start.size",
+                "stage.colour",
+                "stage.size",
+                "picture.colour",
+                "pictureSoft.colour",
+                "picture.size",
+                "phase.colour",
+                "phaseSmall.colour",
+                "phase.size",
+                "phase.show",
+                "exName.colour",
+                "exName.size",
+                "exName.show",
+                "holdNote.colour",
+                "holdNote.size",
+                "holdNote.show",
+                "passes.colour",
+                "passes.size",
+                "passes.show",
+                "quietButton.colour",
+                "quietButton.size",
+                "senses.colour",
+                "senses.size",
+                "pips.colour",
+                "pips.size",
+                "pips.show",
+                "afterTitle.colour",
+                "afterTitle.size",
+                "rating.colour",
+                "rating.size",
+                "ends.colour",
+                "ends.size",
+                "ends.show",
+                "noteBox.colour",
+                "noteBox.size",
+                "noteBox.show",
+                "doneButton.colour",
+                "doneButton.size",
+                "againButton.colour",
+                "againButton.size",
+                "againButton.show",
+                "optionLabel.colour",
+                "optionLabel.size",
+                "optionLabel.show",
+                "choice.colour",
+                "choice.size",
+                "theme.palette",
+                "theme.mode",
+                "exercise.default",
+                "session.minutes",
+                "breath.pace",
+                "haptics.mode",
+                "sound.mode",
+                "open.start"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "The page and the voice tools run the same plans (SidekickLogic.PLANS: start, log, rate, remove); tools.js holds SidekickLogic copied from the page character for character.",
+      "Delete means hide (founder, 2026-11-28): a removed session moves to a hidden: record ({ hiddenAt, key, value }) before it leaves session:; never remove a person's data outright.",
+      "Vibration is the shell request record request:<id> { kind: \"haptics.play\", pattern: [{ at, style, intensity }], status: \"pending\" } and { kind: \"haptics.stop\" } (staging round contract, 2026-12-19); it is sent only when { op: \"shell\" } lists \"haptics.play\". Keep both shapes.",
+      "A voice start writes start:self { exercise, requestedAt }; the page starts it on open or when back on screen within 10 minutes, then deletes it.",
+      "Every activity is data in SidekickLogic.ACTIVITIES (breath, guided or taps); the page draws its picture from visual and each step's pose (CSS [data-pose]); add an activity there, not as new page code.",
+      "Palettes and light/dark are the page's own CSS (html[data-palette], html[data-mode]) chosen by theme.palette and theme.mode; :root holds Stone. No purple or violet (founder).",
+      "The widget lists glance:self, which every change rewrites (SidekickLogic.withGlance); widget:main is rewritten when WIDGET_VERSION changes."
+    ]
+  }
+}
