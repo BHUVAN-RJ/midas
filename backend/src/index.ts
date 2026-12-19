@@ -17,6 +17,7 @@ import { repairBlockedRoutes } from "./repair-blocked";
 import { repairPublishRoutes } from "./repair-publish";
 import { repairRoutes } from "./repairs";
 import { sidekickRoutes } from "./sidekicks";
+import { guestWebRoutes } from "./guest-web";
 import { guestRoutes, inviteRoutes, spaceRoutes } from "./spaces";
 import { syncRoutes } from "./sync";
 import { voiceRoutes } from "./voice-route";
@@ -141,6 +142,8 @@ app.route("/make", makeRoutes);
 // Sharing (founder, 2026-11-28; docs/SHARING.md): spaces for members, invites, web guests.
 app.route("/spaces", spaceRoutes);
 app.route("/invites", inviteRoutes);
+// Web guests' files, passkeys and web app manifest (staging round, founder 2026-12-19; guest-web.ts)
+app.route("/", guestWebRoutes);
 app.route("/", guestRoutes);
 
 // The daily cron (a "triggers.crons" entry in wrangler.jsonc): an account deletion alert that

@@ -101,6 +101,23 @@ Tools get the people in `context` so jess resolves names ("split dinner with Pri
   written only by its `from` or `to` person.
 - **grocery:** none beyond `by`.
 
+- **photo-reel** (2026-12-19, lead's request): `post:` and `story:` written, changed or deleted
+  only by their `by`. `comment:` written or changed only by its own `by`; deletable by its author
+  or by the author of the post it is on (the comment's `post` field, else `comment:<postId>:<id>`).
+  A mirrored comment (`copyOf: {space, key}`) may keep the friend's `by` when the writer is the
+  post's author in that space.
+
+## 6b. Files and web guests (staging round, founder 2026-12-19; migration 0025)
+
+- **Shared files:** a `file:<id>` anywhere in a shared record is readable by every joined member
+  (`GET /files/:id`) and the space's web guests (`GET /_midas/files/:id`); only the writer's own
+  file is shared that way; a member who left stops reading it. Same file in many spaces is fine.
+- **No size cap:** one request carries at most 20 MB; larger files go up in parts
+  (`/files/uploads`, guests `/_midas/files/uploads`), resumable. Code: `backend/src/file-access.ts`.
+- **Guest passkey:** the guest page offers "Save Passkey" once; `/g` with no session is a Sign In
+  page using that passkey; `/g/manifest.webmanifest` makes Add to Home Screen a web app. Code:
+  `backend/src/guest-web.ts`, `guest-web-pages.ts`. Notes: `docs/process-notes/media-guests.md`.
+
 ## 7. Status
 
 Spec 2026-11-28. Build order: server; shell; Split Bills page; Grocery wiring (grocery agent).
