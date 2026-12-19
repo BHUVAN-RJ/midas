@@ -7,6 +7,27 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-19: a web guest's /g page is the Sidekick's own page plus the web app bits, worktree media-guests, branch agent/media-guests (ACCEPTED)
+
+- Asked by: the media-guests agent, 2026-12-19, after its commit 40cd1a9 turned the test red.
+- Test: backend/test/spaces-sharing.test.ts, "web guests (no Midas) > turns an invite into a guest who gets the
+  Sidekick's own page and uses its store", the line `expect(await page.text()).toBe(GUEST_PAGE_HTML);`.
+- Reason: founder, 2026-12-19, docs/briefs/staging-round-2026-12-19.md (committed f119f3f), section 3 "Guests on the
+  web": "first visit makes a passkey there so the person stays signed in on later visits (PWA, Add to Home Screen)";
+  section 4 media-guests (c): "guest passkey on the website (`/i/<token>` -> passkey create -> session; later visits
+  sign in with the passkey; PWA manifest)". To do that, GET /g now puts a manifest link, the Apple web app tags and the
+  passkey sheet script into the served page's head (backend/src/guest-web-pages.ts withGuestWebBits, called from
+  guestPage in backend/src/spaces.ts). The page content is not changed, so exact equality with the stored page no
+  longer holds. The test's purpose (the guest gets the Sidekick's own page) is unchanged.
+- Change: the exact-equality line becomes three checks on the served text: it contains `<p>split page</p>` and
+  `<title>Split</title>` (the whole of the stored Sidekick page) and `<link rel="manifest"
+  href="/g/manifest.webmanifest">`. Every other assertion in the test is unchanged.
+- Proof (each break reverted, src/spaces.ts shasum identical afterwards): (1) guestPage served the stored page without
+  withGuestWebBits: the test failed, "expected '<!doctype html><title>Split</title><p…' to contain '<link
+  rel="manifest" …'". (2) guestPage served the guest sign-in page in place of the Sidekick page: the test failed,
+  "expected '<!doctype html>\n<html lang="en">…' to contain '<p>split page</p>'" (line 361).
+- test/spaces-sharing.test.ts before the change: 1 failed (this test), 22 passed. After: 23 passed.
+
 ## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
 
 - Asked by: the lead session, 2026-12-04, after merging agent/daily-planner into origin/main (merge 8e3bd2d) turned the

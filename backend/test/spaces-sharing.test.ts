@@ -357,7 +357,10 @@ describe("web guests (no Midas)", () => {
 
     const page = await app.request("/g", { method: "GET", headers: { Cookie: cookie } }, env);
     expect(page.status).toBe(200);
-    expect(await page.text()).toBe(GUEST_PAGE_HTML);
+    const html = await page.text();
+    expect(html).toContain("<p>split page</p>");
+    expect(html).toContain("<title>Split</title>");
+    expect(html).toContain('<link rel="manifest" href="/g/manifest.webmanifest">');
     expect(page.headers.get("Content-Security-Policy")).toContain("connect-src 'self'");
 
     const me = await guestStore(env, cookie, { op: "get", key: `space:${SPACE}` });
