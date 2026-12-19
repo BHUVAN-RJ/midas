@@ -121,6 +121,15 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "planner-block-outside": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "outside.md"), about: "Daily Planner: notifications, widget, Live Activity, Watch" },
     "planner-analysis": { path: join(intelRoot, "docs", "research", "daily-planner", "ANALYSIS.md"), about: "What users love and leave in daily planner apps" },
     "planner-structured": { path: join(intelRoot, "docs", "research", "daily-planner", "structured-ui-teardown.md"), about: "Structured, screen by screen: the look the planner follows" },
+    // Grounding (founder, 2026-12-19, staging round): its primitive and research, for its own agent
+    "grounding-primitive": { path: join(repoRoot, "docs", "primitives", "grounding", "README.md"), about: "Grounding: the block index (every option, core or on request) and where each lives" },
+    "grounding-records": { path: join(repoRoot, "docs", "primitives", "grounding", "records.md"), about: "Grounding: every record shape, the haptics and lock requests" },
+    "grounding-recipe": { path: join(repoRoot, "docs", "primitives", "grounding", "recipe.md"), about: "Grounding: the build order, palettes, pictures and poses" },
+    "grounding-checklist": { path: join(repoRoot, "docs", "primitives", "grounding", "checklist.md"), about: "Grounding: the completeness checklist (G1-G31), with status and test for each" },
+    "grounding-block-activities": { path: join(repoRoot, "docs", "primitives", "grounding", "blocks", "activities.md"), about: "Grounding: every activity (breath, guided, taps), its steps, picture and haptics" },
+    "grounding-block-outside": { path: join(repoRoot, "docs", "primitives", "grounding", "blocks", "outside.md"), about: "Grounding: widget, voice through jess, haptics, lock, offline, what the shell lacks" },
+    "grounding-analysis": { path: join(intelRoot, "docs", "research", "grounding", "ANALYSIS.md"), about: "Grounding research: techniques and evidence, habits, completeness, against Midas" },
+    "grounding-apps": { path: join(intelRoot, "docs", "research", "grounding", "APPS.md"), about: "Grounding and panic apps compared: what users love and leave" },
   };
 }
 

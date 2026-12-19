@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grounding — prototype, 2026-12-19</title>
+<style>
+/* Prototype for the founder to pick from (docs/briefs/staging-round-2026-12-19.md section 2).
+   Self-contained, no CDN. iPhone 16 Pro frames (402 x 874). Picks are the clickable rows on top. */
+:root { --page: #F2F2F4; --ink: #1C1C1E; --ink2: #6E6E73; --row: #FFFFFF; --pick: #1C1C1E; --pick-ink: #FFFFFF; }
+@media (prefers-color-scheme: dark) { :root { --page: #0B0B0C; --ink: #F5F5F7; --ink2: #98989F; --row: #1C1C1E; --pick: #F5F5F7; --pick-ink: #000; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.4 -apple-system, system-ui, sans-serif; }
+header { padding: 24px 28px 8px; }
+h1 { margin: 0 0 4px; font-size: 26px; }
+.picks { padding: 8px 28px 16px; display: grid; gap: 8px; }
+.pickrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--row); border-radius: 14px; padding: 10px 14px; }
+.pickrow b { width: 120px; font-weight: 600; }
+.pickrow button { border: 0; border-radius: 999px; padding: 7px 14px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; outline: 1px solid rgba(127,127,127,.35); }
+.pickrow button.on { background: var(--pick); color: var(--pick-ink); outline: 0; }
+.pickrow small { color: var(--ink2); }
+.phones { display: flex; gap: 28px; padding: 12px 28px 48px; overflow-x: auto; }
+.phone-wrap { flex: 0 0 auto; }
+.phone-wrap p { margin: 0 0 8px; color: var(--ink2); font-size: 13px; text-align: center; }
+.phone { width: 402px; height: 874px; border-radius: 56px; overflow: hidden; position: relative; box-shadow: 0 0 0 10px #111, 0 20px 60px rgba(0,0,0,.3);
+  background: var(--g-bg); color: var(--g-ink); font: 17px/1.35 -apple-system, system-ui, sans-serif; }
+.island { position: absolute; top: 12px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 5; }
+.status { height: 62px; }
+
+/* ---------- Palettes (the "Colour" pick), each with light and dark. Night: grey-blue day, navy-black
+   night, amber shape. No purple or violet anywhere (founder's standing rule, relayed 2026-12-19). ---------- */
+.phone { --g-bg: #F1F4F7; --g-bg2: #E1E7EE; --g-ink: #1E2833; --g-ink2: #5E6B78; --g-shape: #D9984A; --g-shape2: #F3D9B5; --g-card: #FFFFFF; --g-accent: #2F4A66; --g-accent-ink: #FFF; }
+.phone.dark { --g-bg: #0B0F14; --g-bg2: #18202A; --g-ink: #ECEFF3; --g-ink2: #9AA6B2; --g-shape: #E5A85A; --g-shape2: #3B2C17; --g-card: #18202A; --g-accent: #E8B46A; --g-accent-ink: #1A1208; }
+.phone.sea { --g-bg: #EEF6F5; --g-bg2: #D8EBE8; --g-ink: #17302E; --g-ink2: #5B7573; --g-shape: #3E9C93; --g-shape2: #A9DAD4; --g-card: #FFFFFF; --g-accent: #2C7A73; --g-accent-ink: #FFF; }
+.phone.sea.dark { --g-bg: #071816; --g-bg2: #0F2A27; --g-ink: #E3F2F0; --g-ink2: #8FB3AF; --g-shape: #4FB8AD; --g-shape2: #174540; --g-card: #0F2A27; --g-accent: #6CCBC1; --g-accent-ink: #04211E; }
+.phone.paper { --g-bg: #FAF6EE; --g-bg2: #EFE7D8; --g-ink: #2E2820; --g-ink2: #7A6F60; --g-shape: #C9946A; --g-shape2: #EED8C3; --g-card: #FFFFFF; --g-accent: #9A6A42; --g-accent-ink: #FFF; }
+.phone.paper.dark { --g-bg: #17130E; --g-bg2: #241E16; --g-ink: #F3ECE0; --g-ink2: #B3A794; --g-shape: #D9A77D; --g-shape2: #4A3828; --g-card: #241E16; --g-accent: #E2B58E; --g-accent-ink: #20170E; }
+
+/* ---------- Home ---------- */
+.bar { display: flex; justify-content: flex-end; padding: 0 20px; }
+.help { width: 30px; height: 30px; border-radius: 15px; background: var(--g-bg2); color: var(--g-ink2); font-weight: 600; display: grid; place-items: center; }
+.title { font-size: 32px; font-weight: 700; margin: 4px 20px 0; }
+.home-start { display: grid; place-items: center; margin: 34px 0 20px; }
+.start-orb { width: 210px; height: 210px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+  background: radial-gradient(circle at 50% 40%, var(--g-shape2), var(--g-shape)); color: var(--g-accent-ink); box-shadow: 0 0 0 18px color-mix(in srgb, var(--g-shape) 14%, transparent), 0 0 0 40px color-mix(in srgb, var(--g-shape) 7%, transparent);
+  animation: idle 8s ease-in-out infinite; }
+.start-orb b { display: block; font-size: 24px; }
+.start-orb span { font-size: 14px; opacity: .85; }
+@keyframes idle { 0%, 100% { transform: scale(.96); } 50% { transform: scale(1.03); } }
+.list { margin: 18px 20px 0; background: var(--g-card); border-radius: 16px; overflow: hidden; }
+.ex { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--g-bg2); }
+.ex:last-child { border-bottom: 0; }
+.ex small { color: var(--g-ink2); }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 20px 0; }
+.card { background: var(--g-card); border-radius: 18px; padding: 16px; min-height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
+.card.big { grid-column: span 2; min-height: 150px; background: var(--g-accent); color: var(--g-accent-ink); }
+.card small { color: var(--g-ink2); }
+.card.big small { color: inherit; opacity: .8; }
+.card b { font-size: 18px; }
+
+/* ---------- Exercise ---------- */
+.ex-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; background: var(--g-bg); }
+.ex-top { margin-top: 74px; text-align: center; color: var(--g-ink2); font-size: 15px; }
+.stage { flex: 1; width: 100%; display: grid; place-items: center; position: relative; }
+.phase { position: absolute; text-align: center; }
+.phase b { display: block; font-size: 34px; font-weight: 600; }
+.phase span { font-size: 22px; color: var(--g-ink2); font-variant-numeric: tabular-nums; }
+.ex-foot { margin-bottom: 52px; display: flex; gap: 14px; }
+.quiet { background: var(--g-bg2); color: var(--g-ink); border-radius: 999px; padding: 12px 26px; font-weight: 600; }
+.note { position: absolute; bottom: 130px; left: 40px; right: 40px; text-align: center; color: var(--g-ink2); font-size: 14px; }
+
+/* Shape A: orb */
+.orb { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 50% 38%, var(--g-shape2), var(--g-shape));
+  box-shadow: 0 0 60px 10px color-mix(in srgb, var(--g-shape) 35%, transparent); transform: scale(1); transition-property: transform; transition-timing-function: ease-in-out; }
+/* Shape B: rings (ripples) */
+.rings { position: relative; width: 300px; height: 300px; }
+.rings i { position: absolute; inset: 0; margin: auto; border-radius: 50%; border: 2px solid var(--g-shape); opacity: .5; transform: scale(.4); transition-property: transform, opacity; transition-timing-function: ease-in-out; }
+.rings i:nth-child(1) { width: 300px; height: 300px; }
+.rings i:nth-child(2) { width: 230px; height: 230px; opacity: .7; }
+.rings i:nth-child(3) { width: 160px; height: 160px; opacity: .9; background: color-mix(in srgb, var(--g-shape) 25%, transparent); }
+/* Shape C: horizon (a tide rising and falling) */
+.horizon { position: absolute; inset: 0; overflow: hidden; }
+.tide { position: absolute; left: -10%; right: -10%; bottom: 0; height: 100%; background: linear-gradient(to top, var(--g-shape), var(--g-shape2)); border-radius: 50% 50% 0 0 / 40px 40px 0 0;
+  transform: translateY(78%); transition-property: transform; transition-timing-function: ease-in-out; opacity: .85; }
+/* Box breathing: a dot walking a square (used for box breathing in every shape pick) */
+.square { width: 220px; height: 220px; border: 3px solid var(--g-shape2); border-radius: 26px; position: relative; }
+.dot { position: absolute; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: var(--g-shape); left: 0; top: 100%; transition-property: left, top; transition-timing-function: linear; box-shadow: 0 0 22px var(--g-shape); }
+
+/* 5-4-3-2-1 */
+.senses { text-align: center; }
+.senses .n { font-size: 120px; font-weight: 200; line-height: 1; color: var(--g-shape); }
+.senses .w { font-size: 26px; font-weight: 600; margin-top: 8px; }
+.pips { display: flex; gap: 12px; justify-content: center; margin-top: 26px; }
+.pips i { width: 16px; height: 16px; border-radius: 8px; background: var(--g-bg2); }
+.pips i.on { background: var(--g-shape); }
+
+/* After */
+.after { padding: 0 20px; }
+.after h2 { font-size: 28px; margin: 120px 0 8px; text-align: center; }
+.scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 30px 0 8px; }
+.scale span { aspect-ratio: 1; border-radius: 14px; display: grid; place-items: center; background: var(--g-card); font-weight: 600; }
+.scale span.sel { background: var(--g-accent); color: var(--g-accent-ink); }
+.ends { display: flex; justify-content: space-between; color: var(--g-ink2); font-size: 13px; }
+.after .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 60px; }
+.primary { background: var(--g-accent); color: var(--g-accent-ink); border-radius: 14px; padding: 15px; text-align: center; font-weight: 600; }
+.secondary { background: var(--g-bg2); border-radius: 14px; padding: 15px; text-align: center; font-weight: 600; }
+.passes { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-weight: 500; background: var(--g-bg); transition: opacity 1.2s; }
+@media (prefers-reduced-motion: reduce) { .orb, .rings i, .tide, .dot, .start-orb { transition: none; animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grounding</h1>
+  <div style="color:var(--ink2)">Tap a row to pick. The exercise phone runs live (paced breathing, or box when picked).</div>
+</header>
+<section class="picks">
+  <div class="pickrow" data-pick="shape"><b>Breathing shape</b>
+    <button data-v="orb" class="on">A · Orb</button><button data-v="rings">B · Ripples</button><button data-v="horizon">C · Tide</button></div>
+  <div class="pickrow" data-pick="palette"><b>Colour</b>
+    <button data-v="night" class="on">Night</button><button data-v="sea">Sea</button><button data-v="paper">Paper</button></div>
+  <div class="pickrow" data-pick="home"><b>First screen</b>
+    <button data-v="orb" class="on">One big Start + list</button><button data-v="cards">Cards</button></div>
+  <div class="pickrow" data-pick="exercise"><b>Exercise shown</b>
+    <button data-v="paced" class="on">Paced 6/min</button><button data-v="sigh">Cyclic sigh</button><button data-v="box">Box 4-4-4-4</button><button data-v="478">4-7-8</button></div>
+  <div class="pickrow" data-pick="mode"><b>Mode</b>
+    <button data-v="light" class="on">Light</button><button data-v="dark">Dark</button>
+    <small>Defaults (built now): A · Night · One big Start + list.</small></div>
+</section>
+<section class="phones">
+  <div class="phone-wrap"><p>First screen</p><div class="phone" id="p-home"><div class="island"></div><div class="status"></div><div id="home"></div></div></div>
+  <div class="phone-wrap"><p>Exercise (live)</p><div class="phone" id="p-ex"><div class="island"></div>
+    <div class="ex-screen"><div class="ex-top" id="ex-name"></div><div class="stage" id="stage"></div><div class="note" id="ex-note"></div>
+      <div class="ex-foot"><span class="quiet">Pause</span><span class="quiet">Stop</span></div></div>
+    <div class="passes" id="passes">This will pass.</div></div></div>
+  <div class="phone-wrap"><p>5-4-3-2-1 (tap anywhere for the next one)</p><div class="phone" id="p-senses"><div class="island"></div>
+    <div class="ex-screen"><div class="ex-top">5-4-3-2-1</div><div class="stage"><div class="senses"><div class="n" id="s-n">5</div><div class="w" id="s-w">Things you see</div><div class="pips" id="s-pips"></div></div></div>
+      <div class="ex-foot"><span class="quiet">Back</span><span class="quiet">Stop</span></div></div></div></div>
+  <div class="phone-wrap"><p>After (optional, Done skips)</p><div class="phone" id="p-after"><div class="island"></div><div class="status"></div>
+    <div class="after"><h2>How Tense Now?</h2>
+      <div class="scale" id="scale"></div><div class="ends"><span>0 calm</span><span>10 worst</span></div>
+      <div class="actions"><span class="primary">Done</span><span class="secondary">Again</span></div></div></div></div>
+</section>
+<script>
+'use strict';
+const EXERCISES = {
+  paced: { name: 'Paced Breathing', line: '6 a minute', phases: [['In', 4], ['Out', 6]] },
+  sigh: { name: 'Cyclic Sigh', line: 'Two in, long out', phases: [['In', 2], ['In again', 1], ['Out', 6]] },
+  box: { name: 'Box Breathing', line: '4-4-4-4', phases: [['In', 4], ['Hold', 4], ['Out', 4], ['Hold', 4]], holds: true },
+  '478': { name: '4-7-8', line: 'In 4, hold 7, out 8', phases: [['In', 4], ['Hold', 7], ['Out', 8]], holds: true }
+};
+const picks = { shape: 'orb', palette: 'night', home: 'orb', exercise: 'paced', mode: 'light' };
+const PHONES = ['p-home', 'p-ex', 'p-senses', 'p-after'];
+let timer = null;
+
+function paintPhones() {
+  for (const id of PHONES) {
+    const phone = document.getElementById(id);
+    phone.className = 'phone' + (picks.palette === 'night' ? '' : ' ' + picks.palette) + (picks.mode === 'dark' ? ' dark' : '');
+  }
+}
+
+function homeHtml() {
+  const last = EXERCISES[picks.exercise];
+  if (picks.home === 'cards') {
+    let cards = '<div class="card big"><small>Start</small><b>' + last.name + '</b><small>3 min · ' + last.line + '</small></div>';
+    for (const key of ['paced', 'sigh', 'box', '478']) {
+      if (key !== picks.exercise) cards += '<div class="card"><b>' + EXERCISES[key].name + '</b><small>' + EXERCISES[key].line + '</small></div>';
+    }
+    cards += '<div class="card"><b>5-4-3-2-1</b><small>Senses</small></div>';
+    return '<div class="bar"><span class="help">?</span></div><div class="title">Grounding</div><div class="cards">' + cards + '</div>';
+  }
+  let rows = '';
+  for (const key of ['paced', 'sigh', 'box', '478']) {
+    rows += '<div class="ex"><span>' + EXERCISES[key].name + '</span><small>' + EXERCISES[key].line + '</small></div>';
+  }
+  rows += '<div class="ex"><span>5-4-3-2-1</span><small>Senses</small></div>';
+  return '<div class="bar"><span class="help">?</span></div><div class="title">Grounding</div>' +
+    '<div class="home-start"><div class="start-orb"><div><b>Start</b><span>' + last.name + '<br>3 min</span></div></div></div><div class="list">' + rows + '</div>';
+}
+
+function stageHtml(box) {
+  if (box) return '<div class="square"><div class="dot" id="dot"></div></div><div class="phase" id="ph"><b></b><span></span></div>';
+  if (picks.shape === 'rings') return '<div class="rings" id="shape"><i></i><i></i><i></i></div><div class="phase" id="ph"><b></b><span></span></div>';
+  if (picks.shape === 'horizon') return '<div class="horizon"><div class="tide" id="shape"></div></div><div class="phase" id="ph"><b></b><span></span></div>';
+  return '<div class="orb" id="shape"></div><div class="phase" id="ph" style="top:calc(50% + 150px)"><b></b><span></span></div>';
+}
+
+// Moves the picked shape to "full" (breathing in), "empty" (out) or keeps it (hold)
+function moveShape(state, seconds) {
+  const shape = document.getElementById('shape');
+  if (!shape) return;
+  const ms = seconds * 1000 + 'ms';
+  if (picks.shape === 'rings') {
+    for (const ring of shape.children) { ring.style.transitionDuration = ms; ring.style.transform = state === 'full' ? 'scale(1)' : 'scale(.4)'; }
+  } else if (picks.shape === 'horizon') {
+    shape.style.transitionDuration = ms; shape.style.transform = state === 'full' ? 'translateY(18%)' : 'translateY(78%)';
+  } else {
+    shape.style.transitionDuration = ms; shape.style.transform = state === 'full' ? 'scale(2.2)' : 'scale(1)';
+  }
+}
+
+const CORNERS = [['0', '0%'], ['100%', '0%'], ['100%', '100%'], ['0', '100%']];
+function moveDot(step, seconds) {
+  const dot = document.getElementById('dot');
+  if (!dot) return;
+  dot.style.transitionDuration = seconds * 1000 + 'ms';
+  dot.style.left = CORNERS[step % 4][0]; dot.style.top = CORNERS[step % 4][1];
+}
+
+function runExercise() {
+  clearTimeout(timer);
+  const exercise = EXERCISES[picks.exercise];
+  const box = picks.exercise === 'box';
+  document.getElementById('ex-name').textContent = exercise.name + ' · 2:48 left';
+  document.getElementById('stage').innerHTML = stageHtml(box);
+  document.getElementById('ex-note').textContent = exercise.holds ? 'Holds can feel tight. Breathe out any time.' : '';
+  let index = 0;
+  let step = 0;
+  function nextPhase() {
+    const phase = exercise.phases[index % exercise.phases.length];
+    const ph = document.getElementById('ph');
+    if (box) moveDot(step, phase[1]);
+    else if (phase[0].indexOf('In') === 0) moveShape('full', phase[1]);
+    else if (phase[0] === 'Out') moveShape('empty', phase[1]);
+    let left = phase[1];
+    function count() {
+      if (!ph) return;
+      ph.firstChild.textContent = phase[0];
+      ph.lastChild.textContent = left;
+      left -= 1;
+      if (left > 0) { timer = setTimeout(count, 1000); }
+      else { index += 1; step += 1; timer = setTimeout(nextPhase, 1000); }
+    }
+    count();
+  }
+  const passes = document.getElementById('passes');
+  passes.style.opacity = '1';
+  timer = setTimeout(function hidePasses() { passes.style.opacity = '0'; nextPhase(); }, 1600);
+}
+
+const SENSES = [[5, 'Things you see'], [4, 'Things you can touch'], [3, 'Things you hear'], [2, 'Things you smell'], [1, 'Thing you taste']];
+let senseIndex = 0;
+let senseDone = 0;
+function drawSenses() {
+  const sense = SENSES[senseIndex];
+  document.getElementById('s-n').textContent = sense[0];
+  document.getElementById('s-w').textContent = sense[1];
+  let pips = '';
+  for (let i = 0; i < sense[0]; i += 1) pips += '<i class="' + (i < senseDone ? 'on' : '') + '"></i>';
+  document.getElementById('s-pips').innerHTML = pips;
+}
+document.getElementById('p-senses').addEventListener('click', function nextSense() {
+  senseDone += 1;
+  if (senseDone >= SENSES[senseIndex][0]) { senseIndex = (senseIndex + 1) % SENSES.length; senseDone = 0; }
+  drawSenses();
+});
+
+function drawScale() {
+  let cells = '';
+  for (let i = 0; i <= 10; i += 1) cells += '<span class="' + (i === 3 ? 'sel' : '') + '">' + i + '</span>';
+  document.getElementById('scale').innerHTML = cells;
+}
+
+function drawAll() {
+  paintPhones();
+  document.getElementById('home').innerHTML = homeHtml();
+  runExercise();
+  drawSenses();
+  drawScale();
+}
+
+for (const row of document.querySelectorAll('.pickrow')) {
+  row.addEventListener('click', function pick(event) {
+    const button = event.target.closest('button');
+    if (!button) return;
+    for (const other of row.querySelectorAll('button')) other.classList.toggle('on', other === button);
+    picks[row.getAttribute('data-pick')] = button.getAttribute('data-v');
+    drawAll();
+  });
+}
+if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+  picks.mode = 'dark';
+  for (const button of document.querySelectorAll('[data-pick="mode"] button')) button.classList.toggle('on', button.getAttribute('data-v') === 'dark');
+}
+drawAll();
+</script>
+</body>
+</html>
