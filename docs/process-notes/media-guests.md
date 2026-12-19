@@ -43,7 +43,10 @@ Guests on the web), section 4 (a), (b), (c). Branch `agent/media-guests`, dev po
   Server and `RemoteFileTransfer` take any size now, but a page's `putFile` over 20 MB is refused by
   the channel until platform-shell raises it. The page's bytes arrive in memory through the
   WKWebView body, so a real "no cap" for video needs a streamed path (file on disk) rather than a
-  bigger number; told the lead.
+  bigger number; told the lead. Lead, 2026-12-19: platform-shell takes it (streamed parts from
+  the page to a file on disk, then `RemoteFileTransfer`). Note for them: `RemoteFileTransfer.upload`
+  takes `Data`; a file-on-disk path can pass `Data(contentsOf:options: .alwaysMapped)` so parts
+  are read from disk, not held in memory.
 - Existing test `spaces-sharing.test.ts` asserted the guest page equals the bundle byte for byte;
   the page now carries the web app bits. Change requested through test-guardian.
 - Report / block / filter for Photo Reel: not now (founder, "don't worry about all that").
