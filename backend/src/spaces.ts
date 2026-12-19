@@ -119,6 +119,8 @@ type RuleInput = {
   innerKey: string;
   value: Record<string, unknown> | null;
   personId: string;
+  // The writer is the space's owner (space_people.role).
+  isOwner: boolean;
   pending: Map<string, Record<string, unknown> | null>;
 };
 
@@ -159,10 +161,20 @@ async function splitBillsProblem(input: RuleInput): Promise<string | null> {
   return null;
 }
 
+// Habits: a space holds one person's shared habits, read only for their friends (founder,
+// 2026-12-19, staging round brief section 5). Only the space owner writes or deletes a habit.
+async function habitsProblem(input: RuleInput): Promise<string | null> {
+  if (input.innerKey.startsWith("habit:") && !input.isOwner) {
+    return "only the owner changes their habits";
+  }
+  return null;
+}
+
 type SidekickRule = (input: RuleInput) => Promise<string | null>;
 
 const SIDEKICK_RULES: Record<string, SidekickRule> = {
   "split-bills": splitBillsProblem,
+  habits: habitsProblem,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -314,7 +326,8 @@ export async function planSpaceOps(input: PushContextInput, ops: CleanOp[], rawV
 
     const rule = SIDEKICK_RULES[op.sidekickId];
     if (rule !== undefined) {
-      const ruleProblem = await rule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, pending });
+      const isOwner = writer.person.role === "owner";
+      const ruleProblem = await rule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, isOwner, pending });
       if (ruleProblem !== null) {
         plan.rejected.push({ opId: op.opId, error: ruleProblem });
         continue;

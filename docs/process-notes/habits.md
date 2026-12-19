@@ -43,9 +43,8 @@ dev port 8846. Research read: midas-intel `docs/research/habits/ANALYSIS.md`.
 
 ## Left / for the lead
 
-- **Server rule (backend, not mine):** friends are read only only because the page offers no
-  writes. A `SIDEKICK_RULES.habits` in `backend/src/spaces.ts` refusing `~sp/habit:` writes from
-  anyone but the space owner would enforce it.
+- **Server rule:** done on the lead's go (2026-12-19): `habits` in `SIDEKICK_RULES`
+  (`backend/src/spaces.ts`); only the space owner writes or deletes `~sp/habit:` records.
 - **Widget renders (WIDGETS done check 3):** no PNG of the widget; needs a simulator run of the
   shell (WidgetKit). Records pass the shell checker in tests.
 - **4 AM vs `{today}`:** the shell's `{today}` (reminder `listen`, widget day keys) is local
