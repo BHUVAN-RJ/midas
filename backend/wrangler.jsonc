@@ -5,7 +5,8 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
   // Account deletion (founder, 2026-11-02): daily alert re-send and day-6 reminder (index.ts scheduled).
-  "triggers": { "crons": ["0 15 * * *"] },
+  // Reminder queue (founder, 2026-12-19): "* * * * *" sends due reminders the phone did not book.
+  "triggers": { "crons": ["0 15 * * *", "* * * * *"] },
   // Make (2026-10-24): the founder's account, the only one that gets the Make inbox.
   "vars": { "MAKE_FOUNDER_USER_ID": "PrGgyZ7ZCO7mo3wKxuShcA" },
   "d1_databases": [
@@ -25,7 +26,7 @@
   "env": {
     "staging": {
       "name": "midas-api-staging",
-      "triggers": { "crons": ["0 15 * * *"] },
+      "triggers": { "crons": ["0 15 * * *", "* * * * *"] },
       "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
       "vars": { "RP_ID": "midas-api-staging.midas-backend.workers.dev", "SERVE_TEST_APP": "true", "MAKE_FOUNDER_USER_ID": "9-GAkqjLqjvn6Hyr9-AbTg", "MAKE_AUTO_BUILD": "on", "CONNECTOR": "on", "MCP_RESOURCE": "https://midas-api-staging.midas-backend.workers.dev/mcp", "TOOL_RUNNER": "quickjs" },
       "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "693c86d3f221477b88d7c891d978a95e" }],
