@@ -669,7 +669,7 @@
         "type": "object",
         "required": [
           "by",
-          "postId",
+          "post",
           "text",
           "createdAt"
         ],
@@ -686,9 +686,9 @@
             "type": "string",
             "maxLength": 60
           },
-          "postId": {
+          "post": {
             "type": "string",
-            "maxLength": 60
+            "maxLength": 70
           },
           "text": {
             "type": "string",
@@ -703,17 +703,26 @@
             "type": "string",
             "maxLength": 60
           },
-          "copy": {
-            "type": "boolean"
-          },
-          "origin": {
-            "type": "string",
-            "maxLength": 40,
-            "pattern": "^sp_[A-Za-z0-9]{12,32}$"
-          },
           "notify": {
             "type": "string",
             "maxLength": 140
+          },
+          "copyOf": {
+            "type": "object",
+            "required": [
+              "space",
+              "key"
+            ],
+            "properties": {
+              "space": {
+                "type": "string",
+                "pattern": "^sp_[A-Za-z0-9]{12,32}$"
+              },
+              "key": {
+                "type": "string",
+                "maxLength": 120
+              }
+            }
           }
         }
       }
@@ -1255,8 +1264,8 @@
     "keep": [
       "The page and the voice tools run the same plans (SidekickLogic.PLANS, one per tool verb); tools.js holds SidekickLogic copied from the page character for character.",
       "Who sees whom: one shared space of two people per friendship (docs/SHARING.md); my posts and stories are written into every friend space, a friend's only into ours. Never one space for all friends: friends of a friend must not see me.",
-      "Shared keys are ~<spaceId>/post:<id>, story:<id>, comment:<id>; the same post id in every space is one post. Every shared value carries by = my person id in that space (meIn).",
-      "Comments on my post are copied into my other friend spaces with copy: true and origin (commentCopyOps); a copy leaves when its original is deleted.",
+      "Shared keys are ~<spaceId>/post:<id>, story:<id>, comment:<id> (a comment names its post in post); the same post id in every space is one post. Every shared value carries by = my person id in that space (meIn).",
+      "Comments on my post are copied into my other friend spaces with copyOf { space, key } naming the original (commentCopyOps; server rule, media-guests 2026-12-19); a copy leaves when its original is deleted.",
       "Delete means hide (founder, 2026-11-28): a removed post or comment moves to a hidden: record ({ hiddenAt, key, value }) before it leaves; only its author deletes a post.",
       "No likes, no like counts, no messages (founder, 2026-12-18).",
       "Photos are shrunk to 2048 px JPEG with an OffscreenCanvas (metadata dropped) before store.putFile; videos are put as they are (no size cap).",

@@ -1066,19 +1066,31 @@ var SidekickLogic = (function createSidekickLogic() {
     return posts;
   }
 
+  // The post a comment belongs to: its post field ("<postId>" or "post:<postId>"; server rule,
+  // media-guests 2026-12-19)
+  function postIdOf(value) {
+    const named = String(value && value.post ? value.post : '');
+    return named.indexOf(POST_PREFIX) === 0 ? named.slice(POST_PREFIX.length) : named;
+  }
+
+  // A copy my page made of a friend's comment on my post: copyOf names the original
+  function isCopy(value) {
+    return Boolean(value && value.copyOf && typeof value.copyOf.space === 'string');
+  }
+
   // Comments on one post, one per comment id (copies in other spaces are the same comment)
   function commentsOf(records, postId) {
     const byId = {};
     const order = [];
     for (const entry of sharedWithPrefix(records, COMMENT_PREFIX)) {
-      if (entry.value.postId !== postId) {
+      if (postIdOf(entry.value) !== postId) {
         continue;
       }
       if (!byId[entry.id]) {
-        const copy = entry.value.copy === true;
+        const copy = isCopy(entry.value);
         byId[entry.id] = { id: entry.id, value: entry.value, keys: [], spaceIds: [], copy: copy, mine: !copy && isMine(records, entry), author: copy ? cleanText(entry.value.author, NAME_MAX) || 'Friend' : authorName(records, entry), spaceId: entry.spaceId };
         order.push(entry.id);
-      } else if (byId[entry.id].copy && entry.value.copy !== true) {
+      } else if (byId[entry.id].copy && !isCopy(entry.value)) {
         // The original wins over a copy
         byId[entry.id].value = entry.value;
         byId[entry.id].copy = false;
@@ -1290,10 +1302,10 @@ var SidekickLogic = (function createSidekickLogic() {
     const replyTarget = replyTo ? findComment(records, { commentId: replyTo }) : null;
     let notifySpace = found.post.mine ? null : found.post.spaceId;
     if (found.post.mine && replyTarget && replyTarget.comment && !replyTarget.comment.mine) {
-      notifySpace = replyTarget.comment.copy ? replyTarget.comment.value.origin : replyTarget.comment.spaceId;
+      notifySpace = replyTarget.comment.copy ? replyTarget.comment.value.copyOf.space : replyTarget.comment.spaceId;
     }
     for (const spaceId of found.post.spaceIds) {
-      const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: name, postId: found.post.id, text: text, createdAt: now };
+      const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: name, post: found.post.id, text: text, createdAt: now };
       if (replyTo) {
         value.replyTo = replyTo;
       }
@@ -1518,10 +1530,10 @@ var SidekickLogic = (function createSidekickLogic() {
       const originals = {};
       const copies = [];
       for (const entry of all) {
-        if (entry.value.postId !== mine.id) {
+        if (postIdOf(entry.value) !== mine.id) {
           continue;
         }
-        if (entry.value.copy === true) {
+        if (isCopy(entry.value)) {
           copies.push(entry);
         } else if (!isMine(records, entry)) {
           originals[entry.id] = entry;
@@ -1534,7 +1546,7 @@ var SidekickLogic = (function createSidekickLogic() {
           if (spaceId === original.spaceId || recordValue(records, key)) {
             continue;
           }
-          const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: authorName(records, original), postId: mine.id, text: original.value.text, createdAt: original.value.createdAt, copy: true, origin: original.spaceId };
+          const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: authorName(records, original), post: mine.id, text: original.value.text, createdAt: original.value.createdAt, copyOf: { space: original.spaceId, key: original.key } };
           if (original.value.replyTo) {
             value.replyTo = original.value.replyTo;
           }
@@ -1542,7 +1554,7 @@ var SidekickLogic = (function createSidekickLogic() {
         }
       }
       for (const copy of copies) {
-        const originalGone = !originals[copy.id] && copy.value.origin && mine.spaceIds.indexOf(copy.value.origin) !== -1;
+        const originalGone = !originals[copy.id] && mine.spaceIds.indexOf(copy.value.copyOf.space) !== -1;
         if (originalGone && copy.value.by === meIn(records, copy.spaceId)) {
           ops.push(deleteOp(copy.key));
         }
@@ -1846,9 +1858,9 @@ var SidekickLogic = (function createSidekickLogic() {
       { key: sampleKey(P, 'post:p1'), value: { $type: SIDEKICK_ID + '.post', by: 'pbh', author: 'Bhuvan', media: SAMPLE_PHOTO, caption: 'Tahoe', createdAt: '2026-12-18T15:00:00.000Z' } },
       { key: sampleKey(A, 'post:a1'), value: { $type: SIDEKICK_ID + '.post', by: 'pam', author: 'Aman', media: [{ file: 'file:f2', kind: 'video' }], caption: 'Lake', createdAt: '2026-12-19T09:00:00.000Z' } },
       { key: sampleKey(P, 'post:r1'), value: { $type: SIDEKICK_ID + '.post', by: 'ppr', author: 'Priya', media: [{ file: 'file:f3', kind: 'photo' }, { file: 'file:f4', kind: 'photo' }], caption: '', createdAt: '2026-12-17T09:00:00.000Z' } },
-      { key: sampleKey(A, 'comment:c1'), value: { $type: SIDEKICK_ID + '.comment', by: 'pam', author: 'Aman', postId: 'p1', text: 'Unreal', createdAt: '2026-12-18T16:00:00.000Z' } },
-      { key: sampleKey(P, 'comment:c2'), value: { $type: SIDEKICK_ID + '.comment', by: 'ppr', author: 'Priya', postId: 'p1', text: 'Next time', createdAt: '2026-12-18T17:00:00.000Z' } },
-      { key: sampleKey(P, 'comment:c3'), value: { $type: SIDEKICK_ID + '.comment', by: 'ppr', author: 'Priya', postId: 'p1', text: 'Which trail', createdAt: '2026-12-18T18:00:00.000Z' } },
+      { key: sampleKey(A, 'comment:c1'), value: { $type: SIDEKICK_ID + '.comment', by: 'pam', author: 'Aman', post: 'p1', text: 'Unreal', createdAt: '2026-12-18T16:00:00.000Z' } },
+      { key: sampleKey(P, 'comment:c2'), value: { $type: SIDEKICK_ID + '.comment', by: 'ppr', author: 'Priya', post: 'p1', text: 'Next time', createdAt: '2026-12-18T17:00:00.000Z' } },
+      { key: sampleKey(P, 'comment:c3'), value: { $type: SIDEKICK_ID + '.comment', by: 'ppr', author: 'Priya', post: 'p1', text: 'Which trail', createdAt: '2026-12-18T18:00:00.000Z' } },
       { key: sampleKey(A, 'story:s1'), value: { $type: SIDEKICK_ID + '.story', by: 'pam', author: 'Aman', media: [{ file: 'file:f5', kind: 'photo' }], createdAt: '2026-12-19T08:00:00.000Z', expiresAt: '2026-12-20T08:00:00.000Z' } },
       { key: 'seen:self', value: { $type: SIDEKICK_ID + '.seen', feedAt: '2026-12-18T00:00:00.000Z', stories: [] } }
     ],
