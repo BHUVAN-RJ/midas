@@ -27,9 +27,10 @@ h1 { margin: 0 0 4px; font-size: 26px; }
 .island { position: absolute; top: 12px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; z-index: 5; }
 .status { height: 62px; }
 
-/* ---------- Palettes (the "Colour" pick), each with light and dark ---------- */
-.phone { --g-bg: #F4F1FA; --g-bg2: #E6E0F5; --g-ink: #26213A; --g-ink2: #6C6684; --g-shape: #8E7FD6; --g-shape2: #C9BFF2; --g-card: #FFFFFF; --g-accent: #5D4FB0; --g-accent-ink: #FFF; }
-.phone.dark { --g-bg: #0F0D1C; --g-bg2: #1C1930; --g-ink: #EDEAF8; --g-ink2: #A49FBE; --g-shape: #8F80E0; --g-shape2: #3A3366; --g-card: #1C1930; --g-accent: #B3A8F0; --g-accent-ink: #120F22; }
+/* ---------- Palettes (the "Colour" pick), each with light and dark. Night: grey-blue day, navy-black
+   night, amber shape. No purple or violet anywhere (founder's standing rule, relayed 2026-12-19). ---------- */
+.phone { --g-bg: #F1F4F7; --g-bg2: #E1E7EE; --g-ink: #1E2833; --g-ink2: #5E6B78; --g-shape: #D9984A; --g-shape2: #F3D9B5; --g-card: #FFFFFF; --g-accent: #2F4A66; --g-accent-ink: #FFF; }
+.phone.dark { --g-bg: #0B0F14; --g-bg2: #18202A; --g-ink: #ECEFF3; --g-ink2: #9AA6B2; --g-shape: #E5A85A; --g-shape2: #3B2C17; --g-card: #18202A; --g-accent: #E8B46A; --g-accent-ink: #1A1208; }
 .phone.sea { --g-bg: #EEF6F5; --g-bg2: #D8EBE8; --g-ink: #17302E; --g-ink2: #5B7573; --g-shape: #3E9C93; --g-shape2: #A9DAD4; --g-card: #FFFFFF; --g-accent: #2C7A73; --g-accent-ink: #FFF; }
 .phone.sea.dark { --g-bg: #071816; --g-bg2: #0F2A27; --g-ink: #E3F2F0; --g-ink2: #8FB3AF; --g-shape: #4FB8AD; --g-shape2: #174540; --g-card: #0F2A27; --g-accent: #6CCBC1; --g-accent-ink: #04211E; }
 .phone.paper { --g-bg: #FAF6EE; --g-bg2: #EFE7D8; --g-ink: #2E2820; --g-ink2: #7A6F60; --g-shape: #C9946A; --g-shape2: #EED8C3; --g-card: #FFFFFF; --g-accent: #9A6A42; --g-accent-ink: #FFF; }
@@ -116,14 +117,14 @@ h1 { margin: 0 0 4px; font-size: 26px; }
   <div class="pickrow" data-pick="shape"><b>Breathing shape</b>
     <button data-v="orb" class="on">A · Orb</button><button data-v="rings">B · Ripples</button><button data-v="horizon">C · Tide</button></div>
   <div class="pickrow" data-pick="palette"><b>Colour</b>
-    <button data-v="dusk" class="on">Dusk</button><button data-v="sea">Sea</button><button data-v="paper">Paper</button></div>
+    <button data-v="night" class="on">Night</button><button data-v="sea">Sea</button><button data-v="paper">Paper</button></div>
   <div class="pickrow" data-pick="home"><b>First screen</b>
     <button data-v="orb" class="on">One big Start + list</button><button data-v="cards">Cards</button></div>
   <div class="pickrow" data-pick="exercise"><b>Exercise shown</b>
     <button data-v="paced" class="on">Paced 6/min</button><button data-v="sigh">Cyclic sigh</button><button data-v="box">Box 4-4-4-4</button><button data-v="478">4-7-8</button></div>
   <div class="pickrow" data-pick="mode"><b>Mode</b>
     <button data-v="light" class="on">Light</button><button data-v="dark">Dark</button>
-    <small>Defaults (built now): A · Dusk · One big Start + list.</small></div>
+    <small>Defaults (built now): A · Night · One big Start + list.</small></div>
 </section>
 <section class="phones">
   <div class="phone-wrap"><p>First screen</p><div class="phone" id="p-home"><div class="island"></div><div class="status"></div><div id="home"></div></div></div>
@@ -147,14 +148,14 @@ const EXERCISES = {
   box: { name: 'Box Breathing', line: '4-4-4-4', phases: [['In', 4], ['Hold', 4], ['Out', 4], ['Hold', 4]], holds: true },
   '478': { name: '4-7-8', line: 'In 4, hold 7, out 8', phases: [['In', 4], ['Hold', 7], ['Out', 8]], holds: true }
 };
-const picks = { shape: 'orb', palette: 'dusk', home: 'orb', exercise: 'paced', mode: 'light' };
+const picks = { shape: 'orb', palette: 'night', home: 'orb', exercise: 'paced', mode: 'light' };
 const PHONES = ['p-home', 'p-ex', 'p-senses', 'p-after'];
 let timer = null;
 
 function paintPhones() {
   for (const id of PHONES) {
     const phone = document.getElementById(id);
-    phone.className = 'phone' + (picks.palette === 'dusk' ? '' : ' ' + picks.palette) + (picks.mode === 'dark' ? ' dark' : '');
+    phone.className = 'phone' + (picks.palette === 'night' ? '' : ' ' + picks.palette) + (picks.mode === 'dark' ? ' dark' : '');
   }
 }
 
