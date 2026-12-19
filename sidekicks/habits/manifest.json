@@ -1,0 +1,1937 @@
+{
+  "id": "habits",
+  "name": "Habits",
+  "icon": {
+    "symbol": "leaf.fill",
+    "background": "#FFE600",
+    "backgroundDark": "#B3A100"
+  },
+  "reads": [],
+  "types": {
+    "habit:": {
+      "$type": "habits.habit",
+      "schema": {
+        "type": "object",
+        "required": [
+          "name",
+          "schedule",
+          "startDay"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "cue": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "schedule": {
+            "type": "object",
+            "required": [
+              "every"
+            ],
+            "properties": {
+              "every": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "weekdays",
+                  "week"
+                ]
+              },
+              "weekdays": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 7,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                }
+              },
+              "times": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6
+              }
+            }
+          },
+          "startDay": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "pauses": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "from"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "until": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              }
+            }
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 730,
+            "items": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          "by": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          }
+        }
+      }
+    },
+    "day:": {
+      "$type": "habits.day",
+      "schema": {
+        "type": "object",
+        "required": [
+          "done"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "done": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "of": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          }
+        }
+      }
+    },
+    "hidden:": {
+      "$type": "habits.hidden",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hiddenAt",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "reminder:": {
+      "$type": "habits.reminder",
+      "schema": {
+        "type": "object",
+        "required": [
+          "title",
+          "at"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}$"
+          },
+          "timeZone": {
+            "type": "string",
+            "format": "time-zone"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "type": "object",
+            "required": [
+              "every"
+            ],
+            "properties": {
+              "every": {
+                "type": "string",
+                "enum": [
+                  "day"
+                ]
+              }
+            }
+          },
+          "reminderType": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "timeSensitive",
+              "alarm"
+            ]
+          },
+          "listen": {
+            "type": "object",
+            "required": [
+              "key",
+              "field"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "goal": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "dayGoalField": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "quietMinutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              }
+            }
+          },
+          "snoozedUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snoozes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "doneThrough": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastDoneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "profile:": {
+      "$type": "habits.profile",
+      "schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "share:": {
+      "$type": "habits.share",
+      "schema": {
+        "type": "object",
+        "required": [
+          "spaceId",
+          "me"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string",
+            "pattern": "^sp_[A-Za-z0-9]{12,32}$"
+          },
+          "me": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          }
+        }
+      }
+    },
+    "pending:": {
+      "$type": "habits.pending",
+      "schema": {
+        "type": "object",
+        "required": [
+          "kind",
+          "spaceId"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invite"
+            ]
+          },
+          "spaceId": {
+            "type": "string",
+            "pattern": "^sp_[A-Za-z0-9]{12,32}$"
+          },
+          "personId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "glance:": {
+      "$type": "habits.glance",
+      "schema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "of": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "line": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "settings:": {
+      "$type": "habits.settings",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "$type": {
+            "type": "string"
+          },
+          "page.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "allText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "page.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "font.family": {
+            "type": "string",
+            "enum": [
+              "system",
+              "rounded",
+              "serif",
+              "mono",
+              "typewriter",
+              "handwriting",
+              "marker",
+              "chalkboard"
+            ]
+          },
+          "text.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "accent.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "accentText.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "title.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "title.weight": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "regular",
+              "medium",
+              "semibold",
+              "bold",
+              "heavy"
+            ]
+          },
+          "title.show": {
+            "type": "boolean"
+          },
+          "addBox.show": {
+            "type": "boolean"
+          },
+          "rows.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "undoBar.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowTitle.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "rowNote.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "rowNote.show": {
+            "type": "boolean"
+          },
+          "removeButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "removeButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "removeButton.show": {
+            "type": "boolean"
+          },
+          "rows.order": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "oldest",
+              "az"
+            ]
+          },
+          "checkInButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "checkInButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "checkInButton.show": {
+            "type": "boolean"
+          },
+          "uncheckButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "doneMark.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "uncheckButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "uncheckButton.show": {
+            "type": "boolean"
+          },
+          "dayChip.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "dayChipOn.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "dayChipOn.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "dayChip.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "dayChip.show": {
+            "type": "boolean"
+          },
+          "sectionHead.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "sectionHead.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "sectionHead.show": {
+            "type": "boolean"
+          },
+          "newButton.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "newButton.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "newButton.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "newButton.show": {
+            "type": "boolean"
+          },
+          "statNumber.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "statNumber.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "calendar.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "calendar.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "calendar.show": {
+            "type": "boolean"
+          },
+          "pill.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "pill.textColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "pill.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "friendName.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "friendName.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "friends.show": {
+            "type": "boolean"
+          },
+          "sheet.colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "sheet.size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ]
+          },
+          "day.starts": {
+            "type": "string",
+            "enum": [
+              "4am",
+              "midnight"
+            ]
+          },
+          "week.starts": {
+            "type": "string",
+            "enum": [
+              "monday",
+              "sunday"
+            ]
+          },
+          "streak.grace": {
+            "type": "string",
+            "enum": [
+              "2",
+              "1",
+              "0"
+            ]
+          },
+          "appearance": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "entries": [
+      {
+        "key": "page.colour",
+        "label": "Background colour",
+        "type": "colour",
+        "part": "page",
+        "selector": ":root",
+        "css": "--bg",
+        "default": "#FFFFFF",
+        "role": "background",
+        "darkDefault": "#000000"
+      },
+      {
+        "key": "allText.colour",
+        "label": "All text colour",
+        "type": "colour",
+        "part": "all-text",
+        "selector": "body",
+        "css": [
+          "--ink",
+          "--ink2"
+        ],
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text"
+      },
+      {
+        "key": "page.size",
+        "label": "Size of everything on the page",
+        "type": "size",
+        "part": "page",
+        "selector": "#main",
+        "default": "m"
+      },
+      {
+        "key": "font.family",
+        "label": "Font",
+        "type": "font",
+        "part": "font",
+        "selector": "body",
+        "default": "system"
+      },
+      {
+        "key": "text.weight",
+        "label": "Text weight (bold)",
+        "type": "weight",
+        "part": "text-weight",
+        "selector": "body, body *",
+        "default": "auto"
+      },
+      {
+        "key": "accent.colour",
+        "label": "Main button colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent",
+        "default": "#FFE600",
+        "darkDefault": "#FFEE4D",
+        "role": "background"
+      },
+      {
+        "key": "accentText.colour",
+        "label": "Main button text colour",
+        "type": "colour",
+        "part": "accent",
+        "selector": ":root",
+        "css": "--accent-ink",
+        "default": "#000000",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "accent.colour"
+        ]
+      },
+      {
+        "key": "title.colour",
+        "label": "Big title colour",
+        "type": "colour",
+        "part": "title",
+        "selector": ".title",
+        "css": "color",
+        "default": "#1C1C1E",
+        "role": "text",
+        "darkDefault": "#F5F5F7",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "title.size",
+        "label": "Big title size",
+        "type": "size",
+        "part": "title",
+        "selector": ".title",
+        "default": "m"
+      },
+      {
+        "key": "title.weight",
+        "label": "Big title weight (bold)",
+        "type": "weight",
+        "part": "title",
+        "selector": ".title",
+        "default": "auto"
+      },
+      {
+        "key": "title.show",
+        "label": "Big title",
+        "type": "show",
+        "part": "title",
+        "selector": ".title",
+        "default": true
+      },
+      {
+        "key": "rows.colour",
+        "label": "Rows colour",
+        "type": "colour",
+        "part": "rows",
+        "selector": ":root",
+        "css": "--card",
+        "default": "#F7F7F8",
+        "darkDefault": "#1C1C1E",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.colour",
+        "label": "Undo bar colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "undoBar.textColour",
+        "label": "Undo bar text colour",
+        "type": "colour",
+        "part": "undo-bar",
+        "selector": ":root",
+        "css": "--toast-ink",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "undoBar.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.colour",
+        "label": "Row title colour",
+        "type": "colour",
+        "part": "row-title",
+        "selector": ".row .t",
+        "css": "color",
+        "default": "#1C1C1E",
+        "role": "text",
+        "darkDefault": "#F5F5F7",
+        "follows": "allText.colour",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "rowTitle.size",
+        "label": "Row title size",
+        "type": "size",
+        "part": "row-title",
+        "selector": ".row .t",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.colour",
+        "label": "Note under each row colour",
+        "type": "colour",
+        "part": "row-note",
+        "selector": ".row .n",
+        "css": "color",
+        "default": "#6E6E73",
+        "role": "text",
+        "darkDefault": "#98989F",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "rowNote.size",
+        "label": "Note under each row size",
+        "type": "size",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": "m"
+      },
+      {
+        "key": "rowNote.show",
+        "label": "Note under each row",
+        "type": "show",
+        "part": "row-note",
+        "selector": ".row .n",
+        "default": true
+      },
+      {
+        "key": "checkInButton.colour",
+        "label": "Check-in circle colour",
+        "type": "colour",
+        "part": "check-in-button",
+        "selector": ".row .act[data-action=\"check_in\"]",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "contrast": "graphic",
+        "role": "text",
+        "on": [
+          "rows.colour"
+        ]
+      },
+      {
+        "key": "checkInButton.size",
+        "label": "Check-in circle size",
+        "type": "size",
+        "part": "check-in-button",
+        "selector": ".row .act[data-action=\"check_in\"]",
+        "default": "m"
+      },
+      {
+        "key": "checkInButton.show",
+        "label": "Check-in circle",
+        "type": "show",
+        "part": "check-in-button",
+        "selector": ".row .act[data-action=\"check_in\"]",
+        "default": true,
+        "tools": [
+          "habits.check_in"
+        ]
+      },
+      {
+        "key": "uncheckButton.colour",
+        "label": "Done circle colour",
+        "type": "colour",
+        "part": "uncheck-button",
+        "selector": ":root",
+        "css": "--done",
+        "default": "#1C1C1E",
+        "darkDefault": "#FFEE4D",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "doneMark.colour",
+        "label": "Tick colour on a done circle",
+        "type": "colour",
+        "part": "uncheck-button",
+        "selector": ":root",
+        "css": "--done-ink",
+        "default": "#FFE600",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "graphic",
+        "on": [
+          "uncheckButton.colour"
+        ]
+      },
+      {
+        "key": "uncheckButton.size",
+        "label": "Done circle size",
+        "type": "size",
+        "part": "uncheck-button",
+        "selector": ".row .act[data-action=\"uncheck\"]",
+        "default": "m"
+      },
+      {
+        "key": "uncheckButton.show",
+        "label": "Done circle",
+        "type": "show",
+        "part": "uncheck-button",
+        "selector": ".row .act[data-action=\"uncheck\"]",
+        "default": true,
+        "tools": [
+          "habits.uncheck"
+        ]
+      },
+      {
+        "key": "dayChip.colour",
+        "label": "Today and Yesterday buttons colour",
+        "type": "colour",
+        "part": "day-chip",
+        "selector": ":root",
+        "css": "--chip",
+        "default": "#F2F2F4",
+        "darkDefault": "#1C1C1E",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "dayChipOn.colour",
+        "label": "Chosen day button colour",
+        "type": "colour",
+        "part": "day-chip",
+        "selector": ":root",
+        "css": "--chip-on",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "dayChipOn.textColour",
+        "label": "Chosen day button text colour",
+        "type": "colour",
+        "part": "day-chip",
+        "selector": ":root",
+        "css": "--chip-on-ink",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "dayChipOn.colour"
+        ]
+      },
+      {
+        "key": "dayChip.size",
+        "label": "Today and Yesterday buttons size",
+        "type": "size",
+        "part": "day-chip",
+        "selector": ".day-chip",
+        "default": "m"
+      },
+      {
+        "key": "dayChip.show",
+        "label": "Today and Yesterday buttons",
+        "type": "show",
+        "part": "day-chip",
+        "selector": ".day-chips",
+        "default": true
+      },
+      {
+        "key": "sectionHead.colour",
+        "label": "Section headings colour (Not Today, Paused, Friends)",
+        "type": "colour",
+        "part": "section-head",
+        "selector": ".section-head",
+        "css": "color",
+        "default": "#6E6E73",
+        "darkDefault": "#98989F",
+        "role": "text"
+      },
+      {
+        "key": "sectionHead.size",
+        "label": "Section headings size",
+        "type": "size",
+        "part": "section-head",
+        "selector": ".section-head",
+        "default": "m"
+      },
+      {
+        "key": "sectionHead.show",
+        "label": "Section headings",
+        "type": "show",
+        "part": "section-head",
+        "selector": ".section-head",
+        "default": true
+      },
+      {
+        "key": "newButton.colour",
+        "label": "New Habit button colour",
+        "type": "colour",
+        "part": "new-btn",
+        "selector": ".new-btn",
+        "css": "background-color",
+        "default": "#FFE600",
+        "darkDefault": "#FFEE4D",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "newButton.textColour",
+        "label": "New Habit button text colour",
+        "type": "colour",
+        "part": "new-btn",
+        "selector": ".new-btn",
+        "css": "color",
+        "default": "#000000",
+        "darkDefault": "#000000",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "newButton.colour"
+        ]
+      },
+      {
+        "key": "newButton.size",
+        "label": "New Habit button size",
+        "type": "size",
+        "part": "new-btn",
+        "selector": ".new-btn",
+        "default": "m"
+      },
+      {
+        "key": "newButton.show",
+        "label": "New Habit button",
+        "type": "show",
+        "part": "new-btn",
+        "selector": ".new-btn",
+        "default": true,
+        "tools": [
+          "habits.add"
+        ]
+      },
+      {
+        "key": "statNumber.colour",
+        "label": "Big numbers colour (days done, in a row)",
+        "type": "colour",
+        "part": "stat-number",
+        "selector": ".stat-number",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "statNumber.size",
+        "label": "Big numbers size",
+        "type": "size",
+        "part": "stat-number",
+        "selector": ".stat-number",
+        "default": "m"
+      },
+      {
+        "key": "calendar.colour",
+        "label": "Calendar numbers colour",
+        "type": "colour",
+        "part": "calendar",
+        "selector": ".calendar",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "calendar.size",
+        "label": "Calendar size",
+        "type": "size",
+        "part": "calendar",
+        "selector": ".calendar",
+        "default": "m"
+      },
+      {
+        "key": "calendar.show",
+        "label": "Calendar",
+        "type": "show",
+        "part": "calendar",
+        "selector": ".calendar",
+        "default": true
+      },
+      {
+        "key": "pill.colour",
+        "label": "Habit buttons colour (Edit, Pause, Share)",
+        "type": "colour",
+        "part": "pill",
+        "selector": ".pill",
+        "css": "background-color",
+        "default": "#F2F2F4",
+        "darkDefault": "#1C1C1E",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "pill.textColour",
+        "label": "Habit buttons text colour",
+        "type": "colour",
+        "part": "pill",
+        "selector": ".pill",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "contrast": "text",
+        "on": [
+          "pill.colour"
+        ]
+      },
+      {
+        "key": "pill.size",
+        "label": "Habit buttons size",
+        "type": "size",
+        "part": "pill",
+        "selector": ".pill",
+        "default": "m"
+      },
+      {
+        "key": "friendName.colour",
+        "label": "Friend names colour",
+        "type": "colour",
+        "part": "friend-name",
+        "selector": ".friend-name",
+        "css": "color",
+        "default": "#1C1C1E",
+        "darkDefault": "#F5F5F7",
+        "role": "text",
+        "follows": "allText.colour"
+      },
+      {
+        "key": "friendName.size",
+        "label": "Friend names size",
+        "type": "size",
+        "part": "friend-name",
+        "selector": ".friend-name",
+        "default": "m"
+      },
+      {
+        "key": "friends.show",
+        "label": "Friends' habits on Today",
+        "type": "show",
+        "part": "friend-name",
+        "selector": ".friends",
+        "default": true
+      },
+      {
+        "key": "sheet.colour",
+        "label": "New and Edit sheet colour",
+        "type": "colour",
+        "part": "sheet",
+        "selector": ".sheet",
+        "css": "background-color",
+        "default": "#FFFFFF",
+        "darkDefault": "#000000",
+        "role": "background",
+        "on": []
+      },
+      {
+        "key": "sheet.size",
+        "label": "New and Edit sheet size",
+        "type": "size",
+        "part": "sheet",
+        "selector": ".sheet",
+        "default": "m"
+      },
+      {
+        "key": "day.starts",
+        "label": "When a day ends (4 AM or midnight)",
+        "type": "choice",
+        "part": "rows",
+        "values": [
+          "4am",
+          "midnight"
+        ],
+        "default": "4am"
+      },
+      {
+        "key": "week.starts",
+        "label": "First day of the week",
+        "type": "choice",
+        "part": "rows",
+        "values": [
+          "monday",
+          "sunday"
+        ],
+        "default": "monday"
+      },
+      {
+        "key": "streak.grace",
+        "label": "Missed days a week that keep a run going",
+        "type": "choice",
+        "part": "rows",
+        "values": [
+          "2",
+          "1",
+          "0"
+        ],
+        "default": "2"
+      },
+      {
+        "key": "appearance",
+        "label": "Light or dark (System follows the phone)",
+        "type": "choice",
+        "part": "page",
+        "values": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "default": "system"
+      }
+    ]
+  },
+  "agent": {
+    "description": "Build a few habits at a time and see them stick: check in each day, see days done and runs, pause, and share habits with friends who keep each other going.",
+    "rules": [
+      "A day runs until 4 AM (setting day.starts): at 1 AM, today is still the day before.",
+      "Up to 2 missed days a week keep a run going (streak.grace); days done never reset.",
+      "Shared habits are read only for friends; only the owner changes them.",
+      "Never scold or count misses in replies; say what is done and what is left.",
+      "Habits may be locked with Face ID by the person in its ? menu (Face ID Lock). No tool locks or unlocks it; while locked, calls into Habits are refused by the shell."
+    ],
+    "notFor": [
+      "One-off tasks or reminders at a time: use To-Do or Reminders.",
+      "Daily goals that change every day: use Daily Progress.",
+      "Changing a friend's habits."
+    ],
+    "examples": [
+      "Add a habit to read 10 pages after dinner",
+      "I read today",
+      "I stretched yesterday",
+      "Undo gym for yesterday",
+      "Make gym four times a week",
+      "Pause all my habits until Sunday, I'm sick",
+      "Resume stretching",
+      "Archive flossing, it's automatic now",
+      "Bring flossing back",
+      "Delete the meditate habit",
+      "Remind me about habits at 9 pm",
+      "Share my reading habit",
+      "Add Aman to my habits",
+      "Send Aman the invite"
+    ],
+    "tools": [
+      {
+        "name": "habits.add",
+        "description": "Add a habit the person names, with an optional cue (what it comes after) and a schedule (every day if not said). The first habit also turns on the daily reminder at 8 PM.",
+        "_meta": {
+          "midas/page-actions": [
+            "add"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "cue",
+            "every",
+            "weekdays",
+            "times"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit, in the person's words (\"Read 10 pages\")."
+            },
+            "cue": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What it comes after (\"coffee\" for \"after coffee\"), or null."
+            },
+            "every": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "day",
+                "weekdays",
+                "week",
+                null
+              ],
+              "description": "day = every day; weekdays = chosen weekdays; week = a number of times a week, any days."
+            },
+            "weekdays": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "integer"
+              },
+              "description": "With weekdays: 0 = Sunday ... 6 = Saturday."
+            },
+            "times": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "With week: times a week, 1 to 6."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.check_in",
+        "description": "Mark a habit done for today, yesterday or an earlier day.",
+        "_meta": {
+          "midas/page-actions": [
+            "check_in"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "day"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "today (null), yesterday, or a day as YYYY-MM-DD. Never a future day."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.uncheck",
+        "description": "Take back a check-in for a day.",
+        "_meta": {
+          "midas/page-actions": [
+            "uncheck"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "day"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            },
+            "day": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "today (null), yesterday, or a day as YYYY-MM-DD. Never a future day."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.edit",
+        "description": "Rename a habit, change its cue or its schedule. Past days stay as they were.",
+        "_meta": {
+          "midas/page-actions": [
+            "edit"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "newName",
+            "cue",
+            "every",
+            "weekdays",
+            "times"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            },
+            "newName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The new name, or null to keep it."
+            },
+            "cue": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The new cue; an empty string removes it; null keeps it."
+            },
+            "every": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "day",
+                "weekdays",
+                "week",
+                null
+              ],
+              "description": "day = every day; weekdays = chosen weekdays; week = a number of times a week, any days."
+            },
+            "weekdays": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "integer"
+              },
+              "description": "With weekdays: 0 = Sunday ... 6 = Saturday."
+            },
+            "times": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "With week: times a week, 1 to 6."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.pause",
+        "description": "Pause one habit or all (sick, travel). Paused days never count as missed.",
+        "_meta": {
+          "midas/page-actions": [
+            "pause"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "all",
+            "until"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The habit, or null with all true."
+            },
+            "all": {
+              "type": "boolean",
+              "description": "true pauses every habit."
+            },
+            "until": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Last paused day as YYYY-MM-DD, or null until resumed."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.resume",
+        "description": "Resume a paused habit, or all.",
+        "_meta": {
+          "midas/page-actions": [
+            "resume"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "all"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The habit, or null with all true."
+            },
+            "all": {
+              "type": "boolean",
+              "description": "true resumes every paused habit."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.archive",
+        "description": "Archive a habit: off Today, its days kept. For a habit that is now automatic or dropped.",
+        "_meta": {
+          "midas/page-actions": [
+            "archive"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.restore",
+        "description": "Bring an archived habit back to Today.",
+        "_meta": {
+          "midas/page-actions": [
+            "restore"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.remove",
+        "description": "Delete a habit. Undo on the page brings it back.",
+        "_meta": {
+          "midas/page-actions": [
+            "remove"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.set_reminder",
+        "description": "Set the time of the one daily reminder (quiet once every habit due today is done), or turn it off.",
+        "_meta": {
+          "midas/page-actions": [
+            "set_reminder"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "time"
+          ],
+          "properties": {
+            "time": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "24-hour time HH:MM (\"20:00\"), or \"off\" / null to turn it off."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.share",
+        "description": "Share a habit with the people added in Habits (they see it and its check-ins, read only), or make it private again.",
+        "_meta": {
+          "midas/page-actions": [
+            "share"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "shared"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The habit's name, or a part of it."
+            },
+            "shared": {
+              "type": "boolean",
+              "description": "true shares, false makes it private."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.add_people",
+        "description": "Add people who can see the shared habits. They join through an invite sent in Messages.",
+        "_meta": {
+          "midas/page-actions": [
+            "add_people"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "names",
+            "myName"
+          ],
+          "properties": {
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "First names, as said."
+            },
+            "myName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The person's own name, needed the first time only; null otherwise."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.invite",
+        "description": "Send an added person their invite (opens Messages in Habits).",
+        "_meta": {
+          "midas/page-actions": [
+            "invite"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person"
+          ],
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The added person's name."
+            }
+          }
+        }
+      },
+      {
+        "name": "habits.set_setting",
+        "description": "Change how the page looks: a part's colour or size, show or hide a part, the date format.",
+        "_meta": {
+          "midas/page-actions": [
+            "drawSettings"
+          ]
+        },
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "value"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "page.colour",
+                "allText.colour",
+                "page.size",
+                "font.family",
+                "text.weight",
+                "accent.colour",
+                "accentText.colour",
+                "title.colour",
+                "title.size",
+                "title.weight",
+                "title.show",
+                "rows.colour",
+                "undoBar.colour",
+                "undoBar.textColour",
+                "rowTitle.colour",
+                "rowTitle.size",
+                "rowNote.colour",
+                "rowNote.size",
+                "rowNote.show",
+                "checkInButton.colour",
+                "checkInButton.size",
+                "checkInButton.show",
+                "uncheckButton.colour",
+                "doneMark.colour",
+                "uncheckButton.size",
+                "uncheckButton.show",
+                "dayChip.colour",
+                "dayChipOn.colour",
+                "dayChipOn.textColour",
+                "dayChip.size",
+                "dayChip.show",
+                "sectionHead.colour",
+                "sectionHead.size",
+                "sectionHead.show",
+                "newButton.colour",
+                "newButton.textColour",
+                "newButton.size",
+                "newButton.show",
+                "statNumber.colour",
+                "statNumber.size",
+                "calendar.colour",
+                "calendar.size",
+                "calendar.show",
+                "pill.colour",
+                "pill.textColour",
+                "pill.size",
+                "friendName.colour",
+                "friendName.size",
+                "friends.show",
+                "sheet.colour",
+                "sheet.size",
+                "day.starts",
+                "week.starts",
+                "streak.grace",
+                "appearance"
+              ],
+              "description": "The setting, from the list."
+            },
+            "value": {
+              "type": "string",
+              "description": "A colour as #RRGGBB; a size s, m, l or xl; on or off to show or hide; a date format such as day-month or month-day-year; else one of the setting's choices."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "repair": {
+    "keep": [
+      "The page and the voice tools run the same plans (SidekickLogic.PLANS, one per tool verb); tools.js holds SidekickLogic copied from the page character for character.",
+      "Delete means hide (founder, 2026-11-28): a deleted habit moves to hidden:habit-<id> ({ hiddenAt, key, value }) before habit:<id> leaves; its day: marks stay, so Undo brings its days back.",
+      "Records: habit:<id> is the lasting habit (schedule, startDay, pauses, archivedAt, shared); day:<YYYY-MM-DD> lists the habit ids done that day plus count and of. Days done are never reset or rewritten by a schedule change.",
+      "A day runs until 4 AM by default (day.starts); day keys are local YYYY-MM-DD strings, never parsed through UTC.",
+      "reminder:daily listens to day:{today} (field count, dayGoalField of): every write of a day: record must keep count and of right (dayRecordOps).",
+      "Sharing (docs/SHARING.md): share:self holds the space I own; every shared habit is mirrored to ~<spaceId>/habit:<id> with its done days and by (shareMirrorOps); friends' spaces are read only on this page.",
+      "The widget reads glance:self, which every change rewrites (SidekickLogic.withGlance); widget:main is rewritten when WIDGET_VERSION changes.",
+      "Light and dark: the dark @media :root and :root[data-theme=\"light\"|\"dark\"] hold the same variables; a colour change edits all three (appearance setting)."
+    ]
+  }
+}

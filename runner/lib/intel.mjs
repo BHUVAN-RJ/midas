@@ -121,6 +121,18 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "planner-block-outside": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "outside.md"), about: "Daily Planner: notifications, widget, Live Activity, Watch" },
     "planner-analysis": { path: join(intelRoot, "docs", "research", "daily-planner", "ANALYSIS.md"), about: "What users love and leave in daily planner apps" },
     "planner-structured": { path: join(intelRoot, "docs", "research", "daily-planner", "structured-ui-teardown.md"), about: "Structured, screen by screen: the look the planner follows" },
+    // Habits (founder, 2026-12-19, staging round): its primitive and research, for its own agent
+    "habits-primitive": { path: join(repoRoot, "docs", "primitives", "habits", "README.md"), about: "Habits: the block index (every option, core or on request) and where each lives" },
+    "habits-records": { path: join(repoRoot, "docs", "primitives", "habits", "records.md"), about: "Habits: every record shape, day keys and the 4 AM day, the shared copy" },
+    "habits-recipe": { path: join(repoRoot, "docs", "primitives", "habits", "recipe.md"), about: "Habits: the look, the build order and the defaults picked" },
+    "habits-checklist": { path: join(repoRoot, "docs", "primitives", "habits", "checklist.md"), about: "Habits: the completeness checklist from the research, each with its state and test" },
+    "habits-block-today": { path: join(repoRoot, "docs", "primitives", "habits", "blocks", "today.md"), about: "Habits: Today, check-in and undo, yesterday, not today, paused" },
+    "habits-block-progress": { path: join(repoRoot, "docs", "primitives", "habits", "blocks", "progress.md"), about: "Habits: days done, the soft run with grace, this week, the calendar" },
+    "habits-block-schedule": { path: join(repoRoot, "docs", "primitives", "habits", "blocks", "schedule.md"), about: "Habits: every day, chosen days, N times a week, cue, pause, archive" },
+    "habits-block-sharing": { path: join(repoRoot, "docs", "primitives", "habits", "blocks", "sharing.md"), about: "Habits: sharing a habit with friends, read only, the space mirror" },
+    "habits-block-outside": { path: join(repoRoot, "docs", "primitives", "habits", "blocks", "outside.md"), about: "Habits: the daily reminder, the widget, jess tools" },
+    "habits-analysis": { path: join(intelRoot, "docs", "research", "habits", "ANALYSIS.md"), about: "Habit formation evidence, completeness checklist, against Midas" },
+    "habits-apps": { path: join(intelRoot, "docs", "research", "habits", "APPS.md"), about: "Habit apps compared: what users love and leave" },
   };
 }
 
