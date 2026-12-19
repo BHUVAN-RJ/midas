@@ -7,6 +7,26 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-19: `{ op: "shell" }` full kinds list gains haptics.play, haptics.stop, sidekick.lock, worktree platform-shell, branch agent/platform-shell (NEEDS-EVIDENCE)
+
+- Asked by: agent `platform-shell` (staging round), 2026-12-19.
+- Tests: shell/MidasTests/ShellRequestKindsListedTests.swift `testTheFullListInOrderWithNoRepeats`;
+  shell/MidasTests/HomeScreenWidgetSheetTests.swift `testThePageCanAskWhetherThisBuildHasTheSheet`.
+- Change asked for: append "haptics.play", "haptics.stop", "sidekick.lock" after "open.link" in both exact lists, plus a
+  comment line in the second test.
+- Not made. The decision cited is written and dated only in docs/briefs/staging-round-2026-12-19.md (f119f3f, section 3:
+  haptics.play/stop "Listed in `supportedKinds`"; Face ID lock per Sidekick) and in midas-intel
+  docs/research/staging-round-2026-12-18-BRIEF.md ("Every Sidekick: offline open; Face ID lock per Sidekick"). Neither is
+  docs/PRODUCT.md or the midas-intel design doc (docs/designs/jess-personal-assistant-shell.md); PRODUCT.md (branch and
+  main) still lists haptics as "later" and has no 2026-12-18/19 entry. Additionally, `sidekick.lock` as a request kind is
+  not in the brief: the brief says "No page change" and asks for a toggle in the "?" / settings sheet; the request kind
+  is this branch's own design (SidekickLock.swift header), not a founder decision.
+- Evidence that would change the answer: a dated founder entry in docs/PRODUCT.md (or the midas-intel design doc) that
+  (a) adds the haptics.play / haptics.stop request kinds listed in `{ op: "shell" }`, and (b) adds a `sidekick.lock`
+  request kind the page writes to toggle the lock (or states that the "?" menu toggle is done through a request listed
+  in `{ op: "shell" }`). With that merged into the branch, the requested change (append the three, keep order and the
+  no-repeats check) would be accepted as asked.
+
 ## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
 
 - Asked by: the lead session, 2026-12-04, after merging agent/daily-planner into origin/main (merge 8e3bd2d) turned the

@@ -65,6 +65,9 @@ final class ShellServices {
     let locks: SidekickLockCenter
     /// haptics.play / haptics.stop for the page in front (founder, 2026-12-18).
     let haptics: HapticsRequestCenter
+    /// The lock set told to the server (PUT /me/sidekick-locks): its pushes hide text and the
+    /// connector refuses a locked Sidekick (agreed with reminder-queue, 2026-12-19).
+    let lockSync: SidekickLockSyncCenter
 
     /// Records the shell reads, checked when a Sidekick writes them: a bad reminder or a broken
     /// `widget:` description is refused with the reason.
@@ -124,6 +127,12 @@ final class ShellServices {
             locks.isLocked(sidekickId)
         }
         storeChannel.lockStatus = isLocked
+        let lockSyncAPI = RemoteSidekickLockSync(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        func currentLockedIds() -> Set<String> {
+            locks.lockedIds
+        }
+        let lockSync = SidekickLockSyncCenter(api: lockSyncAPI, lockedIds: currentLockedIds)
+        self.lockSync = lockSync
         let haptics = HapticsRequestCenter(store: store, player: CoreHapticsPlayer())
         self.haptics = haptics
         // The notifications' subtitle is the Sidekick's name as on its home tile (layout A, founder
@@ -157,6 +166,8 @@ final class ShellServices {
         let fileTransfer = RemoteFileTransfer(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         self.storeChannel.fileStore = fileStore
         self.storeChannel.fileTransfer = fileTransfer
+        // Files with no size cap come in parts, appended on disk (founder, 2026-12-18)
+        self.storeChannel.fileParts = FilePartsReceiver(directoryURL: FilePartsReceiver.defaultDirectoryURL())
         let syncAPI = RemoteRecordSyncAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
         self.recordSync = RecordSync(store: store, api: syncAPI, fileStore: fileStore, fileTransfer: fileTransfer)
         self.recordSync.startSyncingAfterWrites()
@@ -219,6 +230,9 @@ final class ShellServices {
             sidekickWidgets.publish()
             Task { @MainActor in
                 await engineForLocks.refresh()
+            }
+            Task { @MainActor in
+                await lockSync.send()
             }
         }
         locks.onLocksChanged = redoAfterLockChange

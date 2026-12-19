@@ -149,6 +149,8 @@ struct MidasApp: App {
             return
         }
         let services = ShellServices.shared
+        // The lock set to the server on every open, so a send that failed offline is made good
+        await services.lockSync.send()
         await services.bundlePrefetcher.refresh(entries: services.directory.entries)
     }
 

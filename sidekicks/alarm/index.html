@@ -148,9 +148,11 @@ body.big .next .label, body.big .row .sub { font-size: 19px; }
 // nothing is written. `update` merges a patch into the stored record: a field set to null is
 // removed, an object field is merged, every other field is replaced.
 //
-// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
-// shell keeps the file, sends it to the server before the record that points to it, and gives it
-// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+// A record holds at most 64 KB. Images, videos and other files go through `putFile` (any size,
+// founder 2026-12-18; a file over 8 MB goes to the shell in parts so its bytes never sit whole in
+// memory): the shell keeps the file, sends it to the server before the record that points to it,
+// and gives it back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the
+// same way.
 //
 // Opened from a jess work log card (founder, 2026-10-31), the page is told which record jess
 // changed: give every record's element `data-key="<its key>"` and the change is found, centred
@@ -202,7 +204,62 @@ var store = (function createMidasStore() {
     return reply.records;
   }
 
+  // The size of one part of a large file (the server's parts are 8 MB too).
+  var FILE_PART_BYTES = 8 * 1024 * 1024;
+
   async function putFile(blob) {
+    if (blob.size > FILE_PART_BYTES) {
+      var partsReference = await putFileInParts(blob);
+      if (partsReference) {
+        return partsReference;
+      }
+    }
+    return putWholeFile(blob);
+  }
+
+  // An older shell answers "unknown op file-start": null, and the file goes in one put as before.
+  async function startFileParts(blob) {
+    try {
+      var reply = await sendToShell({ op: 'file-start', contentType: blob.type || 'application/octet-stream', size: blob.size });
+      return reply.uploadId;
+    } catch (error) {
+      var message = String(error && error.message);
+      if (message.indexOf('unknown op') === 0) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async function sendFilePart(uploadId, part, offset) {
+    var partBytes = await new Response(part).arrayBuffer();
+    var partURL = filesURL + '/parts/' + encodeURIComponent(uploadId) + '?offset=' + offset;
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: partBytes,
+    };
+    var response = await fetch(partURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+  }
+
+  async function putFileInParts(blob) {
+    var uploadId = await startFileParts(blob);
+    if (!uploadId) {
+      return null;
+    }
+    for (var offset = 0; offset < blob.size; offset += FILE_PART_BYTES) {
+      var part = blob.slice(offset, offset + FILE_PART_BYTES);
+      await sendFilePart(uploadId, part, offset);
+    }
+    var finished = await sendToShell({ op: 'file-finish', uploadId: uploadId });
+    return finished.ref;
+  }
+
+  async function putWholeFile(blob) {
     // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
     var bytes = await new Response(blob).arrayBuffer();
     var requestOptions = {

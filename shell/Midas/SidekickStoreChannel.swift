@@ -33,6 +33,8 @@ final class SidekickStoreChannel {
     /// GET <filesPath>/<id> gives the bytes back (plan section 7; shell/sdk/midas-store.js
     /// `store.putFile` and `store.fileUrl`).
     static let filesPath = "/_midas/files"
+    /// POST <filePartsPath>/<uploadId>?offset=<n>: one part of a large file (FileParts.swift).
+    static let filePartsPath = "/_midas/files/parts"
     /// The server keeps values up to this size (backend/src/sync.ts MAX_VALUE_BYTES); a larger
     /// one is refused at write time so every record on the phone can be backed up.
     static let maxValueBytes = 64 * 1024
@@ -56,6 +58,10 @@ final class SidekickStoreChannel {
     /// The alarm requests (preview a sound, ask for alarms) and AlarmKit's permission for
     /// `{ op: "shell" }`; nil in a channel without them, which then lists neither.
     var alarmRequests: AlarmShellRequests?
+    /// Files received in parts (FileParts.swift); nil answers "unknown op" to file-start and
+    /// file-finish, like an older shell, so the page falls back to the single put.
+    var fileParts: FilePartsReceiver?
+
     /// Whether the asking Sidekick is locked with Face ID, answered by `{ op: "shell" }` as
     /// `locked` (SidekickLock.swift); nil leaves `locked` out.
     var lockStatus: (@MainActor (_ sidekickId: String) -> Bool)?
@@ -113,6 +119,10 @@ final class SidekickStoreChannel {
             return Self.success(["focus": focus?.json ?? .null])
         case "recorder":
             return Self.success(["recorder": recorderStatus?(sidekickId) ?? .null])
+        case "file-start" where fileParts != nil && fileStore != nil:
+            return handleFileStart(sidekickId: sidekickId, request: request)
+        case "file-finish" where fileParts != nil && fileStore != nil:
+            return handleFileFinish(sidekickId: sidekickId, request: request)
         default:
             return Self.failure("unknown op \(operation)")
         }
@@ -227,13 +237,93 @@ final class SidekickStoreChannel {
         guard !body.isEmpty else {
             return Self.failure("file is empty")
         }
-        guard body.count <= FileStore.maxFileBytes else {
-            return Self.failure("file is over \(FileStore.maxFileBytes) bytes")
-        }
+        // No size cap (founder, 2026-12-18): large files reach the server in parts
         let cleanContentType = contentType?.isEmpty == false ? contentType! : "application/octet-stream"
         do {
             let fileId = try fileStore.save(body, contentType: cleanContentType)
             return Self.success(["ref": .string(FileStore.reference(for: fileId))])
+        } catch {
+            return Reply(statusCode: 500, body: .object(["ok": .bool(false), "error": .string("could not save the file")]))
+        }
+    }
+
+    /// A single put whose body WebKit streamed: already copied to a file on disk by the scheme
+    /// handler, moved into the store without reading it.
+    func handleFilePut(sidekickId: String, fileURL: URL, contentType: String?) -> Reply {
+        guard let fileStore else {
+            try? FileManager.default.removeItem(at: fileURL)
+            return Self.failure("files are not available")
+        }
+        let size = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber)?.intValue ?? 0
+        guard size > 0 else {
+            try? FileManager.default.removeItem(at: fileURL)
+            return Self.failure("file is empty")
+        }
+        let cleanContentType = contentType?.isEmpty == false ? contentType! : "application/octet-stream"
+        do {
+            let fileId = try fileStore.adoptFile(at: fileURL, contentType: cleanContentType)
+            return Self.success(["ref": .string(FileStore.reference(for: fileId))])
+        } catch {
+            try? FileManager.default.removeItem(at: fileURL)
+            return Reply(statusCode: 500, body: .object(["ok": .bool(false), "error": .string("could not save the file")]))
+        }
+    }
+
+    private func handleFileStart(sidekickId: String, request: JSONValue) -> Reply {
+        guard let fileParts else {
+            return Self.failure("unknown op file-start")
+        }
+        var expectedSize: Int?
+        if let size = request["size"]?.numberValue {
+            guard size > 0, size == size.rounded() else {
+                return Self.failure("size must be a whole number over 0")
+            }
+            expectedSize = Int(size)
+        }
+        do {
+            let uploadId = try fileParts.start(sidekickId: sidekickId, contentType: request["contentType"]?.stringValue, expectedSize: expectedSize)
+            return Self.success(["uploadId": .string(uploadId)])
+        } catch let partsError as FilePartsError {
+            return Reply(statusCode: 500, body: .object(["ok": .bool(false), "error": .string(partsError.message)]))
+        } catch {
+            return Reply(statusCode: 500, body: .object(["ok": .bool(false), "error": .string("could not save the file")]))
+        }
+    }
+
+    /// One part's bytes (POST <filesPath>/parts/<uploadId>?offset=<n>).
+    func handleFilePart(sidekickId: String, uploadId: String, offset: Int?, body: Data) -> Reply {
+        guard let fileParts else {
+            return Self.failure("files are not available")
+        }
+        guard let offset, offset >= 0 else {
+            return Self.failure("missing offset")
+        }
+        guard !body.isEmpty else {
+            return Self.failure("part is empty")
+        }
+        do {
+            let received = try fileParts.append(sidekickId: sidekickId, uploadId: uploadId, offset: offset, bytes: body)
+            return Self.success(["received": .number(Double(received))])
+        } catch let partsError as FilePartsError {
+            return Self.failure(partsError.message)
+        } catch {
+            return Self.failure("could not save the file")
+        }
+    }
+
+    private func handleFileFinish(sidekickId: String, request: JSONValue) -> Reply {
+        guard let fileParts, let fileStore else {
+            return Self.failure("unknown op file-finish")
+        }
+        guard let uploadId = request["uploadId"]?.stringValue else {
+            return Self.failure("missing uploadId")
+        }
+        do {
+            let finished = try fileParts.finish(sidekickId: sidekickId, uploadId: uploadId)
+            let fileId = try fileStore.adoptFile(at: finished.fileURL, contentType: finished.contentType)
+            return Self.success(["ref": .string(FileStore.reference(for: fileId))])
+        } catch let partsError as FilePartsError {
+            return Self.failure(partsError.message)
         } catch {
             return Reply(statusCode: 500, body: .object(["ok": .bool(false), "error": .string("could not save the file")]))
         }

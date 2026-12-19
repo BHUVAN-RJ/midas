@@ -236,26 +236,48 @@ struct OfflineFirstSidekickBundleLoader: SidekickBundleLoading {
         case timedOut
     }
 
-    /// The fetch's result, or `.timedOut` once `wait` has passed. Awaiting a task's value does not
+    /// The fetch's result, or `.timedOut` once `wait` has passed, whichever comes first. Not a
+    /// task group: a group waits for all its children before it returns, so a slow fetch would
+    /// hold the open (seen in the draft check, 2026-12-19). Awaiting a task's value does not
     /// cancel the task, so a fetch that loses the race still finishes and saves.
     static func firstOutcome(of fetchTask: Task<SidekickBundle, Error>, waitingAtMost wait: Duration) async -> FetchOutcome {
-        await withTaskGroup(of: FetchOutcome.self) { group in
-            group.addTask {
+        let race = FirstOutcomeRace()
+        return await withCheckedContinuation { continuation in
+            race.start(continuation)
+            Task {
                 do {
                     let bundle = try await fetchTask.value
-                    return .fetched(bundle)
+                    race.finish(.fetched(bundle))
                 } catch {
-                    return .failed(error)
+                    race.finish(.failed(error))
                 }
             }
-            group.addTask {
+            Task {
                 try? await Task.sleep(for: wait)
-                return .timedOut
+                race.finish(.timedOut)
             }
-            let first = await group.next() ?? .timedOut
-            group.cancelAll()
-            return first
         }
+    }
+}
+
+/// Resumes the open with the first outcome only; later ones are dropped.
+private final class FirstOutcomeRace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<OfflineFirstSidekickBundleLoader.FetchOutcome, Never>?
+
+    func start(_ newContinuation: CheckedContinuation<OfflineFirstSidekickBundleLoader.FetchOutcome, Never>) {
+        lock.withLock {
+            continuation = newContinuation
+        }
+    }
+
+    func finish(_ outcome: OfflineFirstSidekickBundleLoader.FetchOutcome) {
+        let waiting = lock.withLock {
+            let taken = continuation
+            continuation = nil
+            return taken
+        }
+        waiting?.resume(returning: outcome)
     }
 }
 

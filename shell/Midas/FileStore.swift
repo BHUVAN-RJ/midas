@@ -13,7 +13,9 @@ final class FileStore {
     }
 
     static let referencePrefix = "file:"
-    /// The server's limit (backend/src/files.ts MAX_FILE_BYTES).
+    /// The most one request to the server carries (backend/src/files.ts MAX_FILE_BYTES); larger
+    /// files go up in parts. Not a limit on a page's file: there is none (founder, 2026-12-18,
+    /// "Let's not cap the video size").
     static let maxFileBytes = 20 * 1024 * 1024
     static let fileIdPattern = #"^[A-Za-z0-9_-]{8,64}$"#
     private static let pendingFileName = "pending.json"
@@ -66,6 +68,23 @@ final class FileStore {
         return fileId
     }
 
+    /// Saves a file already on disk (a page's file received in parts, FileParts.swift) by moving
+    /// it in, so its bytes are never read into memory; queues it for upload. Returns its id.
+    func adoptFile(at sourceURL: URL, contentType: String) throws -> String {
+        let fileId = Self.newFileId()
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        let attributes = try FileManager.default.attributesOfItem(atPath: sourceURL.path)
+        let size = (attributes[.size] as? NSNumber)?.intValue ?? 0
+        try FileManager.default.moveItem(at: sourceURL, to: fileURL(fileId))
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: fileURL(fileId).path)
+        let encodedMeta = try JSONEncoder().encode(Meta(contentType: contentType, size: size, uploaded: false))
+        try encodedMeta.write(to: metaURL(fileId), options: [.atomic])
+        var pending = pendingUploads()
+        pending.append(fileId)
+        try writePending(pending)
+        return fileId
+    }
+
     /// Keeps a file fetched from the server, so the next read is local.
     func saveDownloaded(fileId: String, data: Data, contentType: String) throws {
         guard Self.isValidFileId(fileId) else {
@@ -75,7 +94,8 @@ final class FileStore {
     }
 
     func data(for fileId: String) -> (data: Data, contentType: String)? {
-        guard Self.isValidFileId(fileId), let meta = meta(for: fileId), let data = try? Data(contentsOf: fileURL(fileId)) else {
+        // Mapped, not read: a large video is paged in from disk as the upload or the page reads it
+        guard Self.isValidFileId(fileId), let meta = meta(for: fileId), let data = try? Data(contentsOf: fileURL(fileId), options: [.alwaysMapped]) else {
             return nil
         }
         return (data, meta.contentType)
