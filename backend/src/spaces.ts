@@ -181,6 +181,34 @@ function commentPostKey(innerKey: string, comment: Record<string, unknown>): str
   return `post:${rest.slice(0, lastColon)}`;
 }
 
+// A mirrored comment (lead, 2026-12-19): when a friend comments on my post, my page copies the
+// comment into my other friendship spaces. The copy keeps the friend's `by` and carries
+// copyOf: {space: "<spaceId>", key: "comment:..."}; only the author of the post it is on (in this
+// space) may write, change or delete such a copy.
+function isMirroredComment(value: Record<string, unknown>): boolean {
+  const copyOf = value.copyOf;
+  if (!isPlainObject(copyOf)) {
+    return false;
+  }
+  const isSpace = typeof copyOf.space === "string" && SPACE_ID_PATTERN.test(copyOf.space);
+  const isCommentKey = typeof copyOf.key === "string" && copyOf.key.startsWith(PHOTO_REEL_COMMENT_PREFIX);
+  return isSpace && isCommentKey;
+}
+
+async function isPostAuthor(input: RuleInput, comment: Record<string, unknown>): Promise<boolean> {
+  const postKey = commentPostKey(input.innerKey, comment);
+  const post = postKey === null ? null : await valueSeen(input, postKey);
+  return post !== null && post.by === input.personId;
+}
+
+// Photo Reel lets the post's author write a mirrored comment whose `by` is the friend who wrote it.
+async function photoReelForeignBy(input: RuleInput): Promise<boolean> {
+  if (input.value === null || !input.innerKey.startsWith(PHOTO_REEL_COMMENT_PREFIX) || !isMirroredComment(input.value)) {
+    return false;
+  }
+  return isPostAuthor(input, input.value);
+}
+
 async function photoReelProblem(input: RuleInput): Promise<string | null> {
   let isAuthored = false;
   for (const prefix of PHOTO_REEL_AUTHORED_PREFIXES) {
@@ -194,10 +222,11 @@ async function photoReelProblem(input: RuleInput): Promise<string | null> {
   }
   const stored = await valueSeen(input, input.innerKey);
   if (input.value !== null) {
-    if (input.value.by !== input.personId) {
+    const mirroredByPostAuthor = isComment && (await photoReelForeignBy(input));
+    if (input.value.by !== input.personId && !mirroredByPostAuthor) {
       return "by must be the writer";
     }
-    if (stored !== null && stored.by !== input.personId) {
+    if (stored !== null && stored.by !== input.personId && !mirroredByPostAuthor) {
       return "only its author can change it";
     }
     return null;
@@ -206,12 +235,8 @@ async function photoReelProblem(input: RuleInput): Promise<string | null> {
   if (stored === null || stored.by === input.personId) {
     return null;
   }
-  if (isComment) {
-    const postKey = commentPostKey(input.innerKey, stored);
-    const post = postKey === null ? null : await valueSeen(input, postKey);
-    if (post !== null && post.by === input.personId) {
-      return null;
-    }
+  if (isComment && (await isPostAuthor(input, stored))) {
+    return null;
   }
   return "only its author can delete it";
 }
@@ -221,6 +246,11 @@ type SidekickRule = (input: RuleInput) => Promise<string | null>;
 const SIDEKICK_RULES: Record<string, SidekickRule> = {
   "split-bills": splitBillsProblem,
   "photo-reel": photoReelProblem,
+};
+
+// A Sidekick may allow a shared write whose `by` is not the writer (checked before its rule runs).
+const FOREIGN_BY_RULES: Record<string, (input: RuleInput) => Promise<boolean>> = {
+  "photo-reel": photoReelForeignBy,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -350,8 +380,12 @@ export async function planSpaceOps(input: PushContextInput, ops: CleanOp[], rawV
     const personId = writer.person.person_id;
 
     if (value !== null && value.by !== undefined && value.by !== personId) {
-      plan.rejected.push({ opId: op.opId, error: "by must be the writer" });
-      continue;
+      const foreignByRule = FOREIGN_BY_RULES[op.sidekickId];
+      const allowed = foreignByRule !== undefined && (await foreignByRule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, pending }));
+      if (!allowed) {
+        plan.rejected.push({ opId: op.opId, error: "by must be the writer" });
+        continue;
+      }
     }
 
     // Schema: the space owner's version of the Sidekick, key without the space part.
