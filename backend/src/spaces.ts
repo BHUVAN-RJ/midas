@@ -5,6 +5,8 @@ import { apnsConfigFromEnv, sendApnsPush } from "./apns";
 import type { ApnsDevice, ApnsEnvironment } from "./apns";
 import { pushFetchFromEnv } from "./push";
 import { makeRecordChecker, recordSchema } from "./record-types";
+import { ownerKeyOf, spaceFileStatements } from "./file-access";
+import { GUEST_SIGN_IN_PAGE, GUEST_WEB_CSP, withGuestWebBits } from "./guest-web-pages";
 import type { CleanOp, RejectedOp } from "./sync";
 import { boundStatement, bytesToHex, isPlainObject, readJsonObjectBody, runAfterResponse, sha256Hex } from "./shared-helpers";
 
@@ -77,7 +79,7 @@ export function isSpaceKey(key: string): boolean {
 type SpaceRow = { id: string; sidekick_id: string; owner_user_id: string; created_at: string };
 type PersonRow = { space_id: string; person_id: string; user_id: string | null; role: string; joined_at: string | null; left_at: string | null; removed_at: string | null };
 
-async function spaceById(db: D1Database, spaceId: string): Promise<SpaceRow | null> {
+export async function spaceById(db: D1Database, spaceId: string): Promise<SpaceRow | null> {
   const statement = boundStatement(db, "SELECT id, sidekick_id, owner_user_id, created_at FROM spaces WHERE id = ?", spaceId);
   return statement.first<SpaceRow>();
 }
@@ -93,7 +95,7 @@ async function memberOf(db: D1Database, spaceId: string, userId: string): Promis
   return statement.first<PersonRow>();
 }
 
-async function personRow(db: D1Database, spaceId: string, personId: string): Promise<PersonRow | null> {
+export async function personRow(db: D1Database, spaceId: string, personId: string): Promise<PersonRow | null> {
   const statement = boundStatement(db, "SELECT space_id, person_id, user_id, role, joined_at, left_at, removed_at FROM space_people WHERE space_id = ? AND person_id = ?", spaceId, personId);
   return statement.first<PersonRow>();
 }
@@ -159,10 +161,66 @@ async function splitBillsProblem(input: RuleInput): Promise<string | null> {
   return null;
 }
 
+// Photo Reel (staging round, founder 2026-12-19; lead's rule request): a post or story is written,
+// changed or deleted only by its author (the person in its `by`). A comment is written and changed
+// only by its own author; it may be deleted by its author or by the author of the post it is on.
+// The post is the comment's `post` field ("<postId>" or "post:<postId>"), else the part of the key
+// between "comment:" and the last ":" ("comment:<postId>:<commentId>").
+const PHOTO_REEL_AUTHORED_PREFIXES = ["post:", "story:"];
+const PHOTO_REEL_COMMENT_PREFIX = "comment:";
+
+function commentPostKey(innerKey: string, comment: Record<string, unknown>): string | null {
+  if (typeof comment.post === "string" && comment.post.length > 0) {
+    return comment.post.startsWith("post:") ? comment.post : `post:${comment.post}`;
+  }
+  const rest = innerKey.slice(PHOTO_REEL_COMMENT_PREFIX.length);
+  const lastColon = rest.lastIndexOf(":");
+  if (lastColon <= 0) {
+    return null;
+  }
+  return `post:${rest.slice(0, lastColon)}`;
+}
+
+async function photoReelProblem(input: RuleInput): Promise<string | null> {
+  let isAuthored = false;
+  for (const prefix of PHOTO_REEL_AUTHORED_PREFIXES) {
+    if (input.innerKey.startsWith(prefix)) {
+      isAuthored = true;
+    }
+  }
+  const isComment = input.innerKey.startsWith(PHOTO_REEL_COMMENT_PREFIX);
+  if (!isAuthored && !isComment) {
+    return null;
+  }
+  const stored = await valueSeen(input, input.innerKey);
+  if (input.value !== null) {
+    if (input.value.by !== input.personId) {
+      return "by must be the writer";
+    }
+    if (stored !== null && stored.by !== input.personId) {
+      return "only its author can change it";
+    }
+    return null;
+  }
+  // A delete
+  if (stored === null || stored.by === input.personId) {
+    return null;
+  }
+  if (isComment) {
+    const postKey = commentPostKey(input.innerKey, stored);
+    const post = postKey === null ? null : await valueSeen(input, postKey);
+    if (post !== null && post.by === input.personId) {
+      return null;
+    }
+  }
+  return "only its author can delete it";
+}
+
 type SidekickRule = (input: RuleInput) => Promise<string | null>;
 
 const SIDEKICK_RULES: Record<string, SidekickRule> = {
   "split-bills": splitBillsProblem,
+  "photo-reel": photoReelProblem,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -347,6 +405,14 @@ export async function planSpaceOps(input: PushContextInput, ops: CleanOp[], rawV
     const notify = storedValue !== null && typeof storedValue.notify === "string" ? storedValue.notify.slice(0, MAX_NOTIFY_LENGTH) : null;
     const valueText = storedValue === null ? null : JSON.stringify(storedValue);
     plan.statements.push(insertSpaceOpStatement(input.db, op, spaceKey, valueText, personId, input.userId, input.receivedAt));
+    // Files the record references become readable by the space (file-access.ts), as the writer's.
+    if (storedValue !== null) {
+      const writerOwnerKey = input.guest !== null ? ownerKeyOf({ kind: "guest", spaceId: input.guest.spaceId, personId: input.guest.personId }) : input.userId;
+      if (writerOwnerKey !== null) {
+        const fileStatements = spaceFileStatements(input.db, spaceKey.spaceId, personId, writerOwnerKey, storedValue, input.receivedAt);
+        plan.statements.push(...fileStatements);
+      }
+    }
     pending.set(`${spaceKey.spaceId}/${spaceKey.innerKey}`, storedValue);
     plan.accepted.push(op.opId);
     if (notify !== null && notify.length > 0) {
@@ -670,7 +736,7 @@ inviteRoutes.post("/claim", handleClaimInvite);
 // Web guests (docs/SHARING.md section 3, "Join (web)"). /i/<token> makes a guest session and
 // serves the Sidekick's own page; the page's store calls /_midas/store on this origin.
 
-type GuestRow = { token_hash: string; space_id: string; person_id: string };
+export type GuestRow = { token_hash: string; space_id: string; person_id: string };
 
 function readCookie(c: Context, name: string): string | null {
   const header = c.req.header("Cookie") ?? "";
@@ -683,7 +749,7 @@ function readCookie(c: Context, name: string): string | null {
   return null;
 }
 
-async function guestFromCookie(c: Context<{ Bindings: SpaceBindings }>): Promise<GuestRow | null> {
+export async function guestFromCookie(c: Context<{ Bindings: SpaceBindings }>): Promise<GuestRow | null> {
   const token = readCookie(c, GUEST_COOKIE);
   if (token === null || token.length < 20) {
     return null;
@@ -720,7 +786,10 @@ async function guestPage(env: SpaceBindings, space: SpaceRow): Promise<Response>
   if (html === null) {
     return new Response(EXPIRED_PAGE, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
-  return new Response(html.body, {
+  // The page as built, plus the web app bits (manifest, Add to Home Screen) and the passkey sheet
+  // (guest-web-pages.ts, staging round 2026-12-19).
+  const pageText = withGuestWebBits(await html.text());
+  return new Response(pageText, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -767,7 +836,9 @@ async function handleInviteOpen(c: Context<{ Bindings: SpaceBindings }>) {
 async function handleGuestPage(c: Context<{ Bindings: SpaceBindings }>) {
   const guest = await guestFromCookie(c);
   if (guest === null) {
-    return new Response(EXPIRED_PAGE, { status: 410, headers: { "Content-Type": "text/html; charset=utf-8" } });
+    // No session in this browser (a later visit, or the Home Screen web app): sign in with the
+    // guest's passkey (guest-web.ts).
+    return new Response(GUEST_SIGN_IN_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": GUEST_WEB_CSP } });
   }
   const space = await spaceById(c.env.DB, guest.space_id);
   if (space === null) {
