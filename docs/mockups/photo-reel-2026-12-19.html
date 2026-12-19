@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Reel prototype, 2026-12-19</title>
+<style>
+/* Prototype only: self-contained, no CDN. Photos are drawn with gradients. iPhone 16 Pro: 402 x 874 pt. */
+:root { --desk: #ECEBE8; --desk-ink: #111; --desk-ink2: #6B6B6B; --desk-card: #fff; }
+@media (prefers-color-scheme: dark) { :root { --desk: #0B0B0B; --desk-ink: #F2F2F2; --desk-ink2: #9A9A9A; --desk-card: #1A1A1A; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+.desk { display: flex; gap: 32px; padding: 28px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+.side { width: 360px; }
+.side h1 { font-size: 22px; margin: 0 0 4px; }
+.side .sub { color: var(--desk-ink2); margin: 0 0 18px; }
+.group { background: var(--desk-card); border-radius: 14px; padding: 6px 0; margin: 0 0 16px; }
+.group h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--desk-ink2); margin: 10px 16px 4px; }
+.pick { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 10px 16px; cursor: pointer; }
+.pick .dot { width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--desk-ink2); flex: none; display: grid; place-items: center; }
+.pick.on .dot { border-color: var(--desk-ink); background: var(--desk-ink); }
+.pick.on .dot::after { content: ""; width: 8px; height: 8px; border-radius: 4px; background: var(--desk-card); }
+.pick b { display: block; }
+.pick span.d { color: var(--desk-ink2); font-size: 13px; }
+.screens { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.screens button, .modes button { border: 1px solid var(--desk-ink2); background: none; color: inherit; border-radius: 16px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.screens button.on, .modes button.on { background: var(--desk-ink); color: var(--desk); border-color: var(--desk-ink); }
+.modes { display: flex; gap: 8px; margin: 0 0 16px; }
+.copy { width: 100%; padding: 11px; border-radius: 12px; border: 0; background: var(--desk-ink); color: var(--desk); font: inherit; font-weight: 600; cursor: pointer; }
+.picked { font-size: 12px; color: var(--desk-ink2); margin-top: 8px; white-space: pre-wrap; }
+.taps { font-size: 13px; color: var(--desk-ink2); margin: 0 0 16px; }
+
+/* ---------- The phone ---------- */
+.phone { width: 402px; height: 874px; border-radius: 56px; background: #000; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+.screen { width: 100%; height: 100%; border-radius: 46px; overflow: hidden; position: relative; background: var(--bg); color: var(--ink); }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 18px; background: #000; z-index: 50; }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 34px 6px; font-weight: 600; font-size: 16px; }
+
+/* Looks (pick 1). Light and dark per look. */
+.screen { --bg: #FFFFFF; --bg2: #F3F2EF; --ink: #111111; --ink2: #6B6B6B; --rule: rgba(17,17,17,.12); --accent: #FF6347; --ring: #111111; --ring-seen: #CFCFCF; --tab: #FFFFFF; }
+.screen.dark { --bg: #000000; --bg2: #1C1C1C; --ink: #F5F5F5; --ink2: #A3A3A3; --rule: rgba(255,255,255,.14); --accent: #FF7A62; --ring: #F5F5F5; --ring-seen: #3A3A3A; --tab: #000000; }
+.screen.look-film { --bg: #F6F1E7; --bg2: #ECE5D6; --ink: #2B2620; --ink2: #7A6F60; --rule: rgba(43,38,32,.14); --accent: #C9542F; --ring: #C9542F; --ring-seen: #D6CCBA; --tab: #F6F1E7; }
+.screen.look-film.dark { --bg: #17130E; --bg2: #241E17; --ink: #F1E8D8; --ink2: #A89A86; --rule: rgba(241,232,216,.14); --accent: #E8805C; --ring: #E8805C; --ring-seen: #3B3228; --tab: #17130E; }
+.screen.look-dark { --bg: #0E0E0E; --bg2: #1C1C1C; --ink: #F5F5F5; --ink2: #9A9A9A; --rule: rgba(255,255,255,.12); --accent: #CEFF00; --ring: #CEFF00; --ring-seen: #333; --tab: #0E0E0E; }
+.screen.look-dark.dark { --bg: #000; }
+
+.app { position: absolute; top: 54px; left: 0; right: 0; bottom: 0; overflow-y: auto; padding-bottom: 96px; scrollbar-width: none; }
+.app::-webkit-scrollbar { display: none; }
+.top { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 8px; }
+.brand { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.brand.hand { font-family: "Bradley Hand", "Segoe Script", cursive; font-weight: 700; font-size: 30px; letter-spacing: 0; }
+.help { width: 30px; height: 30px; border-radius: 15px; background: var(--bg2); color: var(--ink2); font-weight: 600; border: 0; }
+
+/* Stories row */
+.stories { display: flex; gap: 14px; padding: 4px 14px 12px; overflow-x: auto; border-bottom: 1px solid var(--rule); scrollbar-width: none; }
+.story { width: 70px; text-align: center; font-size: 12px; color: var(--ink); flex: none; cursor: pointer; }
+.story .ring { width: 70px; height: 70px; border-radius: 35px; padding: 3px; border: 2.5px solid var(--ring); }
+.story.seen .ring { border-color: var(--ring-seen); }
+.ring.square { border-radius: 18px; }
+.ring.square .face { border-radius: 14px; }
+.story.mine .ring { border-color: transparent; position: relative; }
+.story.mine .plus { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 11px; background: var(--ink); color: var(--bg); border: 2px solid var(--bg); font-weight: 700; line-height: 17px; font-size: 16px; }
+.face { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 22px; }
+.story .nm { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Feed post */
+.post { margin: 0 0 18px; }
+.post.card { margin: 12px 12px 18px; background: var(--bg2); border-radius: 18px; overflow: hidden; }
+.who { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.who .av { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px; }
+.who .n { font-weight: 600; flex: 1; }
+.who .t { color: var(--ink2); font-size: 13px; }
+.photo { width: 100%; aspect-ratio: 4 / 5; position: relative; }
+.photo .count { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; border-radius: 12px; padding: 3px 9px; }
+.photo .play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 44px; text-shadow: 0 2px 12px rgba(0,0,0,.4); }
+.dots { display: flex; justify-content: center; gap: 5px; padding: 9px 0 0; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--ring-seen); }
+.dots i.on { background: var(--accent); }
+.acts { display: flex; gap: 16px; padding: 8px 14px 2px; }
+.acts button { background: none; border: 0; color: var(--ink); font: inherit; font-weight: 600; padding: 0; display: flex; gap: 6px; align-items: center; }
+.cap { padding: 4px 14px; }
+.cap b { margin-right: 6px; }
+.morec { padding: 2px 14px; color: var(--ink2); font-size: 14px; }
+.new { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent); margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; }
+
+/* Tab bar */
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: var(--tab); border-top: 1px solid var(--rule); display: flex; justify-content: space-around; padding-top: 10px; z-index: 10; }
+.tabs button { background: none; border: 0; color: var(--ink2); font: inherit; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 80px; }
+.tabs button.on { color: var(--ink); font-weight: 600; }
+.tabs svg { width: 27px; height: 27px; }
+.tabs .newb svg { width: 30px; height: 30px; }
+
+/* Profile */
+.prof { display: flex; align-items: center; gap: 18px; padding: 8px 16px 14px; }
+.prof .big { width: 84px; height: 84px; border-radius: 42px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 32px; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 18px; }
+.stat span { font-size: 13px; color: var(--ink2); }
+.pbtns { display: flex; gap: 8px; padding: 0 16px 14px; }
+.pbtns button { flex: 1; background: var(--bg2); border: 0; color: var(--ink); border-radius: 10px; padding: 9px; font: inherit; font-weight: 600; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.grid .cell { aspect-ratio: 3 / 4; position: relative; }
+.grid .cell .ic { position: absolute; top: 6px; right: 7px; color: #fff; font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+
+/* Comments sheet */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 160px; background: var(--bg); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.25); z-index: 30; display: flex; flex-direction: column; }
+.sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--ring-seen); margin: 8px auto 4px; }
+.sheet h3 { text-align: center; margin: 4px 0 8px; font-size: 16px; }
+.clist { flex: 1; overflow-y: auto; padding: 0 16px; border-top: 1px solid var(--rule); }
+.cm { display: flex; gap: 10px; padding: 12px 0 0; }
+.cm.reply { padding-left: 42px; }
+.cm .av { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
+.cm .b b { margin-right: 6px; }
+.cm .meta { color: var(--ink2); font-size: 12px; margin-top: 3px; }
+.cm .meta button { background: none; border: 0; color: var(--ink2); font: inherit; font-weight: 600; padding: 0; margin-left: 10px; }
+.cbox { display: flex; gap: 8px; padding: 10px 14px 34px; border-top: 1px solid var(--rule); }
+.cbox input { flex: 1; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 20px; padding: 10px 14px; font: inherit; }
+.cbox button { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 700; }
+
+/* New post */
+.np-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; }
+.np-top button { background: none; border: 0; font: inherit; color: var(--ink); }
+.np-top .share { color: var(--accent); font-weight: 700; }
+.np-strip { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; }
+.np-strip .th { width: 92px; height: 115px; border-radius: 8px; flex: none; position: relative; }
+.np-strip .th i { position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; font-style: normal; display: grid; place-items: center; font-weight: 700; }
+.np-cap { margin: 10px 16px; border: 0; border-bottom: 1px solid var(--rule); width: calc(100% - 32px); background: none; color: var(--ink); font: inherit; font-size: 17px; padding: 10px 0; }
+.np-row { display: flex; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+.np-row span { color: var(--ink2); }
+.kind { display: flex; gap: 8px; justify-content: center; padding: 14px; }
+.kind button { border: 0; border-radius: 16px; padding: 7px 18px; font: inherit; font-weight: 600; background: var(--bg2); color: var(--ink2); }
+.kind button.on { background: var(--ink); color: var(--bg); }
+
+/* Story viewer */
+.viewer { position: absolute; inset: 0; z-index: 40; background: #000; color: #fff; }
+.viewer .media { position: absolute; inset: 0; }
+.viewer .bars { position: absolute; top: 58px; left: 10px; right: 10px; display: flex; gap: 4px; }
+.viewer .bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); overflow: hidden; }
+.viewer .bars i.done { background: #fff; }
+.viewer .bars i.now::after { content: ""; display: block; height: 100%; width: 45%; background: #fff; }
+.viewer .vwho { position: absolute; top: 70px; left: 14px; right: 14px; display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.viewer .vwho .av { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; font-size: 13px; }
+.viewer .vwho .t { opacity: .7; font-weight: 400; }
+.viewer .x { margin-left: auto; font-size: 26px; background: none; border: 0; color: #fff; }
+.viewer .vcap { position: absolute; bottom: 110px; left: 16px; right: 16px; font-size: 17px; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.viewer .vreply { position: absolute; bottom: 40px; left: 14px; right: 14px; border: 1px solid rgba(255,255,255,.6); border-radius: 24px; padding: 12px 16px; color: rgba(255,255,255,.8); }
+
+/* Friends */
+.fr { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.fr .av { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: #fff; font-weight: 700; }
+.fr .n { flex: 1; font-weight: 600; }
+.fr .n span { display: block; font-weight: 400; color: var(--ink2); font-size: 13px; }
+.fr button { border: 0; border-radius: 9px; padding: 7px 14px; font: inherit; font-weight: 600; font-size: 14px; background: var(--bg2); color: var(--ink); }
+.fr button.p { background: var(--ink); color: var(--bg); }
+.h2 { font-size: 22px; font-weight: 800; padding: 4px 16px 10px; }
+
+/* Photos as gradients */
+.g1 { background: linear-gradient(160deg, #F7B267 0%, #F4845F 45%, #7C3E66 100%); }
+.g2 { background: linear-gradient(200deg, #A8E6CF 0%, #3D84A8 60%, #46CDCF 100%); }
+.g3 { background: linear-gradient(180deg, #2E3A59 0%, #6A4C93 55%, #F7B801 100%); }
+.g4 { background: linear-gradient(140deg, #E9D8A6 0%, #94D2BD 50%, #0A9396 100%); }
+.g5 { background: linear-gradient(170deg, #FFDDD2 0%, #E29578 55%, #83C5BE 100%); }
+.g6 { background: linear-gradient(190deg, #22223B 0%, #4A4E69 40%, #C9ADA7 100%); }
+.g7 { background: linear-gradient(120deg, #FFD6A5 0%, #FDFFB6 40%, #CAFFBF 100%); }
+.g8 { background: linear-gradient(210deg, #3A0CA3 0%, #F72585 100%); }
+.g9 { background: linear-gradient(160deg, #606C38 0%, #DDA15E 100%); }
+.a1 { background: #FF6347; } .a2 { background: #30D5C8; color: #111 !important; } .a3 { background: #2E2E2E; } .a4 { background: #9CAF88; color: #111 !important; } .a5 { background: #C41E3A; }
+</style>
+</head>
+<body>
+<div class="desk">
+  <div class="phone"><div class="screen" id="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div><div id="app"></div></div></div>
+  <div class="side">
+    <h1>Photo Reel</h1>
+    <p class="sub">Prototype, 2026-12-19. Tap the rows to pick; tap inside the phone to move around. Build goes ahead with the first row of each.</p>
+    <div class="modes"><button data-mode="light" class="on">Light</button><button data-mode="dark">Dark</button></div>
+    <div class="screens" id="screens"></div>
+    <p class="taps" id="taps"></p>
+    <div id="picks"></div>
+    <button class="copy" id="copy">Copy Picks</button>
+    <div class="picked" id="picked"></div>
+  </div>
+</div>
+<script>
+(function prototype() {
+  'use strict';
+
+  // Pick rows: the look is open here (founder, 2026-12-19: "prototypes for me to select and choose from").
+  // The first option of each is the default the build uses.
+  var PICKS = [
+    { id: 'look', title: 'Look', options: [
+      { id: 'paper', name: 'Paper', d: 'White and ink like Midas, tomato for new things' },
+      { id: 'film', name: 'Film', d: 'Warm paper, rust accent' },
+      { id: 'dark', name: 'Night', d: 'Black always, volt accent' } ] },
+    { id: 'feed', title: 'Posts in the feed', options: [
+      { id: 'full', name: 'Edge to edge', d: 'Like Instagram: photo full width, 4:5' },
+      { id: 'card', name: 'Cards', d: 'Rounded card per post, a little air around' } ] },
+    { id: 'ring', title: 'Story faces', options: [
+      { id: 'round', name: 'Round', d: 'Circle with a ring, grey once seen' },
+      { id: 'square', name: 'Rounded square', d: 'Its own shape, not Instagram\'s' } ] },
+    { id: 'title', title: 'Title at the top', options: [
+      { id: 'sans', name: 'Photo Reel, bold', d: 'SF Pro, like the other Sidekicks' },
+      { id: 'hand', name: 'Photo Reel, handwritten', d: 'The Midas hand' } ] }
+  ];
+  var SCREENS = [
+    { id: 'feed', name: 'Feed', taps: 'Open: feed first, stories on top. 0 taps.' },
+    { id: 'story', name: 'Story', taps: 'Watch a story: 1 tap on a face. Tap right for next.' },
+    { id: 'comments', name: 'Comments', taps: 'Comment: 1 tap, type, Post. Reply: 1 tap on Reply.' },
+    { id: 'new', name: 'New Post', taps: 'Post: + , pick photos (up to 20), Share. 3 taps. Story: + , Story, pick, Share.' },
+    { id: 'profile', name: 'Profile', taps: 'A friend\'s grid: tap their name. My grid: Profile tab.' },
+    { id: 'friends', name: 'Friends', taps: 'Add a friend: Friends, Add Friend, name, Invite (Messages). Mutual: both see each other.' }
+  ];
+  var state = { screen: 'feed', mode: 'light', look: 'paper', feed: 'full', ring: 'round', title: 'sans' };
+
+  var FRIENDS = [
+    { n: 'Aman', a: 'a1', seen: false }, { n: 'Priya', a: 'a2', seen: false },
+    { n: 'Kai', a: 'a3', seen: true }, { n: 'Sam', a: 'a4', seen: true }, { n: 'Leo', a: 'a5', seen: true }
+  ];
+
+  function face(friend, size) {
+    return '<div class="face ' + friend.a + '" style="font-size:' + size + 'px">' + friend.n.charAt(0) + '</div>';
+  }
+
+  function storiesRow() {
+    var ringClass = state.ring === 'square' ? 'ring square' : 'ring';
+    var html = '<div class="stories"><div class="story mine" data-go="new"><div class="' + ringClass + '">' +
+      '<div class="face g5" style="color:#111">B</div><div class="plus">+</div></div><div class="nm">Story</div></div>';
+    FRIENDS.forEach(function storyFace(friend) {
+      html += '<div class="story' + (friend.seen ? ' seen' : '') + '" data-go="story"><div class="' + ringClass + '">' + face(friend, 24) + '</div><div class="nm">' + friend.n + '</div></div>';
+    });
+    return html + '</div>';
+  }
+
+  function postHtml(who, av, time, photo, count, caption, comments, isNew, video) {
+    var cls = state.feed === 'card' ? 'post card' : 'post';
+    var dots = '';
+    if (count > 1) {
+      dots = '<div class="dots">';
+      for (var i = 0; i < Math.min(count, 5); i += 1) { dots += '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }
+      dots += '</div>';
+    }
+    return '<div class="' + cls + '"><div class="who"><div class="av ' + av + '">' + who.charAt(0) + '</div><div class="n" data-go="profile">' + who +
+      (isNew ? '<span class="new">New</span>' : '') + '</div><div class="t">' + time + '</div></div>' +
+      '<div class="photo ' + photo + '">' + (count > 1 ? '<div class="count">1/' + count + '</div>' : '') + (video ? '<div class="play">▶</div>' : '') + '</div>' + dots +
+      '<div class="acts"><button data-go="comments">💬 Comment</button></div>' +
+      '<div class="cap"><b>' + who + '</b>' + caption + '</div>' +
+      (comments ? '<div class="morec" data-go="comments">View ' + comments + ' comments</div>' : '') + '</div>';
+  }
+
+  function topBar() {
+    var brand = state.title === 'hand' ? 'brand hand' : 'brand';
+    return '<div class="top"><div class="' + brand + '">Photo Reel</div><button class="help">?</button></div>';
+  }
+
+  function tabBar(on) {
+    var home = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>';
+    var plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>';
+    var person = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+    return '<div class="tabs"><button data-go="feed" class="' + (on === 'feed' ? 'on' : '') + '">' + home + 'Home</button>' +
+      '<button data-go="new" class="newb ' + (on === 'new' ? 'on' : '') + '">' + plus + 'New</button>' +
+      '<button data-go="profile" class="' + (on === 'profile' ? 'on' : '') + '">' + person + 'Profile</button></div>';
+  }
+
+  function feedHtml() {
+    return topBar() + storiesRow() +
+      postHtml('Aman', 'a1', '2h', 'g1', 6, 'tahoe was unreal', 4, true, false) +
+      postHtml('Priya', 'a2', '5h', 'g2', 1, 'first swim of the year', 2, true, true) +
+      postHtml('Kai', 'a3', '1d', 'g3', 3, 'night market', 0, false, false);
+  }
+
+  function screenHtml() {
+    if (state.screen === 'feed') {
+      return '<div class="app">' + feedHtml() + '</div>' + tabBar('feed');
+    }
+    if (state.screen === 'comments') {
+      return '<div class="app">' + feedHtml() + '</div>' + tabBar('feed') +
+        '<div class="sheet"><div class="grab"></div><h3>Comments</h3><div class="clist">' +
+        '<div class="cm"><div class="av a2">P</div><div class="b"><b>Priya</b>the lake!!<div class="meta">1h<button>Reply</button></div></div></div>' +
+        '<div class="cm reply"><div class="av a1">A</div><div class="b"><b>Aman</b>@Priya next time you\'re coming<div class="meta">50m<button>Reply</button></div></div></div>' +
+        '<div class="cm"><div class="av a4">S</div><div class="b"><b>Sam</b>which trail was this<div class="meta">20m<button>Reply</button></div></div></div>' +
+        '<div class="cm"><div class="av g5" style="color:#111">B</div><div class="b"><b>Bhuvan</b>photo 4 🔥<div class="meta">2m<button>Reply</button><button>Delete</button></div></div></div>' +
+        '</div><div class="cbox"><input placeholder="Add a comment"><button>Post</button></div></div>';
+    }
+    if (state.screen === 'story') {
+      return '<div class="viewer"><div class="media g8"></div><div class="bars"><i class="done"></i><i class="now"></i><i></i></div>' +
+        '<div class="vwho"><div class="av a1">A</div>Aman <span class="t">3h</span><button class="x" data-go="feed">✕</button></div>' +
+        '<div class="vcap">sunset from the deck</div><div class="vreply" data-go="comments">Comment</div></div>';
+    }
+    if (state.screen === 'new') {
+      return '<div class="app"><div class="np-top"><button data-go="feed">Cancel</button><b>New Post</b><button class="share" data-go="feed">Share</button></div>' +
+        '<div class="photo g4" style="aspect-ratio:4/5"></div>' +
+        '<div class="np-strip"><div class="th g4"><i>1</i></div><div class="th g6"><i>2</i></div><div class="th g9"><i>3</i></div><div class="th g7"><i>4</i></div></div>' +
+        '<input class="np-cap" placeholder="Write a caption">' +
+        '<div class="kind"><button class="on">Post</button><button>Story</button></div></div>' + tabBar('new');
+    }
+    if (state.screen === 'profile') {
+      var cells = '';
+      ['g1','g2','g3','g4','g5','g6','g7','g8','g9','g2','g4','g1'].forEach(function cell(g, i) {
+        cells += '<div class="cell ' + g + '">' + (i === 1 ? '<span class="ic">▶</span>' : i === 0 || i === 4 ? '<span class="ic">❐</span>' : '') + '</div>';
+      });
+      return '<div class="app">' + topBar() + '<div class="prof"><div class="big g5" style="color:#111">B</div>' +
+        '<div class="stat"><b>12</b><span>Posts</span></div><div class="stat" data-go="friends"><b>5</b><span>Friends</span></div></div>' +
+        '<div style="padding:0 16px 12px;font-weight:600">Bhuvan</div>' +
+        '<div class="pbtns"><button data-go="friends">Friends</button><button data-go="friends">Add Friend</button></div>' +
+        '<div class="grid">' + cells + '</div></div>' + tabBar('profile');
+    }
+    var rows = '';
+    FRIENDS.forEach(function friendRow(friend, i) {
+      rows += '<div class="fr"><div class="av ' + friend.a + '">' + friend.n.charAt(0) + '</div><div class="n">' + friend.n +
+        '<span>' + (i === 4 ? 'Invited' : 'Friends') + '</span></div>' + (i === 4 ? '<button class="p">Invite Again</button>' : '<button>Remove</button>') + '</div>';
+    });
+    return '<div class="app"><div class="np-top"><button data-go="profile">‹ Profile</button><span></span><span></span></div><div class="h2">Friends</div>' +
+      '<div class="fr"><div class="av" style="background:var(--bg2);color:var(--ink)">+</div><div class="n">Add Friend</div></div>' + rows + '</div>' + tabBar('profile');
+  }
+
+  function drawPhone() {
+    var screen = document.getElementById('screen');
+    screen.className = 'screen look-' + state.look + (state.mode === 'dark' ? ' dark' : '');
+    document.getElementById('app').innerHTML = screenHtml();
+  }
+
+  function drawSide() {
+    var screensHtml = '';
+    SCREENS.forEach(function screenButton(item) {
+      screensHtml += '<button data-screen="' + item.id + '"' + (state.screen === item.id ? ' class="on"' : '') + '>' + item.name + '</button>';
+    });
+    document.getElementById('screens').innerHTML = screensHtml;
+    var current = SCREENS.filter(function isCurrent(item) { return item.id === state.screen; })[0];
+    document.getElementById('taps').textContent = current ? current.taps : '';
+    var picksHtml = '';
+    PICKS.forEach(function pickGroup(group) {
+      picksHtml += '<div class="group"><h2>' + group.title + '</h2>';
+      group.options.forEach(function pickOption(option) {
+        var on = state[group.id] === option.id;
+        picksHtml += '<button class="pick' + (on ? ' on' : '') + '" data-pick="' + group.id + '" data-value="' + option.id + '"><span class="dot"></span><span><b>' + option.name + '</b><span class="d">' + option.d + '</span></span></button>';
+      });
+      picksHtml += '</div>';
+    });
+    document.getElementById('picks').innerHTML = picksHtml;
+    document.querySelectorAll('.modes button').forEach(function markMode(button) {
+      button.classList.toggle('on', button.getAttribute('data-mode') === state.mode);
+    });
+  }
+
+  function picksText() {
+    return PICKS.map(function pickLine(group) {
+      var option = group.options.filter(function chosen(item) { return item.id === state[group.id]; })[0];
+      return group.title + ': ' + option.name;
+    }).join('\n');
+  }
+
+  function draw() {
+    drawPhone();
+    drawSide();
+  }
+
+  function onClick(event) {
+    var go = event.target.closest('[data-go]');
+    var pick = event.target.closest('[data-pick]');
+    var screenButton = event.target.closest('[data-screen]');
+    var mode = event.target.closest('[data-mode]');
+    if (go) { state.screen = go.getAttribute('data-go'); }
+    if (pick) { state[pick.getAttribute('data-pick')] = pick.getAttribute('data-value'); }
+    if (screenButton) { state.screen = screenButton.getAttribute('data-screen'); }
+    if (mode) { state.mode = mode.getAttribute('data-mode'); }
+    if (event.target.id === 'copy') {
+      var text = 'Photo Reel picks (2026-12-19)\n' + picksText();
+      document.getElementById('picked').textContent = text;
+      if (navigator.clipboard) { navigator.clipboard.writeText(text).catch(function ignore() {}); }
+      return;
+    }
+    if (go || pick || screenButton || mode) { draw(); }
+  }
+
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { state.mode = 'dark'; }
+  document.addEventListener('click', onClick);
+  draw();
+})();
+</script>
+</body>
+</html>

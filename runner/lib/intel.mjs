@@ -121,6 +121,16 @@ export function intelCatalog({ repoRoot = REPO_ROOT, intelRoot = INTEL_REPO_ROOT
     "planner-block-outside": { path: join(repoRoot, "docs", "primitives", "daily-planner", "blocks", "outside.md"), about: "Daily Planner: notifications, widget, Live Activity, Watch" },
     "planner-analysis": { path: join(intelRoot, "docs", "research", "daily-planner", "ANALYSIS.md"), about: "What users love and leave in daily planner apps" },
     "planner-structured": { path: join(intelRoot, "docs", "research", "daily-planner", "structured-ui-teardown.md"), about: "Structured, screen by screen: the look the planner follows" },
+    // Photo Reel (founder, 2026-12-19, staging round): its primitive and research, for its own agent
+    "reel-primitive": { path: join(repoRoot, "docs", "primitives", "photo-reel", "README.md"), about: "Photo Reel: the founder's decisions, the block index, what is in and out" },
+    "reel-records": { path: join(repoRoot, "docs", "primitives", "photo-reel", "records.md"), about: "Photo Reel: every record shape (posts, stories, comments, seen), shared and personal" },
+    "reel-recipe": { path: join(repoRoot, "docs", "primitives", "photo-reel", "recipe.md"), about: "Photo Reel: the default look, theme tokens and the build order" },
+    "reel-checklist": { path: join(repoRoot, "docs", "primitives", "photo-reel", "checklist.md"), about: "Photo Reel: the completeness checklist, with where each item lives" },
+    "reel-block-post": { path: join(repoRoot, "docs", "primitives", "photo-reel", "blocks", "post.md"), about: "Photo Reel: posting photos and videos, shrink, carousel, caption, delete" },
+    "reel-block-feed": { path: join(repoRoot, "docs", "primitives", "photo-reel", "blocks", "feed.md"), about: "Photo Reel: feed, stories row, profile grid, comments, new markers" },
+    "reel-block-people": { path: join(repoRoot, "docs", "primitives", "photo-reel", "blocks", "people.md"), about: "Photo Reel: who sees whom (one space per pair), invites, guests, notify" },
+    "reel-analysis": { path: join(intelRoot, "docs", "research", "photo-feed", "ANALYSIS.md"), about: "Photo feed: completeness and what Midas has or lacks" },
+    "reel-apps": { path: join(intelRoot, "docs", "research", "photo-feed", "APPS.md"), about: "Instagram, BeReal, Retro, Locket and others: what users love and leave" },
   };
 }
 

@@ -50,6 +50,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   progress: "progress",
   // Founder, 2026-12-03: "build this daily planner sidekick and publish it" (Structured-style).
   planner: "planner",
+  // Founder, 2026-12-19: Photo Reel (staging round; private photo feed for friends, sharing = mutual).
+  "photo-reel": "photo-reel",
 };
 
 // A Sidekick Make built for one person (founder, 2026-11-30) has its own repair agent, written by
