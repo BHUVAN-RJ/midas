@@ -7,6 +7,30 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-19: `{ op: "shell" }` kinds list gains haptics.play, haptics.stop, sidekick.lock; the page file cap is gone, worktree platform-shell, branch agent/platform-shell (ACCEPTED)
+
+- Asked by: agent `platform-shell` (staging round), 2026-12-19, after the NEEDS-EVIDENCE below; the lead added the
+  evidence (68fd240, merged into the branch as 37197ef).
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-18/19: staging round ... (founder)": "A page toggles it with the
+  request `sidekick.lock` `{ locked }` ... the shell lists the kind and a `locked` field in `{ op: "shell" }`";
+  "request kinds `haptics.play` `{ pattern }` and `haptics.stop`, listed in `{ op: "shell" }`"; "No file size cap
+  (founder, 2026-12-18: "Let's not cap the video size"): a page's `putFile` takes any size ... The 20 MB page cap is
+  removed."
+- Changes:
+  1. shell/MidasTests/ShellRequestKindsListedTests.swift `testTheFullListInOrderWithNoRepeats`: "haptics.play",
+     "haptics.stop", "sidekick.lock" appended after "open.link". Old order and the no-repeats check unchanged.
+  2. shell/MidasTests/HomeScreenWidgetSheetTests.swift `testThePageCanAskWhetherThisBuildHasTheSheet`: the same three
+     appended, plus a comment citing PRODUCT.md 2026-12-18/19.
+  3. shell/MidasTests/SidekickFilesChannelTests.swift `testAFileFromThePageIsSavedQueuedAndAnsweredWithItsReference`:
+     the refusal of a FileStore.maxFileBytes + 1 file (400, "file is over ... bytes", not queued) is replaced by: that
+     file answers 200, its reference reads back maxFileBytes + 1 bytes, and pendingUploads == [fileId, bigId]. The
+     empty-file 400, nil-content-type and no-file-store checks are unchanged.
+- Proof: temporarily (a) swapped the order in ShellRequests.supportedKinds to `[sidekickLockKind] + hapticsKinds` and
+  (b) put a cap back in SidekickStoreChannel.handleFilePut (`body.count > FileStore.maxFileBytes` -> failure). The three
+  tests, run alone on Midas Sim 2: both list tests failed (XCTAssertEqual, list ended "sidekick.lock", "haptics.play",
+  "haptics.stop"); the files test failed at line 85 ("400" is not equal to "200") and line 86 (XCTUnwrap ref nil).
+  The other ShellRequestKindsListed cases passed. Both app files restored with git checkout; shasum identical to before.
+
 ## 2026-12-19: `{ op: "shell" }` full kinds list gains haptics.play, haptics.stop, sidekick.lock, worktree platform-shell, branch agent/platform-shell (NEEDS-EVIDENCE)
 
 - Asked by: agent `platform-shell` (staging round), 2026-12-19.

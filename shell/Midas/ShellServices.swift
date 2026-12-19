@@ -224,7 +224,15 @@ final class ShellServices {
         // A locked Sidekick's widget shows the locked face (founder, 2026-12-18)
         sidekickWidgets.isLocked = isLocked
         notificationEngine.isLocked = isLocked
+        // Taps queued by the widget are written by the first publish, possibly long after they were
+        // tapped: the engine watches the store from here so their write is noted, at the tap's time.
+        let notificationEngine = self.notificationEngine
+        notificationEngine.startWatchingStore()
+        sidekickWidgets.writingQueuedTap = notificationEngine.noteWrites(tappedAt:_:)
+        sidekickWidgets.startWatchingStore()
+        sidekickWidgets.publish()
         // A lock added or removed: the widget and the booked notifications are redone at once
+        // (wired after the first publish: launch order above stays as it was)
         let engineForLocks = self.notificationEngine
         func redoAfterLockChange() {
             sidekickWidgets.publish()
@@ -236,13 +244,6 @@ final class ShellServices {
             }
         }
         locks.onLocksChanged = redoAfterLockChange
-        // Taps queued by the widget are written by the first publish, possibly long after they were
-        // tapped: the engine watches the store from here so their write is noted, at the tap's time.
-        let notificationEngine = self.notificationEngine
-        notificationEngine.startWatchingStore()
-        sidekickWidgets.writingQueuedTap = notificationEngine.noteWrites(tappedAt:_:)
-        sidekickWidgets.startWatchingStore()
-        sidekickWidgets.publish()
         let voiceAPI = RemoteVoiceReminderAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let jessAPI = RemoteJessRouter(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.aiRequestSessionToken)
         let jessRouter = JessRouter(dependencies: Self.liveJessRouterDependencies(store: store, directory: directory, tools: sidekickTools, api: jessAPI, locks: locks))

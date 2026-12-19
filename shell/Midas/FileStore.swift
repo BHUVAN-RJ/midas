@@ -73,8 +73,8 @@ final class FileStore {
     func adoptFile(at sourceURL: URL, contentType: String) throws -> String {
         let fileId = Self.newFileId()
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        let attributes = try FileManager.default.attributesOfItem(atPath: sourceURL.path)
-        let size = (attributes[.size] as? NSNumber)?.intValue ?? 0
+        // Size only (fileSizeKey is not a required-reason API; file timestamps would be)
+        let size = try sourceURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         try FileManager.default.moveItem(at: sourceURL, to: fileURL(fileId))
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: fileURL(fileId).path)
         let encodedMeta = try JSONEncoder().encode(Meta(contentType: contentType, size: size, uploaded: false))

@@ -29,6 +29,25 @@ dev port 8840 (unused: shell only). Build bumped 48 -> 49.
 - **Haptics** (`shell/Midas/HapticsRequests.swift`). `haptics.play` / `haptics.stop` as the
   contract; Core Haptics; only the page in front; stops when the page leaves, on `.inactive` and
   `.background`. Docs: `docs/NOTIFICATIONS.md` section 5.
+- **Lock set to the server** (`shell/Midas/SidekickLockSync.swift`, lead 2026-12-19, shape agreed
+  with reminder-queue): `PUT /me/sidekick-locks { locked: [ids] }`, the full set, on every lock
+  added or removed and on every app open (a failed send is made good next open). The server
+  (reminder-queue, migration 0027) drops push body text for a locked Sidekick and refuses connector
+  calls with "sidekick is locked". `GET` is not used by the shell (locks live on the phone).
+- **Files with no size cap** (lead 2026-12-19; founder 2026-12-18 "Let's not cap the video size";
+  PRODUCT.md 2026-12-18/19). `store.putFile(blob)` keeps its API. A blob over 8 MB goes in parts:
+  `{ op: "file-start", contentType, size }` -> `POST /_midas/files/parts/<uploadId>?offset=<n>` per
+  8 MB slice -> `{ op: "file-finish", uploadId }` -> `file:<id>`. `FilePartsReceiver`
+  (`shell/Midas/FileParts.swift`) appends each part to a file on disk, in order (a repeated part is
+  taken once, a gap is refused, another Sidekick cannot touch the upload), and `FileStore.adoptFile`
+  moves it in and queues it; `FileStore.data(for:)` reads mapped, so `RemoteFileTransfer`
+  (media-guests) sends it in parts from disk. A single put no longer has a cap; a streamed body is
+  copied to disk in 1 MB pieces. An older shell answers "unknown op file-start" and the helper falls
+  back to one put. `FileStore.maxFileBytes` stays as the per-request size to the server.
+- **Helper re-pasted** into the 15 `sidekicks/*/index.html` and `copies/reminders/boomi` (mechanical,
+  `backend/scripts/store-helper.mjs` `refreshStoreHelper`; lead 2026-12-19). **Every Sidekick page
+  needs a redeploy with this helper** before its pages send large files in parts; until then the
+  old helper's single put still works on the new shell (no cap).
 - Listed kinds: `supportedKinds` + `haptics.play`, `haptics.stop`, `sidekick.lock` (two existing
   tests pin the list; changed through test-guardian).
 - `NSFaceIDUsageDescription` added (`project.yml`, regenerated `Info.plist`).
@@ -55,11 +74,16 @@ dev port 8840 (unused: shell only). Build bumped 48 -> 49.
 
 ## Left / for the lead
 
-- **Connector (Claude MCP) refusal while locked** is server side: the server has no lock state.
-  Needs a backend piece (lock state synced, e.g. a per-user record, and the connector refusing).
-  Not in this agent's files.
-- **Server pushes** (`notify`, reminder queue) for a locked Sidekick still carry their text, same
-  reason. reminder-queue / media-guests agents: worth knowing.
+- Video read back: `store.fileUrl` of a large video still hands the page the whole file as one
+  blob (scheme handler response). Playing long videos would want a range-request path; not built.
+- The 4 new Sidekick pages (other branches) need `refreshStoreHelper` after merge (lead does it).
+- Backend suite on this branch after merging agent/staging-round: `privacy-guest-ip-hash-2026-11-30`
+  fails ("the cron runs daily": wrangler now has the every-minute reminder-queue cron, 62d084a), not
+  from this branch's code. Runner and WebKit suites time out under machine load (several agents
+  running suites); they pass when run alone.
+
+- Connector refusal and push text for locked Sidekicks: built on agent/reminder-queue (04fb92e);
+  the shell sends the set (above). Works once both branches are merged and migration 0027 is on.
 - Cross-Sidekick reads (`CrossSidekickAccess`) of a locked Sidekick are not refused (not in the
   brief's list).
 - Widget route "open straight into the last exercise" (Grounding): the widget's tap already opens

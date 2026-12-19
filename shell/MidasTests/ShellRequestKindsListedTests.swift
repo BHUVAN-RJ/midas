@@ -48,6 +48,7 @@ final class ShellRequestKindsListedTests: XCTestCase {
         XCTAssertEqual(kinds, [
             "import.apple-reminders", "home-screen.widget", "audio.record",
             "space.invite", "space.leave", "space.report", "space.remove", "open.link",
+            "haptics.play", "haptics.stop", "sidekick.lock",
         ])
         XCTAssertEqual(Set(kinds).count, kinds.count, "\(kinds)")
     }

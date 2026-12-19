@@ -254,7 +254,8 @@ final class SidekickStoreChannel {
             try? FileManager.default.removeItem(at: fileURL)
             return Self.failure("files are not available")
         }
-        let size = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber)?.intValue ?? 0
+        // Size only (fileSizeKey is not a required-reason API; file timestamps would be)
+        let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0 else {
             try? FileManager.default.removeItem(at: fileURL)
             return Self.failure("file is empty")

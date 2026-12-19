@@ -319,9 +319,10 @@ Other store errors: `body is not JSON`, `missing op`, `unknown op <op>`, `missin
   switch. The simulator has no haptics: requests there fail with `no haptics on this phone`.
 - **A Sidekick locked with Face ID (staging round, founder 2026-12-18; shell/Midas/SidekickLock.swift).**
   Its reminders' notifications show the title, the Sidekick's name and the time, never the notes
-  (the engine empties `notes` before planning and re-books when a lock is added or removed). Server
-  pushes (`notify`, the reminder queue) do not know about the lock yet: the server has no lock
-  state, so a pushed notification still carries its text (open item, process notes platform-shell).
+  (the engine empties `notes` before planning and re-books when a lock is added or removed). The
+  shell sends the lock set to the server (`PUT /me/sidekick-locks`, full set, on every change and
+  every app open); server pushes for a locked Sidekick then carry the title and the Sidekick's name,
+  no body, and connector calls into it are refused (reminder-queue, 2026-12-19).
 - **Tapping** the notification opens the Sidekick that wrote the record.
 - While Midas is open, notifications still appear as banners.
 - The first time any Sidekick writes something that needs booking, Midas asks for notification
