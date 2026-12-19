@@ -1,0 +1,3455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Photo Reel</title>
+<style>
+/* Pages never zoom: no double-tap or pinch zoom (founder, 2026-11-08, CONCERNS 26). */
+html { touch-action: manipulation; }
+/* Photo Reel. Colours are variables so the settings engine (manifest.json "settings") can change
+   them; dark mode has its own values. The look is "Paper" (docs/mockups/photo-reel-2026-12-19.html):
+   white and ink like Midas, tomato for what is new. Layout follows Instagram for muscle memory. */
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF; --bg2: #F3F2EF; --ink: #111111; --ink2: #6B6B6B; --rule: #E4E3E0;
+  --accent: #D63A20; --accent-ink: #FFFFFF; --ring: #D63A20; --ring-seen: #C9C9C9; --tab: #FFFFFF;
+  --toast: #111111; --toast-ink: #FFFFFF; --media: #ECEBE8; --media-ink: #FFFFFF; --sheet: #FFFFFF;
+  --av0: #FF6347; --av1: #2BA89F; --av2: #2E2E2E; --av3: #6F8A5C; --av4: #C41E3A; --av-ink: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000000; --bg2: #1C1C1C; --ink: #F5F5F5; --ink2: #A3A3A3; --rule: #2A2A2A;
+    --accent: #FF7A62; --accent-ink: #000000; --ring: #FF7A62; --ring-seen: #3A3A3A; --tab: #000000;
+    --toast: #F5F5F5; --toast-ink: #000000; --media: #1C1C1C; --media-ink: #FFFFFF; --sheet: #121212;
+    --av0: #FF7A62; --av1: #30D5C8; --av2: #5C5C5C; --av3: #9CAF88; --av4: #E0435C; --av-ink: #000000;
+  }
+}
+/* Appearance set by the person (settings:self "page.theme", ? menu): light or dark whatever the
+   phone uses (founder, 2026-12-19: light and dark both built in, follow the system, plus a switch) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #FFFFFF; --bg2: #F3F2EF; --ink: #111111; --ink2: #6B6B6B; --rule: #E4E3E0;
+  --accent: #D63A20; --accent-ink: #FFFFFF; --ring: #D63A20; --ring-seen: #C9C9C9; --tab: #FFFFFF;
+  --toast: #111111; --toast-ink: #FFFFFF; --media: #ECEBE8; --media-ink: #FFFFFF; --sheet: #FFFFFF;
+  --av0: #FF6347; --av1: #2BA89F; --av2: #2E2E2E; --av3: #6F8A5C; --av4: #C41E3A; --av-ink: #FFFFFF;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000; --bg2: #1C1C1C; --ink: #F5F5F5; --ink2: #A3A3A3; --rule: #2A2A2A;
+  --accent: #FF7A62; --accent-ink: #000000; --ring: #FF7A62; --ring-seen: #3A3A3A; --tab: #000000;
+  --toast: #F5F5F5; --toast-ink: #000000; --media: #1C1C1C; --media-ink: #FFFFFF; --sheet: #121212;
+  --av0: #FF7A62; --av1: #30D5C8; --av2: #5C5C5C; --av3: #9CAF88; --av4: #E0435C; --av-ink: #000000;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 15px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 70px) env(safe-area-inset-left); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+img, video { display: block; }
+#main { min-height: 100vh; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 16px 8px; min-height: 48px; }
+.top .back { font-size: 17px; }
+.top .grow { flex: 1; }
+.help { width: 30px; height: 30px; border-radius: 15px; background: var(--bg2); color: var(--ink2); font-weight: 600; }
+.title { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.stories { display: flex; gap: 14px; padding: 4px 14px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--rule); }
+.stories::-webkit-scrollbar { display: none; }
+.story { width: 70px; flex: none; text-align: center; }
+.ring { width: 70px; height: 70px; border-radius: 35px; padding: 3px; border: 2.5px solid var(--ring); position: relative; }
+.ring.seen { border-color: var(--ring-seen); }
+.ring.mine { border-color: transparent; }
+.face { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-weight: 700; overflow: hidden; background: var(--av0); color: var(--av-ink); }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.plus { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 11px; background: var(--ink); color: var(--bg); border: 2px solid var(--bg); font-weight: 700; line-height: 17px; font-size: 16px; text-align: center; }
+.av-0 { background: var(--av0); } .av-1 { background: var(--av1); } .av-2 { background: var(--av2); } .av-3 { background: var(--av3); } .av-4 { background: var(--av4); }
+.post { margin: 0 0 18px; }
+.who { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.who .face { width: 32px; height: 32px; font-size: 14px; flex: none; }
+.who .grow { flex: 1; min-width: 0; }
+.slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; background: var(--media); }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: none; width: 100%; scroll-snap-align: center; aspect-ratio: 4 / 5; position: relative; background: var(--media); }
+.slide img, .slide video { width: 100%; height: 100%; object-fit: cover; }
+.media-wrap { position: relative; }
+.dots { display: flex; justify-content: center; gap: 5px; padding: 9px 0 0; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--ring-seen); }
+.dots i.on { background: var(--accent); }
+.acts { display: flex; gap: 18px; padding: 8px 14px 2px; }
+.acts button { display: flex; gap: 6px; align-items: center; font-weight: 600; }
+.acts svg, .tabs svg, .ic svg { width: 24px; height: 24px; }
+.cap { padding: 4px 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cap b, .peek b { margin-right: 6px; }
+.peek { padding: 2px 14px; overflow-wrap: anywhere; }
+.empty { text-align: center; padding: 64px 24px; }
+.empty .big { font-size: 20px; font-weight: 700; margin: 0 0 16px; }
+.primary { background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 10px 18px; font-weight: 700; }
+.plain { background: var(--bg2); color: var(--ink); border-radius: 10px; padding: 9px 14px; font-weight: 600; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--tab); border-top: 1px solid var(--rule); display: flex; justify-content: space-around; padding: 8px 0 calc(env(safe-area-inset-bottom) + 4px); }
+.tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 84px; color: var(--ink2); }
+.tabs button.on { color: var(--ink); }
+.prof { display: flex; align-items: center; gap: 22px; padding: 8px 16px 12px; }
+.prof .face { width: 84px; height: 84px; font-size: 32px; flex: none; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 18px; }
+.pbtns { display: flex; gap: 8px; padding: 0 16px 14px; }
+.pbtns button { flex: 1; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.cell { aspect-ratio: 3 / 4; position: relative; background: var(--media); overflow: hidden; }
+.cell img { width: 100%; height: 100%; object-fit: cover; }
+.cell .ic { position: absolute; top: 5px; right: 6px; color: var(--media-ink); }
+.cell .ic svg { width: 16px; height: 16px; }
+.glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--media-ink); }
+.sheet-catch { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.35); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 86vh; display: flex; flex-direction: column; background: var(--sheet); border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--ring-seen); margin: 8px auto 4px; }
+.sheet h2 { text-align: center; font-size: 16px; margin: 4px 0 8px; }
+.clist { flex: 1; overflow-y: auto; padding: 0 16px 8px; border-top: 1px solid var(--rule); min-height: 120px; }
+.cm { display: flex; gap: 10px; padding: 12px 0 0; }
+.cm.reply { padding-left: 42px; }
+.cm .face { width: 30px; height: 30px; font-size: 13px; flex: none; }
+.cm .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meta { display: flex; gap: 14px; margin-top: 3px; }
+.cbox, .namebox, .friendbox { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--rule); }
+.cbox input, .namebox input, .friendbox input, .capbox textarea { flex: 1; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 20px; padding: 10px 14px; font-size: 16px; }
+.replying { padding: 6px 16px; }
+.new-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; }
+.strip { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; }
+.thumb { width: 92px; height: 115px; flex: none; border-radius: 8px; overflow: hidden; position: relative; background: var(--media); }
+.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; }
+.thumb .n { position: absolute; top: 5px; left: 5px; width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 12px; display: grid; place-items: center; font-weight: 700; }
+.thumb .x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 11px; background: rgba(0, 0, 0, 0.55); color: var(--media-ink); font-size: 13px; }
+.capbox { display: flex; padding: 8px 16px; }
+.capbox textarea { border-radius: 12px; min-height: 84px; resize: none; }
+.kinds { display: flex; gap: 8px; justify-content: center; padding: 12px; }
+.kinds button { border-radius: 16px; padding: 7px 18px; font-weight: 600; background: var(--bg2); color: var(--ink2); }
+.kinds button.on { background: var(--ink); color: var(--bg); }
+.pickhint { padding: 48px 24px; text-align: center; }
+.viewer { position: fixed; inset: 0; z-index: 40; background: #000000; color: var(--media-ink); }
+.viewer .vmedia { position: absolute; inset: 0; display: grid; place-items: center; }
+.viewer .vmedia img, .viewer .vmedia video { width: 100%; height: 100%; object-fit: contain; }
+.bars { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 10px; right: 10px; display: flex; gap: 4px; }
+.bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+.bars i.done { background: var(--media-ink); }
+.bars i.now b { display: block; height: 100%; width: 0; background: var(--media-ink); animation: storyfill 5s linear forwards; }
+@keyframes storyfill { to { width: 100%; } }
+.vwho { position: absolute; top: calc(env(safe-area-inset-top) + 20px); left: 14px; right: 14px; display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.vwho .face { width: 32px; height: 32px; font-size: 13px; }
+.vwho .grow { flex: 1; }
+.vclose { font-size: 26px; color: var(--media-ink); width: 40px; height: 40px; }
+.vtap { position: absolute; top: 90px; bottom: 90px; width: 35%; }
+.vtap.prev { left: 0; } .vtap.next { right: 0; }
+.vcap { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 40px); left: 16px; right: 16px; font-size: 17px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.fr { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.fr .face { width: 44px; height: 44px; flex: none; }
+.fr .grow { flex: 1; min-width: 0; }
+.menu-catch { position: fixed; inset: 0; z-index: 20; }
+.menu { position: fixed; top: calc(env(safe-area-inset-top) + 48px); right: 14px; z-index: 21; min-width: 220px; background: var(--sheet); border-radius: 13px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); overflow: hidden; }
+.menu button { display: block; width: 100%; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+.menu button:last-child { border-bottom: 0; }
+.how { padding: 0 16px; }
+.how p { margin: 0 0 12px; }
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 76px); z-index: 50; background: var(--toast); color: var(--toast-ink); border-radius: 14px; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.toast button { color: var(--toast-ink); font-weight: 700; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0s !important; } }
+/* APP STYLE (the Sidekick's own look goes here). Every class a rule below names is a part the page
+   draws: check-sidekick.mjs wants a settings entry for its colour and its size (part or selector
+   naming the class), and a show entry where it can be hidden. A class that only marks a state
+   (done, late, active) is listed instead, e.g. "not a part: done, active", in a comment of its own. */
+.author { font-weight: 600; color: var(--ink); }
+.when { font-size: 13px; color: var(--ink2); }
+.new-badge { font-size: 11px; font-weight: 700; color: var(--accent); margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+.caption { color: var(--ink); }
+.comment-link { color: var(--ink2); font-size: 14px; padding: 2px 14px; display: block; }
+.comment-button { color: var(--ink); }
+.story-name { font-size: 12px; color: var(--ink); margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count-badge { position: absolute; top: 12px; right: 12px; background: rgba(0, 0, 0, 0.55); color: var(--media-ink); font-size: 12px; border-radius: 12px; padding: 3px 9px; }
+.tab-label { font-size: 11px; }
+.comment-text { color: var(--ink); }
+.small-button { color: var(--ink2); font-size: 12px; font-weight: 600; }
+.friend-name { font-weight: 600; color: var(--ink); }
+.friend-note { display: block; font-size: 13px; color: var(--ink2); font-weight: 400; }
+.empty-line { color: var(--ink2); }
+</style>
+</head>
+<body>
+<div id="main"></div>
+<script>
+// Midas local store for Sidekicks. Paste this into the Sidekick bundle's inline script (its
+// hash goes into the deploy like any other script). It talks to the Midas shell on the phone
+// through plain fetch to the Sidekick's own origin: no bridge, works without a connection.
+//
+//   await store.set('reminder:42', { at: new Date(2026, 9, 9, 9, 0).toISOString(),
+//                                    title: 'Call mom', repeat: { every: 'week' },
+//                                    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+//   const reminder = await store.get('reminder:42');     // null if absent
+//   const all = await store.query('reminder:');          // [{ key, value }], sorted by key
+//   await store.update('reminder:42', { done: true, snoozedUntil: null });  // merge, RFC 7396
+//   await store.delete('reminder:42');
+//   var ref = await store.putFile(blob);                 // "file:<id>", put it in a record
+//   img.src = await store.fileUrl(ref);                  // a blob: URL for the file's bytes
+//
+// Every record has a type: the Sidekick's manifest.json declares one JSON Schema per key prefix
+// under "types", and the shell stamps "$type" and checks the value on every set and update. A
+// record that does not fit is rejected at write time: the promise rejects with the reason and
+// nothing is written. `update` merges a patch into the stored record: a field set to null is
+// removed, an object field is merged, every other field is replaced.
+//
+// A record holds at most 64 KB. Images and other files go through `putFile` (up to 20 MB): the
+// shell keeps the file, sends it to the server before the record that points to it, and gives it
+// back with `fileUrl`. A record over the limit because of a `data:` URL is fixed the same way.
+//
+// Opened from a jess work log card (founder, 2026-10-31), the page is told which record jess
+// changed: give every record's element `data-key="<its key>"` and the change is found, centred
+// and marked in Volt by itself. A page that shows records in lists, months or days also opens the
+// one holding the key, and a page with its own scroller scrolls to it itself (the SDK only scrolls
+// a container that really scrolls); an edit's old value and a deleted record's row (with Undo)
+// are the page's:
+//
+//   var focus = await store.focus();   // { key, op: 'new'|'edit'|'delete', before } or null
+//   store.markChange(element);         // centre and mark an element again (after a re-render)
+var store = (function createMidasStore() {
+  var storeURL = window.location.origin + '/_midas/store';
+  var filesURL = window.location.origin + '/_midas/files';
+
+  async function sendToShell(request) {
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    };
+    var response = await fetch(storeURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply;
+  }
+
+  async function setRecord(key, value) {
+    await sendToShell({ op: 'set', key: key, value: value });
+  }
+
+  async function getRecord(key) {
+    var reply = await sendToShell({ op: 'get', key: key });
+    return reply.value;
+  }
+
+  async function updateRecord(key, patch) {
+    var reply = await sendToShell({ op: 'update', key: key, patch: patch });
+    return reply.value;
+  }
+
+  async function deleteRecord(key) {
+    await sendToShell({ op: 'delete', key: key });
+  }
+
+  async function queryRecords(prefix) {
+    var reply = await sendToShell({ op: 'query', prefix: prefix || '' });
+    return reply.records;
+  }
+
+  async function putFile(blob) {
+    // The bytes themselves, not the Blob: the shell's scheme handler gets a plain body that way.
+    var bytes = await new Response(blob).arrayBuffer();
+    var requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+      body: bytes,
+    };
+    var response = await fetch(filesURL, requestOptions);
+    var reply = await response.json();
+    if (!reply.ok) {
+      throw new Error(reply.error);
+    }
+    return reply.ref;
+  }
+
+  async function fileUrl(reference) {
+    var fileId = String(reference).replace(/^file:/, '');
+    var response = await fetch(filesURL + '/' + encodeURIComponent(fileId));
+    if (!response.ok) {
+      throw new Error('no such file');
+    }
+    var blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  // The change a jess card opened this page at; asked once, kept for the page's later calls
+  var focusRequest = null;
+
+  async function askFocus() {
+    try {
+      var reply = await sendToShell({ op: 'focus' });
+      return reply.focus || null;
+    } catch (error) {
+      // An older shell does not know the op: the page opens as usual
+      return null;
+    }
+  }
+
+  function readFocus() {
+    if (!focusRequest) {
+      focusRequest = askFocus();
+    }
+    return focusRequest;
+  }
+
+  // The mark (docs/mockups/jess-worklog-links-2026-10-31.html): Volt in 180 ms, held 1.2 s,
+  // faded over 1.2 s, with a 3 pt ink edge on the left (Volt alone is 1.2:1 on white)
+  var markInMs = 180;
+  var markHoldMs = 1200;
+  var markFadeMs = 1200;
+
+  // The nearest container that really scrolls; null when the page scrolls itself (a custom
+  // scroller), so the SDK never moves a container the page keeps still
+  function scrollingAncestor(element) {
+    var current = element.parentElement;
+    while (current && current !== document.body && current !== document.documentElement) {
+      var overflowY = window.getComputedStyle(current).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && current.scrollHeight > current.clientHeight) {
+        return current;
+      }
+      current = current.parentElement;
+    }
+    var page = document.scrollingElement || document.documentElement;
+    var pageOverflow = window.getComputedStyle(document.body).overflowY;
+    if (pageOverflow !== 'hidden' && page.scrollHeight > window.innerHeight) {
+      return page;
+    }
+    return null;
+  }
+
+  function centre(element) {
+    var container = scrollingAncestor(element);
+    if (!container) {
+      return;
+    }
+    var box = element.getBoundingClientRect();
+    var isPage = container === document.scrollingElement || container === document.documentElement;
+    var containerTop = isPage ? 0 : container.getBoundingClientRect().top;
+    var visibleHeight = isPage ? window.innerHeight : container.clientHeight;
+    var target = container.scrollTop + (box.top - containerTop) - (visibleHeight - box.height) / 2;
+    container.scrollTop = Math.max(0, target);
+  }
+
+  function markChange(element) {
+    if (!element) {
+      return;
+    }
+    centre(element);
+    var ownBackground = window.getComputedStyle(element).backgroundColor;
+    var total = markInMs + markHoldMs + markFadeMs;
+    var lit = { backgroundColor: '#CEFF00', boxShadow: 'inset 3px 0 0 #111111' };
+    var keyframes = [
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 0 },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: markInMs / total },
+      { backgroundColor: lit.backgroundColor, boxShadow: lit.boxShadow, offset: (markInMs + markHoldMs) / total },
+      { backgroundColor: ownBackground, boxShadow: 'inset 3px 0 0 rgba(17, 17, 17, 0)', offset: 1 },
+    ];
+    element.animate(keyframes, { duration: total, easing: 'ease-out' });
+  }
+
+  function elementForKey(key) {
+    var all = document.querySelectorAll('[data-key]');
+    for (var index = 0; index < all.length; index += 1) {
+      if (all[index].getAttribute('data-key') === key) {
+        return all[index];
+      }
+    }
+    return null;
+  }
+
+  // Waits up to 3 s for the page to draw the record, then marks it once
+  var markWaitMs = 3000;
+
+  async function markFocusWhenDrawn() {
+    var focus = await readFocus();
+    if (!focus) {
+      return;
+    }
+    var found = elementForKey(focus.key);
+    if (found) {
+      markChange(found);
+      return;
+    }
+    var observer = new MutationObserver(checkForElement);
+    function checkForElement() {
+      var drawn = elementForKey(focus.key);
+      if (!drawn) {
+        return;
+      }
+      observer.disconnect();
+      markChange(drawn);
+    }
+    function stopWaiting() {
+      observer.disconnect();
+    }
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-key'] });
+    window.setTimeout(stopWaiting, markWaitMs);
+  }
+
+  markFocusWhenDrawn();
+
+  return { set: setRecord, get: getRecord, update: updateRecord, delete: deleteRecord, query: queryRecords, putFile: putFile, fileUrl: fileUrl, focus: readFocus, markChange: markChange };
+})();
+// Midas settings engine for Sidekicks (repair lanes W5, founder D1, 2026-11-13). Paste this into
+// the Sidekick page's inline script, after the store helper, and into tools.js between
+// "copied from index.html" markers. It is core: the Make It Yours panel may be hidden, this engine
+// may not be removed (runner/core-checks/settings-engine.mjs).
+//
+// The Sidekick's manifest.json "settings" is its catalogue: every setting a person can change by
+// saying it, with its type, allowed values, default and the page part it changes:
+//
+//   "settings": {
+//     "entries": [
+//       { "key": "drop.colour", "label": "Water drop colour", "type": "colour", "part": "drop",
+//         "selector": ".drop", "css": "--drop-colour", "default": "#2F9BEA" },
+//       { "key": "streak.show", "label": "Streak chip", "type": "show", "part": "streak",
+//         "selector": ".streak", "default": true, "tools": [] },
+//       { "key": "dates.format", "label": "Date format", "type": "dateFormat", "part": "dates",
+//         "values": ["day-month", "month-day"], "default": "day-month" }
+//     ],
+//     "alsoSet": { "preset": "custom" }          (optional: written with every change)
+//   }
+//
+// Types:
+//   colour      "#RRGGBB"; with a selector the engine sets `css` (a property, or a --custom one)
+//   size        s | m | l | xl; with a selector the engine scales the part (zoom)
+//   show        true | false; with a selector false hides the part; a tool it names answers
+//               "turned off" while it is off (D1: the code and the tool stay)
+//   dateFormat  one of DATE_FORMATS; the page formats its dates through formatDate
+//   choice      one of `values`; the page's own code reads it
+//   font        one of FONT_NAMES; with a selector the engine sets font-family on the part and
+//               everything in it. "handwriting" is the Midas hand (Caveat Bold, the wordmark's own
+//               file), served by the shell at MIDAS_HAND_URL; the rest are iOS fonts
+//   weight      one of WEIGHT_NAMES; with a selector the engine sets font-weight (auto: as built)
+// An entry with a selector is drawn by this engine alone; one without is read by the page.
+//
+// Optional on a colour entry, read by the backend's setting lane (backend/src/repair-setting*.ts)
+// to keep text readable when a background changes (founder, 2026-11-26):
+//   "role": "background" | "text"   what the colour paints
+//   "darkDefault": "#RRGGBB"        the part's colour as built in dark mode
+//   "follows": "<key>"              a text colour that, while unset, is the colour of that entry
+//                                   (Reminders: most text follows "All text colour")
+//
+// Every value lives in one record, settings:self, next to anything else the page keeps there.
+// The page:
+//
+//   var settingsWatch = MidasSettings.watch({ catalogue: SETTINGS_CATALOGUE,
+//     read: readSettingsRecord,                    (the page's own read of settings:self)
+//     onChange: function redrawForSettings(values) { renderAll(); } });
+//   MidasSettings.formatDate(SETTINGS_CATALOGUE, settingsWatch.record(), 'dates.format', date)
+//     || pageOwnFormat(date);                      (null while the format is auto, the page's own)
+//
+// tools.js, before its export:
+//
+//   MidasSidekickTools = MidasSettings.attachTools(MidasSidekickTools, { sidekickId: 'hydration',
+//     catalogue: SETTINGS_CATALOGUE });
+//
+// It is a plain script: no imports, one global, a CommonJS export at the end for Node and the
+// Worker (backend/src/repair-setting.ts checks and writes the same values with it).
+var MidasSettings = (function createMidasSettings() {
+  'use strict';
+
+  var RECORD_KEY = 'settings:self';
+  var TYPES = ['colour', 'size', 'show', 'dateFormat', 'choice', 'font', 'weight'];
+  var SIZES = ['s', 'm', 'l', 'xl'];
+  // How much each size scales a part; m is the page as drawn
+  var SIZE_ZOOM = { s: 0.85, m: 1, l: 1.2, xl: 1.4 };
+  // auto: the page's own format, as built
+  var DATE_FORMATS = ['auto', 'day-month', 'month-day', 'day-month-year', 'month-day-year', 'weekday-day-month', 'weekday-month-day', 'numeric-day-first', 'numeric-month-first'];
+  // Font families a person can pick by saying it (founder, 2026-11-26: "Font family and bold are
+  // settings"). The first run's three chips are handwriting, rounded and typewriter (founder,
+  // 2026-11-28, docs/briefs/first-run-edit-first.md).
+  var FONT_NAMES = ['system', 'rounded', 'serif', 'mono', 'typewriter', 'handwriting', 'marker', 'chalkboard'];
+  var FONT_STACKS = {
+    system: '-apple-system, system-ui, sans-serif',
+    rounded: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+    typewriter: '"American Typewriter", "Courier New", serif',
+    handwriting: '"MidasHand", "Noteworthy", cursive',
+    marker: '"Marker Felt", "Chalkboard SE", cursive',
+    chalkboard: '"Chalkboard SE", "Chalkboard", cursive'
+  };
+  // The Midas hand, served by the shell from its own bundle on the page's own origin
+  // (SidekickSchemeHandler); outside the app the URL answers nothing and the next font is used
+  var MIDAS_HAND_URL = '/_midas/fonts/midas-hand.ttf';
+  var MIDAS_HAND_FACE = '@font-face { font-family: "MidasHand"; src: url("' + MIDAS_HAND_URL + '") format("truetype"); font-weight: 100 900; font-display: block; }';
+  // auto: the page's own weights, as built
+  var FONT_WEIGHTS = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
+  var WEIGHT_NAMES = ['auto', 'regular', 'medium', 'semibold', 'bold', 'heavy'];
+  var ROLES = ['background', 'text'];
+  var COLOUR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+  var KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
+  var PART_PATTERN = /^[a-z][a-z0-9-]{0,40}$/;
+  // A CSS property name, or a custom property (--name)
+  var CSS_PATTERN = /^(--)?[a-z][a-z0-9-]{0,60}$/;
+  // A selector may not leave its rule or load anything
+  var SELECTOR_FORBIDDEN = /[{};@\\<>]|url\s*\(/i;
+  var MAX_ENTRIES = 120;
+  var STYLE_ID = 'midas-settings';
+  var WATCH_INTERVAL_MS = 1000;
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var ON_WORDS = ['true', 'on', 'yes', 'show', 'shown', 'visible'];
+  var OFF_WORDS = ['false', 'off', 'no', 'hide', 'hidden', 'remove'];
+
+  function isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  /* ---------- The catalogue ---------- */
+
+  function entriesOf(catalogue) {
+    if (!isPlainObject(catalogue) || !Array.isArray(catalogue.entries)) {
+      return [];
+    }
+    return catalogue.entries;
+  }
+
+  function entryFor(catalogue, key) {
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      if (entries[index].key === key) {
+        return entries[index];
+      }
+    }
+    return null;
+  }
+
+  // The values an entry may take, as a list; a colour takes any #RRGGBB and gives null
+  function allowedValues(entry) {
+    if (entry.type === 'show') {
+      return [true, false];
+    }
+    if (entry.type === 'size') {
+      return Array.isArray(entry.values) ? entry.values : SIZES;
+    }
+    if (entry.type === 'dateFormat') {
+      return Array.isArray(entry.values) ? entry.values : DATE_FORMATS;
+    }
+    if (entry.type === 'choice') {
+      return Array.isArray(entry.values) ? entry.values : [];
+    }
+    if (entry.type === 'font') {
+      return Array.isArray(entry.values) ? entry.values : FONT_NAMES;
+    }
+    if (entry.type === 'weight') {
+      return Array.isArray(entry.values) ? entry.values : WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  // The values a type knows, for checking an entry's own `values` list; null for a free list
+  function knownValuesOf(type) {
+    if (type === 'size') {
+      return SIZES;
+    }
+    if (type === 'dateFormat') {
+      return DATE_FORMATS;
+    }
+    if (type === 'font') {
+      return FONT_NAMES;
+    }
+    if (type === 'weight') {
+      return WEIGHT_NAMES;
+    }
+    return null;
+  }
+
+  function entryProblems(entry, index, seenKeys) {
+    var where = 'settings.entries[' + index + ']';
+    if (!isPlainObject(entry)) {
+      return [where + ' must be an object'];
+    }
+    var problems = [];
+    if (typeof entry.key !== 'string' || !KEY_PATTERN.test(entry.key)) {
+      problems.push(where + '.key must be a name like "title.colour"');
+    } else if (seenKeys.indexOf(entry.key) !== -1) {
+      problems.push(where + '.key "' + entry.key + '" is listed twice');
+    } else {
+      seenKeys.push(entry.key);
+    }
+    if (typeof entry.label !== 'string' || entry.label.trim().length === 0 || entry.label.length > 80) {
+      problems.push(where + '.label must be a few words');
+    }
+    if (TYPES.indexOf(entry.type) === -1) {
+      problems.push(where + '.type must be one of ' + TYPES.join(', '));
+      return problems;
+    }
+    if (typeof entry.part !== 'string' || !PART_PATTERN.test(entry.part)) {
+      problems.push(where + '.part must name the page part it changes');
+    }
+    if (entry.selector !== undefined) {
+      var selectorIsText = typeof entry.selector === 'string' && entry.selector.trim().length > 0 && entry.selector.length <= 300;
+      if (!selectorIsText || SELECTOR_FORBIDDEN.test(entry.selector)) {
+        problems.push(where + '.selector must be a plain CSS selector');
+      }
+      if (entry.type === 'dateFormat' || entry.type === 'choice') {
+        problems.push(where + ' is read by the page; it has no selector');
+      }
+    }
+    if (entry.type === 'colour') {
+      if (entry.selector !== undefined && cssProperties(entry).length === 0) {
+        problems.push(where + '.css must name the property (or properties) the colour sets');
+      }
+    }
+    var values = allowedValues(entry);
+    if (entry.values !== undefined) {
+      var listFits = Array.isArray(entry.values) && entry.values.length > 0;
+      if (!listFits || entry.type === 'colour' || entry.type === 'show') {
+        problems.push(where + '.values must be a list, for size, dateFormat, choice, font and weight only');
+      } else if (knownValuesOf(entry.type) !== null) {
+        var known = knownValuesOf(entry.type);
+        for (var valueIndex = 0; valueIndex < entry.values.length; valueIndex += 1) {
+          if (known.indexOf(entry.values[valueIndex]) === -1) {
+            problems.push(where + '.values has "' + entry.values[valueIndex] + '", not a ' + entry.type);
+          }
+        }
+      }
+    }
+    if (entry.type === 'choice' && !Array.isArray(entry.values)) {
+      problems.push(where + ' is a choice and needs values');
+    }
+    var defaultFits = values === null ? COLOUR_PATTERN.test(String(entry['default'])) : values.indexOf(entry['default']) !== -1;
+    if (!defaultFits) {
+      problems.push(where + '.default must be one of its values');
+    }
+    problems = problems.concat(contrastFieldProblems(entry, where));
+    if (entry.tools !== undefined) {
+      var toolsFit = Array.isArray(entry.tools) && entry.type === 'show';
+      if (!toolsFit) {
+        problems.push(where + '.tools is a list, for show only');
+      }
+    }
+    return problems;
+  }
+
+  // role, darkDefault and follows: colour entries only
+  function contrastFieldProblems(entry, where) {
+    var problems = [];
+    var isColour = entry.type === 'colour';
+    if (entry.role !== undefined && (!isColour || ROLES.indexOf(entry.role) === -1)) {
+      problems.push(where + '.role is background or text, for a colour only');
+    }
+    if (entry.darkDefault !== undefined && (!isColour || !COLOUR_PATTERN.test(String(entry.darkDefault)))) {
+      problems.push(where + '.darkDefault is a colour like #000000, for a colour only');
+    }
+    var followsFits = isColour && typeof entry.follows === 'string' && KEY_PATTERN.test(entry.follows) && entry.follows !== entry.key;
+    if (entry.follows !== undefined && !followsFits) {
+      problems.push(where + '.follows names another colour setting');
+    }
+    return problems;
+  }
+
+  // Why a manifest's "settings" is not a catalogue; empty when it is.
+  function catalogueProblems(catalogue) {
+    if (!isPlainObject(catalogue)) {
+      return ['settings must be an object with entries'];
+    }
+    if (!Array.isArray(catalogue.entries) || catalogue.entries.length === 0) {
+      return ['settings.entries must list at least one setting'];
+    }
+    if (catalogue.entries.length > MAX_ENTRIES) {
+      return ['settings.entries holds at most ' + MAX_ENTRIES];
+    }
+    var problems = [];
+    var seenKeys = [];
+    for (var index = 0; index < catalogue.entries.length; index += 1) {
+      problems = problems.concat(entryProblems(catalogue.entries[index], index, seenKeys));
+    }
+    if (catalogue.alsoSet !== undefined && !isPlainObject(catalogue.alsoSet)) {
+      problems.push('settings.alsoSet must be an object');
+    }
+    return problems;
+  }
+
+  // The CSS properties a colour entry sets: "color", "--accent" or a list of them; empty when
+  // any of them is not a property name
+  function cssProperties(entry) {
+    var names = Array.isArray(entry.css) ? entry.css : [entry.css];
+    if (names.length === 0 || names.length > 6) {
+      return [];
+    }
+    for (var index = 0; index < names.length; index += 1) {
+      if (typeof names[index] !== 'string' || !CSS_PATTERN.test(names[index])) {
+        return [];
+      }
+    }
+    return names;
+  }
+
+  /* ---------- Values ---------- */
+
+  // The value an entry takes from what was said or stored, or { problem }. "On", "hide", "blue"
+  // as "#0000FF" are a person's words; the backend's model gives the exact value.
+  function checkValue(entry, said) {
+    if (entry === null || entry === undefined) {
+      return { problem: 'no such setting' };
+    }
+    if (entry.type === 'colour') {
+      var colour = typeof said === 'string' ? said.trim() : '';
+      if (!COLOUR_PATTERN.test(colour)) {
+        return { problem: entry.label + ' takes a colour like #2F6FEB' };
+      }
+      return { value: colour.toUpperCase() };
+    }
+    if (entry.type === 'show') {
+      if (typeof said === 'boolean') {
+        return { value: said };
+      }
+      var word = String(said === null || said === undefined ? '' : said).trim().toLowerCase();
+      if (ON_WORDS.indexOf(word) !== -1) {
+        return { value: true };
+      }
+      if (OFF_WORDS.indexOf(word) !== -1) {
+        return { value: false };
+      }
+      return { problem: entry.label + ' is on or off' };
+    }
+    var values = allowedValues(entry);
+    for (var index = 0; index < values.length; index += 1) {
+      if (values[index] === said) {
+        return { value: said };
+      }
+    }
+    // Choices may be booleans written as words ("on" / "off")
+    var text = String(said === null || said === undefined ? '' : said).trim().toLowerCase();
+    for (var choiceIndex = 0; choiceIndex < values.length; choiceIndex += 1) {
+      var choice = values[choiceIndex];
+      var matchesText = typeof choice === 'string' && choice.toLowerCase() === text;
+      var matchesOn = choice === true && ON_WORDS.indexOf(text) !== -1;
+      var matchesOff = choice === false && OFF_WORDS.indexOf(text) !== -1;
+      if (matchesText || matchesOn || matchesOff) {
+        return { value: choice };
+      }
+    }
+    return { problem: entry.label + ' takes ' + values.join(', ') };
+  }
+
+  // Every setting's value: the stored one when it fits, else the default
+  function valuesFrom(catalogue, record) {
+    var values = {};
+    var stored = isPlainObject(record) ? record : {};
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      var picked = Object.prototype.hasOwnProperty.call(stored, entry.key) ? checkValue(entry, stored[entry.key]) : { problem: 'unset' };
+      values[entry.key] = picked.problem ? entry['default'] : picked.value;
+    }
+    return values;
+  }
+
+  // The settings:self value with these changes (and alsoSet) over what is stored; nothing else in
+  // the record is touched. A change to null removes the key (Undo of a setting never set).
+  function recordWith(catalogue, record, changes) {
+    var next = isPlainObject(record) ? copyJson(record) : {};
+    var changedKeys = Object.keys(changes);
+    for (var index = 0; index < changedKeys.length; index += 1) {
+      var key = changedKeys[index];
+      if (changes[key] === null) {
+        delete next[key];
+      } else {
+        next[key] = changes[key];
+      }
+    }
+    var alsoSet = isPlainObject(catalogue) && isPlainObject(catalogue.alsoSet) ? catalogue.alsoSet : {};
+    var alsoKeys = Object.keys(alsoSet);
+    for (var alsoIndex = 0; alsoIndex < alsoKeys.length; alsoIndex += 1) {
+      next[alsoKeys[alsoIndex]] = alsoSet[alsoKeys[alsoIndex]];
+    }
+    return next;
+  }
+
+  // The JSON Schema of an entry's field in settings:self (manifest "types", "settings:")
+  function propertySchemaFor(entry) {
+    if (entry.type === 'colour') {
+      return { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' };
+    }
+    if (entry.type === 'show') {
+      return { type: 'boolean' };
+    }
+    var values = allowedValues(entry);
+    var jsonTypes = [];
+    for (var index = 0; index < values.length; index += 1) {
+      var jsonType = typeof values[index];
+      if (jsonTypes.indexOf(jsonType) === -1) {
+        jsonTypes.push(jsonType);
+      }
+    }
+    return { type: jsonTypes.length === 1 ? jsonTypes[0] : jsonTypes, enum: values.slice() };
+  }
+
+  /* ---------- Drawing ---------- */
+
+  function cssRuleFor(entry, value) {
+    if (entry.type === 'colour') {
+      var declarations = [];
+      var properties = cssProperties(entry);
+      for (var index = 0; index < properties.length; index += 1) {
+        declarations.push(properties[index] + ': ' + value + ' !important;');
+      }
+      return entry.selector + ' { ' + declarations.join(' ') + ' }';
+    }
+    if (entry.type === 'size') {
+      if (value === 'm') {
+        return '';
+      }
+      return entry.selector + ' { zoom: ' + SIZE_ZOOM[value] + ' !important; }';
+    }
+    if (entry.type === 'show') {
+      return value === false ? entry.selector + ' { display: none !important; }' : '';
+    }
+    if (entry.type === 'font') {
+      return fontRuleFor(entry.selector, value);
+    }
+    if (entry.type === 'weight') {
+      var weight = FONT_WEIGHTS[value];
+      return weight ? entry.selector + ' { font-weight: ' + weight + ' !important; }' : '';
+    }
+    return '';
+  }
+
+  // The part and everything in it (form fields do not inherit a font) in the picked family; the
+  // Midas hand brings its @font-face with it. system is the page as built.
+  function fontRuleFor(selector, value) {
+    if (value === 'system' || !Object.prototype.hasOwnProperty.call(FONT_STACKS, value)) {
+      return '';
+    }
+    var parts = String(selector).split(',');
+    var targets = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index].trim();
+      targets.push(part, part + ' *');
+    }
+    var rule = targets.join(', ') + ' { font-family: ' + FONT_STACKS[value] + ' !important; }';
+    return value === 'handwriting' ? MIDAS_HAND_FACE + '\n' + rule : rule;
+  }
+
+  // The style sheet for the stored settings. A setting left at its default draws nothing, so the
+  // page is exactly as built until the person changes something.
+  function cssFor(catalogue, record) {
+    var stored = isPlainObject(record) ? record : {};
+    var rules = [];
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      if (typeof entry.selector !== 'string' || !Object.prototype.hasOwnProperty.call(stored, entry.key)) {
+        continue;
+      }
+      var picked = checkValue(entry, stored[entry.key]);
+      if (picked.problem) {
+        continue;
+      }
+      var rule = cssRuleFor(entry, picked.value);
+      if (rule !== '') {
+        rules.push(rule);
+      }
+    }
+    return rules.join('\n');
+  }
+
+  function pad(number) {
+    return number < 10 ? '0' + number : String(number);
+  }
+
+  // A date in one of DATE_FORMATS (English month and weekday names, as the pages write them);
+  // null for auto, when the page writes the date its own way
+  function formatDateAs(format, date) {
+    if (format === 'auto') {
+      return null;
+    }
+    var day = date.getDate();
+    var month = MONTHS[date.getMonth()];
+    var year = date.getFullYear();
+    var weekday = WEEKDAYS[date.getDay()];
+    if (format === 'month-day') {
+      return month + ' ' + day;
+    }
+    if (format === 'day-month-year') {
+      return day + ' ' + month + ' ' + year;
+    }
+    if (format === 'month-day-year') {
+      return month + ' ' + day + ', ' + year;
+    }
+    if (format === 'weekday-day-month') {
+      return weekday + ' ' + day + ' ' + month;
+    }
+    if (format === 'weekday-month-day') {
+      return weekday + ', ' + month + ' ' + day;
+    }
+    if (format === 'numeric-day-first') {
+      return pad(day) + '/' + pad(date.getMonth() + 1) + '/' + year;
+    }
+    if (format === 'numeric-month-first') {
+      return pad(date.getMonth() + 1) + '/' + pad(day) + '/' + year;
+    }
+    return day + ' ' + month;
+  }
+
+  function formatDate(catalogue, record, key, date) {
+    var entry = entryFor(catalogue, key);
+    var values = valuesFrom(catalogue, record);
+    var format = entry === null ? 'auto' : values[key];
+    return formatDateAs(format, date);
+  }
+
+  /* ---------- The page: draw now, and again whenever settings:self changes ---------- */
+
+  function styleElement() {
+    var element = document.getElementById(STYLE_ID);
+    if (element === null) {
+      element = document.createElement('style');
+      element.id = STYLE_ID;
+    }
+    // Last in the head, so a person's setting wins over the page's own rules
+    document.head.appendChild(element);
+    return element;
+  }
+
+  // options: { catalogue, read() -> Promise<record|null>, onChange(values, record), intervalMs }.
+  // Reads settings:self at once, then every second while the page is shown and whenever it is
+  // shown again; draws and calls onChange only when the record changed.
+  function watch(options) {
+    var lastText = null;
+    var lastRecord = null;
+    var checking = false;
+    var intervalMs = options.intervalMs || WATCH_INTERVAL_MS;
+
+    // The page control a set_setting tool names (manifest _meta "midas/page-actions")
+    function drawSettings(record) {
+      styleElement().textContent = cssFor(options.catalogue, record);
+    }
+
+    async function check() {
+      if (checking) {
+        return;
+      }
+      checking = true;
+      try {
+        var record = await options.read();
+        var text = JSON.stringify(record === undefined ? null : record);
+        if (text !== lastText) {
+          var isFirst = lastText === null;
+          lastText = text;
+          lastRecord = record === undefined ? null : record;
+          drawSettings(lastRecord);
+          if (!isFirst && typeof options.onChange === 'function') {
+            options.onChange(valuesFrom(options.catalogue, lastRecord), lastRecord);
+          }
+        }
+      } catch (error) {
+        // The page keeps its last settings when the shell is busy; the next check tries again
+      } finally {
+        checking = false;
+      }
+    }
+
+    function checkWhenShown() {
+      if (!document.hidden) {
+        check();
+      }
+    }
+
+    document.addEventListener('visibilitychange', checkWhenShown);
+    var timer = setInterval(checkWhenShown, intervalMs);
+    var ready = check();
+
+    return {
+      ready: ready,
+      check: check,
+      record: function currentRecord() {
+        return lastRecord;
+      },
+      values: function currentValues() {
+        return valuesFrom(options.catalogue, lastRecord);
+      },
+      stop: function stopWatching() {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', checkWhenShown);
+      }
+    };
+  }
+
+  /* ---------- tools.js: set_setting, and "turned off" for hidden features ---------- */
+
+  function settingsRecordIn(records) {
+    var list = Array.isArray(records) ? records : [];
+    for (var index = 0; index < list.length; index += 1) {
+      if (list[index] && list[index].key === RECORD_KEY) {
+        return list[index].value;
+      }
+    }
+    return null;
+  }
+
+  // The show setting that has turned this tool off, or null
+  function offSettingFor(catalogue, record, toolName) {
+    var values = valuesFrom(catalogue, record);
+    var entries = entriesOf(catalogue);
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      var namesTool = entry.type === 'show' && Array.isArray(entry.tools) && entry.tools.indexOf(toolName) !== -1;
+      if (namesTool && values[entry.key] === false) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  // set_setting through the catalogue: { key, value } (or { field, value }, To-Do's words)
+  function setSettingFrom(catalogue, input, records) {
+    var fields = isPlainObject(input) ? input : {};
+    var key = typeof fields.key === 'string' ? fields.key : fields.field;
+    var entry = typeof key === 'string' ? entryFor(catalogue, key) : null;
+    if (entry === null) {
+      return { refused: 'nothing-to-change', result: { text: 'Say what to change' } };
+    }
+    var picked = checkValue(entry, fields.value);
+    if (picked.problem) {
+      return { refused: 'value-not-offered', result: { text: picked.problem } };
+    }
+    var record = settingsRecordIn(records);
+    var current = valuesFrom(catalogue, record);
+    var isStored = isPlainObject(record) && Object.prototype.hasOwnProperty.call(record, key);
+    if (isStored && current[key] === picked.value) {
+      return { refused: 'nothing-to-change', result: { text: 'Already set' } };
+    }
+    var changes = {};
+    changes[key] = picked.value;
+    var value = recordWith(catalogue, record, changes);
+    return { ops: [{ op: 'set', key: RECORD_KEY, value: value }], result: { text: 'Changed', key: key, value: picked.value } };
+  }
+
+  function turnedOffHandler(verb, handler, sidekickId, catalogue) {
+    var toolName = sidekickId + '.' + verb;
+    return function handleUnlessTurnedOff(input, records, now) {
+      var entry = offSettingFor(catalogue, settingsRecordIn(records), toolName);
+      if (entry !== null) {
+        return { refused: 'turned-off', result: { text: entry.label + ' is turned off' } };
+      }
+      return handler(input, records, now);
+    };
+  }
+
+  // options: { sidekickId, catalogue, ownKeys }. Gives the tools a set_setting when they have
+  // none; with their own (To-Do's Make It Yours), keys in ownKeys and presets stay theirs and the
+  // rest of the catalogue goes through the engine. Every other tool a hidden feature names answers
+  // "turned off".
+  function attachTools(tools, options) {
+    var catalogue = options.catalogue;
+    var ownKeys = Array.isArray(options.ownKeys) ? options.ownKeys : [];
+    var handlers = isPlainObject(tools) && isPlainObject(tools.handlers) ? tools.handlers : {};
+    var ownSetSetting = typeof handlers.set_setting === 'function' ? handlers.set_setting : null;
+    var wrapped = {};
+    var verbs = Object.keys(handlers);
+    for (var index = 0; index < verbs.length; index += 1) {
+      var verb = verbs[index];
+      wrapped[verb] = verb === 'set_setting' ? handlers[verb] : turnedOffHandler(verb, handlers[verb], options.sidekickId, catalogue);
+    }
+
+    function setSetting(input, records, now) {
+      var fields = isPlainObject(input) ? input : {};
+      var key = typeof fields.key === 'string' ? fields.key : fields.field;
+      var isOwn = Boolean(fields.preset) || ownKeys.indexOf(key) !== -1;
+      if (ownSetSetting !== null && isOwn) {
+        return ownSetSetting(input, records, now);
+      }
+      return setSettingFrom(catalogue, input, records);
+    }
+
+    wrapped.set_setting = setSetting;
+    var attached = {};
+    var toolFields = isPlainObject(tools) ? Object.keys(tools) : [];
+    for (var fieldIndex = 0; fieldIndex < toolFields.length; fieldIndex += 1) {
+      attached[toolFields[fieldIndex]] = tools[toolFields[fieldIndex]];
+    }
+    attached.handlers = wrapped;
+    return attached;
+  }
+
+  return {
+    RECORD_KEY: RECORD_KEY,
+    TYPES: TYPES,
+    SIZES: SIZES,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    WEIGHT_NAMES: WEIGHT_NAMES,
+    FONT_WEIGHTS: FONT_WEIGHTS,
+    SIZE_ZOOM: SIZE_ZOOM,
+    DATE_FORMATS: DATE_FORMATS,
+    FONT_NAMES: FONT_NAMES,
+    FONT_STACKS: FONT_STACKS,
+    MIDAS_HAND_URL: MIDAS_HAND_URL,
+    catalogueProblems: catalogueProblems,
+    entryFor: entryFor,
+    allowedValues: allowedValues,
+    checkValue: checkValue,
+    valuesFrom: valuesFrom,
+    recordWith: recordWith,
+    propertySchemaFor: propertySchemaFor,
+    cssFor: cssFor,
+    formatDate: formatDate,
+    formatDateAs: formatDateAs,
+    watch: watch,
+    setSettingFrom: setSettingFrom,
+    offSettingFor: offSettingFor,
+    attachTools: attachTools
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = MidasSettings;
+}
+var SETTINGS_CATALOGUE = {"entries":[{"key":"page.colour","label":"Background colour","type":"colour","part":"page","selector":":root","css":"--bg","default":"#FFFFFF","role":"background","darkDefault":"#000000"},{"key":"allText.colour","label":"All text colour","type":"colour","part":"all-text","selector":"body","css":["--ink","--ink2"],"default":"#111111","role":"text","darkDefault":"#F5F5F5"},{"key":"page.size","label":"Size of everything on the page","type":"size","part":"page","selector":"#main","default":"m"},{"key":"font.family","label":"Font","type":"font","part":"font","selector":"body","default":"system"},{"key":"text.weight","label":"Text weight (bold)","type":"weight","part":"text-weight","selector":"body, body *","default":"auto"},{"key":"accent.colour","label":"Main colour (buttons, New, story rings)","type":"colour","part":"accent","selector":":root","css":["--accent","--ring"],"default":"#D63A20","role":"background","darkDefault":"#FF7A62"},{"key":"accentText.colour","label":"Main button text colour","type":"colour","part":"accent","selector":":root","css":"--accent-ink","default":"#FFFFFF","role":"text","darkDefault":"#000000","contrast":"text","on":["accent.colour"]},{"key":"title.colour","label":"Big title colour","type":"colour","part":"title","selector":".title","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"title.size","label":"Big title size","type":"size","part":"title","selector":".title","default":"m"},{"key":"title.weight","label":"Big title weight (bold)","type":"weight","part":"title","selector":".title","default":"auto"},{"key":"title.show","label":"Big title","type":"show","part":"title","selector":".title","default":true},{"key":"surface.colour","label":"Buttons and boxes colour","type":"colour","part":"surface","selector":":root","css":"--bg2","default":"#F3F2EF","role":"background","darkDefault":"#1C1C1C","on":[]},{"key":"storyRingSeen.colour","label":"Seen story ring colour","type":"colour","part":"story-ring","selector":":root","css":"--ring-seen","default":"#C9C9C9","role":"background","darkDefault":"#3A3A3A","on":[]},{"key":"tabBar.colour","label":"Bottom bar colour","type":"colour","part":"tab-bar","selector":":root","css":"--tab","default":"#FFFFFF","role":"background","darkDefault":"#000000","on":[]},{"key":"sheet.colour","label":"Comments sheet colour","type":"colour","part":"sheet","selector":":root","css":"--sheet","default":"#FFFFFF","role":"background","darkDefault":"#121212","on":[]},{"key":"photoBox.colour","label":"Colour behind photos","type":"colour","part":"photo-box","selector":":root","css":"--media","default":"#ECEBE8","role":"background","darkDefault":"#1C1C1C","on":[]},{"key":"undoBar.colour","label":"Undo bar colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast","default":"#111111","role":"background","darkDefault":"#F5F5F5","on":[]},{"key":"undoBar.textColour","label":"Undo bar text colour","type":"colour","part":"undo-bar","selector":":root","css":"--toast-ink","default":"#FFFFFF","role":"text","darkDefault":"#000000","contrast":"text","on":["undoBar.colour"]},{"key":"author.colour","label":"Names on posts and comments colour","type":"colour","part":"author","selector":".author","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"author.size","label":"Names on posts and comments size","type":"size","part":"author","selector":".author","default":"m"},{"key":"when.colour","label":"Times and counts colour","type":"colour","part":"when","selector":".when","css":"color","default":"#6B6B6B","role":"text","darkDefault":"#A3A3A3"},{"key":"when.size","label":"Times and counts size","type":"size","part":"when","selector":".when","default":"m"},{"key":"when.show","label":"Times and counts","type":"show","part":"when","selector":".when","default":true},{"key":"newBadge.colour","label":"New label colour","type":"colour","part":"new-badge","selector":".new-badge","css":"color","default":"#D63A20","role":"text","darkDefault":"#FF7A62"},{"key":"newBadge.size","label":"New label size","type":"size","part":"new-badge","selector":".new-badge","default":"m"},{"key":"newBadge.show","label":"New label","type":"show","part":"new-badge","selector":".new-badge","default":true},{"key":"caption.colour","label":"Caption colour","type":"colour","part":"caption","selector":".caption","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"caption.size","label":"Caption size","type":"size","part":"caption","selector":".caption","default":"m"},{"key":"caption.show","label":"Captions in the feed","type":"show","part":"caption","selector":".caption","default":true},{"key":"commentLink.colour","label":"View all comments colour","type":"colour","part":"comment-link","selector":".comment-link","css":"color","default":"#6B6B6B","role":"text","darkDefault":"#A3A3A3"},{"key":"commentLink.size","label":"View all comments size","type":"size","part":"comment-link","selector":".comment-link","default":"m"},{"key":"commentLink.show","label":"View all comments","type":"show","part":"comment-link","selector":".comment-link","default":true},{"key":"commentButton.colour","label":"Comment button colour","type":"colour","part":"comment-button","selector":".comment-button","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"commentButton.size","label":"Comment button size","type":"size","part":"comment-button","selector":".comment-button","default":"m"},{"key":"commentButton.show","label":"Comment button","type":"show","part":"comment-button","selector":".comment-button","default":true,"tools":["photo-reel.comment"]},{"key":"storyName.colour","label":"Names under stories colour","type":"colour","part":"story-name","selector":".story-name","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"storyName.size","label":"Names under stories size","type":"size","part":"story-name","selector":".story-name","default":"m"},{"key":"storyName.show","label":"Names under stories","type":"show","part":"story-name","selector":".story-name","default":true},{"key":"countBadge.colour","label":"Photo count (1/6) colour","type":"colour","part":"count-badge","selector":".count-badge","css":"color","default":"#FFFFFF","role":"text","darkDefault":"#FFFFFF","on":[]},{"key":"countBadge.size","label":"Photo count (1/6) size","type":"size","part":"count-badge","selector":".count-badge","default":"m"},{"key":"countBadge.show","label":"Photo count (1/6)","type":"show","part":"count-badge","selector":".count-badge","default":true},{"key":"tabLabel.colour","label":"Bottom bar words colour","type":"colour","part":"tab-label","selector":".tab-label","css":"color","default":"#6B6B6B","role":"text","darkDefault":"#A3A3A3","on":["tabBar.colour"]},{"key":"tabLabel.size","label":"Bottom bar words size","type":"size","part":"tab-label","selector":".tab-label","default":"m"},{"key":"tabLabel.show","label":"Bottom bar words","type":"show","part":"tab-label","selector":".tab-label","default":true},{"key":"commentText.colour","label":"Comment text colour","type":"colour","part":"comment-text","selector":".comment-text","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"commentText.size","label":"Comment text size","type":"size","part":"comment-text","selector":".comment-text","default":"m"},{"key":"smallButton.colour","label":"Reply, Delete and Remove colour","type":"colour","part":"small-button","selector":".small-button","css":"color","default":"#6B6B6B","role":"text","darkDefault":"#A3A3A3"},{"key":"smallButton.size","label":"Reply, Delete and Remove size","type":"size","part":"small-button","selector":".small-button","default":"m"},{"key":"friendName.colour","label":"Friend names colour","type":"colour","part":"friend-name","selector":".friend-name","css":"color","default":"#111111","role":"text","darkDefault":"#F5F5F5","follows":"allText.colour"},{"key":"friendName.size","label":"Friend names size","type":"size","part":"friend-name","selector":".friend-name","default":"m"},{"key":"friendNote.colour","label":"Invited or Friends note colour","type":"colour","part":"friend-note","selector":".friend-note","css":"color","default":"#6B6B6B","role":"text","darkDefault":"#A3A3A3"},{"key":"friendNote.size","label":"Invited or Friends note size","type":"size","part":"friend-note","selector":".friend-note","default":"m"},{"key":"friendNote.show","label":"Invited or Friends note","type":"show","part":"friend-note","selector":".friend-note","default":true},{"key":"emptyLine.colour","label":"No Posts line colour","type":"colour","part":"empty-line","selector":".empty-line","css":"color","default":"#6B6B6B","role":"text","darkDefault":"#A3A3A3"},{"key":"emptyLine.size","label":"No Posts line size","type":"size","part":"empty-line","selector":".empty-line","default":"m"},{"key":"page.theme","label":"Appearance (system, light or dark)","type":"choice","part":"page","values":["auto","light","dark"],"default":"auto"},{"key":"comments.preview","label":"Comments under a post in the feed (2 newest, all or none)","type":"choice","part":"comments","values":["2","all","none"],"default":"2"},{"key":"notify.friends","label":"Tell friends when I post (on or off)","type":"choice","part":"notify","values":["on","off"],"default":"on"},{"key":"friends.seeOld","label":"A new friend sees my earlier posts (all) or only new ones (new)","type":"choice","part":"friends","values":["all","new"],"default":"all"}]};
+/* copied from index.html: begin */
+// SidekickLogic: everything the page and the voice tools (tools.js) share. tools.js holds a copy of
+// this block, character for character (the deploy gate checks it): after a change here run
+//   node <repo>/backend/scripts/new-sidekick.mjs --sync --out <folder>
+// Each plan (one per action, named by the tool's verb) is (records, input, now) and returns
+// { ops, text } (ops: [{ op: 'set', key, value }] or [{ op: 'delete', key }]) or { refused, text }.
+// It never writes; the page and the shell apply the ops. records: [{ key, value }]; now: ISO time.
+//
+// Photo Reel (founder, 2026-12-18/19; docs/primitives/photo-reel/): a private photo feed for a
+// person and their friends. Who sees whom: one shared space of two people per friendship
+// (docs/SHARING.md), so sharing is mutual and a friend of a friend never sees you. My posts and
+// stories are written into every friend space; a friend's are in our space only. Comments on my
+// post are copied by my page into my other friend spaces, so everyone who sees the post sees them.
+var SidekickLogic = (function createSidekickLogic() {
+  'use strict';
+
+  /* ---------- Records (each prefix is declared in manifest.json "types") ---------- */
+  const SIDEKICK_ID = 'photo-reel';
+  // Shared, inside "~<spaceId>/": post:<postId>, story:<storyId>, comment:<commentId>
+  const POST_PREFIX = 'post:';
+  const STORY_PREFIX = 'story:';
+  const COMMENT_PREFIX = 'comment:';
+  // Kept by the platform in every space (docs/SHARING.md section 2)
+  const SPACE_INFO = 'space:info';
+  const PERSON_PREFIX = 'person:';
+  // Personal: the shell's "space:<spaceId>" { me, role, name, guest? } says who I am in a space
+  const MEMBERSHIP_PREFIX = 'space:';
+  const PROFILE_KEY = 'profile:self';
+  const SEEN_KEY = 'seen:self';
+  // Invites, leaving and removing wait here until the page is on screen (tools cannot ask the shell)
+  const PENDING_PREFIX = 'pending:';
+  // Delete means hide: a removed post or comment is kept in a hidden: record (founder, 2026-11-28)
+  const HIDDEN_PREFIX = 'hidden:';
+  // What the widget shows, written by the page and the tools after every change
+  const GLANCE_KEY = 'glance:self';
+  const WIDGET_KEY = 'widget:main';
+  // Bump when widgetRecord() changes, so the page writes it again
+  const WIDGET_VERSION = 1;
+  const SETTINGS_KEY = 'settings:self';
+  const SPACE_NAME = 'Photo Reel';
+  const STORY_MS = 24 * 3600000;
+  const MAX_MEDIA = 20;
+  const CAPTION_MAX = 2200;
+  const COMMENT_MAX = 1000;
+  const NAME_MAX = 40;
+  const NOTIFY_MAX = 140;
+  const SEEN_STORIES_MAX = 300;
+  const EMPTY_TEXT = 'No Posts';
+  const HOW = ['Tap + to post photos or a video, or a story for 24 hours.', 'Add Friend sends an invite in Messages. You see each other’s posts; their friends don’t see yours.', 'Comments show to everyone who sees the post.'];
+
+  /* ---------- Small helpers ---------- */
+
+  function copyJson(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function makeId(now) {
+    const timePart = Date.parse(now).toString(36);
+    const randomPart = Math.floor(Math.random() * 2176782336).toString(36);
+    return timePart + randomPart;
+  }
+
+  // Space ids are "sp_" and 12 or more letters and digits (docs/SHARING.md)
+  function makeSpaceId(now) {
+    const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let id = 'sp_';
+    for (let index = 0; index < 14; index += 1) {
+      id += letters.charAt(Math.floor(Math.random() * letters.length));
+    }
+    return id + Date.parse(now).toString(36).slice(-2);
+  }
+
+  function cleanText(value, maxLength) {
+    const text = String(value === null || value === undefined ? '' : value);
+    const trimmed = text.trim();
+    return trimmed.slice(0, maxLength);
+  }
+
+  function capitalise(name) {
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  function recordValue(records, key) {
+    for (const record of records || []) {
+      if (record.key === key) {
+        return record.value;
+      }
+    }
+    return null;
+  }
+
+  function sharedKey(spaceId, innerKey) {
+    return '~' + spaceId + '/' + innerKey;
+  }
+
+  // "~sp_x/post:abc" -> { spaceId: 'sp_x', inner: 'post:abc' }; a personal key -> null
+  function splitSharedKey(key) {
+    if (typeof key !== 'string' || key.charAt(0) !== '~') {
+      return null;
+    }
+    const slash = key.indexOf('/');
+    if (slash === -1) {
+      return null;
+    }
+    return { spaceId: key.slice(1, slash), inner: key.slice(slash + 1) };
+  }
+
+  function withPrefix(records, prefix) {
+    const found = [];
+    for (const record of records || []) {
+      if (record && typeof record.key === 'string' && record.key.indexOf(prefix) === 0) {
+        found.push(record);
+      }
+    }
+    return found;
+  }
+
+  // Every shared record whose inner key starts with prefix: [{ spaceId, id, key, value }]
+  function sharedWithPrefix(records, prefix) {
+    const found = [];
+    for (const record of records || []) {
+      const parts = splitSharedKey(record && record.key);
+      if (parts && parts.inner.indexOf(prefix) === 0 && record.value) {
+        found.push({ spaceId: parts.spaceId, id: parts.inner.slice(prefix.length), key: record.key, value: record.value });
+      }
+    }
+    return found;
+  }
+
+  function setOp(key, value) {
+    return { op: 'set', key: key, value: value };
+  }
+
+  function deleteOp(key) {
+    return { op: 'delete', key: key };
+  }
+
+  function sameName(first, second) {
+    return String(first || '').trim().toLowerCase() === String(second || '').trim().toLowerCase();
+  }
+
+  /* ---------- Behaviour settings ---------- */
+
+  // A setting's value as the person set it, else its default (the engine checks it is allowed).
+  // MidasSettings and SETTINGS_CATALOGUE are the settings engine's, pasted above this block in the
+  // page and in tools.js.
+  function setting(records, key) {
+    const values = MidasSettings.valuesFrom(SETTINGS_CATALOGUE, recordValue(records, SETTINGS_KEY));
+    return values[key];
+  }
+
+  /* ---------- People and spaces ---------- */
+
+  // Every space this Photo Reel knows: the ones with a space:info record
+  function spaceIdsOf(records) {
+    const ids = [];
+    for (const info of sharedWithPrefix(records, SPACE_INFO)) {
+      if (info.id === '' && ids.indexOf(info.spaceId) === -1) {
+        ids.push(info.spaceId);
+      }
+    }
+    return ids;
+  }
+
+  // My person id in a space: the shell's space:<id> record, else (a space I just made) its owner
+  function meIn(records, spaceId) {
+    const membership = recordValue(records, MEMBERSHIP_PREFIX + spaceId);
+    if (membership && typeof membership.me === 'string') {
+      return membership.me;
+    }
+    const info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    return info && typeof info.owner === 'string' ? info.owner : null;
+  }
+
+  function personIn(records, spaceId, personId) {
+    return recordValue(records, sharedKey(spaceId, PERSON_PREFIX + personId));
+  }
+
+  function isGone(person) {
+    return Boolean(person && (person.leftAt || person.removedAt));
+  }
+
+  // The friend of a two-person space: the person who is not me (null once they left)
+  function friendIn(records, spaceId) {
+    const me = meIn(records, spaceId);
+    const info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    const owner = info && typeof info.owner === 'string' ? info.owner : null;
+    for (const person of sharedWithPrefix(records, PERSON_PREFIX)) {
+      if (person.spaceId === spaceId && person.id !== me && !isGone(person.value)) {
+        // The person who made the space (and invited me) is in it from the start
+        const joined = Boolean(person.value.joinedAt) || person.id === owner;
+        return { spaceId: spaceId, personId: person.id, name: String(person.value.name || ''), joined: joined, via: person.value.via || null };
+      }
+    }
+    return null;
+  }
+
+  // Spaces I left or was removed from leave the phone (docs/SHARING.md 7); a space where I am gone
+  // is not one of mine either
+  function friendSpaces(records) {
+    const spaces = [];
+    for (const spaceId of spaceIdsOf(records)) {
+      const me = meIn(records, spaceId);
+      if (me === null || isGone(personIn(records, spaceId, me))) {
+        continue;
+      }
+      spaces.push(spaceId);
+    }
+    return spaces;
+  }
+
+  function friendsOf(records) {
+    const friends = [];
+    for (const spaceId of friendSpaces(records)) {
+      const friend = friendIn(records, spaceId);
+      if (friend) {
+        friends.push(friend);
+      }
+    }
+    friends.sort(byFriendName);
+    return friends;
+  }
+
+  function byFriendName(first, second) {
+    return first.name.localeCompare(second.name, undefined, { sensitivity: 'base' });
+  }
+
+  // On the web a guest has one space and no Midas (docs/SHARING.md, "Join (web)")
+  function isGuest(records) {
+    for (const record of withPrefix(records, MEMBERSHIP_PREFIX)) {
+      if (record.value && record.value.guest === true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // My name: profile:self, else the name a friend gave me in a space
+  function myName(records) {
+    const profile = recordValue(records, PROFILE_KEY);
+    if (profile && cleanText(profile.name, NAME_MAX)) {
+      return cleanText(profile.name, NAME_MAX);
+    }
+    for (const spaceId of friendSpaces(records)) {
+      const me = personIn(records, spaceId, meIn(records, spaceId));
+      if (me && cleanText(me.name, NAME_MAX)) {
+        return cleanText(me.name, NAME_MAX);
+      }
+    }
+    return '';
+  }
+
+  function findFriend(records, input) {
+    const friends = friendsOf(records);
+    if (input && typeof input.spaceId === 'string') {
+      for (const friend of friends) {
+        if (friend.spaceId === input.spaceId) {
+          return { friend: friend };
+        }
+      }
+      return { refused: 'not-found', text: 'Not Found' };
+    }
+    const wanted = cleanText(input && input.name, NAME_MAX).toLowerCase();
+    if (!wanted) {
+      return { refused: 'not-found', text: 'Say Which Friend' };
+    }
+    const exact = [];
+    const partial = [];
+    for (const friend of friends) {
+      const name = friend.name.toLowerCase();
+      if (name === wanted) {
+        exact.push(friend);
+      } else if (name.indexOf(wanted) === 0) {
+        partial.push(friend);
+      }
+    }
+    const matches = exact.length > 0 ? exact : partial;
+    if (matches.length === 1) {
+      return { friend: matches[0] };
+    }
+    if (matches.length > 1) {
+      return { refused: 'ambiguous', text: 'Which Friend?' };
+    }
+    return { refused: 'not-found', text: 'No Friend Named ' + capitalise(wanted) };
+  }
+
+  /* ---------- Posts, stories and comments, across spaces ---------- */
+
+  function isMine(records, entry) {
+    return entry.value.by === meIn(records, entry.spaceId);
+  }
+
+  function authorName(records, entry) {
+    if (isMine(records, entry)) {
+      return myName(records) || 'Me';
+    }
+    const person = personIn(records, entry.spaceId, entry.value.by);
+    return cleanText((person && person.name) || entry.value.author, NAME_MAX) || 'Friend';
+  }
+
+  function byNewestEntry(first, second) {
+    return String(second.value.createdAt).localeCompare(String(first.value.createdAt));
+  }
+
+  function byOldestEntry(first, second) {
+    return String(first.value.createdAt).localeCompare(String(second.value.createdAt));
+  }
+
+  // One entry per post id (my posts sit in every friend space): [{ id, mine, spaceIds, value, ... }]
+  function postsOf(records, prefix) {
+    const byId = {};
+    const order = [];
+    const spaces = friendSpaces(records);
+    for (const entry of sharedWithPrefix(records, prefix)) {
+      if (spaces.indexOf(entry.spaceId) === -1) {
+        continue;
+      }
+      const mine = isMine(records, entry);
+      const id = entry.id;
+      if (!byId[id]) {
+        byId[id] = { id: id, mine: mine, spaceIds: [], keys: [], value: entry.value, author: authorName(records, entry), spaceId: entry.spaceId };
+        order.push(id);
+      }
+      byId[id].spaceIds.push(entry.spaceId);
+      byId[id].keys.push(entry.key);
+    }
+    const posts = [];
+    for (const id of order) {
+      posts.push(byId[id]);
+    }
+    posts.sort(byNewestEntry);
+    return posts;
+  }
+
+  // Comments on one post, one per comment id (copies in other spaces are the same comment)
+  function commentsOf(records, postId) {
+    const byId = {};
+    const order = [];
+    for (const entry of sharedWithPrefix(records, COMMENT_PREFIX)) {
+      if (entry.value.postId !== postId) {
+        continue;
+      }
+      if (!byId[entry.id]) {
+        const copy = entry.value.copy === true;
+        byId[entry.id] = { id: entry.id, value: entry.value, keys: [], spaceIds: [], copy: copy, mine: !copy && isMine(records, entry), author: copy ? cleanText(entry.value.author, NAME_MAX) || 'Friend' : authorName(records, entry), spaceId: entry.spaceId };
+        order.push(entry.id);
+      } else if (byId[entry.id].copy && entry.value.copy !== true) {
+        // The original wins over a copy
+        byId[entry.id].value = entry.value;
+        byId[entry.id].copy = false;
+        byId[entry.id].mine = isMine(records, entry);
+        byId[entry.id].author = authorName(records, entry);
+        byId[entry.id].spaceId = entry.spaceId;
+      }
+      byId[entry.id].keys.push(entry.key);
+      byId[entry.id].spaceIds.push(entry.spaceId);
+    }
+    const comments = [];
+    for (const id of order) {
+      comments.push(byId[id]);
+    }
+    comments.sort(byOldestEntry);
+    return comments;
+  }
+
+  // Comments in the order shown: each top comment, then its replies
+  function threaded(comments) {
+    const ids = {};
+    for (const comment of comments) {
+      ids[comment.id] = true;
+    }
+    const shown = [];
+    for (const comment of comments) {
+      if (comment.value.replyTo && ids[comment.value.replyTo]) {
+        continue;
+      }
+      shown.push(comment);
+      for (const reply of comments) {
+        if (reply.value.replyTo === comment.id) {
+          shown.push(reply);
+        }
+      }
+    }
+    return shown;
+  }
+
+  function findPost(records, input, prefix) {
+    const posts = postsOf(records, prefix || POST_PREFIX);
+    if (input && typeof input.postId === 'string') {
+      for (const post of posts) {
+        if (post.id === input.postId) {
+          return { post: post };
+        }
+      }
+      return { refused: 'not-found', text: 'Post Not Found' };
+    }
+    // By voice: a friend's latest post, or with no name my own latest
+    const name = cleanText(input && input.person, NAME_MAX);
+    for (const post of posts) {
+      const wanted = name ? !post.mine && post.author.toLowerCase().indexOf(name.toLowerCase()) === 0 : post.mine;
+      if (wanted) {
+        return { post: post };
+      }
+    }
+    return { refused: 'not-found', text: name ? 'No Post From ' + capitalise(name) : 'No Posts' };
+  }
+
+  function findComment(records, input) {
+    if (input && typeof input.commentId === 'string') {
+      for (const post of postsOf(records, POST_PREFIX)) {
+        for (const comment of commentsOf(records, post.id)) {
+          if (comment.id === input.commentId) {
+            return { comment: comment, post: post };
+          }
+        }
+      }
+      return { refused: 'not-found', text: 'Comment Not Found' };
+    }
+    // By voice: the newest comment by the person named (or mine), on any post
+    const name = cleanText(input && input.person, NAME_MAX).toLowerCase();
+    let best = null;
+    for (const post of postsOf(records, POST_PREFIX)) {
+      for (const comment of commentsOf(records, post.id)) {
+        const wanted = name ? !comment.mine && comment.author.toLowerCase().indexOf(name) === 0 : comment.mine;
+        if (wanted && (!best || String(comment.value.createdAt) > String(best.comment.value.createdAt))) {
+          best = { comment: comment, post: post };
+        }
+      }
+    }
+    return best || { refused: 'not-found', text: 'Comment Not Found' };
+  }
+
+  function needsName(records) {
+    if (myName(records)) {
+      return null;
+    }
+    return { refused: 'no-name', text: 'Add Your Name' };
+  }
+
+  function cleanMedia(list) {
+    const media = [];
+    for (const item of Array.isArray(list) ? list : []) {
+      if (!item || typeof item.file !== 'string' || item.file.indexOf('file:') !== 0) {
+        continue;
+      }
+      const clean = { file: item.file, kind: item.kind === 'video' ? 'video' : 'photo' };
+      if (typeof item.thumb === 'string' && item.thumb.indexOf('file:') === 0) {
+        clean.thumb = item.thumb;
+      }
+      if (Number.isInteger(item.w) && item.w > 0 && Number.isInteger(item.h) && item.h > 0) {
+        clean.w = item.w;
+        clean.h = item.h;
+      }
+      media.push(clean);
+      if (media.length === MAX_MEDIA) {
+        break;
+      }
+    }
+    return media;
+  }
+
+  function mediaWords(media) {
+    let photos = 0;
+    let videos = 0;
+    for (const item of media) {
+      if (item.kind === 'video') {
+        videos += 1;
+      } else {
+        photos += 1;
+      }
+    }
+    const parts = [];
+    if (photos > 0) {
+      parts.push(photos === 1 ? '1 photo' : photos + ' photos');
+    }
+    if (videos > 0) {
+      parts.push(videos === 1 ? '1 video' : videos + ' videos');
+    }
+    return parts.join(', ');
+  }
+
+  function notifyText(text) {
+    return text.length > NOTIFY_MAX ? text.slice(0, NOTIFY_MAX - 1) + '…' : text;
+  }
+
+  /* ---------- Plans: one per action, named by the tool's verb ---------- */
+
+  // Posts photos and videos (already put with store.putFile) into every friend space
+  function post(records, input, now) {
+    const missingName = needsName(records);
+    if (missingName) {
+      return missingName;
+    }
+    const media = cleanMedia(input && input.media);
+    if (media.length === 0) {
+      return { refused: 'no-media', text: 'Pick Photos First' };
+    }
+    const spaces = friendSpaces(records);
+    if (spaces.length === 0) {
+      return { refused: 'no-friends', text: 'Add a Friend First' };
+    }
+    const caption = cleanText(input && input.caption, CAPTION_MAX);
+    const postId = makeId(now);
+    const name = myName(records);
+    const tellFriends = setting(records, 'notify.friends') === 'on';
+    const ops = [];
+    for (const spaceId of spaces) {
+      const value = { $type: SIDEKICK_ID + '.post', by: meIn(records, spaceId), author: name, media: media, caption: caption, createdAt: now };
+      if (tellFriends) {
+        value.notify = notifyText(name + ' posted ' + (caption ? '“' + caption + '”' : mediaWords(media)));
+      }
+      ops.push(setOp(sharedKey(spaceId, POST_PREFIX + postId), value));
+    }
+    return { ops: ops, text: 'Posted', postId: postId };
+  }
+
+  // A story: one photo or video for 24 hours, to every friend
+  function postStory(records, input, now) {
+    const missingName = needsName(records);
+    if (missingName) {
+      return missingName;
+    }
+    const media = cleanMedia(input && input.media).slice(0, 1);
+    if (media.length === 0) {
+      return { refused: 'no-media', text: 'Pick a Photo First' };
+    }
+    const spaces = friendSpaces(records);
+    if (spaces.length === 0) {
+      return { refused: 'no-friends', text: 'Add a Friend First' };
+    }
+    const storyId = makeId(now);
+    const name = myName(records);
+    const expiresAt = new Date(Date.parse(now) + STORY_MS).toISOString();
+    const caption = cleanText(input && input.caption, 200);
+    const tellFriends = setting(records, 'notify.friends') === 'on';
+    const ops = [];
+    for (const spaceId of spaces) {
+      const value = { $type: SIDEKICK_ID + '.story', by: meIn(records, spaceId), author: name, media: media, createdAt: now, expiresAt: expiresAt };
+      if (caption) {
+        value.caption = caption;
+      }
+      if (tellFriends) {
+        value.notify = notifyText(name + ' added a story');
+      }
+      ops.push(setOp(sharedKey(spaceId, STORY_PREFIX + storyId), value));
+    }
+    return { ops: ops, text: 'Story Added' };
+  }
+
+  // The space a comment of mine goes to, and who hears about it. On a friend's post: our space,
+  // and they hear. On my post: every space with the post; only the person I reply to hears.
+  function commentOps(records, found, text, replyTo, now) {
+    const commentId = makeId(now);
+    const name = myName(records);
+    const ops = [];
+    const replyTarget = replyTo ? findComment(records, { commentId: replyTo }) : null;
+    let notifySpace = found.post.mine ? null : found.post.spaceId;
+    if (found.post.mine && replyTarget && replyTarget.comment && !replyTarget.comment.mine) {
+      notifySpace = replyTarget.comment.copy ? replyTarget.comment.value.origin : replyTarget.comment.spaceId;
+    }
+    for (const spaceId of found.post.spaceIds) {
+      const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: name, postId: found.post.id, text: text, createdAt: now };
+      if (replyTo) {
+        value.replyTo = replyTo;
+      }
+      if (spaceId === notifySpace) {
+        value.notify = notifyText(name + (replyTo ? ' replied: ' : ' commented: ') + text);
+      }
+      ops.push(setOp(sharedKey(spaceId, COMMENT_PREFIX + commentId), value));
+    }
+    return ops;
+  }
+
+  function comment(records, input, now) {
+    const missingName = needsName(records);
+    if (missingName) {
+      return missingName;
+    }
+    const text = cleanText(input && input.text, COMMENT_MAX);
+    if (!text) {
+      return { refused: 'empty', text: 'Type a Comment' };
+    }
+    const found = findPost(records, input, POST_PREFIX);
+    if (!found.post) {
+      return found;
+    }
+    return { ops: commentOps(records, found, text, null, now), text: 'Commented' };
+  }
+
+  function reply(records, input, now) {
+    const missingName = needsName(records);
+    if (missingName) {
+      return missingName;
+    }
+    const text = cleanText(input && input.text, COMMENT_MAX);
+    if (!text) {
+      return { refused: 'empty', text: 'Type a Reply' };
+    }
+    const found = findComment(records, input);
+    if (!found.comment) {
+      return found;
+    }
+    // A reply to a reply joins the same thread
+    const threadId = found.comment.value.replyTo || found.comment.id;
+    return { ops: commentOps(records, { post: found.post }, text, threadId, now), text: 'Replied' };
+  }
+
+  function hiddenOps(key, value, now, kind, id) {
+    const hidden = { $type: SIDEKICK_ID + '.hidden', hiddenAt: now, key: key, value: copyJson(value) };
+    return setOp(HIDDEN_PREFIX + kind + '-' + id, hidden);
+  }
+
+  // Only my own posts; delete means hide: hidden: first, then every space's copy leaves
+  function deletePost(records, input, now) {
+    const found = findPost(records, input, POST_PREFIX);
+    if (!found.post) {
+      return found;
+    }
+    if (!found.post.mine) {
+      return { refused: 'not-mine', text: 'Only ' + found.post.author + ' Can Delete It' };
+    }
+    const ops = [hiddenOps(found.post.keys[0], found.post.value, now, 'post', found.post.id)];
+    for (const key of found.post.keys) {
+      ops.push(deleteOp(key));
+    }
+    return { ops: ops, text: 'Deleted Post' };
+  }
+
+  // My comment, or any comment on my post
+  function deleteComment(records, input, now) {
+    const found = findComment(records, input);
+    if (!found.comment) {
+      return found;
+    }
+    if (!found.comment.mine && !found.post.mine) {
+      return { refused: 'not-mine', text: 'Only ' + found.comment.author + ' Can Delete It' };
+    }
+    const ops = [hiddenOps(found.comment.keys[0], found.comment.value, now, 'comment', found.comment.id)];
+    for (const key of found.comment.keys) {
+      ops.push(deleteOp(key));
+    }
+    return { ops: ops, text: 'Deleted Comment' };
+  }
+
+  function editCaption(records, input, now) {
+    const found = findPost(records, input, POST_PREFIX);
+    if (!found.post) {
+      return found;
+    }
+    if (!found.post.mine) {
+      return { refused: 'not-mine', text: 'Only ' + found.post.author + ' Can Edit It' };
+    }
+    const caption = cleanText(input && input.caption, CAPTION_MAX);
+    const ops = [];
+    for (const key of found.post.keys) {
+      const value = copyJson(recordValue(records, key));
+      value.caption = caption;
+      value.editedAt = now;
+      delete value.notify;
+      ops.push(setOp(key, value));
+    }
+    return { ops: ops, text: 'Caption Saved' };
+  }
+
+  function setName(records, input, now) {
+    const name = capitalise(cleanText(input && input.name, NAME_MAX));
+    if (!name) {
+      return { refused: 'empty', text: 'Type a Name' };
+    }
+    const ops = [setOp(PROFILE_KEY, { $type: SIDEKICK_ID + '.profile', name: name, updatedAt: now })];
+    // My name in every friend space, so friends see it
+    for (const spaceId of friendSpaces(records)) {
+      const me = meIn(records, spaceId);
+      const person = personIn(records, spaceId, me);
+      if (person && person.name !== name) {
+        const value = copyJson(person);
+        value.name = name;
+        ops.push(setOp(sharedKey(spaceId, PERSON_PREFIX + me), value));
+      }
+    }
+    return { ops: ops, text: 'Name Saved' };
+  }
+
+  function pendingOp(kind, spaceId, personId, now) {
+    const value = { $type: SIDEKICK_ID + '.pending', kind: kind, spaceId: spaceId, at: now };
+    if (personId) {
+      value.personId = personId;
+    }
+    return setOp(PENDING_PREFIX + kind + '-' + spaceId, value);
+  }
+
+  // A new space of two (me and the friend), my posts copied in so they see my grid, and an invite
+  // that goes out through Messages when the page is next on screen
+  function addFriend(records, input, now) {
+    if (isGuest(records)) {
+      return { refused: 'guest', text: 'Get Midas to Add Friends' };
+    }
+    const missingName = needsName(records);
+    if (missingName) {
+      return missingName;
+    }
+    const friendName = capitalise(cleanText(input && input.name, NAME_MAX));
+    if (!friendName) {
+      return { refused: 'empty', text: 'Type a Name' };
+    }
+    for (const friend of friendsOf(records)) {
+      if (sameName(friend.name, friendName)) {
+        return { refused: 'exists', text: friendName + ' Is Already a Friend' };
+      }
+    }
+    const spaceId = makeSpaceId(now);
+    const me = 'p' + makeId(now);
+    const friendId = 'p' + makeId(now) + 'f';
+    const ops = [
+      setOp(sharedKey(spaceId, SPACE_INFO), { name: SPACE_NAME, owner: me }),
+      setOp(sharedKey(spaceId, PERSON_PREFIX + me), { name: myName(records), by: me }),
+      setOp(sharedKey(spaceId, PERSON_PREFIX + friendId), { name: friendName, by: me })
+    ];
+    if (setting(records, 'friends.seeOld') === 'all') {
+      for (const mine of postsOf(records, POST_PREFIX)) {
+        if (mine.mine) {
+          const value = copyJson(mine.value);
+          value.by = me;
+          delete value.notify;
+          ops.push(setOp(sharedKey(spaceId, POST_PREFIX + mine.id), value));
+        }
+      }
+    }
+    ops.push(pendingOp('invite', spaceId, friendId, now));
+    return { ops: ops, text: 'Inviting ' + friendName };
+  }
+
+  function inviteAgain(records, input, now) {
+    const found = findFriend(records, input);
+    if (!found.friend) {
+      return found;
+    }
+    if (found.friend.joined) {
+      return { refused: 'joined', text: found.friend.name + ' Already Joined' };
+    }
+    return { ops: [pendingOp('invite', found.friend.spaceId, found.friend.personId, now)], text: 'Inviting ' + found.friend.name };
+  }
+
+  // The owner removes the friend; a friend who joined my space by invite leaves it
+  function removeFriend(records, input, now) {
+    const found = findFriend(records, input);
+    if (!found.friend) {
+      return found;
+    }
+    const spaceId = found.friend.spaceId;
+    const membership = recordValue(records, MEMBERSHIP_PREFIX + spaceId);
+    const info = recordValue(records, sharedKey(spaceId, SPACE_INFO));
+    const owner = (membership && membership.role === 'owner') || (!membership && info && info.owner === meIn(records, spaceId));
+    const ops = owner ? [pendingOp('remove', spaceId, found.friend.personId, now)] : [pendingOp('leave', spaceId, null, now)];
+    return { ops: ops, text: 'Removed ' + found.friend.name };
+  }
+
+  // Every plan by verb: each is a voice tool (manifest.json agent.tools "<id>.<verb>") and a page action
+  const PLANS = {
+    post: post,
+    post_story: postStory,
+    comment: comment,
+    reply: reply,
+    delete_post: deletePost,
+    delete_comment: deleteComment,
+    edit_caption: editCaption,
+    set_name: setName,
+    add_friend: addFriend,
+    invite_again: inviteAgain,
+    remove_friend: removeFriend
+  };
+
+  /* ---------- Upkeep the page runs on open (not a person's action, so not a tool) ---------- */
+
+  // Comments on my posts are copied into every other space that holds the post, so every friend
+  // who sees the post sees them; a copy whose original was deleted leaves too.
+  function commentCopyOps(records) {
+    const ops = [];
+    for (const mine of postsOf(records, POST_PREFIX)) {
+      if (!mine.mine || mine.spaceIds.length < 2) {
+        continue;
+      }
+      const all = sharedWithPrefix(records, COMMENT_PREFIX);
+      const originals = {};
+      const copies = [];
+      for (const entry of all) {
+        if (entry.value.postId !== mine.id) {
+          continue;
+        }
+        if (entry.value.copy === true) {
+          copies.push(entry);
+        } else if (!isMine(records, entry)) {
+          originals[entry.id] = entry;
+        }
+      }
+      for (const id of Object.keys(originals)) {
+        const original = originals[id];
+        for (const spaceId of mine.spaceIds) {
+          const key = sharedKey(spaceId, COMMENT_PREFIX + id);
+          if (spaceId === original.spaceId || recordValue(records, key)) {
+            continue;
+          }
+          const value = { $type: SIDEKICK_ID + '.comment', by: meIn(records, spaceId), author: authorName(records, original), postId: mine.id, text: original.value.text, createdAt: original.value.createdAt, copy: true, origin: original.spaceId };
+          if (original.value.replyTo) {
+            value.replyTo = original.value.replyTo;
+          }
+          ops.push(setOp(key, value));
+        }
+      }
+      for (const copy of copies) {
+        const originalGone = !originals[copy.id] && copy.value.origin && mine.spaceIds.indexOf(copy.value.origin) !== -1;
+        if (originalGone && copy.value.by === meIn(records, copy.spaceId)) {
+          ops.push(deleteOp(copy.key));
+        }
+      }
+    }
+    return ops;
+  }
+
+  // What has been seen: the feed up to a time, and story ids
+  function seenOf(records) {
+    const seen = recordValue(records, SEEN_KEY);
+    return { feedAt: seen && seen.feedAt ? seen.feedAt : '', stories: seen && Array.isArray(seen.stories) ? seen.stories : [] };
+  }
+
+  function seenFeedOps(records, now) {
+    const seen = seenOf(records);
+    return [setOp(SEEN_KEY, { $type: SIDEKICK_ID + '.seen', feedAt: now, stories: seen.stories })];
+  }
+
+  function seenStoryOps(records, storyId) {
+    const seen = seenOf(records);
+    if (seen.stories.indexOf(storyId) !== -1) {
+      return [];
+    }
+    const stories = seen.stories.concat([storyId]).slice(-SEEN_STORIES_MAX);
+    const value = { $type: SIDEKICK_ID + '.seen', stories: stories };
+    if (seen.feedAt) {
+      value.feedAt = seen.feedAt;
+    }
+    return [setOp(SEEN_KEY, value)];
+  }
+
+  // The asks tools and taps left for the shell: [{ key, request }] (the page writes each request:)
+  function pendingRequests(records) {
+    const asks = [];
+    for (const record of withPrefix(records, PENDING_PREFIX)) {
+      const value = record.value || {};
+      const kinds = { invite: 'space.invite', leave: 'space.leave', remove: 'space.remove' };
+      if (!kinds[value.kind]) {
+        continue;
+      }
+      const request = { kind: kinds[value.kind], spaceId: value.spaceId };
+      if (value.personId) {
+        request.personId = value.personId;
+      }
+      asks.push({ key: record.key, request: request });
+    }
+    return asks;
+  }
+
+  /* ---------- What the page shows ---------- */
+
+  function storyGroups(records, now, seen) {
+    const groups = {};
+    const order = [];
+    for (const story of postsOf(records, STORY_PREFIX)) {
+      if (!(String(story.value.expiresAt) > now)) {
+        continue;
+      }
+      const who = story.mine ? 'me' : story.spaceId;
+      if (!groups[who]) {
+        groups[who] = { who: who, name: story.author, mine: story.mine, items: [], seen: true };
+        order.push(who);
+      }
+      groups[who].items.push({ id: story.id, media: story.value.media, caption: story.value.caption || '', createdAt: story.value.createdAt });
+      if (!story.mine && seen.stories.indexOf(story.id) === -1) {
+        groups[who].seen = false;
+      }
+    }
+    const list = [];
+    for (const who of order) {
+      groups[who].items.sort(byOldestItem);
+      list.push(groups[who]);
+    }
+    list.sort(byUnseenFirst);
+    return list;
+  }
+
+  function byOldestItem(first, second) {
+    return String(first.createdAt).localeCompare(String(second.createdAt));
+  }
+
+  // Mine first, then friends with something new, then the rest
+  function byUnseenFirst(first, second) {
+    if (first.mine !== second.mine) {
+      return first.mine ? -1 : 1;
+    }
+    if (first.seen !== second.seen) {
+      return first.seen ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function commentView(records, comment) {
+    return { id: comment.id, author: comment.author, text: String(comment.value.text || ''), createdAt: comment.value.createdAt, reply: Boolean(comment.value.replyTo), mine: comment.mine };
+  }
+
+  function postView(records, entry, seen, preview) {
+    const comments = threaded(commentsOf(records, entry.id));
+    const shown = [];
+    const start = preview === 'all' ? 0 : Math.max(0, comments.length - (preview === 'none' ? 0 : 2));
+    for (let index = start; index < comments.length; index += 1) {
+      shown.push(commentView(records, comments[index]));
+    }
+    return {
+      id: entry.id,
+      author: entry.author,
+      who: entry.mine ? 'me' : entry.spaceId,
+      mine: entry.mine,
+      media: entry.value.media,
+      caption: String(entry.value.caption || ''),
+      createdAt: entry.value.createdAt,
+      isNew: !entry.mine && String(entry.value.createdAt) > seen.feedAt,
+      commentCount: comments.length,
+      comments: shown
+    };
+  }
+
+  // { posts, stories, friends, me, guest, needsName, empty, rows }. who: 'me' or a friend's space id.
+  function view(records, now) {
+    const seen = seenOf(records);
+    const preview = setting(records, 'comments.preview');
+    const posts = [];
+    for (const entry of postsOf(records, POST_PREFIX)) {
+      posts.push(postView(records, entry, seen, preview));
+    }
+    return {
+      posts: posts,
+      stories: storyGroups(records, now, seen),
+      friends: friendsOf(records),
+      me: myName(records),
+      guest: isGuest(records),
+      needsName: !myName(records),
+      empty: EMPTY_TEXT,
+      rows: []
+    };
+  }
+
+  // One person's grid (who: 'me' or a friend's space id), every comment of one post
+  function profile(records, who) {
+    const seen = seenOf(records);
+    const grid = [];
+    for (const entry of postsOf(records, POST_PREFIX)) {
+      const isTheirs = who === 'me' ? entry.mine : !entry.mine && entry.spaceId === who;
+      if (isTheirs) {
+        grid.push(postView(records, entry, seen, 'none'));
+      }
+    }
+    const friend = who === 'me' ? null : friendIn(records, who);
+    return { who: who, name: who === 'me' ? myName(records) : friend ? friend.name : '', posts: grid, friendCount: who === 'me' ? friendsOf(records).length : null };
+  }
+
+  function postDetail(records, postId) {
+    const found = findPost(records, { postId: postId }, POST_PREFIX);
+    if (!found.post) {
+      return null;
+    }
+    return postView(records, found.post, seenOf(records), 'all');
+  }
+
+  /* ---------- The widget (docs/WIDGETS.md): small at least ---------- */
+
+  // The latest friends' posts, newest first
+  function glance(records, now) {
+    const items = [];
+    let fresh = 0;
+    const seen = seenOf(records);
+    for (const entry of postsOf(records, POST_PREFIX)) {
+      if (entry.mine) {
+        continue;
+      }
+      if (String(entry.value.createdAt) > seen.feedAt) {
+        fresh += 1;
+      }
+      if (items.length < 5) {
+        const note = entry.value.caption ? String(entry.value.caption) : mediaWords(entry.value.media || []);
+        items.push({ title: entry.author.slice(0, 80), note: note.slice(0, 80) });
+      }
+    }
+    return { $type: SIDEKICK_ID + '.glance', items: items, fresh: fresh };
+  }
+
+  function widgetRecord() {
+    const ink = { light: '#111111', dark: '#F5F5F5' };
+    const soft = { light: '#6B6B6B', dark: '#A3A3A3' };
+    const tomato = { light: '#D63A20', dark: '#FF7A62' };
+    const header = { hstack: [{ symbol: 'photo.stack', color: tomato, size: 13 }, { text: 'Photo Reel', style: 'caption', color: soft }, { spacer: true }, { text: '$glance.fresh new', style: 'caption', color: tomato, if: '$glance.fresh' }], spacing: 4 };
+    const row = { vstack: [{ text: '$item.title', style: 'headline', color: ink, lines: 1 }, { text: '$item.note', style: 'caption', color: soft, lines: 1 }], align: 'leading', spacing: 0 };
+    return {
+      version: WIDGET_VERSION,
+      name: 'Photo Reel',
+      tint: '#D63A20',
+      background: { light: '#FFFFFF', dark: '#000000' },
+      sources: { glance: { record: GLANCE_KEY } },
+      small: { vstack: [header, { list: '$glance.items', limit: 2, row: row, empty: 'No New Posts' }, { spacer: true }], align: 'leading', spacing: 6 },
+      medium: { vstack: [header, { list: '$glance.items', limit: 3, row: row, empty: 'No New Posts', more: '+$more more' }, { spacer: true }], align: 'leading', spacing: 6 }
+    };
+  }
+
+  /* ---------- For jess: a short summary of the records ---------- */
+
+  function context(records, now) {
+    const shown = view(records, now);
+    const posts = [];
+    for (const item of shown.posts.slice(0, 20)) {
+      posts.push(item.author + ': ' + (item.caption || mediaWords(item.media)) + ' (' + item.commentCount + ' comments)');
+    }
+    const friends = [];
+    for (const friend of shown.friends) {
+      friends.push(friend.joined ? friend.name : friend.name + ' (invited)');
+    }
+    return { me: shown.me, friends: friends, posts: posts, count: shown.posts.length };
+  }
+
+  /* ---------- Applying ops (shared plumbing) ---------- */
+
+  function recordsAfter(records, ops) {
+    const byKey = {};
+    const order = [];
+    for (const record of records || []) {
+      byKey[record.key] = record.value;
+      order.push(record.key);
+    }
+    for (const change of ops) {
+      if (change.op === 'delete') {
+        delete byKey[change.key];
+      } else {
+        if (!Object.prototype.hasOwnProperty.call(byKey, change.key)) {
+          order.push(change.key);
+        }
+        byKey[change.key] = change.value;
+      }
+    }
+    const after = [];
+    for (const key of order) {
+      if (Object.prototype.hasOwnProperty.call(byKey, key)) {
+        after.push({ key: key, value: byKey[key] });
+      }
+    }
+    return after;
+  }
+
+  function sameGlance(first, second) {
+    return Boolean(first) && Boolean(second) && JSON.stringify(first.items) === JSON.stringify(second.items) && first.fresh === second.fresh;
+  }
+
+  // The ops plus the glance write when the change moves what the widget shows
+  function withGlance(records, ops, now) {
+    const after = recordsAfter(records, ops);
+    const wanted = glance(after, now);
+    if (sameGlance(recordValue(after, GLANCE_KEY), wanted)) {
+      return ops;
+    }
+    return ops.concat([{ op: 'set', key: GLANCE_KEY, value: wanted }]);
+  }
+
+  // The ops that put back what ops changed (the page's Undo)
+  function undoOps(records, ops) {
+    const undo = [];
+    const seen = {};
+    for (const change of ops) {
+      if (seen[change.key]) {
+        continue;
+      }
+      seen[change.key] = true;
+      const before = recordValue(records, change.key);
+      if (before === null) {
+        undo.push({ op: 'delete', key: change.key });
+      } else {
+        const restored = copyJson(before);
+        // Putting a record back does not ping friends again
+        delete restored.notify;
+        undo.push({ op: 'set', key: change.key, value: restored });
+      }
+    }
+    return undo;
+  }
+
+  /* ---------- Samples: the core test runs every call on these records ---------- */
+  // Me (Bhuvan) and two friends: Aman (my space sp_aaaaaaaaaaaa, I own it) and Priya (her space
+  // sp_pppppppppppp, she invited me). My post p1 sits in both; Aman and Priya each posted once.
+  const A = 'sp_aaaaaaaaaaaa';
+  const P = 'sp_pppppppppppp';
+  function sampleKey(spaceId, inner) {
+    return '~' + spaceId + '/' + inner;
+  }
+  const SAMPLE_PHOTO = [{ file: 'file:f1', kind: 'photo', w: 1536, h: 2048 }];
+  const SAMPLES = {
+    now: '2026-12-19T18:00:00.000Z',
+    records: [
+      { key: 'profile:self', value: { $type: SIDEKICK_ID + '.profile', name: 'Bhuvan', updatedAt: '2026-12-18T10:00:00.000Z' } },
+      { key: 'space:' + A, value: { me: 'pme', role: 'owner', name: 'Photo Reel' } },
+      { key: 'space:' + P, value: { me: 'pbh', role: 'member', name: 'Photo Reel' } },
+      { key: sampleKey(A, 'space:info'), value: { name: 'Photo Reel', owner: 'pme' } },
+      { key: sampleKey(A, 'person:pme'), value: { name: 'Bhuvan', by: 'pme' } },
+      { key: sampleKey(A, 'person:pam'), value: { name: 'Aman', by: 'pme', joinedAt: '2026-12-18T11:00:00.000Z', via: 'midas' } },
+      { key: sampleKey(P, 'space:info'), value: { name: 'Photo Reel', owner: 'ppr' } },
+      { key: sampleKey(P, 'person:ppr'), value: { name: 'Priya', by: 'ppr' } },
+      { key: sampleKey(P, 'person:pbh'), value: { name: 'Bhuvan', by: 'ppr', joinedAt: '2026-12-18T12:00:00.000Z', via: 'midas' } },
+      { key: sampleKey(A, 'post:p1'), value: { $type: SIDEKICK_ID + '.post', by: 'pme', author: 'Bhuvan', media: SAMPLE_PHOTO, caption: 'Tahoe', createdAt: '2026-12-18T15:00:00.000Z' } },
+      { key: sampleKey(P, 'post:p1'), value: { $type: SIDEKICK_ID + '.post', by: 'pbh', author: 'Bhuvan', media: SAMPLE_PHOTO, caption: 'Tahoe', createdAt: '2026-12-18T15:00:00.000Z' } },
+      { key: sampleKey(A, 'post:a1'), value: { $type: SIDEKICK_ID + '.post', by: 'pam', author: 'Aman', media: [{ file: 'file:f2', kind: 'video' }], caption: 'Lake', createdAt: '2026-12-19T09:00:00.000Z' } },
+      { key: sampleKey(P, 'post:r1'), value: { $type: SIDEKICK_ID + '.post', by: 'ppr', author: 'Priya', media: [{ file: 'file:f3', kind: 'photo' }, { file: 'file:f4', kind: 'photo' }], caption: '', createdAt: '2026-12-17T09:00:00.000Z' } },
+      { key: sampleKey(A, 'comment:c1'), value: { $type: SIDEKICK_ID + '.comment', by: 'pam', author: 'Aman', postId: 'p1', text: 'Unreal', createdAt: '2026-12-18T16:00:00.000Z' } },
+      { key: sampleKey(P, 'comment:c2'), value: { $type: SIDEKICK_ID + '.comment', by: 'ppr', author: 'Priya', postId: 'p1', text: 'Next time', createdAt: '2026-12-18T17:00:00.000Z' } },
+      { key: sampleKey(P, 'comment:c3'), value: { $type: SIDEKICK_ID + '.comment', by: 'ppr', author: 'Priya', postId: 'p1', text: 'Which trail', createdAt: '2026-12-18T18:00:00.000Z' } },
+      { key: sampleKey(A, 'story:s1'), value: { $type: SIDEKICK_ID + '.story', by: 'pam', author: 'Aman', media: [{ file: 'file:f5', kind: 'photo' }], createdAt: '2026-12-19T08:00:00.000Z', expiresAt: '2026-12-20T08:00:00.000Z' } },
+      { key: 'seen:self', value: { $type: SIDEKICK_ID + '.seen', feedAt: '2026-12-18T00:00:00.000Z', stories: [] } }
+    ],
+    calls: [
+      { tool: 'post', input: { caption: 'Sunset', media: [{ file: 'file:n1', kind: 'photo', w: 2048, h: 1536 }, { file: 'file:n2', kind: 'video' }] } },
+      { tool: 'post_story', input: { caption: null, media: [{ file: 'file:n3', kind: 'photo' }] } },
+      { tool: 'comment', input: { person: 'Aman', text: 'So good' } },
+      { tool: 'reply', input: { person: 'Priya', text: 'The rim trail' } },
+      { tool: 'delete_post', input: { person: null } },
+      { tool: 'delete_comment', input: { person: 'Aman' } },
+      { tool: 'edit_caption', input: { person: null, caption: 'Tahoe, day 2' } },
+      { tool: 'set_name', input: { name: 'Bhuvan R' } },
+      { tool: 'add_friend', input: { name: 'Sam' } },
+      { tool: 'invite_again', input: { name: 'Aman' } },
+      { tool: 'remove_friend', input: { name: 'Priya' } }
+    ]
+  };
+
+  return {
+    SIDEKICK_ID: SIDEKICK_ID,
+    POST_PREFIX: POST_PREFIX,
+    STORY_PREFIX: STORY_PREFIX,
+    COMMENT_PREFIX: COMMENT_PREFIX,
+    PENDING_PREFIX: PENDING_PREFIX,
+    HIDDEN_PREFIX: HIDDEN_PREFIX,
+    PROFILE_KEY: PROFILE_KEY,
+    SEEN_KEY: SEEN_KEY,
+    GLANCE_KEY: GLANCE_KEY,
+    WIDGET_KEY: WIDGET_KEY,
+    SETTINGS_KEY: SETTINGS_KEY,
+    WIDGET_VERSION: WIDGET_VERSION,
+    MAX_MEDIA: MAX_MEDIA,
+    HOW: HOW,
+    PLANS: PLANS,
+    SAMPLES: SAMPLES,
+    setting: setting,
+    view: view,
+    profile: profile,
+    postDetail: postDetail,
+    friendsOf: friendsOf,
+    friendSpaces: friendSpaces,
+    myName: myName,
+    isGuest: isGuest,
+    commentCopyOps: commentCopyOps,
+    seenFeedOps: seenFeedOps,
+    seenStoryOps: seenStoryOps,
+    pendingRequests: pendingRequests,
+    glance: glance,
+    widgetRecord: widgetRecord,
+    context: context,
+    recordsAfter: recordsAfter,
+    withGlance: withGlance,
+    undoOps: undoOps,
+    recordValueOf: recordValue
+  };
+})();
+/* copied from index.html: end */
+
+// SidekickApp: draws SidekickLogic's feed, stories, profiles and comments; runs a plan for every tap;
+// shrinks and uploads photos and videos; keeps the widget current.
+var SidekickApp = (function runPhotoReel() {
+  'use strict';
+
+  const Logic = SidekickLogic;
+  const NAME = 'Photo Reel';
+  const HOME_SCREEN_REQUEST_KIND = 'home-screen.widget';
+  const LOCK_REQUEST_KIND = 'sidekick.lock';
+  const TOAST_MS = 5000;
+  const STORY_MS = 5000;
+  const REFRESH_MS = 4000;
+  // Photos: longest edge 2048 px JPEG, metadata dropped (brief section 3; Money's shrinkImage)
+  const PHOTO_EDGE = 2048;
+  const THUMB_EDGE = 480;
+  const PHOTO_QUALITY = 0.85;
+  const THEMES = ['auto', 'light', 'dark'];
+  const THEME_WORDS = { auto: 'Appearance: System', light: 'Appearance: Light', dark: 'Appearance: Dark' };
+  const state = {
+    records: [], tab: 'feed', profileOf: null, menu: false, toast: null, homeScreen: false, screen: 'main',
+    sheet: null, viewer: null, draft: { media: [], caption: '', kind: 'post' }, busy: false,
+    commentText: '', replyTo: null, nameText: '', friendText: '', fingerprint: '', canLock: false, locked: false
+  };
+  const urls = {};
+  let toastTimer = null;
+  let storyTimer = null;
+
+  // Characters that would end an attribute or start a tag, with what to write instead
+  const HTML_ESCAPES = [[/&/g, '&amp;'], [/</g, '&lt;'], [/>/g, '&gt;'], [/"/g, '&quot;']];
+
+  function escapeHtml(text) {
+    let escaped = String(text === null || text === undefined ? '' : text);
+    for (const escape of HTML_ESCAPES) {
+      escaped = escaped.replace(escape[0], escape[1]);
+    }
+    return escaped;
+  }
+
+  /* ---------- Icons (currentColor, so settings reach them) ---------- */
+
+  const ICONS = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>',
+    person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+    stack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
+  };
+
+  /* ---------- Reading and writing ---------- */
+
+  async function readAll() {
+    state.records = await store.query('');
+    state.fingerprint = JSON.stringify(state.records).length + ':' + state.records.length;
+  }
+
+  async function applyOps(ops) {
+    for (const change of ops) {
+      if (change.op === 'delete') {
+        await store.delete(change.key);
+      } else {
+        await store.set(change.key, change.value);
+      }
+    }
+  }
+
+  // Runs one plan as a tap would: the same ops a voice tool returns, then Undo for a moment
+  async function runPlan(verb, input, withUndo) {
+    const now = new Date().toISOString();
+    const planned = Logic.PLANS[verb](state.records, input, now);
+    if (planned.refused) {
+      if (planned.refused === 'no-name') {
+        state.sheet = { kind: 'name' };
+        render();
+        return null;
+      }
+      showToast(planned.text, null);
+      render();
+      return null;
+    }
+    const ops = Logic.withGlance(state.records, planned.ops, now);
+    const undo = withUndo ? Logic.undoOps(state.records, ops) : null;
+    try {
+      await applyOps(ops);
+    } catch (error) {
+      console.warn(NAME + ': save refused', error);
+      showToast('Can’t Save', null);
+      await readAll();
+      render();
+      return null;
+    }
+    await readAll();
+    await sendPending();
+    showToast(planned.text, undo);
+    render();
+    return planned;
+  }
+
+  async function undoLast() {
+    const toast = state.toast;
+    hideToast();
+    if (!toast || !toast.undo) {
+      return;
+    }
+    await applyOps(toast.undo);
+    await readAll();
+    await publishGlance();
+    render();
+  }
+
+  // Upkeep on open: comment copies, invites waiting for the shell, the widget
+  async function upkeep() {
+    const copies = Logic.commentCopyOps(state.records);
+    if (copies.length > 0) {
+      try {
+        await applyOps(copies);
+      } catch (error) {
+        console.warn(NAME + ': comment copies refused', error);
+      }
+      await readAll();
+    }
+    await sendPending();
+    await publishGlance();
+  }
+
+  // Invites, leaving and removing that a tap or a voice tool left: each becomes a request the
+  // shell answers (Messages for an invite). An old shell without spaces answers "unknown kind".
+  async function sendPending() {
+    if (Logic.isGuest(state.records)) {
+      return;
+    }
+    for (const ask of Logic.pendingRequests(state.records)) {
+      const requestKey = 'request:' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+      const request = Object.assign({ status: 'pending', createdAt: new Date().toISOString() }, ask.request);
+      try {
+        await store.set(requestKey, request);
+        await store.delete(ask.key);
+      } catch (error) {
+        console.warn(NAME + ': request refused', error);
+      }
+    }
+    await readAll();
+  }
+
+  // The widget's glance, when something synced in moved it
+  async function publishGlance() {
+    const ops = Logic.withGlance(state.records, [], new Date().toISOString());
+    if (ops.length === 0) {
+      return;
+    }
+    try {
+      await applyOps(ops);
+      await readAll();
+    } catch (error) {
+      console.warn(NAME + ': glance refused', error);
+    }
+  }
+
+  async function publishWidget() {
+    const wanted = Logic.widgetRecord();
+    const existing = await store.get(Logic.WIDGET_KEY);
+    if (existing && existing.version === wanted.version) {
+      return;
+    }
+    try {
+      await store.set(Logic.WIDGET_KEY, wanted);
+    } catch (error) {
+      console.warn(NAME + ': widget refused', error);
+    }
+  }
+
+  // What this phone's shell can do: Add Widget shows only on an app build with the Add to Home
+  // Screen steps (docs/WIDGETS.md); Lock only on a build with the Face ID lock (sidekick.lock,
+  // founder 2026-12-18), which also says whether Photo Reel is locked now
+  async function readShell() {
+    try {
+      const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'shell' }) };
+      const response = await fetch(window.location.origin + '/_midas/store', requestOptions);
+      const reply = await response.json();
+      const kinds = reply.ok && Array.isArray(reply.requests) ? reply.requests : [];
+      state.homeScreen = kinds.indexOf(HOME_SCREEN_REQUEST_KIND) !== -1;
+      state.canLock = kinds.indexOf(LOCK_REQUEST_KIND) !== -1;
+      state.locked = reply.locked === true;
+    } catch (error) {
+      state.homeScreen = false;
+      state.canLock = false;
+    }
+  }
+
+  // Lock asks Face ID on every open; turning it off asks Face ID first (the shell does both)
+  async function toggleLock() {
+    const requestKey = 'request:l' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    try {
+      await store.set(requestKey, { kind: LOCK_REQUEST_KIND, locked: !state.locked, status: 'pending', createdAt: new Date().toISOString() });
+    } catch (error) {
+      console.warn(NAME + ': lock refused', error);
+    }
+    await readShell();
+  }
+
+  async function requestHomeScreen() {
+    const requestKey = 'request:h' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    await store.set(requestKey, { kind: HOME_SCREEN_REQUEST_KIND, widget: 'sidekick', status: 'pending', createdAt: new Date().toISOString() });
+    const request = await store.get(requestKey);
+    if (request && request.status !== 'pending') {
+      await store.delete(requestKey);
+    }
+  }
+
+  async function markFeedSeen() {
+    const ops = Logic.withGlance(state.records, Logic.seenFeedOps(state.records, new Date().toISOString()), new Date().toISOString());
+    try {
+      await applyOps(ops);
+    } catch (error) {
+      console.warn(NAME + ': seen refused', error);
+    }
+  }
+
+  async function markStorySeen(storyId) {
+    const ops = Logic.seenStoryOps(state.records, storyId);
+    if (ops.length === 0) {
+      return;
+    }
+    try {
+      await applyOps(ops);
+      await readAll();
+    } catch (error) {
+      console.warn(NAME + ': seen refused', error);
+    }
+  }
+
+  /* ---------- Photos and videos ---------- */
+
+  // A blob: URL for a file reference, fetched once per page; filled into every <img data-file>
+  async function urlFor(reference) {
+    if (!urls[reference]) {
+      urls[reference] = store.fileUrl(reference).catch(function noFile(error) {
+        console.warn(NAME + ': no file ' + reference, error);
+        delete urls[reference];
+        return '';
+      });
+    }
+    return urls[reference];
+  }
+
+  async function fillMedia() {
+    const waiting = document.querySelectorAll('[data-file]:not([data-filled])');
+    for (const element of waiting) {
+      element.setAttribute('data-filled', '1');
+      const url = await urlFor(element.getAttribute('data-file'));
+      if (url) {
+        element.src = url;
+      }
+      const poster = element.getAttribute('data-poster');
+      if (poster) {
+        const posterUrl = await urlFor(poster);
+        if (posterUrl) {
+          element.poster = posterUrl;
+        }
+      }
+    }
+  }
+
+  // Draws the picture at most edge px on its longest side as JPEG (drops place and camera data).
+  // An OffscreenCanvas never shows on the page; a phone without one keeps the original file.
+  async function shrinkImage(file, edge) {
+    if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+      return { blob: file, w: null, h: null };
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const surface = new OffscreenCanvas(width, height);
+      surface.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+      const blob = await surface.convertToBlob({ type: 'image/jpeg', quality: PHOTO_QUALITY });
+      return { blob: blob, w: width, h: height };
+    } catch (error) {
+      console.warn(NAME + ': shrink failed, keeping the photo as it is', error);
+      return { blob: file, w: null, h: null };
+    }
+  }
+
+  // A still from the video for the grid, when the phone can make one
+  async function videoStill(file) {
+    if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+      return null;
+    }
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    const localUrl = URL.createObjectURL(file);
+    try {
+      video.src = localUrl;
+      await new Promise(function waitForFrame(resolve, reject) {
+        video.onloadeddata = resolve;
+        video.onerror = reject;
+        setTimeout(reject, 8000);
+      });
+      const bitmap = await createImageBitmap(video);
+      const scale = Math.min(1, THUMB_EDGE / Math.max(bitmap.width, bitmap.height));
+      const surface = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+      surface.getContext('2d').drawImage(bitmap, 0, 0, surface.width, surface.height);
+      bitmap.close();
+      return await surface.convertToBlob({ type: 'image/jpeg', quality: PHOTO_QUALITY });
+    } catch (error) {
+      return null;
+    } finally {
+      URL.revokeObjectURL(localUrl);
+    }
+  }
+
+  // Puts one picked file: the photo shrunk plus a small one for grids, or the video as it is (no cap)
+  async function putPicked(picked) {
+    if (picked.kind === 'video') {
+      const still = await videoStill(picked.file);
+      const item = { file: await store.putFile(picked.file), kind: 'video' };
+      if (still) {
+        item.thumb = await store.putFile(still);
+      }
+      return item;
+    }
+    const big = await shrinkImage(picked.file, PHOTO_EDGE);
+    const small = await shrinkImage(picked.file, THUMB_EDGE);
+    const item = { file: await store.putFile(big.blob), kind: 'photo' };
+    if (small.blob !== picked.file) {
+      item.thumb = await store.putFile(small.blob);
+    }
+    if (big.w && big.h) {
+      item.w = big.w;
+      item.h = big.h;
+    }
+    return item;
+  }
+
+  function addPicked(fileList) {
+    for (const file of Array.from(fileList || [])) {
+      if (state.draft.media.length >= Logic.MAX_MEDIA) {
+        showToast('20 at Most', null);
+        break;
+      }
+      const isVideo = String(file.type).indexOf('video/') === 0;
+      state.draft.media.push({ file: file, kind: isVideo ? 'video' : 'photo', preview: URL.createObjectURL(file) });
+    }
+    if (state.draft.kind === 'story' && state.draft.media.length > 1) {
+      state.draft.media = state.draft.media.slice(-1);
+    }
+  }
+
+  function clearDraft() {
+    for (const picked of state.draft.media) {
+      URL.revokeObjectURL(picked.preview);
+    }
+    state.draft = { media: [], caption: '', kind: 'post' };
+  }
+
+  async function share() {
+    if (state.busy || state.draft.media.length === 0) {
+      return;
+    }
+    if (!Logic.myName(state.records)) {
+      state.sheet = { kind: 'name' };
+      render();
+      return;
+    }
+    if (Logic.friendSpaces(state.records).length === 0) {
+      showToast('Add a Friend First', null);
+      render();
+      return;
+    }
+    state.busy = true;
+    showToast(state.draft.kind === 'story' ? 'Adding Story…' : 'Posting…', null);
+    render();
+    try {
+      const media = [];
+      for (const picked of state.draft.media) {
+        media.push(await putPicked(picked));
+      }
+      const verb = state.draft.kind === 'story' ? 'post_story' : 'post';
+      const done = await runPlan(verb, { caption: state.draft.caption, media: media }, false);
+      if (done) {
+        clearDraft();
+        state.tab = 'feed';
+      }
+    } catch (error) {
+      console.warn(NAME + ': upload failed', error);
+      showToast('Upload Failed', null);
+    } finally {
+      state.busy = false;
+      render();
+    }
+  }
+
+  /* ---------- Drawing ---------- */
+
+  // The same colour for a person on every screen
+  function avatarClass(name) {
+    let total = 0;
+    for (const character of String(name)) {
+      total += character.charCodeAt(0);
+    }
+    return 'av-' + (total % 5);
+  }
+
+  function faceHtml(name) {
+    return '<div class="face ' + avatarClass(name) + '">' + escapeHtml(String(name || '?').charAt(0).toUpperCase()) + '</div>';
+  }
+
+  function ago(iso) {
+    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    if (minutes < 1) {
+      return 'now';
+    }
+    if (minutes < 60) {
+      return minutes + 'm';
+    }
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) {
+      return hours + 'h';
+    }
+    const days = Math.round(hours / 24);
+    return days < 7 ? days + 'd' : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function mediaHtml(item, eager) {
+    if (item.kind === 'video') {
+      const poster = item.thumb ? ' data-poster="' + escapeHtml(item.thumb) + '"' : '';
+      return '<video controls playsinline preload="metadata" data-file="' + escapeHtml(item.file) + '"' + poster + '></video>';
+    }
+    return '<img alt="" loading="' + (eager ? 'eager' : 'lazy') + '" data-file="' + escapeHtml(item.file) + '">';
+  }
+
+  function slidesHtml(post) {
+    let slides = '';
+    for (const item of post.media) {
+      slides += '<div class="slide">' + mediaHtml(item, false) + '</div>';
+    }
+    let dots = '';
+    if (post.media.length > 1) {
+      dots = '<div class="dots" data-dots="' + escapeHtml(post.id) + '">';
+      for (let index = 0; index < post.media.length; index += 1) {
+        dots += '<i' + (index === 0 ? ' class="on"' : '') + '></i>';
+      }
+      dots += '</div>';
+    }
+    const count = post.media.length > 1 ? '<span class="count-badge" data-count="' + escapeHtml(post.id) + '">1/' + post.media.length + '</span>' : '';
+    return '<div class="media-wrap"><div class="slides" data-slides="' + escapeHtml(post.id) + '">' + slides + '</div>' + count + '</div>' + dots;
+  }
+
+  function postHtml(post) {
+    const badge = post.isNew ? '<span class="new-badge">New</span>' : '';
+    const more = post.mine ? '<button class="small-button" data-action="post-menu" data-post="' + escapeHtml(post.id) + '" aria-label="More">' + ICONS.more + '</button>' : '';
+    let html = '<article class="post"><div class="who" data-action="open-profile" data-who="' + escapeHtml(post.who) + '">' + faceHtml(post.author) +
+      '<div class="grow"><span class="author">' + escapeHtml(post.author) + '</span>' + badge + '</div><span class="when">' + ago(post.createdAt) + '</span>' + more + '</div>';
+    html += slidesHtml(post);
+    html += '<div class="acts"><button class="comment-button" data-action="open-comments" data-post="' + escapeHtml(post.id) + '">' + ICONS.comment + '<span>Comment</span></button></div>';
+    if (post.caption) {
+      html += '<div class="cap caption"><b class="author">' + escapeHtml(post.author) + '</b>' + escapeHtml(post.caption) + '</div>';
+    }
+    if (post.commentCount > post.comments.length) {
+      html += '<button class="comment-link" data-action="open-comments" data-post="' + escapeHtml(post.id) + '">View all ' + post.commentCount + ' comments</button>';
+    }
+    for (const shown of post.comments) {
+      html += '<div class="peek"><b class="author">' + escapeHtml(shown.author) + '</b><span class="comment-text">' + escapeHtml(shown.text) + '</span></div>';
+    }
+    return html + '</article>';
+  }
+
+  function storiesHtml(shown) {
+    let html = '<div class="stories">';
+    const mine = shown.stories.filter(function isMineGroup(group) {
+      return group.mine;
+    });
+    if (!shown.guest || mine.length > 0) {
+      const hasMine = mine.length > 0;
+      const ring = hasMine ? 'ring' : 'ring mine';
+      const action = hasMine ? 'open-story' : 'new-story';
+      html += '<button class="story" data-action="' + action + '" data-who="me"><div class="' + ring + '">' + faceHtml(shown.me || 'Me') +
+        (hasMine ? '' : '<span class="plus">+</span>') + '</div><div class="story-name">' + (hasMine ? 'My Story' : 'Story') + '</div></button>';
+    }
+    for (const group of shown.stories) {
+      if (group.mine) {
+        continue;
+      }
+      html += '<button class="story" data-action="open-story" data-who="' + escapeHtml(group.who) + '"><div class="ring' + (group.seen ? ' seen' : '') + '">' + faceHtml(group.name) +
+        '</div><div class="story-name">' + escapeHtml(group.name) + '</div></button>';
+    }
+    return html + '</div>';
+  }
+
+  function topHtml(left) {
+    return '<div class="top">' + left + '<button class="help" data-action="toggle-help" aria-label="Help">?</button></div>';
+  }
+
+  function feedHtml() {
+    const shown = Logic.view(state.records, new Date().toISOString());
+    let html = topHtml('<h1 class="title">' + NAME + '</h1>') + storiesHtml(shown);
+    if (shown.posts.length === 0) {
+      const action = shown.friends.length === 0 && !shown.guest ? '<button class="primary" data-action="open-friends">Add Friend</button>' : '<button class="primary" data-action="tab-new">New Post</button>';
+      return html + '<div class="empty"><p class="big empty-line">' + escapeHtml(shown.empty) + '</p>' + action + '</div>';
+    }
+    for (const post of shown.posts) {
+      html += postHtml(post);
+    }
+    return html;
+  }
+
+  function gridHtml(posts) {
+    let cells = '';
+    for (const post of posts) {
+      const first = post.media[0] || {};
+      const picture = first.thumb || (first.kind === 'photo' ? first.file : null);
+      const image = picture ? '<img alt="" loading="lazy" data-file="' + escapeHtml(picture) + '">' : '<span class="glyph">' + ICONS.play + '</span>';
+      const mark = post.media.length > 1 ? ICONS.stack : first.kind === 'video' ? ICONS.play : '';
+      cells += '<button class="cell" data-action="open-comments" data-post="' + escapeHtml(post.id) + '">' + image + (mark ? '<span class="ic">' + mark + '</span>' : '') + '</button>';
+    }
+    return '<div class="grid">' + cells + '</div>';
+  }
+
+  function profileHtml() {
+    const who = state.profileOf || 'me';
+    const shown = Logic.profile(state.records, who);
+    const isMe = who === 'me';
+    const left = isMe ? '<h1 class="title">' + escapeHtml(shown.name || NAME) + '</h1>' : '<button class="back" data-action="back-feed">‹ Back</button><span class="grow"></span>';
+    let html = topHtml(left);
+    html += '<div class="prof">' + faceHtml(shown.name || 'Me') + '<div class="stat"><b>' + shown.posts.length + '</b><span class="when">Posts</span></div>';
+    if (isMe) {
+      html += '<button class="stat" data-action="open-friends"><b>' + shown.friendCount + '</b><span class="when">Friends</span></button>';
+    }
+    html += '</div>';
+    if (!isMe) {
+      html += '<div class="pbtns"><span class="author">' + escapeHtml(shown.name) + '</span></div>';
+    } else if (!Logic.isGuest(state.records)) {
+      html += '<div class="pbtns"><button class="plain" data-action="open-friends">Friends</button><button class="plain" data-action="edit-name">Edit Name</button></div>';
+    }
+    if (shown.posts.length === 0) {
+      return html + '<div class="empty"><p class="big empty-line">No Posts</p></div>';
+    }
+    return html + gridHtml(shown.posts);
+  }
+
+  function newHtml() {
+    const draft = state.draft;
+    const kindButtons = '<div class="kinds"><button data-action="kind-post" class="' + (draft.kind === 'post' ? 'on' : '') + '">Post</button><button data-action="kind-story" class="' + (draft.kind === 'story' ? 'on' : '') + '">Story</button></div>';
+    const picker = '<input type="file" id="picker" accept="image/*,video/*"' + (draft.kind === 'story' ? '' : ' multiple') + ' hidden>';
+    if (draft.media.length === 0) {
+      return topHtml('<h1 class="title">' + (draft.kind === 'story' ? 'New Story' : 'New Post') + '</h1>') + kindButtons +
+        '<div class="pickhint"><button class="primary" data-action="pick">Pick Photos</button></div>' + picker;
+    }
+    let strip = '';
+    draft.media.forEach(function thumbFor(picked, index) {
+      const inner = picked.kind === 'video' ? '<video muted playsinline preload="metadata" src="' + escapeHtml(picked.preview) + '"></video>' : '<img alt="" src="' + escapeHtml(picked.preview) + '">';
+      strip += '<div class="thumb">' + inner + '<span class="n">' + (index + 1) + '</span><button class="x" data-action="unpick" data-index="' + index + '" aria-label="Remove">✕</button></div>';
+    });
+    if (draft.kind === 'post' && draft.media.length < Logic.MAX_MEDIA) {
+      strip += '<button class="thumb plain" data-action="pick" aria-label="Add More">+</button>';
+    }
+    const label = state.busy ? (draft.kind === 'story' ? 'Adding…' : 'Posting…') : 'Share';
+    return '<div class="new-top"><button data-action="cancel-new">Cancel</button><b>' + (draft.kind === 'story' ? 'New Story' : 'New Post') + '</b><button class="primary" data-action="share"' + (state.busy ? ' disabled' : '') + '>' + label + '</button></div>' +
+      '<div class="strip">' + strip + '</div>' +
+      '<form class="capbox" data-form="caption" autocomplete="off"><textarea name="caption" placeholder="Write a caption" maxlength="2200">' + escapeHtml(draft.caption) + '</textarea></form>' +
+      kindButtons + picker;
+  }
+
+  function friendsHtml() {
+    const friends = Logic.friendsOf(state.records);
+    let html = topHtml('<button class="back" data-action="tab-profile">‹ Profile</button><span class="grow"></span>') + '<h1 class="title how">Friends</h1>';
+    html += '<form class="friendbox" data-form="friend" autocomplete="off"><input name="friend" placeholder="Friend’s name" enterkeyhint="send" value="' + escapeHtml(state.friendText) + '"><button class="primary" type="submit">Add Friend</button></form>';
+    if (friends.length === 0) {
+      return html + '<div class="empty"><p class="big empty-line">No Friends</p></div>';
+    }
+    for (const friend of friends) {
+      const note = friend.joined ? (friend.via === 'web' ? 'On the web' : 'Friends') : 'Invited';
+      const again = friend.joined ? '' : '<button class="plain" data-action="invite-again" data-space="' + escapeHtml(friend.spaceId) + '">Invite Again</button>';
+      html += '<div class="fr">' + faceHtml(friend.name) + '<button class="grow" data-action="open-profile" data-who="' + escapeHtml(friend.spaceId) + '"><span class="friend-name">' + escapeHtml(friend.name) +
+        '</span><span class="friend-note">' + note + '</span></button>' + again + '<button class="small-button" data-action="remove-friend" data-space="' + escapeHtml(friend.spaceId) + '">Remove</button></div>';
+    }
+    return html;
+  }
+
+  function commentsSheetHtml() {
+    const post = Logic.postDetail(state.records, state.sheet.postId);
+    if (!post) {
+      state.sheet = null;
+      return '';
+    }
+    let list = '';
+    if (state.sheet.full) {
+      list += '<article class="post">' + slidesHtml(post) + (post.caption ? '<div class="cap caption"><b class="author">' + escapeHtml(post.author) + '</b>' + escapeHtml(post.caption) + '</div>' : '') + '</article>';
+    }
+    for (const shown of post.comments) {
+      const canDelete = shown.mine || post.mine;
+      const remove = canDelete ? '<button class="small-button" data-action="delete-comment" data-comment="' + escapeHtml(shown.id) + '">Delete</button>' : '';
+      list += '<div class="cm' + (shown.reply ? ' reply' : '') + '">' + faceHtml(shown.author) + '<div class="grow"><b class="author">' + escapeHtml(shown.author) + '</b> <span class="comment-text">' + escapeHtml(shown.text) + '</span>' +
+        '<div class="meta"><span class="when">' + ago(shown.createdAt) + '</span><button class="small-button" data-action="reply-to" data-comment="' + escapeHtml(shown.id) + '" data-name="' + escapeHtml(shown.author) + '">Reply</button>' + remove + '</div></div></div>';
+    }
+    if (post.comments.length === 0) {
+      list += '<p class="empty empty-line">No Comments</p>';
+    }
+    const replying = state.replyTo ? '<div class="replying when">Replying to ' + escapeHtml(state.replyTo.name) + ' <button class="small-button" data-action="reply-cancel">Cancel</button></div>' : '';
+    return '<div class="sheet-catch" data-action="close-sheet"></div><div class="sheet" role="dialog"><div class="grab"></div><h2>Comments</h2><div class="clist">' + list + '</div>' + replying +
+      '<form class="cbox" data-form="comment" autocomplete="off"><input name="comment" placeholder="Add a comment" enterkeyhint="send" value="' + escapeHtml(state.commentText) + '"><button class="primary" type="submit">Post</button></form></div>';
+  }
+
+  function nameSheetHtml() {
+    return '<div class="sheet-catch" data-action="close-sheet"></div><div class="sheet" role="dialog"><div class="grab"></div><h2>Your Name</h2>' +
+      '<form class="namebox" data-form="name" autocomplete="off"><input name="name" placeholder="Name" enterkeyhint="done" value="' + escapeHtml(state.nameText || Logic.myName(state.records)) + '"><button class="primary" type="submit">Save</button></form></div>';
+  }
+
+  function postMenuHtml() {
+    return '<div class="sheet-catch" data-action="close-sheet"></div><div class="sheet" role="dialog"><div class="grab"></div>' +
+      '<div class="menu-list"><button class="fr" data-action="edit-caption" data-post="' + escapeHtml(state.sheet.postId) + '">Edit Caption</button>' +
+      '<button class="fr" data-action="delete-post" data-post="' + escapeHtml(state.sheet.postId) + '">Delete Post</button></div></div>';
+  }
+
+  function captionSheetHtml() {
+    const post = Logic.postDetail(state.records, state.sheet.postId);
+    const text = state.sheet.text !== undefined ? state.sheet.text : post ? post.caption : '';
+    return '<div class="sheet-catch" data-action="close-sheet"></div><div class="sheet" role="dialog"><div class="grab"></div><h2>Edit Caption</h2>' +
+      '<form class="capbox" data-form="edit-caption" autocomplete="off"><textarea name="caption" maxlength="2200">' + escapeHtml(text) + '</textarea></form>' +
+      '<div class="pbtns"><button class="primary" data-action="save-caption">Save</button></div></div>';
+  }
+
+  function sheetHtml() {
+    if (!state.sheet) {
+      return '';
+    }
+    if (state.sheet.kind === 'comments') {
+      return commentsSheetHtml();
+    }
+    if (state.sheet.kind === 'name') {
+      return nameSheetHtml();
+    }
+    if (state.sheet.kind === 'post-menu') {
+      return postMenuHtml();
+    }
+    if (state.sheet.kind === 'caption') {
+      return captionSheetHtml();
+    }
+    return '';
+  }
+
+  function viewerHtml() {
+    const viewer = state.viewer;
+    if (!viewer) {
+      return '';
+    }
+    const groups = Logic.view(state.records, new Date().toISOString()).stories;
+    const group = groups.filter(function isViewed(item) {
+      return item.who === viewer.who;
+    })[0];
+    if (!group || !group.items[viewer.index]) {
+      state.viewer = null;
+      return '';
+    }
+    const item = group.items[viewer.index];
+    let bars = '';
+    group.items.forEach(function barFor(story, index) {
+      const kind = index < viewer.index ? 'done' : index === viewer.index ? 'now' : '';
+      bars += '<i class="' + kind + '">' + (kind === 'now' ? '<b></b>' : '') + '</i>';
+    });
+    const media = item.media[0] || {};
+    const inner = media.kind === 'video' ? '<video autoplay playsinline data-file="' + escapeHtml(media.file) + '"></video>' : '<img alt="" data-file="' + escapeHtml(media.file) + '">';
+    return '<div class="viewer" role="dialog"><div class="vmedia">' + inner + '</div><div class="bars">' + bars + '</div>' +
+      '<div class="vwho">' + faceHtml(group.name) + '<span class="grow">' + escapeHtml(group.mine ? 'My Story' : group.name) + ' <span class="when">' + ago(item.createdAt) + '</span></span>' +
+      '<button class="vclose" data-action="close-story" aria-label="Close">✕</button></div>' +
+      '<button class="vtap prev" data-action="story-prev" aria-label="Back"></button><button class="vtap next" data-action="story-next" aria-label="Next"></button>' +
+      (item.caption ? '<div class="vcap">' + escapeHtml(item.caption) + '</div>' : '') + '</div>';
+  }
+
+  function tabsHtml() {
+    const tab = state.tab;
+    return '<nav class="tabs"><button data-action="tab-feed" class="' + (tab === 'feed' ? 'on' : '') + '">' + ICONS.home + '<span class="tab-label">Home</span></button>' +
+      '<button data-action="tab-new" class="' + (tab === 'new' ? 'on' : '') + '">' + ICONS.plus + '<span class="tab-label">New</span></button>' +
+      '<button data-action="tab-profile" class="' + (tab === 'profile' || tab === 'friends' ? 'on' : '') + '">' + ICONS.person + '<span class="tab-label">Profile</span></button></nav>';
+  }
+
+  function menuHtml() {
+    let html = '<div class="menu-catch" data-action="close-menu"></div><div class="menu" role="menu">';
+    if (state.homeScreen) {
+      html += '<button role="menuitem" data-action="add-home-screen">Add Widget</button>';
+    }
+    if (!Logic.isGuest(state.records)) {
+      html += '<button role="menuitem" data-action="open-friends">Friends</button>';
+    }
+    if (state.canLock) {
+      html += '<button role="menuitem" data-action="toggle-lock">' + (state.locked ? 'Turn Off Face ID Lock' : 'Lock With Face ID') + '</button>';
+    }
+    html += '<button role="menuitem" data-action="next-theme">' + THEME_WORDS[currentTheme()] + '</button>';
+    html += '<button role="menuitem" data-action="show-how">How ' + NAME + ' Works</button>';
+    return html + '</div>';
+  }
+
+  function howHtml() {
+    let lines = '';
+    for (const line of Logic.HOW) {
+      lines += '<p>' + escapeHtml(line) + '</p>';
+    }
+    return '<div class="top"><button class="back" data-action="back">‹ ' + NAME + '</button></div><h1 class="title how">How ' + NAME + ' Works</h1><div class="how">' + lines + '</div>';
+  }
+
+  function toastHtml() {
+    if (!state.toast) {
+      return '';
+    }
+    const undo = state.toast.undo ? '<button data-action="undo">Undo</button>' : '';
+    return '<div class="toast" role="status"><span>' + escapeHtml(state.toast.text) + '</span>' + undo + '</div>';
+  }
+
+  function screenHtml() {
+    if (state.screen === 'how') {
+      return howHtml();
+    }
+    if (state.tab === 'new') {
+      return newHtml();
+    }
+    if (state.tab === 'profile') {
+      return profileHtml();
+    }
+    if (state.tab === 'friends') {
+      return friendsHtml();
+    }
+    return feedHtml();
+  }
+
+  // Keeps typed text when the page redraws (typed text is never lost)
+  function keepTyped() {
+    const comment = document.querySelector('form[data-form="comment"] input');
+    if (comment) {
+      state.commentText = comment.value;
+    }
+    const name = document.querySelector('form[data-form="name"] input');
+    if (name) {
+      state.nameText = name.value;
+    }
+    const friend = document.querySelector('form[data-form="friend"] input');
+    if (friend) {
+      state.friendText = friend.value;
+    }
+    const caption = document.querySelector('form[data-form="caption"] textarea');
+    if (caption) {
+      state.draft.caption = caption.value;
+    }
+    const edit = document.querySelector('form[data-form="edit-caption"] textarea');
+    if (edit && state.sheet) {
+      state.sheet.text = edit.value;
+    }
+  }
+
+  function render() {
+    keepTyped();
+    const focused = document.activeElement && document.activeElement.name ? document.activeElement.name : null;
+    const main = document.getElementById('main');
+    main.innerHTML = screenHtml() + (state.screen === 'how' ? '' : tabsHtml()) + sheetHtml() + viewerHtml() + (state.menu ? menuHtml() : '') + toastHtml();
+    if (focused) {
+      const again = main.querySelector('[name="' + focused + '"]');
+      if (again) {
+        again.focus();
+      }
+    }
+    fillMedia();
+    restartStoryTimer();
+  }
+
+  function showToast(text, undo) {
+    state.toast = { text: text, undo: undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToastAndDraw, TOAST_MS);
+  }
+
+  function hideToast() {
+    state.toast = null;
+    clearTimeout(toastTimer);
+  }
+
+  function hideToastAndDraw() {
+    hideToast();
+    render();
+  }
+
+  /* ---------- Stories ---------- */
+
+  function restartStoryTimer() {
+    clearTimeout(storyTimer);
+    if (state.viewer) {
+      const storyId = currentStoryId();
+      if (storyId) {
+        markStorySeen(storyId);
+      }
+      storyTimer = setTimeout(nextStory, STORY_MS);
+    }
+  }
+
+  function currentStoryId() {
+    const groups = Logic.view(state.records, new Date().toISOString()).stories;
+    for (const group of groups) {
+      if (group.who === state.viewer.who && group.items[state.viewer.index]) {
+        return group.items[state.viewer.index].id;
+      }
+    }
+    return null;
+  }
+
+  // Next story of this person, then the next person with stories, then close
+  function nextStory() {
+    if (!state.viewer) {
+      return;
+    }
+    const groups = Logic.view(state.records, new Date().toISOString()).stories;
+    const at = groups.findIndex(function isViewed(group) {
+      return group.who === state.viewer.who;
+    });
+    const group = groups[at];
+    if (group && state.viewer.index + 1 < group.items.length) {
+      state.viewer.index += 1;
+    } else if (at !== -1 && at + 1 < groups.length) {
+      state.viewer = { who: groups[at + 1].who, index: 0 };
+    } else {
+      state.viewer = null;
+    }
+    render();
+  }
+
+  function previousStory() {
+    if (state.viewer && state.viewer.index > 0) {
+      state.viewer.index -= 1;
+    }
+    render();
+  }
+
+  /* ---------- Appearance (founder, 2026-12-19: light and dark built in, plus a switch) ---------- */
+
+  function currentTheme() {
+    const values = MidasSettings.valuesFrom(SETTINGS_CATALOGUE, Logic.recordValueOf(state.records, Logic.SETTINGS_KEY));
+    return THEMES.indexOf(values['page.theme']) === -1 ? 'auto' : values['page.theme'];
+  }
+
+  function applyTheme() {
+    const theme = currentTheme();
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+  }
+
+  async function nextTheme() {
+    const next = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
+    const current = Logic.recordValueOf(state.records, Logic.SETTINGS_KEY) || {};
+    const value = Object.assign({}, current, { 'page.theme': next });
+    try {
+      await store.set(Logic.SETTINGS_KEY, value);
+    } catch (error) {
+      console.warn(NAME + ': theme refused', error);
+    }
+    await readAll();
+    applyTheme();
+  }
+
+  /* ---------- Taps and typing ---------- */
+
+  async function submitForm(form) {
+    const kind = form.getAttribute('data-form');
+    if (kind === 'comment') {
+      const text = String(form.elements.comment.value).trim();
+      if (!text || state.busy) {
+        return;
+      }
+      state.busy = true;
+      const input = state.replyTo ? { commentId: state.replyTo.id, text: text } : { postId: state.sheet.postId, text: text };
+      const done = await runPlan(state.replyTo ? 'reply' : 'comment', input, false);
+      state.busy = false;
+      if (done) {
+        form.elements.comment.value = '';
+        state.commentText = '';
+        state.replyTo = null;
+        render();
+      }
+    } else if (kind === 'name') {
+      const done = await runPlan('set_name', { name: form.elements.name.value }, false);
+      if (done) {
+        state.nameText = '';
+        state.sheet = null;
+        render();
+      }
+    } else if (kind === 'friend') {
+      const done = await runPlan('add_friend', { name: form.elements.friend.value }, false);
+      if (done) {
+        state.friendText = '';
+        form.elements.friend.value = '';
+        render();
+      }
+    }
+  }
+
+  function onSubmit(event) {
+    event.preventDefault();
+    const form = event.target.closest('form[data-form]');
+    if (form) {
+      submitForm(form);
+    }
+  }
+
+  // Leaving a box keeps what was typed (it is sent only with Post or Return)
+  function onFocusOut(event) {
+    if (event.target.closest && event.target.closest('form[data-form]')) {
+      keepTyped();
+    }
+  }
+
+  function onKeyDown(event) {
+    // Enter while composing (Japanese, emoji search) belongs to the keyboard
+    if (event.key === 'Enter' && event.isComposing) {
+      event.stopPropagation();
+    }
+  }
+
+  function onChange(event) {
+    if (event.target.id === 'picker') {
+      addPicked(event.target.files);
+      event.target.value = '';
+      render();
+    }
+  }
+
+  // The carousel's 1/6 and dots follow the swipe
+  function onScroll(event) {
+    const slides = event.target;
+    if (!slides.getAttribute || !slides.getAttribute('data-slides')) {
+      return;
+    }
+    const postId = slides.getAttribute('data-slides');
+    const index = Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth));
+    const count = document.querySelector('[data-count="' + postId + '"]');
+    if (count) {
+      count.textContent = (index + 1) + '/' + slides.children.length;
+    }
+    const dots = document.querySelector('[data-dots="' + postId + '"]');
+    if (dots) {
+      Array.from(dots.children).forEach(function markDot(dot, dotIndex) {
+        dot.classList.toggle('on', dotIndex === index);
+      });
+    }
+  }
+
+  function closeAll() {
+    state.menu = false;
+    state.sheet = null;
+    state.replyTo = null;
+  }
+
+  async function handleAction(action, element) {
+    const postId = element ? element.getAttribute('data-post') : null;
+    const commentId = element ? element.getAttribute('data-comment') : null;
+    const spaceId = element ? element.getAttribute('data-space') : null;
+    if (action === 'toggle-help') {
+      state.menu = !state.menu;
+    } else if (action === 'close-menu' || action === 'close-sheet') {
+      closeAll();
+    } else if (action === 'add-home-screen') {
+      state.menu = false;
+      await requestHomeScreen();
+    } else if (action === 'toggle-lock') {
+      state.menu = false;
+      await toggleLock();
+    } else if (action === 'next-theme') {
+      await nextTheme();
+    } else if (action === 'show-how') {
+      state.menu = false;
+      state.screen = 'how';
+    } else if (action === 'back') {
+      state.screen = 'main';
+    } else if (action === 'tab-feed' || action === 'back-feed') {
+      closeAll();
+      state.tab = 'feed';
+      window.scrollTo(0, 0);
+    } else if (action === 'tab-new') {
+      closeAll();
+      state.tab = 'new';
+    } else if (action === 'tab-profile') {
+      closeAll();
+      state.tab = 'profile';
+      state.profileOf = 'me';
+    } else if (action === 'open-friends') {
+      closeAll();
+      state.tab = 'friends';
+    } else if (action === 'open-profile') {
+      closeAll();
+      state.profileOf = element.getAttribute('data-who');
+      state.tab = 'profile';
+      window.scrollTo(0, 0);
+    } else if (action === 'open-comments') {
+      state.sheet = { kind: 'comments', postId: postId, full: state.tab === 'profile' };
+      state.commentText = '';
+      state.replyTo = null;
+    } else if (action === 'reply-to') {
+      state.replyTo = { id: commentId, name: element.getAttribute('data-name') };
+      render();
+      const box = document.querySelector('form[data-form="comment"] input');
+      if (box) {
+        box.focus();
+      }
+      return;
+    } else if (action === 'reply-cancel') {
+      state.replyTo = null;
+    } else if (action === 'delete-comment') {
+      await runPlan('delete_comment', { commentId: commentId }, true);
+      return;
+    } else if (action === 'post-menu') {
+      state.sheet = { kind: 'post-menu', postId: postId };
+    } else if (action === 'delete-post') {
+      state.sheet = null;
+      await runPlan('delete_post', { postId: postId }, true);
+      return;
+    } else if (action === 'edit-caption') {
+      state.sheet = { kind: 'caption', postId: postId };
+    } else if (action === 'save-caption') {
+      keepTyped();
+      const sheet = state.sheet;
+      state.sheet = null;
+      await runPlan('edit_caption', { postId: sheet.postId, caption: sheet.text || '' }, true);
+      return;
+    } else if (action === 'edit-name') {
+      state.sheet = { kind: 'name' };
+    } else if (action === 'invite-again') {
+      await runPlan('invite_again', { spaceId: spaceId }, false);
+      return;
+    } else if (action === 'remove-friend') {
+      await runPlan('remove_friend', { spaceId: spaceId }, false);
+      return;
+    } else if (action === 'new-story') {
+      closeAll();
+      state.tab = 'new';
+      state.draft.kind = 'story';
+    } else if (action === 'open-story') {
+      state.viewer = { who: element.getAttribute('data-who'), index: 0 };
+    } else if (action === 'story-next') {
+      nextStory();
+      return;
+    } else if (action === 'story-prev') {
+      previousStory();
+      return;
+    } else if (action === 'close-story') {
+      state.viewer = null;
+    } else if (action === 'kind-post' || action === 'kind-story') {
+      state.draft.kind = action === 'kind-story' ? 'story' : 'post';
+      if (state.draft.kind === 'story' && state.draft.media.length > 1) {
+        state.draft.media = state.draft.media.slice(0, 1);
+      }
+    } else if (action === 'pick') {
+      const picker = document.getElementById('picker');
+      if (picker) {
+        picker.click();
+      }
+      return;
+    } else if (action === 'unpick') {
+      const index = Number(element.getAttribute('data-index'));
+      const removed = state.draft.media.splice(index, 1);
+      for (const picked of removed) {
+        URL.revokeObjectURL(picked.preview);
+      }
+    } else if (action === 'cancel-new') {
+      clearDraft();
+      state.tab = 'feed';
+    } else if (action === 'share') {
+      keepTyped();
+      await share();
+      return;
+    } else if (action === 'undo') {
+      await undoLast();
+      return;
+    }
+    render();
+  }
+
+  function onClick(event) {
+    const element = event.target.closest('[data-action]');
+    if (!element || element.tagName === 'FORM' || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+      return;
+    }
+    handleAction(element.getAttribute('data-action'), element);
+  }
+
+  function isTyping() {
+    const active = document.activeElement;
+    return Boolean(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA'));
+  }
+
+  // Friends' posts arrive by sync: read again now and then, and redraw only when something changed
+  async function refresh() {
+    if (document.visibilityState !== 'visible' || state.busy || state.viewer || isTyping()) {
+      return;
+    }
+    const before = state.fingerprint;
+    try {
+      await readAll();
+      if (state.fingerprint !== before) {
+        await upkeep();
+        render();
+      }
+    } catch (error) {
+      // Offline or the shell busy: try again on the next tick
+    }
+  }
+
+  // Back on screen: a voice tool or a friend may have changed something; leaving marks the feed seen
+  async function onVisible() {
+    if (document.visibilityState !== 'visible') {
+      await markFeedSeen();
+      return;
+    }
+    await readAll();
+    await upkeep();
+    await readShell();
+    render();
+  }
+
+  function readSettingsRecord() {
+    return store.get(Logic.SETTINGS_KEY);
+  }
+
+  // A setting changed (by voice, a setting repair, another device): read again and redraw
+  async function redrawForSettings() {
+    await readAll();
+    applyTheme();
+    render();
+  }
+
+  async function start() {
+    MidasSettings.watch({ catalogue: SETTINGS_CATALOGUE, read: readSettingsRecord, onChange: redrawForSettings });
+    document.addEventListener('click', onClick);
+    document.addEventListener('submit', onSubmit);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('change', onChange);
+    document.addEventListener('scroll', onScroll, true);
+    document.addEventListener('visibilitychange', onVisible);
+    await readAll();
+    applyTheme();
+    render();
+    await upkeep();
+    render();
+    await publishWidget();
+    await readShell();
+    render();
+    setInterval(refresh, REFRESH_MS);
+  }
+
+  const ready = start();
+
+  function whenReady() {
+    return ready;
+  }
+
+  function currentState() {
+    return state;
+  }
+
+  return { whenReady: whenReady, state: currentState, act: handleAction, render: render };
+})();
+</script>
+</body>
+</html>
