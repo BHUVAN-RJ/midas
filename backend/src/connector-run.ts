@@ -6,6 +6,7 @@ import { PHOTO_META_KEY, WHEN_META_KEY, WHEN_RULES, resolveWhen } from "./jess";
 import type { JessContext } from "./jess";
 import { isNativeSidekick } from "./make-sidekick";
 import { sendBackgroundSync } from "./push";
+import { SIDEKICK_LOCKED, isSidekickLocked } from "./sidekick-locks";
 import { SIDEKICK_ID_PATTERN, assignedSidekickIds, currentAgentListing, currentToolsBundle, isSidekickAssigned } from "./sidekicks";
 import { isSpaceKey, planSpaceOps, sendSpaceNotices } from "./spaces";
 import type { SpaceBindings } from "./spaces";
@@ -387,6 +388,10 @@ export async function describeSidekick(input: DescribeSidekickInput): Promise<Si
   if (loaded === null) {
     return { error: NO_SUCH_SIDEKICK };
   }
+  // Face ID lock (founder, 2026-12-18): a connector cannot pass Face ID, so a locked Sidekick is closed to it.
+  if (await isSidekickLocked(input.db, input.userId, input.sidekickId)) {
+    return { error: SIDEKICK_LOCKED };
+  }
   const nowIso = input.now.toISOString();
   const resolvedZone = await resolveTimeZone(input.db, input.userId, input.timeZone);
   const timeZone = resolvedZone === null ? null : resolvedZone.timeZone;
@@ -706,6 +711,10 @@ async function runClaimedAction(input: RunActionInput, requestId: string | null)
   const loaded = await loadSidekick(input.db, input.bucket, input.userId, input.sidekickId);
   if (loaded === null) {
     return { error: NO_SUCH_SIDEKICK };
+  }
+  // Face ID lock (founder, 2026-12-18): refused whatever the phone's own unlocked state.
+  if (await isSidekickLocked(input.db, input.userId, input.sidekickId)) {
+    return { error: SIDEKICK_LOCKED };
   }
   if (typeof input.action !== "string") {
     return { error: "no such action" };

@@ -14,6 +14,13 @@ struct SidekickEntry: Identifiable, Hashable, Codable, Sendable {
     let version: String
     /// Absent in a manifest from before build 22 and in lists saved by older builds.
     var backgroundDarkHex: String? = nil
+    /// The manifest's `icon.mark` as given: nil when it has none (and in lists saved by older builds).
+    var givenSymbolMark: SymbolMark? = nil
+
+    /// The symbol's colour (docs/DESIGN.md 2.3: ink on light tiles such as Sage); white by default.
+    var symbolMark: SymbolMark {
+        givenSymbolMark ?? .white
+    }
 
     var backgroundColor: Color {
         SidekickColor.color(fromHex: backgroundHex)
@@ -41,5 +48,31 @@ enum SidekickColor {
         let green = Double((packed >> 8) & 0xFF) / 255
         let blue = Double(packed & 0xFF) / 255
         return (red, green, blue)
+    }
+}
+
+/// What colour a tile's symbol is drawn in (`icon.mark`, docs/DESIGN.md 2.3).
+enum SymbolMark: String, Codable, Hashable, Sendable {
+    /// The `ink` token: #111111 on the light tile, #FFFFFF in dark mode (DESIGN 2.4), where the
+    /// tile turns deep.
+    case ink
+    case white
+
+    /// "ink" or "white" from the manifest; anything else, or none, is nil (drawn white).
+    static func from(manifestValue: String?) -> SymbolMark? {
+        guard let manifestValue else {
+            return nil
+        }
+        return SymbolMark(rawValue: manifestValue)
+    }
+
+    /// The symbol's hex in one appearance.
+    func symbolHex(isDark: Bool) -> String {
+        switch self {
+        case .ink:
+            return isDark ? "#FFFFFF" : "#111111"
+        case .white:
+            return "#FFFFFF"
+        }
     }
 }

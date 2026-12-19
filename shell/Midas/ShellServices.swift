@@ -144,8 +144,12 @@ final class ShellServices {
             }
             return names
         }
+        // Reminders past the phone's 48 come from the server (founder, 2026-12-19; NOTIFICATIONS.md 6.7).
+        let reminderQueueAPI = ReminderQueueAPI(platformOrigin: PlatformConfig.platformOrigin, session: .shared, sessionToken: ShellServices.currentSessionToken)
+        let reminderServerQueue = ReminderServerQueue(transport: reminderQueueAPI)
         self.notificationEngine = NotificationEngine(store: store, booking: UserNotificationBooking(), stateFileURL: NotificationEngine.defaultStateFileURL(),
-                                                     alarms: AlarmBookingFactory.live(sounds: alarmSounds), sidekickNames: sidekickNames)
+                                                     alarms: AlarmBookingFactory.live(sounds: alarmSounds), sidekickNames: sidekickNames,
+                                                     serverQueue: reminderServerQueue)
         // The validator ships with the app; without it no write could be checked, so a missing
         // or broken script is a build error, not something to carry on from.
         let recordSchema: RecordSchemaEngine

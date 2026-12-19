@@ -238,6 +238,26 @@ async function seedPerson(env: TestEnv, userId: string): Promise<{ reportId: str
     TIME,
     TIME,
   );
+  // Server reminder queue and Face ID lock (0026, 0027; founder 2026-12-18/19): one row of theirs in each
+  env.DB.execute(
+    "INSERT INTO reminder_phone_reports (user_id, time_zone, locale, names, bookings, reported_at) VALUES (?, 'UTC', 'en', '{}', '[]', ?)",
+    userId,
+    TIME,
+  );
+  env.DB.execute(
+    "INSERT INTO reminder_queue (user_id, sidekick_id, key, next_due_at, checked_through, source_seq, updated_at) VALUES (?, 'reminders', 'reminder:1', ?, ?, 1, ?)",
+    userId,
+    TIME,
+    TIME,
+    TIME,
+  );
+  env.DB.execute(
+    "INSERT INTO reminder_pushes (user_id, booking_id, sidekick_id, reminder_id, kind, due_at, created_at) VALUES (?, 'b1', 'reminders', 'reminder:1', 'occurrence', ?, ?)",
+    userId,
+    TIME,
+    TIME,
+  );
+  env.DB.execute("INSERT INTO sidekick_locks (user_id, sidekick_id, locked, updated_at) VALUES (?, 'reminders', 1, ?)", userId, TIME);
   // The founder's inbox copies: two live keys and one key deleted earlier
   seedOp(env, `inb-${userId}-1`, FOUNDER, "make-inbox", `person:${userId}`, { $type: "make.person", name: NAMES[userId] });
   seedOp(env, `inb-${userId}-2`, FOUNDER, "make-inbox", `req:${userId}:${requestKey}`, { $type: "make.request", text: "a gym log" });
@@ -273,6 +293,11 @@ async function seedPerson(env: TestEnv, userId: string): Promise<{ reportId: str
     connector_grants: 0,
     connector_calls: 0,
     connector_requests: 0,
+    // Server reminder queue and Face ID lock (0026, 0027; docs/PRODUCT.md "Plan additions, 2026-12-18/19")
+    reminder_phone_reports: 1,
+    reminder_queue: 1,
+    reminder_pushes: 1,
+    sidekick_locks: 1,
     "make-inbox ops": 4,
     "R2 files": 2,
     "R2 founder copies": 1,
@@ -305,6 +330,7 @@ function everythingButPerson(env: TestEnv, reportId: string): unknown {
   const tables = [
     "users", "passkeys", "sessions", "auth_challenges", "assignments", "sidekick_removals", "voice_logs", "jess_requests",
     "jess_pending_requests", "repair_reports", "repair_events", "repair_blocked", "push_devices", "make_events", "make_builds",
+    "reminder_phone_reports", "reminder_queue", "reminder_pushes", "sidekick_locks",
   ];
   const snapshot: Record<string, unknown> = {};
   for (const table of tables) {

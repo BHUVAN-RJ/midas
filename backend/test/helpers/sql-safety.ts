@@ -41,6 +41,11 @@ export const ACCOUNT_DELETION_DELETES = [
   "DELETE FROM connector_grants WHERE user_id = ?",
   "DELETE FROM connector_calls WHERE user_id = ?",
   "DELETE FROM connector_requests WHERE user_id = ?",
+  // Server reminder queue and Face ID lock (0026, 0027, founder 2026-12-18/19; docs/PRODUCT.md "Plan additions, 2026-12-18/19")
+  "DELETE FROM reminder_phone_reports WHERE user_id = ?",
+  "DELETE FROM reminder_queue WHERE user_id = ?",
+  "DELETE FROM reminder_pushes WHERE user_id = ?",
+  "DELETE FROM sidekick_locks WHERE user_id = ?",
 ];
 
 const DELETE_STATEMENT = /\bDELETE\s+FROM\s+[^"`'\n]*/gi;

@@ -397,13 +397,53 @@ listen: {
   (`listenWrites`), not in the record, and are forgotten after a day.
 - Without `listen` (and without `endTime`) a reminder behaves exactly as before.
 
+### 6.7 Server reminder queue (founder, 2026-12-19)
+
+iOS holds 64 notifications per app; the phone books the soonest 48 (6.2). Everything past them is
+sent by the server as an APNs alert at its time, so the number of reminders has no limit (habits
+alone can need 50). The phone stays first: the server only sends what the phone did not book.
+
+- **The phone says what it booked.** After every engine run whose bookings changed, the shell
+  sends `POST /push/reminders/booked` `{ timeZone, locale, names: { <sidekickId>: <name> },
+  bookings: [{ id, at }] }`: every booking iOS holds (6.4 identifiers; `at` the fire time, null
+  for a repeating trigger). The server keeps one row per person; bookings already due stay
+  counted for 2 days, so a report sent after one fired cannot make it look unbooked.
+- **The server keeps a queue.** Every `reminder:` record already reaches the server (sync, jess,
+  Claude). A cron every minute reads new ops into `reminder_queue` (one row per reminder: its
+  next due moment) and, for each row now due, works out the occurrence or snooze the phone would
+  have booked, with the same identifier (`reminder|<sidekick>|<id>|occurrence|<epoch>` or
+  `...|snooze|<epoch>`) in the phone's reported zone.
+- **No duplicate.** It sends only when (a) the person's phone has reported at least once (an older
+  shell gets no server reminders), (b) that identifier is not among the reported bookings, and
+  (c) the reminder has no `repeating` booking (iOS repeats those itself). Each send is a row in
+  `reminder_pushes`, unique per identifier, written before the send: two cron runs never send twice.
+  A due time more than 10 minutes old is left to the phone's missed notice (6.5).
+- **The phone learns what the server sent.** The answer to the report is `{ sent: [{ id,
+  occurrence }] }` (the last 2 days). The engine asks for it at the start of a run (at most once a
+  minute, 3 s timeout) and moves its ledger past those occurrences, so the phone never fires a
+  missed notice for a reminder the server already delivered.
+- **Done and Snooze work as on a local one.** The push carries category `midas.reminder`,
+  `midasSidekickId` and `midasReminderId`, `thread-id` the Sidekick id, the level's interruption
+  level, and Layout A (title, Sidekick name, "time · notes").
+- **Sent by the server:** one-time items, repeats (4.3, wall-clock in the phone's zone, skipping
+  occurrences through `doneThrough`), and the item's own `snoozedUntil`. **Left to the phone
+  (v1):** early alerts, hourly times (`everyHours`), `listen` reminders (the server cannot see
+  quiet), entries in `snoozes`, and Alarms (AlarmKit is outside the 64).
+- **Face ID lock** (founder, 2026-12-18; shape agreed with platform-shell 2026-12-19): the phone
+  sends the full set of locked Sidekicks (`PUT /me/sidekick-locks { locked: [ids] }`, `GET` the
+  same). A locked Sidekick's server pushes keep the title and Sidekick name and drop the body (a
+  space notice reads "New activity"); connector calls into it are refused ("sidekick is locked").
+  Code: `backend/src/sidekick-locks.ts`, migration `0027_sidekick_locks.sql`.
+- Code: `backend/src/reminder-queue.ts` (queue, cron, sending), `backend/src/reminder-schedule.ts`
+  (occurrences, ported from `ReminderSchedule.swift`), `shell/Midas/ReminderServerQueue.swift`.
+  Cron: `* * * * *` in `wrangler.jsonc` (the daily jobs keep `0 15 * * *`).
+
 ## 7. Limits and known issues
 
-- **The phone must let Midas run.** If Midas is not opened and iOS gives it no background
-  refresh for long enough that more than the booked batch comes due, reminders past the batch
-  fire only as one "missed" notification each, late. Repeats with interval 1 are not affected
-  (iOS repeats them itself). The fix, server push for anything past the phone's booking window,
-  is deferred (2026-10-07).
+- **The phone must let Midas run.** Since the server reminder queue (6.7, 2026-12-19) reminders
+  past the booked batch are sent by the server at their time. Without a connection, or for the
+  kinds left to the phone (6.7), they still fire only as one "missed" notification each, late.
+  Repeats with interval 1 are not affected (iOS repeats them itself).
 - **Records are backed up to the server** (since 2026-10-10) and checked against the Sidekick's
   schemas there too (since 2026-10-15). A write the server refuses stays on the phone and in the
   outbox, is tried again on every sync, and the home screen says "N changes not backed up".

@@ -13,9 +13,11 @@ import { makeBuildRoutes } from "./make-build";
 import { makeFillRoutes } from "./make-fill";
 import { publicPageRoutes } from "./public-pages";
 import { pushRoutes } from "./push";
+import { REMINDER_QUEUE_CRON, reminderQueueRoutes, runReminderQueue } from "./reminder-queue";
 import { repairBlockedRoutes } from "./repair-blocked";
 import { repairPublishRoutes } from "./repair-publish";
 import { repairRoutes } from "./repairs";
+import { sidekickLockRoutes } from "./sidekick-locks";
 import { sidekickRoutes } from "./sidekicks";
 import { guestWebRoutes } from "./guest-web";
 import { guestRoutes, inviteRoutes, spaceRoutes } from "./spaces";
@@ -133,6 +135,10 @@ app.route("/account/connectors", connectorGrantRoutes);
 app.route("/account", accountRoutes);
 // Carrying out a deletion: the founder's script and the runner only (account-deletion.ts)
 app.route("/account-deletions", accountDeletionRoutes);
+// Server reminder queue (founder, 2026-12-19; docs/NOTIFICATIONS.md 6.7): the phone's bookings report
+app.route("/push/reminders", reminderQueueRoutes);
+// Face ID lock per Sidekick, server side (founder, 2026-12-18; sidekick-locks.ts)
+app.route("/me", sidekickLockRoutes);
 app.route("/push", pushRoutes);
 // The runner's build jobs (staging only, founder 2026-11-30), beside the founder's Make routes
 app.route("/make", makeBuildRoutes);
@@ -150,8 +156,12 @@ app.route("/", guestRoutes);
 // reached no phone is sent again, and the founder is reminded on day 6 of the 7. Guests never
 // saved and older than 7 days are removed (founder, 2026-11-28; guest-accounts.ts). One job
 // failing never stops the other.
-async function handleScheduled(_controller: ScheduledController, env: Bindings, executionContext: ExecutionContext): Promise<void> {
+async function handleScheduled(controller: ScheduledController, env: Bindings, executionContext: ExecutionContext): Promise<void> {
   const nowMs = Date.now();
+  if (controller.cron === REMINDER_QUEUE_CRON) {
+    await runReminderQueueJob(env, nowMs, executionContext);
+    return;
+  }
   const reminding = remindOpenDeletions(env, nowMs, alertFounder);
   const cleaning = removeStaleGuests(env, nowMs);
   const both = Promise.allSettled([reminding, cleaning]);
@@ -162,6 +172,19 @@ async function handleScheduled(_controller: ScheduledController, env: Bindings, 
       const message = outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
       console.error(`daily cron job failed: ${message}`);
     }
+  }
+}
+
+// The minute cron (founder, 2026-12-19; docs/NOTIFICATIONS.md 6.7): reminders the phone did not book
+// are sent from the server at their time. Every other cron runs the daily jobs above.
+async function runReminderQueueJob(env: Bindings, nowMs: number, executionContext: ExecutionContext): Promise<void> {
+  const running = runReminderQueue(env, nowMs);
+  executionContext.waitUntil(running);
+  try {
+    await running;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`reminder queue cron failed: ${message}`);
   }
 }
 

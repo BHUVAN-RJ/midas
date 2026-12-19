@@ -11,6 +11,7 @@ import {
   removeStaleGuests,
 } from "../src/guest-accounts";
 import { GUEST_IP_HASH_LINE, PRIVACY_PAGE, escapeHtml } from "../src/public-pages";
+import { REMINDER_QUEUE_CRON } from "../src/reminder-queue";
 import { makeFakeR2 } from "./helpers/fake-r2";
 import { makeMigratedD1 } from "./helpers/migrated-d1";
 
@@ -34,17 +35,35 @@ function sectionWithHeading(heading: string) {
   return matching[0];
 }
 
-// Every cron in wrangler.jsonc (top level and per environment).
-function cronExpressions(): string[] {
+const DAILY_CRON = /^\d+ \d+ \* \* \*$/;
+
+// The crons of each "crons" list in wrangler.jsonc (top level and per environment), one array per list.
+function cronLists(): string[][] {
   const cronPattern = /"crons"\s*:\s*\[([^\]]*)\]/g;
-  const expressions: string[] = [];
+  const lists: string[][] = [];
   for (const match of WRANGLER_CONFIG.matchAll(cronPattern)) {
     const quoted = match[1].match(/"[^"]+"/g) ?? [];
+    const expressions: string[] = [];
     for (const item of quoted) {
       expressions.push(item.slice(1, -1));
     }
+    lists.push(expressions);
   }
-  return expressions;
+  return lists;
+}
+
+function isDailyCron(cron: string) {
+  return DAILY_CRON.test(cron);
+}
+
+const NO_OP_CONTEXT = {
+  waitUntil() {},
+  passThroughOnException() {},
+};
+
+async function runCron(cron: string, env: unknown) {
+  const controller = { cron, scheduledTime: Date.now(), noRetry() {} };
+  await app.scheduled(controller as unknown as ScheduledController, env as never, NO_OP_CONTEXT as unknown as ExecutionContext);
 }
 
 function signupHashes(database: ReturnType<typeof makeMigratedD1>) {
@@ -84,11 +103,35 @@ describe("privacy page: guest sign-up IP hash", () => {
 
   it("'erased within 48 hours' holds: the cron runs daily and clears hashes older than 24 hours", async () => {
     expect(GUEST_IP_HASH_LINE).toContain("erased within 48 hours");
-    // Daily cron: minute and hour fixed, every day ("M H * * *"), so a run is at most 24 hours away.
-    const crons = cronExpressions();
-    expect(crons.length).toBeGreaterThan(0);
-    for (const cron of crons) {
-      expect(cron).toMatch(/^\d+ \d+ \* \* \*$/);
+    // Every crons list (top level and each environment) has a daily cron: minute and hour fixed, every
+    // day ("M H * * *"), so a run is at most 24 hours away. The only other cron allowed is the reminder
+    // queue's minute cron (founder, 2026-12-19, docs/PRODUCT.md "Plan additions, 2026-12-18/19").
+    const lists = cronLists();
+    expect(lists.length).toBeGreaterThan(0);
+    const dailyCrons: string[] = [];
+    for (const crons of lists) {
+      const daily = crons.filter(isDailyCron);
+      expect(daily.length).toBeGreaterThan(0);
+      dailyCrons.push(...daily);
+      for (const cron of crons) {
+        if (!isDailyCron(cron)) {
+          expect(cron).toBe(REMINDER_QUEUE_CRON);
+        }
+      }
+    }
+
+    // The daily cron from wrangler.jsonc runs the guest cleanup; the minute cron does not (routing, not
+    // "any run erases it"). Seeded 30 hours ago because the scheduled handler uses the clock.
+    for (const dailyCron of dailyCrons) {
+      const scheduledDb = makeEnv().DB;
+      const scheduledEnv = { DB: scheduledDb, BUNDLES: makeFakeR2() };
+      const staleHash = await hashClientIp("192.0.2.9");
+      const staleAtIso = new Date(Date.now() - 30 * HOUR_MS).toISOString();
+      scheduledDb.execute("INSERT INTO guest_signups (id, ip_hash, created_at) VALUES (?, ?, ?)", "signup-stale", staleHash, staleAtIso);
+      await runCron(REMINDER_QUEUE_CRON, scheduledEnv);
+      expect(signupHashes(scheduledDb)).toEqual([staleHash]);
+      await runCron(dailyCron, scheduledEnv);
+      expect(signupHashes(scheduledDb)).toEqual([null]);
     }
 
     const database = makeEnv().DB;

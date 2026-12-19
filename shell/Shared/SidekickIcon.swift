@@ -57,13 +57,15 @@ enum SidekickIconContent: Equatable {
     case artwork(SidekickArtwork)
     /// The catalog's symbol on its colour; `darkBackgroundHex` is the manifest's
     /// `icon.backgroundDark`, nil when it has none (then one is derived, `SymbolTileColors`).
-    case symbol(name: String, backgroundHex: String, darkBackgroundHex: String? = nil)
+    /// `mark` is the symbol's colour (`icon.mark`, docs/DESIGN.md 2.3).
+    case symbol(name: String, backgroundHex: String, darkBackgroundHex: String? = nil, mark: SymbolMark = .white)
 
     static func content(for sidekick: SidekickEntry) -> SidekickIconContent {
         if let artwork = SidekickArtwork.artwork(forSidekickId: sidekick.id) {
             return .artwork(artwork)
         }
-        return .symbol(name: sidekick.symbolName, backgroundHex: sidekick.backgroundHex, darkBackgroundHex: sidekick.backgroundDarkHex)
+        return .symbol(name: sidekick.symbolName, backgroundHex: sidekick.backgroundHex, darkBackgroundHex: sidekick.backgroundDarkHex,
+                       mark: sidekick.symbolMark)
     }
 }
 
@@ -338,13 +340,14 @@ struct SidekickIconView: View {
                 Image(MakeTileArtwork.imageName)
                     .resizable()
                     .interpolation(.high)
-            case .symbol(let symbolName, let backgroundHex, let darkBackgroundHex):
+            case .symbol(let symbolName, let backgroundHex, let darkBackgroundHex, let mark):
+                let isDark = colorScheme == .dark
                 ZStack {
                     SidekickColor.color(fromHex: SymbolTileColors.backgroundHex(lightHex: backgroundHex, darkHex: darkBackgroundHex,
-                                                                               isDark: colorScheme == .dark))
+                                                                               isDark: isDark))
                     Image(systemName: symbolName)
                         .font(.system(size: size * 0.45, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(SidekickColor.color(fromHex: mark.symbolHex(isDark: isDark)))
                 }
             }
         }

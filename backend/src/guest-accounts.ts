@@ -1,4 +1,4 @@
-import { findPersonObjects, personReportIds, personRowStatements, removePersonObjects } from "./account-deletion";
+import { findPersonObjects, hasReminderQueueTables, personReportIds, personRowStatements, removePersonObjects } from "./account-deletion";
 import type { DeletionBindings } from "./account-deletion";
 import { boundStatement } from "./shared-helpers";
 
@@ -46,7 +46,9 @@ export async function discardGuestAccount(env: DeletionBindings, userId: string)
   // A guest never reached Make's founder inbox with files of its own: no founder copies to find
   const objects = await findPersonObjects(env, userId, null, reportIds);
   await removePersonObjects(env, objects);
-  const labelled = personRowStatements(env.DB, userId);
+  // A guest's reminders reach the reminder queue too (0026), so its rows go with the guest.
+  const withReminderQueue = await hasReminderQueueTables(env.DB);
+  const labelled = personRowStatements(env.DB, userId, false, withReminderQueue);
   const statements = labelled.map(statementOf);
   await env.DB.batch(statements);
   return true;
