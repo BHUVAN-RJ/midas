@@ -90,3 +90,18 @@ dev port 8840 (unused: shell only). Build bumped 48 -> 49.
   the Sidekick; no deep route added.
 - Not tried on a phone: Face ID prompt, haptics feel, offline open in Airplane Mode. Unit tests and
   a simulator build only.
+
+## Jess mark check off screen in full runs (lead, 2026-12-19)
+
+- Seen on merge/staging-round: `JessWorklogLinkTests` mark check read `onScreen:false` in full runs,
+  passed alone. Not state left by another class: classes 1-99 then Jess passed, a fresh simulator
+  passed, CPU load did not trigger it. It shows up depending on timing.
+- Cause, measured with the helper's centring instrumented (40 opens in a row): `centre()` scrolls the
+  page to the row (scrollY 1952), then right after a fresh load WebKit reports the page back at the
+  top (scrollY 0) for under 50 ms before its own scroll catches up. 14 of 20 opens read 0 at the
+  moment the mark starts; the check reads exactly then.
+- Fix in `shell/sdk/midas-store.js`: `keepCentred` polls every 16 ms for 1.5 s after a mark and centres
+  again only when the container is back at its old position (any other position is the person's own
+  scroll). New check `MarkStaysCentredTests` (20 fresh opens, read at the mark): 20 of 20 on screen
+  with the fix in 3 runs; fails on the previous helper. Helper re-pasted into the 15 pages and the
+  boomi user copy again; the lead re-runs `refreshStoreHelper` for the new pages after merge.
