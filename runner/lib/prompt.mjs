@@ -56,6 +56,8 @@ export const TEMPLATE_BY_SIDEKICK = {
   journal: "journal",
   // Founder, 2026-12-19: Photo Reel (staging round; private photo feed for friends, sharing = mutual).
   "photo-reel": "photo-reel",
+  // Founder, 2026-12-19 (staging round): Habits, a few habits at a time, shared with friends.
+  habits: "habits",
 };
 
 // A Sidekick Make built for one person (founder, 2026-11-30) has its own repair agent, written by

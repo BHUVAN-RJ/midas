@@ -121,6 +121,8 @@ type RuleInput = {
   innerKey: string;
   value: Record<string, unknown> | null;
   personId: string;
+  // The writer is the space's owner (space_people.role).
+  isOwner: boolean;
   pending: Map<string, Record<string, unknown> | null>;
 };
 
@@ -241,11 +243,21 @@ async function photoReelProblem(input: RuleInput): Promise<string | null> {
   return "only its author can delete it";
 }
 
+// Habits: a space holds one person's shared habits, read only for their friends (founder,
+// 2026-12-19, staging round brief section 5). Only the space owner writes or deletes a habit.
+async function habitsProblem(input: RuleInput): Promise<string | null> {
+  if (input.innerKey.startsWith("habit:") && !input.isOwner) {
+    return "only the owner changes their habits";
+  }
+  return null;
+}
+
 type SidekickRule = (input: RuleInput) => Promise<string | null>;
 
 const SIDEKICK_RULES: Record<string, SidekickRule> = {
   "split-bills": splitBillsProblem,
   "photo-reel": photoReelProblem,
+  habits: habitsProblem,
 };
 
 // A Sidekick may allow a shared write whose `by` is not the writer (checked before its rule runs).
@@ -378,10 +390,12 @@ export async function planSpaceOps(input: PushContextInput, ops: CleanOp[], rawV
       continue;
     }
     const personId = writer.person.person_id;
+    // Sidekick rules may limit writes to the space's owner (Habits).
+    const isOwner = writer.person.role === "owner";
 
     if (value !== null && value.by !== undefined && value.by !== personId) {
       const foreignByRule = FOREIGN_BY_RULES[op.sidekickId];
-      const allowed = foreignByRule !== undefined && (await foreignByRule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, pending }));
+      const allowed = foreignByRule !== undefined && (await foreignByRule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, isOwner, pending }));
       if (!allowed) {
         plan.rejected.push({ opId: op.opId, error: "by must be the writer" });
         continue;
@@ -406,7 +420,7 @@ export async function planSpaceOps(input: PushContextInput, ops: CleanOp[], rawV
 
     const rule = SIDEKICK_RULES[op.sidekickId];
     if (rule !== undefined) {
-      const ruleProblem = await rule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, pending });
+      const ruleProblem = await rule({ db: input.db, spaceId: spaceKey.spaceId, innerKey: spaceKey.innerKey, value, personId, isOwner, pending });
       if (ruleProblem !== null) {
         plan.rejected.push({ opId: op.opId, error: ruleProblem });
         continue;

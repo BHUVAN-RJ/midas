@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habits prototype, 2026-12-19</title>
+<style>
+:root { --bg:#FFFFFF; --bg2:#F2F2F4; --card:#F7F7F8; --ink:#1C1C1E; --ink2:#6E6E73; --rule:#E5E5EA; --accent:#FFE600; --accent-ink:#000; --done:#1C1C1E; --done-ink:#FFE600; --page:#ECECEE; }
+body.dark { --bg:#000000; --bg2:#1C1C1E; --card:#1C1C1E; --ink:#F5F5F7; --ink2:#98989F; --rule:#2C2C2E; --accent:#FFEE4D; --accent-ink:#000; --done:#FFEE4D; --done-ink:#000; --page:#0B0B0C; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+.wrap { display:flex; gap:32px; padding:24px; align-items:flex-start; flex-wrap:wrap; }
+.picks { width:380px; }
+.picks h1 { font-size:22px; margin:0 0 4px; }
+.picks .sub { color:var(--ink2); margin:0 0 16px; }
+.q { margin:0 0 18px; }
+.q h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink2); margin:0 0 6px; }
+.opt { display:flex; gap:10px; align-items:flex-start; width:100%; text-align:left; background:var(--bg); color:var(--ink); border:1px solid var(--rule); border-radius:12px; padding:10px 12px; margin:0 0 6px; cursor:pointer; font:inherit; }
+.opt .dot { width:18px; height:18px; border-radius:9px; border:2px solid var(--ink2); flex:none; margin-top:1px; }
+.opt.on { border-color:var(--ink); }
+.opt.on .dot { background:var(--ink); border-color:var(--ink); box-shadow:inset 0 0 0 3px var(--bg); }
+.opt b { display:block; }
+.opt span.d { color:var(--ink2); font-size:13px; }
+.mode { display:flex; gap:6px; margin:0 0 18px; }
+.mode button { flex:1; padding:8px; border-radius:10px; border:1px solid var(--rule); background:var(--bg); color:var(--ink); font:inherit; cursor:pointer; }
+.mode button.on { background:var(--ink); color:var(--bg); }
+.phones { display:flex; gap:24px; flex-wrap:wrap; }
+.phone { width:402px; height:874px; border-radius:54px; background:var(--bg); border:10px solid #111; overflow:hidden; position:relative; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+.phone .cap { position:absolute; top:-30px; left:0; font-size:12px; color:var(--ink2); }
+.holder { position:relative; padding-top:30px; }
+.screen { position:absolute; inset:0; padding:58px 16px 30px; overflow:hidden; }
+.bar { display:flex; justify-content:space-between; align-items:center; min-height:44px; }
+.chip { background:var(--bg2); border-radius:16px; padding:5px 12px; font-size:15px; }
+.chips { display:flex; gap:6px; }
+.chip.on { background:var(--ink); color:var(--bg); }
+.help { width:30px; height:30px; border-radius:15px; background:var(--bg2); color:var(--ink2); font-weight:600; display:flex; align-items:center; justify-content:center; }
+.title { font-size:32px; font-weight:700; margin:4px 0 12px; }
+.sec { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink2); margin:18px 0 8px; }
+.row { display:flex; align-items:center; gap:12px; background:var(--card); border-radius:14px; padding:12px 14px; margin:0 0 8px; }
+.row .text { flex:1; min-width:0; }
+.row .t { font-weight:600; }
+.row .n { font-size:14px; color:var(--ink2); }
+.tick { width:40px; height:40px; border-radius:20px; border:2.5px solid var(--ink2); flex:none; display:flex; align-items:center; justify-content:center; font-weight:700; cursor:pointer; }
+.tick.on { background:var(--done); border-color:var(--done); color:var(--done-ink); }
+.week { display:flex; gap:5px; }
+.week i { width:22px; height:22px; border-radius:11px; background:var(--bg2); font-style:normal; font-size:10px; display:flex; align-items:center; justify-content:center; color:var(--ink2); }
+.week i.on { background:var(--done); color:var(--done-ink); }
+.week i.today { outline:2px solid var(--ink); outline-offset:1px; }
+.week i.off { opacity:.35; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.tile { background:var(--card); border-radius:16px; padding:14px; min-height:110px; display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; }
+.tile.on { background:var(--done); color:var(--done-ink); }
+.tile .t { font-weight:700; font-size:17px; }
+.tile .n { font-size:13px; opacity:.75; }
+.new { position:absolute; left:16px; right:16px; bottom:34px; background:var(--accent); color:var(--accent-ink); border-radius:14px; padding:14px; text-align:center; font-weight:700; }
+.big { font-size:56px; font-weight:800; line-height:1; }
+.stats { display:flex; gap:24px; margin:8px 0 16px; }
+.stats .n { color:var(--ink2); font-size:14px; }
+.heat { display:grid; grid-template-columns:repeat(18, 1fr); gap:3px; }
+.heat i { aspect-ratio:1; border-radius:3px; background:var(--bg2); }
+.heat i.on { background:var(--done); }
+.cal { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; text-align:center; font-size:14px; }
+.cal b { color:var(--ink2); font-weight:500; font-size:12px; }
+.cal i { font-style:normal; aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.cal i.on { background:var(--done); color:var(--done-ink); font-weight:700; }
+.cal i.pause { color:var(--ink2); text-decoration:line-through; }
+.path { display:flex; flex-wrap:wrap; gap:5px; }
+.path i { width:16px; height:16px; border-radius:8px; background:var(--bg2); }
+.path i.on { background:var(--done); }
+.btns { display:flex; gap:8px; margin-top:18px; flex-wrap:wrap; }
+.btns span { background:var(--bg2); border-radius:10px; padding:8px 12px; font-size:15px; }
+.seg { display:flex; background:var(--bg2); border-radius:9px; padding:2px; margin:0 0 12px; }
+.seg span { flex:1; text-align:center; padding:6px; border-radius:7px; font-size:14px; }
+.seg span.on { background:var(--bg); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.who { display:flex; align-items:center; gap:8px; margin:14px 0 6px; font-weight:600; }
+.who .av { width:26px; height:26px; border-radius:13px; background:var(--accent); color:var(--accent-ink); display:flex; align-items:center; justify-content:center; font-size:13px; }
+.mini { display:inline-block; width:12px; height:12px; border-radius:6px; background:var(--bg2); margin-left:4px; vertical-align:middle; }
+.mini.on { background:var(--done); }
+.widget { width:170px; height:170px; border-radius:22px; background:var(--card); padding:14px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 6px 20px rgba(0,0,0,.12); }
+.widget .t { font-size:12px; color:var(--ink2); }
+.ring { width:72px; height:72px; border-radius:50%; background:conic-gradient(var(--done) 0 66%, var(--bg2) 66% 100%); display:flex; align-items:center; justify-content:center; }
+.ring span { width:54px; height:54px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px; }
+.note { color:var(--ink2); font-size:13px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="picks">
+    <h1>Habits</h1>
+    <p class="sub">Tap a row to see it. Defaults marked; the build uses them until you pick.</p>
+    <div class="mode"><button data-mode="system" class="on">System</button><button data-mode="light">Light</button><button data-mode="dark">Dark</button></div>
+
+    <div class="q" data-q="today">
+      <h2>1 · Today screen</h2>
+      <button class="opt on" data-v="cards"><i class="dot"></i><span><b>T1 Rows with a big tick (default)</b><span class="d">Name, "After coffee", days done. One tap on the circle.</span></span></button>
+      <button class="opt" data-v="week"><i class="dot"></i><span><b>T2 Rows with this week</b><span class="d">Seven dots per habit; tap today's dot.</span></span></button>
+      <button class="opt" data-v="tiles"><i class="dot"></i><span><b>T3 Big tiles</b><span class="d">Two columns; the whole tile is the button.</span></span></button>
+    </div>
+
+    <div class="q" data-q="progress">
+      <h2>2 · One habit's progress</h2>
+      <button class="opt" data-v="heat"><i class="dot"></i><span><b>P1 Squares since it started</b><span class="d">Every day a square, filled when done.</span></span></button>
+      <button class="opt on" data-v="cal"><i class="dot"></i><span><b>P2 Month calendar (default)</b><span class="d">Tap a day to fix it.</span></span></button>
+      <button class="opt" data-v="path"><i class="dot"></i><span><b>P3 Path of 66</b><span class="d">66 dots: the median days a habit takes (Lally 2010).</span></span></button>
+    </div>
+
+    <div class="q" data-q="friends">
+      <h2>3 · Friends' habits</h2>
+      <button class="opt on" data-v="under"><i class="dot"></i><span><b>F1 Under mine on Today (default)</b><span class="d">Shared habits of each friend, with today's ticks.</span></span></button>
+      <button class="opt" data-v="tab"><i class="dot"></i><span><b>F2 Me / Friends switch</b><span class="d">Friends on their own screen.</span></span></button>
+    </div>
+
+    <div class="q">
+      <h2>Widget (small)</h2>
+      <div class="widget"><div class="t">Habits</div><div class="ring"><span>2/3</span></div><div style="font-weight:700">Stretch left</div></div>
+    </div>
+  </div>
+
+  <div class="phones">
+    <div class="holder"><div class="phone"><div class="cap">Today</div><div class="screen" id="today"></div></div></div>
+    <div class="holder"><div class="phone"><div class="cap">A habit</div><div class="screen" id="progress"></div></div></div>
+    <div class="holder"><div class="phone"><div class="cap">Friends</div><div class="screen" id="friends"></div></div></div>
+  </div>
+</div>
+<script>
+var picks = { today: 'cards', progress: 'cal', friends: 'under' };
+var mode = 'system';
+// Pick labels in the URL (#today=T1&progress=P2&friends=F1&mode=system) so the lead reads them
+var LABELS = { today: { cards: 'T1', week: 'T2', tiles: 'T3' }, progress: { heat: 'P1', cal: 'P2', path: 'P3' }, friends: { under: 'F1', tab: 'F2' } };
+var systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+var HABITS = [
+  { name: 'Read 10 pages', cue: 'After dinner', total: 41, run: 9, done: true, week: [1,1,0,1,1,1,0] },
+  { name: 'Stretch', cue: 'After I wake up', total: 18, run: 4, done: false, week: [1,0,1,1,0,0,0] },
+  { name: 'Gym', cue: '3 times a week', total: 12, run: 2, done: true, week: [0,1,0,0,1,0,0] }
+];
+var TODAY_INDEX = 4;
+var DAY_LETTERS = ['M','T','W','T','F','S','S'];
+
+function progressLine(habit) {
+  return habit.total + ' days · ' + habit.run + ' in a row';
+}
+
+function headerHtml(chips) {
+  var chipHtml = chips ? '<div class="chips"><span class="chip on">Today</span><span class="chip">Yesterday</span></div>' : '<span></span>';
+  return '<div class="bar">' + chipHtml + '<span class="help">?</span></div><div class="title">Habits</div>';
+}
+
+function cardsHtml(habits) {
+  var html = '';
+  for (var index = 0; index < habits.length; index += 1) {
+    var habit = habits[index];
+    html += '<div class="row"><div class="text"><div class="t">' + habit.name + '</div><div class="n">' + habit.cue + ' · ' + progressLine(habit) + '</div></div><div class="tick' + (habit.done ? ' on' : '') + '">' + (habit.done ? '✓' : '') + '</div></div>';
+  }
+  return html;
+}
+
+function weekDots(week) {
+  var html = '<div class="week">';
+  for (var day = 0; day < 7; day += 1) {
+    var classes = week[day] ? 'on' : '';
+    if (day === TODAY_INDEX) { classes += ' today'; }
+    if (day > TODAY_INDEX) { classes += ' off'; }
+    html += '<i class="' + classes + '">' + DAY_LETTERS[day] + '</i>';
+  }
+  return html + '</div>';
+}
+
+function weekRowsHtml(habits) {
+  var html = '';
+  for (var index = 0; index < habits.length; index += 1) {
+    var habit = habits[index];
+    html += '<div class="row" style="flex-direction:column;align-items:stretch"><div><div class="t">' + habit.name + '</div><div class="n">' + habit.cue + ' · ' + progressLine(habit) + '</div></div>' + weekDots(habit.week) + '</div>';
+  }
+  return html;
+}
+
+function tilesHtml(habits) {
+  var html = '<div class="grid2">';
+  for (var index = 0; index < habits.length; index += 1) {
+    var habit = habits[index];
+    html += '<div class="tile' + (habit.done ? ' on' : '') + '"><div class="t">' + (habit.done ? '✓ ' : '') + habit.name + '</div><div class="n">' + habit.cue + '<br>' + progressLine(habit) + '</div></div>';
+  }
+  return html + '</div>';
+}
+
+function todayListHtml(habits) {
+  if (picks.today === 'week') { return weekRowsHtml(habits); }
+  if (picks.today === 'tiles') { return tilesHtml(habits); }
+  return cardsHtml(habits);
+}
+
+var FRIENDS = [
+  { name: 'Aman', habits: [{ name: 'Run 5k', cue: '3 times a week', total: 30, run: 3, done: false, week: [1,0,1,0,0,0,0] }, { name: 'No phone in bed', cue: 'After 11 pm', total: 22, run: 6, done: true, week: [1,1,1,1,1,0,0] }] }
+];
+
+function friendsBlockHtml() {
+  var html = '';
+  for (var index = 0; index < FRIENDS.length; index += 1) {
+    var friend = FRIENDS[index];
+    html += '<div class="who"><span class="av">' + friend.name[0] + '</span>' + friend.name + '</div>';
+    for (var habitIndex = 0; habitIndex < friend.habits.length; habitIndex += 1) {
+      var habit = friend.habits[habitIndex];
+      html += '<div class="row"><div class="text"><div class="t">' + habit.name + '</div><div class="n">' + progressLine(habit) + '</div></div><span class="n">' + (habit.done ? 'Done today' : 'Not yet') + '</span></div>';
+    }
+  }
+  return html;
+}
+
+function drawToday() {
+  var html = headerHtml(true) + todayListHtml(HABITS);
+  if (picks.friends === 'under') {
+    html += '<div class="sec">Friends</div>' + friendsBlockHtml();
+  }
+  html += '<div class="new">New Habit</div>';
+  document.getElementById('today').innerHTML = html;
+}
+
+function heatHtml() {
+  var html = '<div class="heat">';
+  for (var day = 0; day < 108; day += 1) {
+    var on = day > 40 && (day * 7) % 10 < 7;
+    html += '<i class="' + (on ? 'on' : '') + '"></i>';
+  }
+  return html + '</div>';
+}
+
+function calHtml() {
+  var html = '<div class="cal">';
+  for (var letter = 0; letter < 7; letter += 1) { html += '<b>' + DAY_LETTERS[letter] + '</b>'; }
+  for (var blank = 0; blank < 0; blank += 1) { html += '<span></span>'; }
+  for (var day = 1; day <= 31; day += 1) {
+    var classes = '';
+    if (day <= 19 && day % 4 !== 0) { classes = 'on'; }
+    if (day === 8 || day === 9) { classes = 'pause'; }
+    if (day > 19) { classes = ''; }
+    html += '<i class="' + classes + '">' + day + '</i>';
+  }
+  return '<div style="font-weight:600;margin:0 0 8px">December</div>' + html + '</div>';
+}
+
+function pathHtml() {
+  var html = '<div class="path">';
+  for (var step = 0; step < 66; step += 1) { html += '<i class="' + (step < 41 ? 'on' : '') + '"></i>'; }
+  return html + '</div><div class="note">41 of 66</div>';
+}
+
+function drawProgress() {
+  var visual = picks.progress === 'heat' ? heatHtml() : picks.progress === 'path' ? pathHtml() : calHtml();
+  var html = '<div class="bar"><span style="font-size:17px">‹ Habits</span><span class="help">?</span></div>' +
+    '<div class="title">Read 10 pages</div><div class="n" style="color:var(--ink2);margin:-8px 0 12px">After dinner · Every day</div>' +
+    '<div class="stats"><div><div class="big">41</div><div class="n">days done</div></div><div><div class="big">9</div><div class="n">in a row</div></div><div><div class="big">5</div><div class="n">this week</div></div></div>' +
+    visual +
+    '<div class="btns"><span>Edit</span><span>Pause</span><span>Share</span><span>Archive</span><span>Delete</span></div>';
+  document.getElementById('progress').innerHTML = html;
+}
+
+function drawFriends() {
+  var html;
+  if (picks.friends === 'tab') {
+    html = '<div class="bar"><span></span><span class="help">?</span></div><div class="title">Habits</div><div class="seg"><span>Me</span><span class="on">Friends</span></div>' + friendsBlockHtml() + '<div class="btns"><span>Add People</span></div>';
+  } else {
+    html = '<div class="bar"><span style="font-size:17px">‹ Habits</span></div><div class="title">People</div>' +
+      '<div class="row"><div class="text"><div class="t">Aman</div><div class="n">Sees Read 10 pages, Gym</div></div></div>' +
+      '<div class="row"><div class="text"><div class="t">Priya</div><div class="n">Invited</div></div></div>' +
+      '<div class="btns"><span>Add People</span></div><div class="note">Shared habits: Share on the habit. Others stay private.</div>';
+  }
+  document.getElementById('friends').innerHTML = html;
+}
+
+function drawAll() {
+  drawToday();
+  drawProgress();
+  drawFriends();
+}
+
+function onPick(event) {
+  var option = event.target.closest('.opt');
+  if (!option) { return; }
+  var question = option.closest('.q');
+  var buttons = question.querySelectorAll('.opt');
+  for (var index = 0; index < buttons.length; index += 1) { buttons[index].classList.remove('on'); }
+  option.classList.add('on');
+  picks[question.getAttribute('data-q')] = option.getAttribute('data-v');
+  writeHash();
+  drawAll();
+}
+
+function writeHash() {
+  var parts = [];
+  for (var question in LABELS) {
+    parts.push(question + '=' + LABELS[question][picks[question]]);
+  }
+  parts.push('mode=' + mode);
+  history.replaceState(null, '', '#' + parts.join('&'));
+}
+
+function readHash() {
+  var pairs = location.hash.replace(/^#/, '').split('&');
+  for (var index = 0; index < pairs.length; index += 1) {
+    var pair = pairs[index].split('=');
+    var question = pair[0];
+    if (question === 'mode' && ['system', 'light', 'dark'].indexOf(pair[1]) !== -1) {
+      mode = pair[1];
+    }
+    if (!LABELS[question]) { continue; }
+    for (var value in LABELS[question]) {
+      if (LABELS[question][value] === pair[1]) { picks[question] = value; }
+    }
+  }
+}
+
+function showPicks() {
+  var questions = document.querySelectorAll('.q[data-q]');
+  for (var index = 0; index < questions.length; index += 1) {
+    var options = questions[index].querySelectorAll('.opt');
+    var wanted = picks[questions[index].getAttribute('data-q')];
+    for (var optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
+      options[optionIndex].classList.toggle('on', options[optionIndex].getAttribute('data-v') === wanted);
+    }
+  }
+  var modes = document.querySelectorAll('[data-mode]');
+  for (var modeIndex = 0; modeIndex < modes.length; modeIndex += 1) {
+    modes[modeIndex].classList.toggle('on', modes[modeIndex].getAttribute('data-mode') === mode);
+  }
+}
+
+function applyMode() {
+  var dark = mode === 'dark' || (mode === 'system' && systemDark.matches);
+  document.body.classList.toggle('dark', dark);
+}
+
+function onMode(event) {
+  var button = event.target.closest('[data-mode]');
+  if (!button) { return; }
+  mode = button.getAttribute('data-mode');
+  applyMode();
+  showPicks();
+  writeHash();
+}
+
+document.addEventListener('click', onPick);
+document.addEventListener('click', onMode);
+systemDark.addEventListener('change', applyMode);
+readHash();
+showPicks();
+applyMode();
+writeHash();
+drawAll();
+</script>
+</body>
+</html>
