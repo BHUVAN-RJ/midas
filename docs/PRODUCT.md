@@ -1702,6 +1702,27 @@ so blue circles in Scheduled are usually Apple's "Reminders" list, not a missing
 1baebbe, bb6fc41; tests `reminders-next7`, `reminders-circle-colour`, `reminders-next7-empty-days`.
 Built 2026-10-11; not yet tried on a phone.
 
+### Plan additions, 2026-12-19: a failed edit never sits on "Taking a Deeper Look" forever (founder)
+
+Founder, 2026-12-19, after the Alarm edit of 2026-12-03 (bd7de442) sat on "Taking a Deeper Look"
+for 16 days: its runner was blocked from editing (permission rules, fixed in the runner 2026-12-07)
+and nothing ever re-ran it. A "Try Again" for the person was rejected ("how would resending it
+make any impact if the permissions are that I technically cannot change it?"). Approved
+("Yes, perfect"):
+
+- **Our fault** (runner error, agent blocked, no outcome.json, crash): the founder gets an alert at
+  once; the report stays queued for a re-run; when the runner starts or its code changes, every
+  such report re-runs by itself. The person keeps seeing "Editing…", never a dead end, never a
+  Try Again.
+- **Not possible** (outcome `unsupported`): the person gets one plain line once (e.g. "Can't do
+  that in Alarm yet") and the tag closes. Never "Taking a Deeper Look" forever.
+- **Tried and couldn't** (checks fail after edits): stays "Taking a Deeper Look" (2026-11-01 rule)
+  and the founder gets an alert to finish it by hand.
+- A re-run of a job whose old job or log folder exists works (moves the old one aside), never
+  "job folder already exists".
+
+Staging only until the founder says live.
+
 ### Plan additions, 2026-12-03: Daily Planner Sidekick (founder)
 
 Founder, 2026-12-03: "We have done research for daily planner, and all we need to do is build a
