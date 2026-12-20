@@ -344,11 +344,39 @@ var store = (function createMidasStore() {
     container.scrollTop = Math.max(0, target);
   }
 
+  // Right after a page opens, WebKit can put the page back where it was (the top) when its first
+  // drawing reaches the screen, undoing the centring. For a short while after a mark, a container
+  // found back at its old position is centred on the row again; any other position is the
+  // person's own scroll and is left alone.
+  var keepCentredMs = 1500;
+  var keepCentredEveryMs = 16;
+
+  function keepCentred(element, container, scrollBefore) {
+    if (container.scrollTop === scrollBefore) {
+      return;
+    }
+    var startedAt = Date.now();
+    function centreAgainIfPutBack() {
+      if (container.scrollTop === scrollBefore) {
+        centre(element);
+      }
+      if (Date.now() - startedAt < keepCentredMs) {
+        window.setTimeout(centreAgainIfPutBack, keepCentredEveryMs);
+      }
+    }
+    window.setTimeout(centreAgainIfPutBack, keepCentredEveryMs);
+  }
+
   function markChange(element) {
     if (!element) {
       return;
     }
+    var container = scrollingAncestor(element);
+    var scrollBefore = container ? container.scrollTop : 0;
     centre(element);
+    if (container) {
+      keepCentred(element, container, scrollBefore);
+    }
     var ownBackground = window.getComputedStyle(element).backgroundColor;
     var total = markInMs + markHoldMs + markFadeMs;
     var lit = { backgroundColor: '#CEFF00', boxShadow: 'inset 3px 0 0 #111111' };
