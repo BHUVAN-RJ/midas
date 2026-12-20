@@ -85,3 +85,36 @@ export function readOutcome(jobFolder) {
   }
   return { outcome };
 }
+
+// ---- what kind of failure (founder, 2026-12-19) ---------------------------------------------------
+// Every failed job is one of three kinds; the backend acts on it (backend/src/repairs.ts FAIL_KINDS):
+//   our_fault    the runner or the agent broke: the person keeps seeing "Editing", the founder is
+//                alerted at once, and the report re-runs when the runner starts or its code changes
+//   unsupported  the agent's outcome "unsupported": the person gets one line and the tag closes
+//   couldnt_fix  the agent tried and the checks failed: "Taking a Deeper Look", the founder finishes it
+export const OUR_FAULT = "our_fault";
+export const UNSUPPORTED = "unsupported";
+export const COULDNT_FIX = "couldnt_fix";
+
+// The job failure reasons that are ours, not the request's: a re-run with fixed code can succeed.
+// "bad outcome" is the 2026-12-03 Alarm job (bd7de442): the agent's edits were denied, so it wrote
+// no outcome.json.
+export const OUR_FAULT_REASONS = new Set([
+  "runner error",
+  "agent timed out",
+  "agent exited with an error",
+  "bad outcome",
+  "tests missing",
+  "records unreadable",
+  "question not sent",
+]);
+
+export function failKindFor(reason) {
+  if (OUR_FAULT_REASONS.has(reason)) {
+    return OUR_FAULT;
+  }
+  if (reason === UNSUPPORTED) {
+    return UNSUPPORTED;
+  }
+  return COULDNT_FIX;
+}

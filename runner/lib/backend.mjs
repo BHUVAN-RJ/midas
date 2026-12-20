@@ -15,6 +15,9 @@
 //   POST /repairs/<id>/stage            -> { id, stage }: what the job is doing now (editing,
 //                                          checking, finishing), for the repair tag (founder,
 //                                          2026-11-29)
+//   POST /repairs/jobs/rerun            -> { requeued: [ids], gaveUp: [ids] }: every report that
+//                                          failed on our side goes back to queued, at start and
+//                                          when the runner's code changes (founder, 2026-12-19)
 //   GET  /repairs/jess-reruns           -> { reports: [{ id, userId, sidekickId, kind }] }: live
 //                                          reports a jess request still waits on (an edit the
 //                                          founder made by hand; founder 2026-11-02)
@@ -375,6 +378,23 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     return reply.alerts;
   }
 
+  // Re-runs of what broke on our side (founder, 2026-12-19): { requeued, gaveUp } (report ids), or
+  // null when the Worker has no such route (404, a Worker from before it).
+  async function rerunOurFault({ version = null, why = null } = {}) {
+    const response = await postJson("/repairs/jobs/rerun", { version, why });
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`re-run failed: ${response.status}${await errorSuffix(response)}`);
+    }
+    const reply = await response.json();
+    if (reply === null || typeof reply !== "object" || !Array.isArray(reply.requeued) || !Array.isArray(reply.gaveUp)) {
+      throw new Error("re-run reply has no requeued and gaveUp lists");
+    }
+    return { requeued: reply.requeued, gaveUp: reply.gaveUp };
+  }
+
   async function markEventDelivered(eventId) {
     const response = await fetchImplementation(`${baseUrl}/repairs/events/${encodeURIComponent(eventId)}/delivered`, { method: "POST", headers: authorizationHeader });
     if (!response.ok && response.status !== 404) {
@@ -382,5 +402,5 @@ export function createBackendClient({ baseUrl, token, environment = null, fetchI
     }
   }
 
-  return { environment, isCancelled, listAlerts, markEventDelivered, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion, postStage };
+  return { environment, isCancelled, listAlerts, markEventDelivered, rerunOurFault, claimJob, downloadAsset, postStatus, listRecords, rerunJess, sendJessOps, listJessReruns, listForgets, confirmForget, waitForJob, publishFiles, flipPointer, rollBackPointer, copyTests, askQuestion, postStage };
 }

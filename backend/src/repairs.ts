@@ -3,8 +3,8 @@ import type { Context, Next } from "hono";
 import { requireSession } from "./auth";
 import { editFailedStatements, insertedEditEventId } from "./edit-failed";
 import type { EditFailedPlan } from "./edit-failed";
-import { isNativeSidekick } from "./make-sidekick";
-import { dropStaleQuestions, handleAgentAsk, handleAnswer, handleGetLane, handleListAlerts, phoneContextFields, questionTextOf, replyFromStored, sortAndPlace, sortSafely } from "./repair-sort";
+import { isNativeSidekick, makeFounderUserId } from "./make-sidekick";
+import { alertFounderShellCant, dropStaleQuestions, handleAgentAsk, handleAnswer, handleGetLane, handleListAlerts, phoneContextFields, questionTextOf, replyFromStored, shellCantMessage, sidekickNameFor, sortAndPlace, sortSafely } from "./repair-sort";
 import type { PhoneContextFields } from "./repair-sort";
 import { handleUndoSetting } from "./repair-setting";
 import { startRepairClock } from "./repair-timing";
@@ -12,10 +12,10 @@ import type { RepairClock } from "./repair-timing";
 import { handleCancelRepair } from "./repair-cancel";
 import { handleSetStage } from "./repair-stage";
 import { guestRepairRefusal } from "./guest-accounts";
-import { sendMakeEventsAfterResponse } from "./push";
+import { pushFetchFromEnv, sendMakeEventsAfterResponse, sendToUserDevices } from "./push";
 import type { PushBindings } from "./push";
 import { SIDEKICK_ID_PATTERN } from "./sidekicks";
-import { boundStatement, readJsonBody, sameBytes, sha256Bytes } from "./shared-helpers";
+import { boundStatement, readJsonBody, runAfterResponse, sameBytes, sha256Bytes } from "./shared-helpers";
 
 // Repair (founder, 2026-10-13; docs/briefs/repair-contract.md). A user scribbles in a Sidekick,
 // draws on the frozen screen and speaks; the shell posts the report here. Text and metadata go
@@ -65,6 +65,25 @@ export const USER_RESULT_TEXT: Record<ResultKind, string> = {
   already_there: "Already there. Nothing needed to change.",
   couldnt_fix: "Check back in some time.",
 };
+// Every failed edit is one of three kinds (founder, 2026-12-19; migration 0025):
+//   our_fault    the runner or the agent broke (the runner posts failKind "our_fault"): the person
+//                hears nothing and keeps seeing "Editing"; the founder is alerted at once; the
+//                runner re-queues it when it starts or its code changes (POST /repairs/jobs/rerun)
+//   unsupported  the agent's outcome "unsupported" (reason UNSUPPORTED_REASON): the person gets the
+//                shell_cant line once ("Alarm can't do that yet. Sent to Midas.") and the tag closes
+//   couldnt_fix  everything else: "Taking a Deeper Look" and the founder's edit-failed alert
+export const FAIL_KINDS = ["our_fault", "unsupported", "couldnt_fix"] as const;
+export type FailKind = (typeof FAIL_KINDS)[number];
+export const OUR_FAULT: FailKind = "our_fault";
+export const UNSUPPORTED: FailKind = "unsupported";
+export const COULDNT_FIX: FailKind = "couldnt_fix";
+// The runner's reason for an unsupported outcome (runner/lib/run-job.mjs)
+export const UNSUPPORTED_REASON = "unsupported";
+// An our_fault report is re-queued at most this many times; then it becomes couldnt_fix and the
+// founder finishes it by hand, so a job that always breaks the runner never loops
+export const MAX_OUR_FAULT_RERUNS = 3;
+// The founder's push for an our_fault failure (founder-facing words)
+export const OUR_FAULT_PUSH_TITLE = "Edit Stuck";
 // The runner's "nothing to change" outcome: stored as status failed (the status CHECK is fixed),
 // told apart from a failure by result_kind already_there.
 export const NO_CHANGE_STATUS = "no_change";
@@ -136,6 +155,9 @@ type ReportRow = {
   stage?: string | null;
   stage_at?: string | null;
   stage_attempt?: number | null;
+  // Which kind of failure (migration 0025; founder, 2026-12-19); null otherwise.
+  fail_kind?: string | null;
+  reruns?: number | null;
 };
 
 type EventRow = {
@@ -153,6 +175,9 @@ type EventRow = {
   result_summary: string | null;
   // 1 when the report went live before (a user deployed_live event): its later failure is a roll back
   was_live?: number | null;
+  // unsupported (migration 0025): the notice carries the shell_cant line kept in sort_message
+  fail_kind?: string | null;
+  sort_message?: string | null;
 };
 
 const textEncoder = new TextEncoder();
@@ -1009,7 +1034,57 @@ function resultKindFor(requestedStatus: string): ResultKind | null {
   return null;
 }
 
-// POST /repairs/:id/status {"status": ..., "reason"?: string}
+// Which kind of failure a failed status is (founder, 2026-12-19). The runner says our_fault
+// itself (failKind); an unsupported outcome is told by its reason; a roll back, and anything an
+// older runner posts, is couldnt_fix as before.
+export function failKindFrom(body: Record<string, unknown>, reason: string | null): FailKind {
+  if (body.rolledBack === true) {
+    return COULDNT_FIX;
+  }
+  if (body.failKind === OUR_FAULT) {
+    return OUR_FAULT;
+  }
+  if (reason === UNSUPPORTED_REASON) {
+    return UNSUPPORTED;
+  }
+  return COULDNT_FIX;
+}
+
+// The founder hears of an our_fault failure at once (a push to his phones); the runner's Mac
+// notification says the same on the Mac. Logged, never thrown.
+async function alertFounderOurFault(env: RepairBindings, row: ReportRow, reason: string): Promise<void> {
+  const founderId = makeFounderUserId(env);
+  if (founderId === null) {
+    return;
+  }
+  const payload = {
+    aps: { alert: { title: OUR_FAULT_PUSH_TITLE, body: `${row.sidekick_id}: ${reason}. Runs again when the runner starts.` }, sound: "default" },
+    founderAlert: { kind: "repair-our-fault", reportId: row.id, userId: row.user_id, sidekickId: row.sidekick_id },
+  };
+  try {
+    await sendToUserDevices(env.DB, env, founderId, payload, pushFetchFromEnv(env), Date.now());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`repair our_fault alert for ${row.id} failed: ${message}`);
+  }
+}
+
+// An unsupported request turns into the shell_cant lane with its line: the phone's lane poll (it
+// asks the lane of every edit still on its way) shows the line once and the tag closes. Only a
+// report jess sent (no phone report id, so no lane poll) gets a user notice too; on the phone's
+// own reports a notice would read as a result on older builds.
+async function unsupportedStatements(c: RepairContext, row: ReportRow, changedAt: string): Promise<{ statements: D1PreparedStatement[]; sidekickName: string }> {
+  const sidekickName = await sidekickNameFor(c.env.BUNDLES, row.sidekick_id, row.user_id);
+  const statements = [
+    boundStatement(c.env.DB, "UPDATE repair_reports SET lane = 'shell_cant', sort_message = ? WHERE id = ?", shellCantMessage(sidekickName), row.id),
+  ];
+  if (row.client_report_id === null) {
+    statements.push(insertEventStatement(c.env.DB, row.id, "user", "failed", changedAt));
+  }
+  return { statements, sidekickName };
+}
+
+// POST /repairs/:id/status {"status": ..., "reason"?: string, "failKind"?: "our_fault"}
 async function handleSetStatus(c: RepairContext) {
   const reportId = c.req.param("id") ?? "";
   if (!REPORT_ID_PATTERN.test(reportId)) {
@@ -1041,19 +1116,25 @@ async function handleSetStatus(c: RepairContext) {
 
   // The stored status: "no change" keeps the founder's flow (status failed, reason "no change")
   const nextStatus = isNoChange ? "failed" : requestedStatus;
-  const resultKind = resultKindFor(requestedStatus);
+  const failKind = requestedStatus === "failed" ? failKindFrom(body, reason) : null;
+  // our_fault and unsupported never reach the person as Couldn't Fix ("Taking a Deeper Look")
+  const quietFailure = failKind === OUR_FAULT || failKind === UNSUPPORTED;
+  const resultKind = quietFailure ? null : resultKindFor(requestedStatus);
   // A failure's reason is the founder's, never shown to the user: no summary for couldnt_fix
   const resultSummary = resultKind === "fixed" || resultKind === "already_there" ? summaryFrom(body) : null;
+  const storedResultKind = quietFailure ? null : resultKind ?? row.result_kind ?? null;
+  const storedResultSummary = quietFailure ? null : resultKind === null ? row.result_summary ?? null : resultSummary;
   const changedAt = nowIso();
   const leaseUntil = nextStatus === "running" ? Date.now() + LEASE_MS : row.lease_until;
   const statements: D1PreparedStatement[] = [
     boundStatement(
       c.env.DB,
-      "UPDATE repair_reports SET status = ?, fail_reason = ?, result_kind = ?, result_summary = ?, lease_until = ?, updated_at = ? WHERE id = ?",
+      "UPDATE repair_reports SET status = ?, fail_reason = ?, result_kind = ?, result_summary = ?, fail_kind = ?, lease_until = ?, updated_at = ? WHERE id = ?",
       nextStatus,
       nextStatus === "failed" ? reason : row.fail_reason,
-      resultKind ?? row.result_kind ?? null,
-      resultKind === null ? row.result_summary ?? null : resultSummary,
+      storedResultKind,
+      storedResultSummary,
+      failKind ?? row.fail_kind ?? null,
       leaseUntil,
       changedAt,
       reportId,
@@ -1065,9 +1146,16 @@ async function handleSetStatus(c: RepairContext) {
   if (nextStatus === "deployed_live") {
     statements.push(insertEventStatement(c.env.DB, reportId, "user", "deployed_live", changedAt));
   }
-  // Already There and Couldn't Fix reach the reporter as well (founder, 2026-10-23)
-  if (nextStatus === "failed") {
+  // Already There and Couldn't Fix reach the reporter as well (founder, 2026-10-23); our_fault
+  // never does (the tag keeps saying Editing until the re-run), unsupported by its own way below
+  if (nextStatus === "failed" && !quietFailure) {
     statements.push(insertEventStatement(c.env.DB, reportId, "user", "failed", changedAt));
+  }
+  let unsupportedSidekickName: string | null = null;
+  if (failKind === UNSUPPORTED) {
+    const unsupported = await unsupportedStatements(c, row, changedAt);
+    statements.push(...unsupported.statements);
+    unsupportedSidekickName = unsupported.sidekickName;
   }
   // An edit that could not be made: the founder's inbox thread and push (build 22, 2026-10-31)
   const alerts: Array<{ plan: EditFailedPlan; offset: number }> = [];
@@ -1081,13 +1169,86 @@ async function handleSetStatus(c: RepairContext) {
   }
   const batchResults = await c.env.DB.batch(statements);
   await pushInsertedAlerts(c, alerts, batchResults);
-  return c.json({ id: reportId, status: nextStatus, result: resultKind });
+  if (failKind === OUR_FAULT) {
+    await runAfterResponse(c, alertFounderOurFault(c.env, row, reason ?? "failed"));
+  }
+  if (unsupportedSidekickName !== null) {
+    await runAfterResponse(c, alertFounderShellCant(c.env, row, unsupportedSidekickName));
+  }
+  const reply: Record<string, unknown> = { id: reportId, status: nextStatus, result: resultKind };
+  if (failKind !== null) {
+    reply.failKind = failKind;
+  }
+  return c.json(reply);
+}
+
+// ---- runner: re-run what broke on our side (founder, 2026-12-19) --------------------------
+
+// POST /repairs/jobs/rerun {"version"?: string, "why"?: "start" | "version"} (runner only)
+// The runner asks when it starts and when its code changes. Every our_fault report of this
+// environment that was not cancelled goes back to queued (attempts and stage start over); one that
+// was re-queued MAX_OUR_FAULT_RERUNS times already becomes couldnt_fix instead: the person sees
+// "Taking a Deeper Look" and the founder gets the edit-failed alert to finish it by hand.
+// -> 200 { requeued: [ids], gaveUp: [ids] }
+async function handleRerunOurFault(c: RepairContext) {
+  const body = await readJsonBody(c);
+  const version = typeof body.version === "string" ? body.version.slice(0, MAX_SHORT_FIELD_LENGTH) : null;
+  const why = typeof body.why === "string" ? body.why.slice(0, MAX_SHORT_FIELD_LENGTH) : null;
+  const db = c.env.DB;
+  const changedAt = nowIso();
+
+  const giveUp = boundStatement(
+    db,
+    `UPDATE repair_reports SET fail_kind = 'couldnt_fix', result_kind = 'couldnt_fix', result_summary = NULL, updated_at = ?
+     WHERE status = 'failed' AND fail_kind = 'our_fault' AND cancelled_at IS NULL AND reruns >= ?
+     RETURNING *`,
+    changedAt,
+    MAX_OUR_FAULT_RERUNS,
+  );
+  const gaveUpRows = await giveUp.all<ReportRow>();
+  const statements: D1PreparedStatement[] = [];
+  const alerts: Array<{ plan: EditFailedPlan; offset: number }> = [];
+  for (const row of gaveUpRows.results) {
+    statements.push(insertEventStatement(db, row.id, "founder", "failed", changedAt));
+    statements.push(insertEventStatement(db, row.id, "user", "failed", changedAt));
+    const runs = Number(row.reruns ?? 0) + 1;
+    const cause = { reason: `${row.fail_reason ?? "failed"} (ran ${runs} times, each failed on our side)`, detail: null };
+    const alert = await editFailedStatements(db, c.env, row, cause, changedAt);
+    if (alert !== null) {
+      alerts.push({ plan: alert, offset: statements.length });
+      statements.push(...alert.statements);
+    }
+  }
+  if (statements.length > 0) {
+    const batchResults = await db.batch(statements);
+    await pushInsertedAlerts(c, alerts, batchResults);
+  }
+
+  const requeue = boundStatement(
+    db,
+    `UPDATE repair_reports
+     SET status = 'queued', fail_kind = NULL, reruns = reruns + 1, attempts = 0, lease_until = NULL, runner_id = NULL,
+         stage = NULL, stage_at = NULL, stage_attempt = NULL, updated_at = ?
+     WHERE status = 'failed' AND fail_kind = 'our_fault' AND cancelled_at IS NULL AND reruns < ?
+     RETURNING id`,
+    changedAt,
+    MAX_OUR_FAULT_RERUNS,
+  );
+  const requeuedRows = await requeue.all<{ id: string }>();
+  const requeued = requeuedRows.results.map(idOfRow);
+  const gaveUp = gaveUpRows.results.map(idOfRow);
+  console.log(JSON.stringify({ event: "repair-our-fault-rerun", version, why, requeued, gaveUp }));
+  return c.json({ requeued, gaveUp });
+}
+
+function idOfRow(row: { id: string }): string {
+  return row.id;
 }
 
 // ---- events (founder, via the runner) and notices (user, via the shell) --------------------
 
 const EVENT_SELECT = `SELECT e.id, e.report_id, e.kind, e.created_at, r.sidekick_id, r.user_id, r.status, r.transcript, r.fail_reason,
-  r.client_report_id, r.result_kind, r.result_summary,
+  r.client_report_id, r.result_kind, r.result_summary, r.fail_kind, r.sort_message,
   EXISTS (SELECT 1 FROM repair_events live WHERE live.report_id = e.report_id AND live.audience = 'user' AND live.kind = 'deployed_live') AS was_live
   FROM repair_events e JOIN repair_reports r ON r.id = e.report_id
   WHERE e.audience = ? AND e.delivered_at IS NULL`;
@@ -1163,6 +1324,10 @@ async function handleListNotices(c: RepairContext) {
   const result = await statement.all<EventRow>();
   const notices = [];
   for (const row of result.results) {
+    if (isUnsupportedNotice(row)) {
+      notices.push(unsupportedNotice(row));
+      continue;
+    }
     const kind = noticeKind(row.kind, row.result_kind);
     // A failure after the edit went live: the edit was rolled back, and the phone says so
     const rolledBack = row.kind === "failed" && Number(row.was_live ?? 0) === 1;
@@ -1184,6 +1349,28 @@ async function handleListNotices(c: RepairContext) {
   return c.json({ notices });
 }
 
+// A request jess sent that the shell cannot do (founder, 2026-12-19): the shell_cant line, as an
+// answer that settles jess's card (kind already_there, which every build reads as settled), never
+// Couldn't Fix. The phone's own reports hear it through their lane instead, so they have no notice.
+function isUnsupportedNotice(row: EventRow): boolean {
+  return row.kind === "failed" && row.fail_kind === UNSUPPORTED && typeof row.sort_message === "string" && row.sort_message.length > 0;
+}
+
+function unsupportedNotice(row: EventRow): Record<string, unknown> {
+  const line = row.sort_message ?? "";
+  return {
+    id: row.id,
+    reportId: row.report_id,
+    clientReportId: row.client_report_id,
+    sidekickId: row.sidekick_id,
+    kind: "already_there",
+    summary: line,
+    text: line,
+    unsupported: true,
+    createdAt: row.created_at,
+  };
+}
+
 // POST /repairs/notices/:id/seen
 async function handleNoticeSeen(c: RepairContext) {
   const eventId = c.req.param("id") ?? "";
@@ -1197,6 +1384,8 @@ async function handleNoticeSeen(c: RepairContext) {
 export const repairRoutes = new Hono<RepairEnv>();
 // Fixed paths before /:id so "jobs", "events", "notices" and "lanes" are never read as report ids.
 repairRoutes.post("/jobs/claim", requireRunner, handleClaim);
+// Re-runs of what broke on our side, asked by the runner at start and on a code change (founder, 2026-12-19)
+repairRoutes.post("/jobs/rerun", requireRunner, handleRerunOurFault);
 repairRoutes.get("/events", requireRunner, handleListEvents);
 repairRoutes.post("/events/:id/delivered", requireRunner, handleEventDelivered);
 repairRoutes.get("/alerts", requireRunner, handleListAlerts);

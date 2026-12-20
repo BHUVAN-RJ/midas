@@ -7,6 +7,28 @@ or deletes an existing test without also changing this file.
 Each entry: date, test, change, reason (the decision, with its date, or the bug), and proof
 the test can still fail for the reason it exists.
 
+## 2026-12-19: an unsupported repair tells the person one plain line, not Couldn't Fix, worktree repair-self-heal, branch agent/repair-self-heal (ACCEPTED)
+
+- Asked by: the repair-self-heal agent (via the lead session), 2026-12-19, after the incident of repair bd7de442 (Alarm,
+  staging, 2026-12-03) sitting on "Taking a Deeper Look" for 16 days.
+- Test: backend/test/repairs-feature-shell-runner.test.ts, "records failed with reason unsupported for a feature the
+  platform cannot do, and tells the founder".
+- Reason: docs/PRODUCT.md "Plan additions, 2026-12-19: a failed edit never sits on \"Taking a Deeper Look\" forever"
+  (founder, committed in 0ec384c): "Not possible (outcome `unsupported`): the person gets one plain line once (e.g.
+  \"Can't do that in Alarm yet\") and the tag closes. Never \"Taking a Deeper Look\" forever." The old assertion (notice
+  kind `couldnt_fix`) asserted exactly the behaviour the decision removes.
+- Change: the last assertion now expects one notice with `kind: "already_there"`, `text: "reminders can't do that yet.
+  Sent to Midas."` and `unsupported: true` (stricter than before: kind, exact text and flag); the notice type is widened
+  to carry text and unsupported; added `expect(row.fail_kind).toBe("unsupported")`. Status failed, fail_reason, founder
+  events and founder event failReason assertions are unchanged.
+- Proof: (1) in backend/src/repairs.ts unsupportedNotice, changed `kind: "already_there"` to `kind: "couldnt_fix"`: the
+  test failed (expected "already_there", received "couldnt_fix"; 1 failed | 12 passed). (2) made isUnsupportedNotice
+  return false (falls back to the old path): the test failed (1 failed | 12 passed). File restored from a copy each time;
+  shasum 72a6f7e1a1a50a4e214faa03d1a3f20359610857 identical before and after.
+- Suites after the change (worktree repair-self-heal): backend 324 files, 3778 tests, all pass (before: 1 failed, this
+  case, 3777 passed); tsc --noEmit clean; shell 1691 tests, 0 failures; midas-intel 31 OK. scripts/test-all.sh: ALL SUITES
+  PASSED.
+
 ## 2026-12-04: the server runner's Sidekick set is every built Sidekick, not a count of 14, worktree merge-lanes, branch merge/planner (ACCEPTED)
 
 - Asked by: the lead session, 2026-12-04, after merging agent/daily-planner into origin/main (merge 8e3bd2d) turned the

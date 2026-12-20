@@ -13,6 +13,7 @@ import { claimFromEnvironments, runLoop, sleepMs, waitFromEnvironments } from ".
 import { DEFAULT_BUILD_TIMEOUT_MS, claimBuildsThenRepairs, createBuildClient, makeBuildSwitchesFromEnv, runBuildJob } from "../lib/make-build.mjs";
 import { DEFAULT_FILL_TIMEOUT_MS, createFillClient, makeFillSwitchesFromEnv, runFillJob, runFillWorker } from "../lib/make-fill.mjs";
 import { runJob } from "../lib/run-job.mjs";
+import { createSelfHeal } from "../lib/self-heal.mjs";
 import { requireWorkingSandbox } from "../lib/sandbox.mjs";
 
 loadEnvFile();
@@ -77,6 +78,19 @@ if (anyEnvironmentRunsShield(settings)) {
   }
 }
 console.log(`runner: jobs in ${settings.jobsRoot}`);
+
+// Reports that failed on our side re-run by themselves (founder, 2026-12-19): asked now, and again
+// between jobs whenever the checkout's commit changes. Only the environments whose
+// MIDAS_<ENV>_RUNNER_SELF_HEAL is on (staging by default, live off until the founder says live).
+function selfHealsIn(backend) {
+  return settings.laneSwitches[backend.environment]?.selfHeal === true;
+}
+const selfHealBackends = backends.filter(selfHealsIn);
+const selfHealNames = selfHealBackends.map(backendName);
+const selfHealWhere = selfHealNames.length > 0 ? selfHealNames.join(", ") : "no environment";
+console.log(`runner: re-runs of our-fault failures on ${selfHealWhere}`);
+const selfHeal = createSelfHeal({ backends: selfHealBackends, checkoutRoot: settings.checkoutRoot, log: console.log, onError: logError });
+await selfHeal.atStart();
 
 // Make builds the Sidekick itself (founder, 2026-11-30): build jobs are claimed only from the
 // environments whose MIDAS_<ENV>_RUNNER_MAKE is on (staging by default, never live by default).
@@ -161,9 +175,11 @@ await runLoop({
     });
   },
   // Between jobs: re-run jess requests whose edit the founder made by hand (founder 2026-11-02),
-  // and show the founder any data-loss complaint (founder 2026-11-26)
+  // show the founder any data-loss complaint (founder 2026-11-26), and re-queue what failed on our
+  // side when the code changed (founder 2026-12-19)
   whenIdle: async function betweenJobs() {
     await showDataLossAlerts({ backends, onError: logError });
+    await selfHeal.whenIdle();
     return rerunHandFixed({ backends, log: console.log, onError: logError });
   },
   pollIntervalMs: settings.pollIntervalMs,
