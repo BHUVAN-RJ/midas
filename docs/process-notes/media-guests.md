@@ -7,7 +7,7 @@ Guests on the web), section 4 (a), (b), (c). Branch `agent/media-guests`, dev po
 
 | Piece | Where | Tests |
 |---|---|---|
-| Migration `0025_shared_files_guest_passkeys.sql`: `space_files`, `file_uploads`, `file_upload_parts`, `space_guest_passkeys` | `backend/migrations/` | every suite runs on it |
+| Migration `0026_shared_files_guest_passkeys.sql`: `space_files`, `file_uploads`, `file_upload_parts`, `space_guest_passkeys` | `backend/migrations/` | every suite runs on it |
 | (a) Shared file read: a `file:<id>` anywhere in a shared record's value is noted as the writer's file in that space; `GET /files/:id` and the guest's `GET /_midas/files/:id` serve the caller's own file, else one shared with them through a space they are in. Only the writer's own R2 prefix is looked up, so a reference can never expose another person's file. One file may be referenced from many spaces (Photo Reel: one space per friendship) | `backend/src/file-access.ts`, `files.ts`, `spaces.ts` (planSpaceOps) | `shared-files-2026-12-19.test.ts` |
 | (b) No size cap: `/files/uploads` (phone) and `/_midas/files/uploads` (guest): start → `PUT parts/<n>` → `complete`; resume by starting the same file id again (answers the open upload and the parts held). One request still carries at most 20 MB; over that `POST /files` answers 413 `{parts: true}` | `file-access.ts` | `file-uploads-in-parts-2026-12-19.test.ts` (R2 stand-in enforces R2's multipart rules) |
 | (b) Shell: `RemoteFileTransfer.upload` sends a file over 20 MB in 8 MB parts, only the parts the server lacks | `shell/Midas/FileStore.swift` | `FileUploadPartsTests.swift` |

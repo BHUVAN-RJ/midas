@@ -11,9 +11,9 @@ the phone's booking window" as deferred (2026-10-07). No branch had started it.
 ## Built
 
 - Backend: `reminder-schedule.ts` (port of `ReminderSchedule.swift`), `reminder-queue.ts` (report
-  route, minute cron, sends), migration `0026_reminder_queue.sql`, cron dispatch in `index.ts`.
+  route, minute cron, sends), migration `0027_reminder_queue.sql`, cron dispatch in `index.ts`.
 - Extra scope from the lead (2026-12-19): server-side Face ID lock, shape agreed with
-  platform-shell: `sidekick-locks.ts`, `0027_sidekick_locks.sql`, body dropped from locked pushes
+  platform-shell: `sidekick-locks.ts`, `0028_sidekick_locks.sql`, body dropped from locked pushes
   (reminder queue, space notices), connector describe/run refused.
 - Shell: `ReminderServerQueue.swift` (report + server sends), hooked into `NotificationEngine`
   and `ShellServices`.
