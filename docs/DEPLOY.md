@@ -155,6 +155,9 @@ cd ~/Library/Application\ Support/midas-runner/midas && ls runner/agents/ && gre
   - `MIDAS_<ENV>_RUNNER_NOTES`: `on` or `off`, this person's notes line (live `off`, staging `on`).
   - `MIDAS_<ENV>_RUNNER_SORT_ANSWER`: `on` or `off`, the ask-back answer in the agent's transcript
     (live `off`, staging `on`).
+  - `MIDAS_<ENV>_RUNNER_SELF_HEAL`: `on` or `off`, a job that broke on our side is posted as
+    our_fault and re-queued when the runner starts or its code changes (live `off`, staging `on`;
+    3.8). After the restart the log shows `runner: re-runs of our-fault failures on staging`.
   - After the restart the log shows one `runner: <env> shield on|off, notes on|off, sort answer
     on|off` line per environment.
 
@@ -296,6 +299,27 @@ Needs, in this order:
 Turning only the fill-in off on staging: `MIDAS_STAGING_RUNNER_MAKE_FILL=off` in
 `~/.midas-runner/env`, then restart the runner; builds go on as before and report Built without
 queueing a fill-in. Live: migration 0023 goes on with 4's `migrate.mjs` (the columns stay empty).
+
+### 3.8 A failed edit never sits on "Taking a Deeper Look" (staging only, founder 2026-12-19)
+
+Every failed edit is one of three kinds (`backend/src/repairs.ts` FAIL_KINDS): our_fault (runner
+error, agent blocked or crashed, timed out, no outcome.json) keeps the person on "Editing", pushes
+the founder ("Edit Stuck") and re-runs by itself; unsupported shows the person "<Sidekick> can't do
+that yet. Sent to Midas." once and the tag closes; couldnt_fix is unchanged. A re-run of a report
+whose `jobs/<id>` or `log/<id>` exists moves the old ones to `<id>.attempt-<n>`.
+
+1. Migration `0025_repair_fail_kind.sql` (3.1) before the server: the server writes `fail_kind`, so
+   without it every failed status post returns 500.
+2. The server (3.2): the new `POST /repairs/jobs/rerun`.
+3. The runner (3.4). On start it asks staging to re-queue its our_fault reports. To see them:
+
+   ```
+   cd ~/Desktop/Midas/midas/backend && npx wrangler d1 execute midas-staging --remote --env staging --command "SELECT id, sidekick_id, status, fail_kind, fail_reason, reruns FROM repair_reports WHERE fail_kind IS NOT NULL ORDER BY updated_at DESC LIMIT 10"
+   ```
+
+Live: the migration goes on with 4's `migrate.mjs`. A live server deploy also turns live's
+unsupported answers into the one line (the server tells them by their reason); live our_fault and
+re-runs stay off until `MIDAS_LIVE_RUNNER_SELF_HEAL=on`.
 
 ## 4. Live (founder)
 

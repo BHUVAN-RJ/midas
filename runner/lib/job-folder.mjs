@@ -7,8 +7,8 @@
 //                                                  the test guard for the agent's own session
 //   outcome.json                                   written by the agent at the end
 // Nothing else: no .git, no CLAUDE.md, no node_modules, nothing from the repo.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
 export const SIDEKICK_FILES = ["index.html", "manifest.json"];
@@ -95,6 +95,51 @@ export function buildJobFolder({ jobsRoot, job, bundle, assets }) {
   }
   writeFileSync(join(reportFolder, "report.json"), JSON.stringify(reportRecord, null, 2));
   return jobFolder;
+}
+
+// ---- a re-run of the same report (founder, 2026-12-19) ------------------------------------------
+
+// "<id>.attempt-<n>": an earlier run's folder, kept beside the new one.
+export const ATTEMPT_SUFFIX = ".attempt-";
+
+// The attempt folders of one job folder that exist now, by exact name (<name>.attempt-<digits>).
+export function attemptFolders(folderPath) {
+  const parentFolder = dirname(folderPath);
+  if (!existsSync(parentFolder)) {
+    return [];
+  }
+  const attemptPattern = new RegExp(`^${escapeForRegExp(basename(folderPath))}\\.attempt-\\d+$`);
+  const found = [];
+  for (const entryName of readdirSync(parentFolder)) {
+    if (attemptPattern.test(entryName)) {
+      found.push(join(parentFolder, entryName));
+    }
+  }
+  found.sort();
+  return found;
+}
+
+function escapeForRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Moves an earlier run's folder aside to the first free <folder>.attempt-<n> (n from 1) and returns
+// the new path, or null when there was no folder. Never deletes. The folder itself is made writable
+// first (the move needs it on some file systems); the read-only files inside move as they are.
+export function moveAsideOldFolder(folderPath) {
+  if (!existsSync(folderPath)) {
+    return null;
+  }
+  let attemptNumber = 1;
+  while (existsSync(`${folderPath}${ATTEMPT_SUFFIX}${attemptNumber}`)) {
+    attemptNumber += 1;
+  }
+  const asidePath = `${folderPath}${ATTEMPT_SUFFIX}${attemptNumber}`;
+  const currentMode = statSync(folderPath).mode;
+  // Owner write bit on the folder only; its files keep their own modes
+  chmodSync(folderPath, currentMode | 0o200);
+  renameSync(folderPath, asidePath);
+  return asidePath;
 }
 
 // The Sidekick files a job folder holds: the two every copy has, plus tools.js when present.

@@ -29,8 +29,18 @@ import type { UndoRow } from "./repair-setting";
 
 export const CANCELLED_REASON = "cancelled by the person";
 const CLIENT_REPORT_ID_PATTERN = /^[A-Za-z0-9-]{1,80}$/;
-// A repair that already ended is left as it is
+// A repair that already ended is left as it is. One that failed on our side (fail_kind our_fault,
+// founder 2026-12-19) has not ended: the person still sees "Editing" and it waits for a re-run, so
+// X cancels it like any edit on its way.
 const FINISHED_STATUSES = new Set(["deployed_live", "failed"]);
+const OUR_FAULT_KIND = "our_fault";
+
+function hasFinished(row: CancelRow): boolean {
+  if (row.status === "failed" && row.fail_kind === OUR_FAULT_KIND) {
+    return false;
+  }
+  return FINISHED_STATUSES.has(row.status);
+}
 
 type CancelBindings = { DB: D1Database; BUNDLES: R2Bucket };
 
@@ -38,11 +48,12 @@ type CancelRow = UndoRow & {
   status: string;
   sort_status: string | null;
   cancelled_at: string | null;
+  fail_kind?: string | null;
 };
 
 async function readCancelRow(db: D1Database, userId: string, clientReportId: string): Promise<CancelRow | null> {
   const prepared = db.prepare(
-    `SELECT id, user_id, sidekick_id, status, sort_status, cancelled_at, lane, setting_changes, setting_undone_at, undo_of
+    `SELECT id, user_id, sidekick_id, status, sort_status, cancelled_at, fail_kind, lane, setting_changes, setting_undone_at, undo_of
      FROM repair_reports WHERE user_id = ? AND client_report_id = ?`,
   );
   const statement = prepared.bind(userId, clientReportId);
@@ -84,9 +95,10 @@ async function takeBackPlacedChange(env: CancelBindings, row: CancelRow): Promis
 function cancelStatement(db: D1Database, reportId: string, at: string): D1PreparedStatement {
   const prepared = db.prepare(
     `UPDATE repair_reports
-       SET status = 'failed', fail_reason = ?, cancelled_at = ?, updated_at = ?,
+       SET status = 'failed', fail_reason = ?, cancelled_at = ?, updated_at = ?, fail_kind = NULL,
            sort_status = CASE WHEN sort_status IN ('sorting', 'asking') THEN 'dropped' ELSE sort_status END
-     WHERE id = ? AND cancelled_at IS NULL AND status NOT IN ('deployed_live', 'failed')`,
+     WHERE id = ? AND cancelled_at IS NULL
+       AND (status NOT IN ('deployed_live', 'failed') OR (status = 'failed' AND fail_kind IS 'our_fault'))`,
   );
   return prepared.bind(CANCELLED_REASON, at, at, reportId);
 }
@@ -102,7 +114,7 @@ export async function handleCancelRepair(c: Context) {
   if (row === null) {
     return c.json({ error: "no such report" }, 404);
   }
-  if (row.cancelled_at !== null || FINISHED_STATUSES.has(row.status)) {
+  if (row.cancelled_at !== null || hasFinished(row)) {
     return c.json(cancelReply(row));
   }
   const cancelledAt = new Date().toISOString();

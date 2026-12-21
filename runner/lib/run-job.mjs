@@ -15,10 +15,10 @@ import { PUBLISH_FIRST, environmentOfBackendUrl, laneSwitchOn, runnerEnvironment
 import { compareTests, fetchCopyTests, fetchCopyTestsThroughWorker, readTestsFolder, snapshotTests, writeAgentSettings, writeTestsFolder } from "./copy-tests.mjs";
 import { publishFix } from "./deploy.mjs";
 import { rerunPendingRequest } from "./jess-rerun.mjs";
-import { buildJobFolder, diffSidekickFiles, foreignFiles, snapshotSidekickFiles } from "./job-folder.mjs";
+import { buildJobFolder, diffSidekickFiles, foreignFiles, moveAsideOldFolder, snapshotSidekickFiles } from "./job-folder.mjs";
 import { macNotification } from "./notify.mjs";
 import { appendPersonNoteFromOutcome } from "./person-notes.mjs";
-import { readOutcome } from "./outcome.mjs";
+import { COULDNT_FIX, OUR_FAULT, failKindFor, readOutcome } from "./outcome.mjs";
 import { afterPublish, createStepTimer, flipToVersion, planVersion, publishFirst, rollBackVersion, timingsTable, uploadVersion } from "./publish-first.mjs";
 import { ASK_RESULT, buildSystemPrompt, readMadeAgent, sortAnswerLine } from "./prompt.mjs";
 import { effortFor, isSpeedTrial, speedTrialPromptText } from "./speed-trial.mjs";
@@ -540,9 +540,20 @@ export async function runJob(job, jobDeps) {
   const environmentName = jobEnvironment({ job, backend, settings });
   const notify = deps.notify ?? macNotification;
   const logFolder = join(settings.logsRoot, job.id);
+  // A re-run of the same report (our-fault re-runs, an ask-back answer, a hand re-queue) starts
+  // from fresh folders: the old ones are moved aside as <id>.attempt-<n>, never deleted, so their
+  // read-only files (records.json, manifest-baseline.json) never block this run (founder,
+  // 2026-12-19, job bd7de442: "job folder already exists", then EACCES on records.json)
+  const movedAside = {
+    log: moveAsideOldFolder(logFolder),
+    job: moveAsideOldFolder(join(settings.jobsRoot, job.id)),
+  };
   mkdirSync(logFolder, { recursive: true });
   mkdirSync(settings.jobsRoot, { recursive: true });
   writeFileSync(join(logFolder, "job.json"), JSON.stringify(job, null, 2));
+  if (movedAside.log !== null || movedAside.job !== null) {
+    writeFileSync(join(logFolder, "earlier-attempts.json"), JSON.stringify(movedAside, null, 2));
+  }
 
   try {
     await backend.postStatus(job.id, "running");
@@ -807,15 +818,22 @@ export async function runJob(job, jobDeps) {
     }
     const failure = error instanceof JobFailure ? error : new JobFailure("runner error", error.message);
     const failureRecord = { reason: failure.reason, detail: failure.detail };
-    writeFileSync(join(logFolder, "failure.json"), JSON.stringify(failureRecord, null, 2));
+    // Our fault (founder, 2026-12-19): the backend keeps the person on "Editing" and the report
+    // waits for a re-run. Only our_fault is said; the backend tells unsupported by its reason.
+    // MIDAS_<ENV>_RUNNER_SELF_HEAL off (live by default): every such failure is couldnt_fix, as before.
+    const classified = failKindFor(failure.reason);
+    const failKind = classified === OUR_FAULT && !laneSwitchOn(settings, "selfHeal") ? COULDNT_FIX : classified;
+    const postedFailure = failKind === OUR_FAULT ? { ...failureRecord, failKind } : failureRecord;
+    writeFileSync(join(logFolder, "failure.json"), JSON.stringify({ ...failureRecord, failKind }, null, 2));
     try {
-      await backend.postStatus(job.id, "failed", failureRecord);
+      await backend.postStatus(job.id, "failed", postedFailure);
     } catch {
       // The backend will re-queue the job when the lease ends.
     }
     const missingNote = failure.missing === null ? "" : ` · Missing: ${failure.missing}`;
-    await notify({ title: `Repair failed: ${job.sidekickId}`, body: `${failure.reason}: ${String(failure.detail ?? "").slice(0, 100)}${missingNote}` });
-    return { status: "failed", jobFolder, logFolder, reason: failure.reason, detail: failure.detail, missing: failure.missing };
+    const title = failKind === OUR_FAULT ? `Repair broke on our side, re-runs on restart: ${job.sidekickId}` : `Repair failed: ${job.sidekickId}`;
+    await notify({ title, body: `${failure.reason}: ${String(failure.detail ?? "").slice(0, 100)}${missingNote}` });
+    return { status: "failed", jobFolder, logFolder, reason: failure.reason, detail: failure.detail, missing: failure.missing, failKind };
   } finally {
     clearInterval(heartbeat);
     cancelWatch.stop();

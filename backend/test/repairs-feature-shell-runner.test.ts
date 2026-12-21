@@ -258,14 +258,17 @@ describe("the runner's lease and outcomes", () => {
     const row = reportRow(env, reportId);
     expect(row.status).toBe("failed");
     expect(row.fail_reason).toBe("unsupported");
+    expect(row.fail_kind).toBe("unsupported");
     expect(eventKinds(env, "founder")).toEqual(["request_received", "failed"]);
     const events = await app.request("/repairs/events", { headers: runnerHeaders() }, env);
     const reply = (await events.json()) as { events: Array<{ kind: string; failReason: string | null }> };
     const failedEvent = reply.events.find(findFailedEvent);
     expect(failedEvent?.failReason).toBe("unsupported");
     const notices = await app.request("/repairs/notices", { headers: sessionHeaders(token) }, env);
-    const noticeReply = (await notices.json()) as { notices: Array<{ reportId: string; kind: string }> };
-    expect(noticeReply.notices).toEqual([expect.objectContaining({ reportId, kind: "couldnt_fix" })]);
+    const noticeReply = (await notices.json()) as { notices: Array<{ reportId: string; kind: string; text: string; unsupported?: boolean }> };
+    // Founder, 2026-12-19 (docs/PRODUCT.md): not possible gets one plain line once and the tag closes,
+    // never Couldn't Fix / "Taking a Deeper Look"
+    expect(noticeReply.notices).toEqual([expect.objectContaining({ reportId, kind: "already_there", text: "reminders can't do that yet. Sent to Midas.", unsupported: true })]);
   });
 });
 

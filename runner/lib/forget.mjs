@@ -2,12 +2,14 @@
 // After the founder deletes an account, the Worker lists the person's Edit job ids
 // (GET /account-deletions/runner/pending). The runner removes, for each id, exactly:
 //   jobs/<id>/  jobs/<id>.deploy/  log/<id>/          (settings.jobsRoot, settings.logsRoot)
+//   jobs/<id>.attempt-<n>/  log/<id>.attempt-<n>/      (earlier runs of the report, moved aside)
 //   <claudeConfigDir>/projects/<the job folder's path, every non-letter-or-digit as "-">/
 //   and, for each session in it, file-history/<session>/ and session-env/<session>/
 // then reports back (POST .../cleaned). Only names built from a job id that looks like a report id
 // (a UUID); no globs, no prefixes, so another job's folders are never touched.
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { attemptFolders } from "./job-folder.mjs";
 
 const REPORT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION_FILE_PATTERN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i;
@@ -40,7 +42,11 @@ function sessionIdsIn(projectFolder) {
 export function jobPaths({ jobsRoot, logsRoot, claudeConfigDir }, reportId) {
   const jobFolder = join(jobsRoot, reportId);
   const projectFolder = join(claudeConfigDir, "projects", claudeProjectFolderName(jobFolder));
-  const paths = [jobFolder, `${jobFolder}.deploy`, join(logsRoot, reportId), projectFolder];
+  const logFolder = join(logsRoot, reportId);
+  const paths = [jobFolder, `${jobFolder}.deploy`, logFolder, projectFolder];
+  // Earlier runs of the same report moved aside (<id>.attempt-<n>, founder 2026-12-19): exact
+  // names built from the id, like the others
+  paths.push(...attemptFolders(jobFolder), ...attemptFolders(logFolder));
   for (const sessionId of sessionIdsIn(projectFolder)) {
     paths.push(join(claudeConfigDir, "file-history", sessionId));
     paths.push(join(claudeConfigDir, "session-env", sessionId));

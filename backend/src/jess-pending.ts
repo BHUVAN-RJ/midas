@@ -151,7 +151,7 @@ export function donePendingStatement(db: D1Database, pendingId: string, resultTe
 }
 
 // Before listing: a waiting request whose repair failed (not couldnt_fix: the founder is making
-// that one by hand), one whose repair went live but was never re-run, and a re-run the runner never
+// that one by hand; not our_fault: the runner re-runs it, founder 2026-12-19), one whose repair went live but was never re-run, and a re-run the runner never
 // finished, are failed with the reason.
 async function failFinished(db: D1Database, userId: string, now: number): Promise<void> {
   const at = new Date(now).toISOString();
@@ -162,7 +162,7 @@ async function failFinished(db: D1Database, userId: string, now: number): Promis
          fail_reason = 'repair failed: ' || COALESCE((SELECT r.fail_reason FROM repair_reports r WHERE r.id = jess_pending_requests.report_id), '')
      WHERE user_id = ? AND status = 'waiting'
        AND EXISTS (SELECT 1 FROM repair_reports r WHERE r.id = jess_pending_requests.report_id AND r.status = 'failed'
-                   AND COALESCE(r.result_kind, '') <> 'couldnt_fix')`,
+                   AND COALESCE(r.result_kind, '') <> 'couldnt_fix' AND COALESCE(r.fail_kind, '') <> 'our_fault')`,
   );
   const neverRerun = db.prepare(
     `UPDATE jess_pending_requests

@@ -395,6 +395,13 @@ export function replyFromStored(row: StoredSortFields): StoredReply {
   return reply;
 }
 
+// The Sidekick's name as the person's copy calls it (its id when the manifest has none): the
+// runner's "unsupported" answer reuses the shell_cant line (founder, 2026-12-19)
+export async function sidekickNameFor(bucket: R2Bucket, sidekickId: string, userId: string): Promise<string> {
+  const words = await sidekickWords(bucket, sidekickId, userId);
+  return words.name;
+}
+
 /* ---------- The founder's push for shell_cant ---------- */
 
 function shellCantPayload(report: SortableReport, sidekickName: string): Record<string, unknown> {
@@ -406,7 +413,9 @@ function shellCantPayload(report: SortableReport, sidekickName: string): Record<
 }
 
 // Pushes the founder and stores what came of it on the report. Logged, never thrown.
-async function alertFounderShellCant(env: SortBindings, report: SortableReport, sidekickName: string): Promise<void> {
+// Also sent when the repair agent finds a request the shell cannot do (outcome unsupported,
+// founder 2026-12-19): the person hears the same line, so the founder hears the same push.
+export async function alertFounderShellCant(env: SortBindings, report: SortableReport, sidekickName: string): Promise<void> {
   const founderId = makeFounderUserId(env);
   let outcome = "no founder set";
   try {

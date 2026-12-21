@@ -232,8 +232,11 @@ export function settingsFromEnv(environment = process.env) {
 //               and in the agent's check tool, with the person's records read before the agent.
 //   personNotes MIDAS_<ENV>_RUNNER_NOTES: this person's notes line (tests/PERSON_NOTES.md) per fix.
 //   sortAnswer  MIDAS_<ENV>_RUNNER_SORT_ANSWER: the person's ask-back answer joins the transcript.
+//   selfHeal    MIDAS_<ENV>_RUNNER_SELF_HEAL: a job that failed on our side is posted as our_fault
+//               (the person keeps seeing "Editing") and re-queued when the runner starts or its
+//               code changes (founder, 2026-12-19: staging only until the founder says live).
 // Each takes "on" or "off"; unset means the default: off for live, on for staging.
-export const LANE_SWITCH_SUFFIXES = { shield: "SHIELD", personNotes: "NOTES", sortAnswer: "SORT_ANSWER" };
+export const LANE_SWITCH_SUFFIXES = { shield: "SHIELD", personNotes: "NOTES", sortAnswer: "SORT_ANSWER", selfHeal: "SELF_HEAL" };
 export const LANE_SWITCH_DEFAULTS = { live: false, staging: true };
 
 export function laneSwitchVariableName(environmentName, switchName) {
@@ -255,7 +258,7 @@ export function laneSwitchFromEnv(environment, environmentName, switchName) {
   throw new Error(`${variableName} must be on or off, not ${value}`);
 }
 
-// { live: { shield, personNotes, sortAnswer }, staging: { ... } }, each true or false.
+// { live: { shield, personNotes, sortAnswer, selfHeal }, staging: { ... } }, each true or false.
 export function laneSwitchesFromEnv(environment = process.env) {
   const switches = {};
   for (const environmentName of ENVIRONMENT_NAMES) {
