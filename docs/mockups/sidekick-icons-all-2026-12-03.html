@@ -1,0 +1,1772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidekick Icons: All 14</title>
+<!-- Mockup, 2026-12-03. Not product code. Founder, 2026-12-03: new icons for all 14 Sidekicks, not
+     just four. Recipes, Groceries, Timer and Alarm keep options A to D exactly as drawn in
+     docs/mockups/sidekick-icons-four-2026-12-03.html (copied over). The other ten get four new
+     options each, drawn on the same 100-unit canvas as shell/Shared/SidekickIcon.swift, with layered
+     shapes, soft gradients and shadows for depth. Option 0 is today's tile (shipped artwork, or an
+     approximation of the SF Symbol). Picks are saved in this browser (localStorage) and Copy Picks
+     puts one plain line on the clipboard. -->
+<style>
+:root {
+  --stage: #F3F2EF; --card: #FFFFFF; --ink: #111111; --ink2: #6B6B6B; --rule: rgba(17,17,17,.12);
+  --chip: rgba(0,0,0,.06); --accent: #CEFF00;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --stage: #0C0C0C; --card: #1A1A1A; --ink: #F2F2F2; --ink2: #A3A3A3;
+    --rule: rgba(255,255,255,.14); --chip: rgba(255,255,255,.08); }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--stage); color: var(--ink);
+  font-family: -apple-system, system-ui, "SF Pro Text", sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 64px; }
+h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+.lede { margin: 6px 0 0; color: var(--ink2); font-size: 14px; }
+.icon { display: block; flex: none; border-radius: 22.5%; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,.14), inset 0 0 0 .5px rgba(0,0,0,.08); }
+
+/* the two phones: a 402 pt iPhone 16 Pro, the shell's grid (SidekickHomeLayout: 4 columns,
+   20 pt margins, 8 pt between columns, 60 pt icons, 12 pt medium labels) */
+.phones { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 22px; }
+.phone { width: 402px; max-width: 100%; border-radius: 44px; padding: 54px 20px 28px;
+  box-shadow: 0 0 0 10px #1A1A1A, 0 12px 40px rgba(0,0,0,.25); position: relative; }
+.phone.light { background: #FFFFFF; color: #111111; }
+.phone.dark { background: #111111; color: #FFFFFF; box-shadow: 0 0 0 10px #2A2A2A, 0 12px 40px rgba(0,0,0,.4); }
+.phone .island { position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  width: 124px; height: 36px; border-radius: 18px; background: #000; }
+.phone .title { font-family: "Caveat", "Bradley Hand", "Segoe Script", cursive; font-weight: 700;
+  font-size: 40px; margin: 8px 0 18px 12px; }
+.home { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 8px; row-gap: 20px; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.slot .icon { width: 60px; height: 60px; }
+.slot span { font-size: 12px; font-weight: 500; max-width: 80px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.small { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 6px; align-items: center; }
+.small .icon { width: 29px; height: 29px; }
+.small b { font-size: 11px; font-weight: 500; opacity: .5; width: 100%; }
+
+/* the picks line and the copy button */
+.picks { margin-top: 26px; background: var(--card); border: 1px solid var(--rule); border-radius: 16px;
+  padding: 14px 16px; font-size: 14px; line-height: 1.6; }
+.picks code { display: block; font-size: 12.5px; background: var(--chip); padding: 8px 10px; border-radius: 8px;
+  margin: 8px 0; word-break: break-word; }
+.picks .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.copy { all: unset; cursor: pointer; background: var(--ink); color: var(--card); font-weight: 600; font-size: 14px;
+  padding: 9px 16px; border-radius: 999px; }
+.copied { color: var(--ink2); font-size: 13px; }
+
+/* one section per Sidekick, each option a clickable row */
+.section { margin-top: 30px; background: var(--card); border: 1px solid var(--rule); border-radius: 20px; padding: 18px; }
+.section h2 { margin: 0 0 12px; font-size: 20px; letter-spacing: -0.01em; }
+.section h2 small { font-size: 12px; font-weight: 500; color: var(--ink2); margin-left: 8px; }
+.section h3 { margin: 18px 0 8px; font-size: 14px; color: var(--ink2); font-weight: 600; }
+.pick { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 10px 12px; border-radius: 14px; border: 1.5px solid transparent; margin-top: 4px; }
+.pick:hover { background: var(--chip); }
+.pick.on { border-color: var(--ink); background: var(--chip); }
+.pick .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #BDBDBD; flex: none;
+  display: grid; place-items: center; }
+.pick.on .dot { border-color: var(--ink); background: var(--ink); }
+.pick.on .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--card); }
+.pick .art { display: flex; align-items: flex-end; gap: 8px; flex: none; }
+.pick .art .icon.large { width: 96px; height: 96px; }
+.pick .art .icon.tiny { width: 29px; height: 29px; }
+.pick .text { min-width: 0; }
+.pick .text strong { font-size: 15px; display: block; }
+.pick .text p { margin: 2px 0 0; font-size: 13px; color: var(--ink2); line-height: 1.4; }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  margin-left: 6px; vertical-align: 2px; }
+.tag.build { background: var(--ink); color: var(--card); }
+.tag.nobuild { background: var(--accent); color: #111111; }
+.names { display: flex; flex-wrap: wrap; gap: 6px; }
+.names .pick { width: auto; padding: 8px 14px 8px 10px; }
+.names .pick .text strong { font-size: 14px; }
+
+/* the per-Sidekick home strip: every option at 60 pt on a light and a dark home screen */
+.strips { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.strip { display: grid; grid-template-columns: repeat(5, 64px); column-gap: 8px; padding: 16px 14px 12px;
+  border-radius: 22px; }
+.strip.light { background: #FFFFFF; color: #111111; box-shadow: inset 0 0 0 1px rgba(17,17,17,.1); }
+.strip.dark { background: #111111; color: #FFFFFF; }
+.strip .slot { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  border-radius: 14px; padding: 4px 0; }
+.strip .slot.on { box-shadow: 0 0 0 1.5px currentColor; }
+.strip .slot span { font-size: 11px; font-weight: 500; max-width: 64px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+
+.notes { margin-top: 30px; background: var(--card); border: 1px solid var(--rule); border-radius: 20px; padding: 22px; }
+.notes h2 { margin: 0 0 10px; font-size: 19px; }
+.notes p, .notes li { font-size: 14px; line-height: 1.55; }
+.notes code { font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 5px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-top: 1px solid var(--rule); }
+th { font-size: 12px; color: var(--ink2); font-weight: 600; }
+@media (max-width: 520px) { .pick .art .icon.tiny { display: none; } .pick .art .icon.large { width: 64px; height: 64px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sidekick Icons</h1>
+  <p class="lede">Pick one row per Sidekick and a name. The phones update. Picks stay in this browser.</p>
+
+  <div class="phones" id="phones"></div>
+  <div class="picks" id="picks">
+    <div id="pickSummary"></div>
+    <code id="pickLine"></code>
+    <div class="bar"><button class="copy" id="copyPicks" type="button">Copy Picks</button><span class="copied" id="copyStatus"></span></div>
+  </div>
+
+  <div id="sections"></div>
+
+  <section class="notes">
+    <h2>Build or no build</h2>
+    <ul>
+      <li><b>Every drawn option (A to D) needs a new app build.</b> Drawn artwork is shell code: a
+        <code>SidekickArtwork</code> case per Sidekick in <code>shell/Shared/SidekickIcon.swift</code>, light and
+        dark colours, a row in <code>docs/ICONS.md</code>, a test like <code>WaterIconTests.swift</code>, build bump,
+        founder archives. The manifest tile colour stays as the fallback for older builds.</li>
+      <li><b>Names need no build.</b> <code>name</code> in each <code>sidekicks/&lt;id&gt;/manifest.json</code>, out with a Sidekick deploy.</li>
+      <li><b>Option 0</b> is today's tile: shipped artwork for Reminders, To-Do, Water, Care, Sounds, Money; an
+        approximation of the SF Symbol for the rest.</li>
+      <li><b>Depth.</b> The ten new sets use soft gradients and shadows. DESIGN.md 2.2 lists gradients as rejected
+        for the Midas brand; docs/ICONS.md records flat fills for the Wallet's 29 pt tuning. Recipes, Groceries,
+        Timer and Alarm A to D are the flat sets from the earlier page, unchanged.</li>
+      <li><b>Reminders and Care</b> are both named "Reminders" today (<code>reminders</code>, <code>care-reminders</code>).</li>
+    </ul>
+
+    <h2 style="margin-top:22px">Where the new sets come from</h2>
+    <p style="color:var(--ink2);font-size:13px">Descriptions of the App Store icons are from memory. None is copied.</p>
+    <table>
+      <tr><th>App</th><th>The icon</th><th>Used in</th></tr>
+      <tr><td>Apple Reminders</td><td>White tile, coloured dots and rows</td><td>Reminders A, Reminder Test B</td></tr>
+      <tr><td>Things</td><td>White checkbox, blue tick; the Today star</td><td>To-Do A, B, C</td></tr>
+      <tr><td>Waterllama</td><td>A vessel filling up, a round level</td><td>Water B, C</td></tr>
+      <tr><td>Medisafe, Apple Health medications</td><td>A two-tone capsule</td><td>Care A, C</td></tr>
+      <tr><td>Apple Voice Memos</td><td>Red waveform on black</td><td>Voice Notes A</td></tr>
+      <tr><td>Noted</td><td>A paper note with a recording on it</td><td>Voice Notes C</td></tr>
+      <tr><td>Splitwise</td><td>One shape split in two colours</td><td>Split A</td></tr>
+      <tr><td>Apple Wallet, Copilot Money</td><td>Stacked cards, depth from overlap</td><td>Money C</td></tr>
+      <tr><td>Apple Fitness, Streaks</td><td>Rings on black, a streak flame</td><td>Daily Progress A, C</td></tr>
+      <tr><td>Launchpad-style soundboards</td><td>A grid of lit pads</td><td>Sounds A</td></tr>
+    </table>
+  </section>
+</div>
+
+<script>
+// ---------- palettes ----------
+// Each Sidekick: light and dark colours. Tiles are the manifest pair (DESIGN.md 2.3 colour, deep at
+// night); paper tiles follow the Reminders and Money precedent (white by day, #1C1C1E at night).
+const RECIPES = {
+  light: { tile: '#C41E3A', cream: '#FFF4E8', shade: '#F0D3BF', deep: '#9E1830', page: '#FFF7F0', cover: '#C41E3A', amber: '#FFBF00', ink: '#111111', line: '#C9B8AA' },
+  dark: { tile: '#891529', cream: '#F6E7D8', shade: '#D9BBA5', deep: '#6E1121', page: '#1C1C1E', cover: '#C41E3A', amber: '#FFBF00', ink: '#111111', line: '#B5A496' }
+};
+const GROCERY = {
+  light: { tile: '#C9F24D', ink: '#111111', paper: '#FFFFFF', fold: '#E6E6DE', apple: '#C41E3A', lemon: '#FFE600', bread: '#E8A200', crust: '#B97F00', carrot: '#FF6347', ridge: '#D9452E' },
+  dark: { tile: '#8DA936', ink: '#111111', paper: '#F2F2EA', fold: '#D3D3C8', apple: '#C41E3A', lemon: '#FFE600', bread: '#E8A200', crust: '#B97F00', carrot: '#FF6347', ridge: '#D9452E' }
+};
+const TIMER = {
+  light: { tile: '#FF6347', paper: '#FFFFFF', deep: '#D9452E', ink: '#111111', leaf: '#2E9E5B', track: 'rgba(255,255,255,.35)', page: '#FFFFFF' },
+  dark: { tile: '#B34532', paper: '#F4F4F0', deep: '#8A3324', ink: '#111111', leaf: '#4CC97A', track: 'rgba(255,255,255,.28)', page: '#1C1C1E' }
+};
+const ALARM = {
+  light: { tile: '#FFBF00', ink: '#111111', paper: '#FFFFFF', glow: '#FFBF00' },
+  dark: { tile: '#B38600', ink: '#111111', paper: '#F4F4F0', glow: '#FFBF00' }
+};
+
+// clip ids must be unique per drawn svg, so every clip gets a counter
+let clipCounter = 0;
+function nextClipId(prefix) {
+  clipCounter += 1;
+  return prefix + '-' + clipCounter;
+}
+
+function tileRect(color) {
+  return '<rect width="100" height="100" fill="' + color + '"/>';
+}
+
+// ---------- the current tiles (approximations of the SF Symbols, white on the tile) ----------
+function currentRecipes(p) {
+  const fork = '<g stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" fill="none">' +
+    '<path d="M34 24 V40"/><path d="M40 24 V40"/><path d="M46 24 V40"/><path d="M34 40 Q40 48 46 40"/></g>' +
+    '<path d="M40 44 V76" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>';
+  const knife = '<path d="M60 24 Q70 30 68 54 H62 Z" fill="#FFFFFF"/><path d="M63 54 V76" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>';
+  return tileRect(p.tile) + fork + knife;
+}
+
+function currentGrocery(p) {
+  const cart = '<g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+    '<path d="M18 28 H28 L36 64 H72 L78 38 H31"/></g>' +
+    '<circle cx="40" cy="74" r="5" fill="#FFFFFF"/><circle cx="68" cy="74" r="5" fill="#FFFFFF"/>';
+  return tileRect(p.tile) + cart;
+}
+
+function currentTimer(p) {
+  const watch = '<circle cx="50" cy="56" r="25" fill="none" stroke="#FFFFFF" stroke-width="5"/>' +
+    '<rect x="44" y="20" width="12" height="6" rx="3" fill="#FFFFFF"/>' +
+    '<path d="M50 56 L60 44" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>';
+  return tileRect(p.tile) + watch;
+}
+
+function currentAlarm(p) {
+  const clock = '<circle cx="50" cy="54" r="26" fill="#FFFFFF"/>' +
+    '<path d="M22 32 Q22 20 34 20 Z M78 32 Q78 20 66 20 Z" fill="#FFFFFF"/>' +
+    '<path d="M50 54 V40 M50 54 L60 60" stroke="' + p.tile + '" stroke-width="5" stroke-linecap="round"/>';
+  return tileRect(p.tile) + clock;
+}
+
+// ---------- Recipes ----------
+// A · Stockpot: a cream pot front-on, lid, rim and handles apart by tile-colour gaps
+function recipesPot(p) {
+  const handles = '<rect x="7" y="51" width="14" height="9" rx="4.5" fill="' + p.cream + '"/>' +
+    '<rect x="79" y="51" width="14" height="9" rx="4.5" fill="' + p.cream + '"/>';
+  const body = '<path d="M18 50 H82 V74 Q82 86 70 86 H30 Q18 86 18 74 Z" fill="' + p.cream + '"/>';
+  // the shadow under the rim gives the pot its depth
+  const shadow = '<rect x="18" y="50" width="64" height="7" fill="' + p.shade + '"/>';
+  const rim = '<rect x="12" y="41" width="76" height="9" rx="4.5" fill="' + p.cream + '"/>';
+  const lid = '<path d="M20 38 Q20 23 50 23 Q80 23 80 38 Z" fill="' + p.cream + '"/>';
+  const knob = '<rect x="42" y="13" width="16" height="8" rx="4" fill="' + p.cream + '"/>';
+  return tileRect(p.tile) + handles + body + shadow + rim + lid + knob;
+}
+
+// B · Cookbook: a cherry book on paper, a darker spine, a cream label, an amber ribbon out the foot
+function recipesBook(p) {
+  const pages = '<rect x="26" y="15" width="56" height="70" rx="6" fill="' + p.shade + '"/>';
+  const cover = '<rect x="18" y="12" width="58" height="74" rx="6" fill="' + p.cover + '"/>';
+  const spine = '<path d="M24 12 H32 V86 H24 Q18 86 18 80 V18 Q18 12 24 12 Z" fill="' + RECIPES.light.deep + '"/>';
+  const label = '<rect x="40" y="28" width="28" height="16" rx="3.5" fill="' + p.cream + '"/>';
+  const ribbon = '<path d="M58 84 H67 V97 L62.5 92 L58 97 Z" fill="' + p.amber + '"/>';
+  return tileRect(p.page) + pages + cover + spine + label + ribbon;
+}
+
+// C · Bowl and spoon: a striped mixing bowl, an amber wooden spoon standing in it
+function recipesBowl(p) {
+  const clipId = nextClipId('bowl');
+  const bowlPath = 'M14 57 H86 Q86 89 50 89 Q14 89 14 57 Z';
+  const spoon = '<path d="M46 56 L76 14" stroke="' + p.amber + '" stroke-width="8" stroke-linecap="round"/>' +
+    '<ellipse cx="78" cy="11" rx="7" ry="9" transform="rotate(35 78 11)" fill="' + p.amber + '"/>';
+  const rim = '<rect x="9" y="46" width="82" height="10" rx="5" fill="' + p.cream + '"/>';
+  const bowl = '<path d="' + bowlPath + '" fill="' + p.cream + '"/>';
+  const stripe = '<defs><clipPath id="' + clipId + '"><path d="' + bowlPath + '"/></clipPath></defs>' +
+    '<rect x="0" y="66" width="100" height="6" fill="' + p.deep + '" clip-path="url(#' + clipId + ')"/>';
+  return tileRect(p.tile) + spoon + rim + bowl + stripe;
+}
+
+// D · Recipe card: a cream index card a little askew, a title bar and two ingredient rows
+function recipesCard(p) {
+  const card = '<rect x="16" y="20" width="68" height="60" rx="7" fill="' + p.cream + '"/>';
+  const title = '<rect x="26" y="31" width="34" height="8" rx="4" fill="' + p.ink + '"/>';
+  const rowOne = '<circle cx="29" cy="54" r="4" fill="' + RECIPES.light.cover + '"/><rect x="38" y="51" width="36" height="6" rx="3" fill="' + p.line + '"/>';
+  const rowTwo = '<circle cx="29" cy="68" r="4" fill="' + RECIPES.light.cover + '"/><rect x="38" y="65" width="28" height="6" rx="3" fill="' + p.line + '"/>';
+  return tileRect(p.tile) + '<g transform="rotate(-7 50 50)">' + card + title + rowOne + rowTwo + '</g>';
+}
+
+// ---------- Groceries ----------
+// A · Paper bag: a baguette and an apple out of a white bag on Chartreuse
+function groceryBag(p) {
+  const baguette = '<g transform="rotate(-18 40 36)"><rect x="33" y="6" width="13" height="52" rx="6.5" fill="' + p.bread + '"/>' +
+    '<g stroke="' + p.crust + '" stroke-width="2.5" stroke-linecap="round"><path d="M36 16 L43 13"/><path d="M36 25 L43 22"/><path d="M36 34 L43 31"/></g></g>';
+  const apple = '<circle cx="62" cy="40" r="12" fill="' + p.apple + '"/><rect x="61" y="23" width="3" height="8" rx="1.5" fill="' + p.ink + '"/>';
+  const fold = '<rect x="23" y="44" width="54" height="9" fill="' + p.fold + '"/>';
+  const bag = '<path d="M23 53 H77 L80 86 Q80 90 76 90 H24 Q20 90 20 86 Z" fill="' + p.paper + '"/>';
+  return tileRect(p.tile) + baguette + apple + fold + bag;
+}
+
+// B · Basket: an ink basket, an apple and a lemon over the rim, a tile-colour weave line
+function groceryBasket(p) {
+  const handle = '<path d="M26 50 C26 12 74 12 74 50" stroke="' + p.ink + '" stroke-width="7" fill="none"/>';
+  const fruit = '<circle cx="40" cy="45" r="12" fill="' + p.apple + '"/><ellipse cx="62" cy="45" rx="12" ry="10" fill="' + p.lemon + '"/>';
+  const rim = '<rect x="11" y="48" width="78" height="9" rx="4.5" fill="' + p.ink + '"/>';
+  const body = '<path d="M17 60 H83 L77 86 Q76 90 71 90 H29 Q24 90 23 86 Z" fill="' + p.ink + '"/>';
+  const weave = '<rect x="20" y="72" width="60" height="3" fill="' + p.tile + '"/>';
+  return tileRect(p.tile) + handle + fruit + rim + body + weave;
+}
+
+// C · Carrot: one ingredient, big and diagonal, ink leaves
+function groceryCarrot(p) {
+  const leaves = '<g fill="' + p.ink + '">' +
+    '<ellipse cx="74" cy="20" rx="5" ry="13" transform="rotate(20 74 20)"/>' +
+    '<ellipse cx="84" cy="28" rx="5" ry="13" transform="rotate(70 84 28)"/>' +
+    '<ellipse cx="82" cy="16" rx="4.5" ry="11" transform="rotate(45 82 16)"/></g>';
+  const body = '<path d="M20 86 Q18 84 20 81 L58 33 Q67 25 75 33 Q81 41 73 48 L23 86 Q21 88 20 86 Z" fill="' + p.carrot + '"/>';
+  const ridges = '<g stroke="' + p.ridge + '" stroke-width="3" stroke-linecap="round">' +
+    '<path d="M52 44 L58 50"/><path d="M42 57 L48 62"/><path d="M33 69 L38 73"/></g>';
+  return tileRect(p.tile) + leaves + body + ridges;
+}
+
+// D · Full cart: the cart kept, but solid ink and loaded
+function groceryCart(p) {
+  const lemon = '<ellipse cx="46" cy="34" rx="11" ry="9" fill="' + p.lemon + '"/>';
+  const apple = '<circle cx="66" cy="32" r="11" fill="' + p.apple + '"/>';
+  const bread = '<rect x="50" y="10" width="11" height="34" rx="5.5" transform="rotate(28 55 27)" fill="' + p.bread + '"/>';
+  const handle = '<path d="M9 22 H21 L30 66" stroke="' + p.ink + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
+  const basket = '<path d="M25 42 H88 L81 66 Q80 70 75 70 H32 Z" fill="' + p.ink + '"/>';
+  const base = '<rect x="30" y="74" width="52" height="6" rx="3" fill="' + p.ink + '"/>';
+  const wheels = '<circle cx="37" cy="88" r="6" fill="' + p.ink + '"/><circle cx="75" cy="88" r="6" fill="' + p.ink + '"/>';
+  return tileRect(p.tile) + bread + lemon + apple + handle + basket + base + wheels;
+}
+
+// ---------- Timer ----------
+// A · Pomodoro: the kitchen tomato timer on paper, its dial band and pointer
+function timerTomato(p) {
+  const clipId = nextClipId('tomato');
+  const body = '<ellipse cx="50" cy="60" rx="37" ry="30" fill="' + TIMER.light.tile + '"/>';
+  const band = '<defs><clipPath id="' + clipId + '"><ellipse cx="50" cy="60" rx="37" ry="30"/></clipPath></defs>' +
+    '<rect x="0" y="56" width="100" height="9" fill="' + TIMER.light.deep + '" clip-path="url(#' + clipId + ')"/>';
+  const ticks = '<g fill="#FFFFFF"><rect x="25" y="58" width="2.5" height="5" rx="1"/><rect x="34" y="58" width="2.5" height="5" rx="1"/>' +
+    '<rect x="62" y="58" width="2.5" height="5" rx="1"/><rect x="71" y="58" width="2.5" height="5" rx="1"/></g>';
+  const pointer = '<path d="M44 56 H56 L50 64 Z" fill="#FFFFFF"/>';
+  const leaves = '<g fill="' + p.leaf + '">' +
+    '<ellipse cx="40" cy="31" rx="4" ry="11" transform="rotate(-65 40 31)"/>' +
+    '<ellipse cx="60" cy="31" rx="4" ry="11" transform="rotate(65 60 31)"/>' +
+    '<ellipse cx="45" cy="27" rx="4" ry="10" transform="rotate(-25 45 27)"/>' +
+    '<ellipse cx="55" cy="27" rx="4" ry="10" transform="rotate(25 55 27)"/>' +
+    '<rect x="48" y="14" width="4" height="14" rx="2"/></g>';
+  return tileRect(p.page) + body + band + ticks + pointer + leaves;
+}
+
+// B · Focus ring: a fat progress ring three quarters round, a dot at the centre
+function timerRing(p) {
+  const track = '<circle cx="50" cy="50" r="28" fill="none" stroke="' + p.track + '" stroke-width="13"/>';
+  const progress = '<path d="M50 22 A28 28 0 1 1 22 50" fill="none" stroke="' + p.paper + '" stroke-width="13" stroke-linecap="round"/>';
+  const centre = '<circle cx="50" cy="50" r="6" fill="' + p.paper + '"/>';
+  return tileRect(p.tile) + track + progress + centre;
+}
+
+// C · Time disc: a stopwatch whose face shows the time left as a tomato wedge
+function timerDisc(p) {
+  const crown = '<rect x="43" y="9" width="14" height="8" rx="3" fill="' + p.paper + '"/><rect x="47" y="15" width="6" height="8" fill="' + p.paper + '"/>';
+  const button = '<rect x="71" y="18" width="11" height="7" rx="3" transform="rotate(45 76.5 21.5)" fill="' + p.paper + '"/>';
+  const face = '<circle cx="50" cy="57" r="33" fill="' + p.paper + '"/>';
+  // the wedge: from 12 o'clock, 130 degrees clockwise, radius 26
+  const wedge = '<path d="M50 57 L50 31 A26 26 0 0 1 69.9 73.7 Z" fill="' + TIMER.light.tile + '"/>';
+  const knob = '<circle cx="50" cy="57" r="4.5" fill="' + p.ink + '"/>';
+  return tileRect(p.tile) + crown + button + face + wedge + knob;
+}
+
+// D · Hourglass: white glass between two bars, deep-tomato sand running down
+function timerHourglass(p) {
+  const bars = '<rect x="22" y="12" width="56" height="9" rx="4.5" fill="' + p.paper + '"/><rect x="22" y="79" width="56" height="9" rx="4.5" fill="' + p.paper + '"/>';
+  const glass = '<path d="M29 23 H71 Q71 41 55 50 Q71 59 71 77 H29 Q29 59 45 50 Q29 41 29 23 Z" fill="' + p.paper + '"/>';
+  const topSand = '<path d="M37 37 H63 Q60 44 52 48.5 H48 Q40 44 37 37 Z" fill="' + p.deep + '"/>';
+  const stream = '<rect x="48.8" y="49" width="2.4" height="14" fill="' + p.deep + '"/>';
+  const heap = '<path d="M33 77 Q37 63 50 60 Q63 63 67 77 Z" fill="' + p.deep + '"/>';
+  return tileRect(p.tile) + bars + glass + topSand + stream + heap;
+}
+
+// ---------- Alarm ----------
+// A · Twin bells: the classic clock made chunky, ink on Amber, an Amber centre pin
+function alarmBells(p) {
+  const legs = '<path d="M31 78 L24 89 M69 78 L76 89" stroke="' + p.ink + '" stroke-width="7" stroke-linecap="round"/>';
+  const bells = '<path d="M17 34 Q17 17 30 17 Q43 17 43 34 Z" transform="rotate(-32 30 27)" fill="' + p.ink + '"/>' +
+    '<path d="M57 34 Q57 17 70 17 Q83 17 83 34 Z" transform="rotate(32 70 27)" fill="' + p.ink + '"/>';
+  const hammer = '<rect x="45" y="17" width="10" height="9" rx="3" fill="' + p.ink + '"/>';
+  const body = '<circle cx="50" cy="56" r="30" fill="' + p.ink + '"/>';
+  const face = '<circle cx="50" cy="56" r="23" fill="' + p.paper + '"/>';
+  const hands = '<path d="M50 56 V41 M50 56 L61 63" stroke="' + p.ink + '" stroke-width="5" stroke-linecap="round"/>';
+  const pin = '<circle cx="50" cy="56" r="3.5" fill="' + p.glow + '"/>';
+  return tileRect(p.tile) + legs + bells + hammer + body + face + hands + pin;
+}
+
+// B · Sunrise: the moment instead of the device, a white sun over an ink horizon
+function alarmSunrise(p) {
+  const rays = '<g stroke="' + p.ink + '" stroke-width="6" stroke-linecap="round">' +
+    '<path d="M50 34 V24"/><path d="M67.2 39.4 L73 31.2"/><path d="M32.8 39.4 L27 31.2"/>' +
+    '<path d="M78.2 53.7 L87.6 50.3"/><path d="M21.8 53.7 L12.4 50.3"/></g>';
+  const sun = '<path d="M26 64 A24 24 0 0 1 74 64 Z" fill="' + p.paper + '"/>';
+  const horizon = '<rect x="10" y="66" width="80" height="9" rx="4.5" fill="' + p.ink + '"/>';
+  const ground = '<rect x="26" y="81" width="48" height="7" rx="3.5" fill="' + p.ink + '"/>';
+  return tileRect(p.tile) + rays + sun + horizon + ground;
+}
+
+// C · 7:00: the time itself, Amber digits in an ink pill, like a bedside display
+function alarmDigits(p) {
+  const pill = '<rect x="10" y="31" width="80" height="38" rx="19" fill="' + p.ink + '"/>';
+  const digits = '<text x="50" y="62" text-anchor="middle" font-size="31" font-weight="800" letter-spacing="-0.5" ' +
+    'font-family="-apple-system, \'SF Pro Rounded\', system-ui, sans-serif" fill="' + p.glow + '">7:00</text>';
+  return tileRect(p.tile) + pill + digits;
+}
+
+// D · Ringing bell: one big tilted ink bell, clapper swung out, two sound arcs
+function alarmBell(p) {
+  const bell = '<g transform="rotate(-14 50 50)" fill="' + p.ink + '">' +
+    '<circle cx="50" cy="13" r="5"/>' +
+    '<path d="M50 17 Q30 17 28 42 L26 62 Q23 69 17 71 H83 Q77 69 74 62 L72 42 Q70 17 50 17 Z"/>' +
+    '<rect x="13" y="71" width="74" height="8" rx="4"/>' +
+    '<circle cx="50" cy="86" r="7"/></g>';
+  const arcs = '<g stroke="' + p.ink + '" stroke-width="5" stroke-linecap="round" fill="none">' +
+    '<path d="M14 26 Q6 38 11 50"/><path d="M84 22 Q93 32 91 45"/></g>';
+  return tileRect(p.tile) + bell + arcs;
+}
+// ---------- the shipped neighbours (shell/Shared/SidekickIcon.swift, docs/ICONS.md) ----------
+function wordTile(word, isDark) {
+  const paper = isDark ? '#111111' : '#FFFFFF';
+  const ink = isDark ? '#FFFFFF' : '#111111';
+  return tileRect(paper) + '<text x="50" y="62" text-anchor="middle" font-size="34" font-weight="700" ' +
+    'font-family="Caveat, \'Bradley Hand\', \'Segoe Script\', cursive" fill="' + ink + '">' + word + '</text>';
+}
+
+function remindersArt(isDark) {
+  const tile = isDark ? '#1C1C1E' : '#FFFFFF';
+  const done = isDark ? '#30D158' : '#2FA65A';
+  const row = isDark ? '#E5E5EA' : '#3A3A3C';
+  return tileRect(tile) +
+    '<circle cx="30.7" cy="35.9" r="9" fill="' + done + '"/>' +
+    '<path d="M26.3 36.2 L29.7 39.5 L35.6 33" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<rect x="46.1" y="32" width="28.3" height="7.7" rx="3.85" fill="' + row + '" opacity=".4"/>' +
+    '<circle cx="30.7" cy="64.1" r="7.2" fill="none" stroke="' + row + '" stroke-width="3.6"/>' +
+    '<rect x="46.1" y="60.3" width="28.3" height="7.7" rx="3.85" fill="' + row + '"/>';
+}
+
+function waterArt(isDark) {
+  const sand = isDark ? '#0E1A1E' : '#F4EEE3';
+  const sea = isDark ? '#2A6970' : '#9CCFD3';
+  const ink = isDark ? '#E3EEEF' : '#24343A';
+  const clipId = nextClipId('glass');
+  const glass = 'M30 24 H70 L65 80 Q64.5 84 60 84 H40 Q35.5 84 35 80 Z';
+  return '<defs><clipPath id="' + clipId + '"><path d="' + glass + '"/></clipPath></defs>' + tileRect(sand) +
+    '<g clip-path="url(#' + clipId + ')"><path d="M0 50 C17 45 33 45 50 50 S83 55 100 50 V100 H0 Z" fill="' + sea + '"/></g>' +
+    '<path d="' + glass + '" fill="none" stroke="' + ink + '" stroke-width="5" stroke-linejoin="round"/>';
+}
+
+function moneyArt(isDark) {
+  const tile = isDark ? '#141614' : '#F3F1EA';
+  const wallet = isDark ? '#F4F5F2' : '#101210';
+  const bill = isDark ? '#4CC97A' : '#2E9E5B';
+  return tileRect(tile) +
+    '<rect x="22" y="14" width="56" height="38" rx="4" transform="rotate(-8 50 33)" fill="' + bill + '"/>' +
+    '<rect x="10" y="36" width="80" height="56" rx="16" fill="' + tile + '"/>' +
+    '<rect x="14" y="40" width="72" height="48" rx="12" fill="' + wallet + '"/>' +
+    '<rect x="56" y="53" width="36" height="24" rx="12" fill="' + wallet + '"/>' +
+    '<rect x="61" y="58" width="26" height="14" rx="7" fill="' + tile + '"/>';
+}
+
+function soundsArt(isDark) {
+  const tile = isDark ? '#22958C' : '#30D5C8';
+  const bubble = 'M18 26 H82 Q90 26 90 34 V62 Q90 70 82 70 H44 L30 83 V70 H18 Q10 70 10 62 V34 Q10 26 18 26 Z';
+  return tileRect(tile) + '<path d="' + bubble + '" fill="#FFFFFF" stroke="#111111" stroke-width="3" stroke-linejoin="round"/>' +
+    '<text x="50" y="55.5" text-anchor="middle" font-size="20" font-weight="900" font-family="-apple-system, system-ui, sans-serif" fill="#111111">BRUH</text>';
+}
+
+function careArt(isDark) {
+  const paper = isDark ? '#1F1D1B' : '#FAF8F5';
+  const scale = 100 / 1024;
+  const tiles = [
+    [140, 140, 744, 420, 100, '#0F6E6E'], [140, 604, 420, 280, 80, '#FFB86B'],
+    [604, 604, 130, 130, 40, '#9CAF88'], [754, 604, 130, 130, 40, '#C9B3FF'],
+    [604, 754, 130, 130, 40, '#FFE48A'], [754, 754, 130, 130, 40, '#D9805F']
+  ];
+  let markup = tileRect(paper);
+  for (const tile of tiles) {
+    markup += '<rect x="' + tile[0] * scale + '" y="' + tile[1] * scale + '" width="' + tile[2] * scale +
+      '" height="' + tile[3] * scale + '" rx="' + tile[4] * scale + '" fill="' + tile[5] + '"/>';
+  }
+  return markup + '<path d="M43 44 Q43 27 50 27 Q57 27 57 44 L60 47 H40 Z" fill="#FFFFFF"/><circle cx="50" cy="50" r="2.6" fill="#FFFFFF"/>';
+}
+
+function todoArt(isDark) {
+  const tile = isDark ? '#8DA936' : '#C9F24D';
+  return tileRect(tile) + '<g stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+    '<path d="M26 36 L31 41 L39 31"/><path d="M48 36 H76"/><path d="M26 62 L31 67 L39 57"/><path d="M48 62 H76"/></g>';
+}
+
+// =====================================================================================
+// The ten new sets. Same 100-unit canvas; depth from soft gradients, shadows and layers.
+// =====================================================================================
+
+// ---------- depth helpers ----------
+function roundTo(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function verticalGradient(gradientId, topColor, bottomColor) {
+  return '<linearGradient id="' + gradientId + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="' + topColor + '"/><stop offset="1" stop-color="' + bottomColor + '"/></linearGradient>';
+}
+
+// a left-to-right gradient through three colours: a cylinder's light edge, body and dark edge
+function cylinderGradient(gradientId, lightColor, midColor, darkColor) {
+  return '<linearGradient id="' + gradientId + '" x1="0" y1="0" x2="1" y2="0">' +
+    '<stop offset="0" stop-color="' + midColor + '"/><stop offset=".3" stop-color="' + lightColor + '"/>' +
+    '<stop offset="1" stop-color="' + darkColor + '"/></linearGradient>';
+}
+
+// the centre of a radial gradient sits up and left, where the light comes from
+function radialGradient(gradientId, innerColor, outerColor) {
+  return '<radialGradient id="' + gradientId + '" cx=".38" cy=".32" r=".75">' +
+    '<stop offset="0" stop-color="' + innerColor + '"/><stop offset="1" stop-color="' + outerColor + '"/></radialGradient>';
+}
+
+function gradientFill(prefix, topColor, bottomColor) {
+  const gradientId = nextClipId(prefix);
+  return { defs: '<defs>' + verticalGradient(gradientId, topColor, bottomColor) + '</defs>', url: 'url(#' + gradientId + ')' };
+}
+
+function gradientTile(topColor, bottomColor) {
+  const fill = gradientFill('tile', topColor, bottomColor);
+  return fill.defs + '<rect width="100" height="100" fill="' + fill.url + '"/>';
+}
+
+// a soft drop shadow under a group: light falls from above, so the shadow sits a little below
+function withShadow(markup, offsetY, blur, opacity) {
+  const filterId = nextClipId('shadow');
+  const filter = '<defs><filter id="' + filterId + '" x="-30%" y="-30%" width="160%" height="160%">' +
+    '<feDropShadow dx="0" dy="' + offsetY + '" stdDeviation="' + blur + '" flood-color="#000000" flood-opacity="' + opacity + '"/>' +
+    '</filter></defs>';
+  return filter + '<g filter="url(#' + filterId + ')">' + markup + '</g>';
+}
+
+// a blurred copy of a shape behind it reads as light coming off it
+function withGlow(markup, blur, opacity) {
+  const filterId = nextClipId('glow');
+  const filter = '<defs><filter id="' + filterId + '" x="-50%" y="-50%" width="200%" height="200%">' +
+    '<feGaussianBlur stdDeviation="' + blur + '"/></filter></defs>';
+  return filter + '<g filter="url(#' + filterId + ')" opacity="' + opacity + '">' + markup + '</g>';
+}
+
+function clipTo(shapeMarkup, contentMarkup) {
+  const clipId = nextClipId('clip');
+  return '<defs><clipPath id="' + clipId + '">' + shapeMarkup + '</clipPath></defs>' +
+    '<g clip-path="url(#' + clipId + ')">' + contentMarkup + '</g>';
+}
+
+// a tick drawn around a centre point, size is the tick's full width
+function tickMark(centreX, centreY, size, color, strokeWidth) {
+  const startX = roundTo(centreX - size * 0.42);
+  const startY = roundTo(centreY + size * 0.02);
+  const cornerX = roundTo(centreX - size * 0.12);
+  const cornerY = roundTo(centreY + size * 0.3);
+  const endX = roundTo(centreX + size * 0.42);
+  const endY = roundTo(centreY - size * 0.3);
+  return '<path d="M' + startX + ' ' + startY + ' L' + cornerX + ' ' + cornerY + ' L' + endX + ' ' + endY + '" fill="none" stroke="' +
+    color + '" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+
+// 0 degrees is twelve o'clock, angles run clockwise like a clock face
+function pointOnCircle(centreX, centreY, radius, degrees) {
+  const radians = degrees * Math.PI / 180;
+  const x = roundTo(centreX + radius * Math.sin(radians));
+  const y = roundTo(centreY - radius * Math.cos(radians));
+  return { x: x, y: y };
+}
+
+function arcPath(centreX, centreY, radius, startDegrees, endDegrees) {
+  const start = pointOnCircle(centreX, centreY, radius, startDegrees);
+  const end = pointOnCircle(centreX, centreY, radius, endDegrees);
+  const largeArc = endDegrees - startDegrees > 180 ? 1 : 0;
+  return 'M' + start.x + ' ' + start.y + ' A' + radius + ' ' + radius + ' 0 ' + largeArc + ' 1 ' + end.x + ' ' + end.y;
+}
+
+function wedgePath(centreX, centreY, radius, startDegrees, endDegrees) {
+  const start = pointOnCircle(centreX, centreY, radius, startDegrees);
+  const end = pointOnCircle(centreX, centreY, radius, endDegrees);
+  const largeArc = endDegrees - startDegrees > 180 ? 1 : 0;
+  return 'M' + centreX + ' ' + centreY + ' L' + start.x + ' ' + start.y + ' A' + radius + ' ' + radius + ' 0 ' +
+    largeArc + ' 1 ' + end.x + ' ' + end.y + ' Z';
+}
+
+function starPath(centreX, centreY, outerRadius, innerRadius, pointCount) {
+  const corners = [];
+  const cornerCount = pointCount * 2;
+  for (let index = 0; index < cornerCount; index += 1) {
+    const radius = index % 2 === 0 ? outerRadius : innerRadius;
+    const corner = pointOnCircle(centreX, centreY, radius, index * 360 / cornerCount);
+    corners.push(corner.x + ' ' + corner.y);
+  }
+  return 'M' + corners.join(' L') + ' Z';
+}
+
+// a receipt: square top, a row of teeth along the foot
+function receiptPath(left, top, right, bottom, toothCount) {
+  const step = (right - left) / toothCount;
+  let path = 'M' + left + ' ' + top + ' H' + right + ' V' + bottom;
+  for (let tooth = 0; tooth < toothCount; tooth += 1) {
+    const peakX = roundTo(right - step * (tooth + 0.5));
+    const valleyX = roundTo(right - step * (tooth + 1));
+    path += ' L' + peakX + ' ' + (bottom - 5) + ' L' + valleyX + ' ' + bottom;
+  }
+  return path + ' Z';
+}
+
+// a triangle at the end of a curve, pointing away from the curve's last control point
+function arrowHead(endX, endY, fromX, fromY, size, color) {
+  const deltaX = endX - fromX;
+  const deltaY = endY - fromY;
+  const length = Math.hypot(deltaX, deltaY);
+  const unitX = deltaX / length;
+  const unitY = deltaY / length;
+  const tipX = roundTo(endX + unitX * size);
+  const tipY = roundTo(endY + unitY * size);
+  const leftX = roundTo(endX - unitY * size);
+  const leftY = roundTo(endY + unitX * size);
+  const rightX = roundTo(endX + unitY * size);
+  const rightY = roundTo(endY - unitX * size);
+  return '<path d="M' + tipX + ' ' + tipY + ' L' + leftX + ' ' + leftY + ' L' + rightX + ' ' + rightY + ' Z" fill="' + color +
+    '" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>';
+}
+
+// ---------- current tiles that are still SF Symbols (approximations, white on the manifest colour) ----------
+function currentChecklist(p) {
+  return tileRect(p.symbolTile) + '<g stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none">' +
+    '<path d="M24 34 L29 39 L37 29"/><path d="M46 34 H76"/><path d="M24 60 L29 65 L37 55"/><path d="M46 60 H76"/></g>';
+}
+
+function currentDivide(p) {
+  return tileRect(p.symbolTile) + '<rect x="24" y="46" width="52" height="8" rx="4" fill="#FFFFFF"/>' +
+    '<circle cx="50" cy="30" r="6.5" fill="#FFFFFF"/><circle cx="50" cy="70" r="6.5" fill="#FFFFFF"/>';
+}
+
+function currentPie(p) {
+  const mainPie = '<path d="' + wedgePath(48, 53, 27, 90, 360) + '" fill="#FFFFFF"/>';
+  const slice = '<path d="' + wedgePath(52, 49, 27, 0, 90) + '" fill="#FFFFFF"/>';
+  return tileRect(p.symbolTile) + mainPie + slice;
+}
+
+function currentWaveform(p) {
+  const heights = [14, 30, 46, 26, 40, 18];
+  let bars = '';
+  for (let index = 0; index < heights.length; index += 1) {
+    const centreX = 22 + index * 11.2;
+    bars += '<rect x="' + roundTo(centreX - 2.5) + '" y="' + (50 - heights[index] / 2) + '" width="5" height="' + heights[index] + '" rx="2.5" fill="#FFFFFF"/>';
+  }
+  return tileRect(p.symbolTile) + bars;
+}
+
+// ---------- palettes for the ten ----------
+const REMINDERS = {
+  light: { isDark: false, tileTop: '#FFB547', tileBottom: '#FF8A00', card: '#FFFFFF', row: '#3A3A3C', ring: '#C7C7CC',
+    tickTop: '#5AD383', tickBottom: '#2FA65A', bellTop: '#FFFFFF', bellBottom: '#FFE2B0', clapper: '#C76A00',
+    stickyTop: '#FFF08A', stickyBottom: '#FFD84D', curl: '#E8B820', noteInk: '#3A2E00', pinTop: '#FF7A70', pinBottom: '#D91E12' },
+  dark: { isDark: true, tileTop: '#C26F0A', tileBottom: '#874A00', card: '#2C2C2E', row: '#E5E5EA', ring: '#636366',
+    tickTop: '#4CE07A', tickBottom: '#24A04C', bellTop: '#F7F3EC', bellBottom: '#E0C9A2', clapper: '#874A00',
+    stickyTop: '#F2E27A', stickyBottom: '#E5C440', curl: '#BF9A1A', noteInk: '#3A2E00', pinTop: '#FF7A70', pinBottom: '#C41B10' }
+};
+
+const TODO = {
+  light: { isDark: false, tileTop: '#DDFF73', tileBottom: '#A8D52A', paper: '#FFFFFF', paperBack: '#E6ECD4', paperMid: '#F4F7EC',
+    ink: '#111111', ringLine: '#C5CBB6', blueTop: '#5AA2FF', blueBottom: '#1F6FEB', starTop: '#FFE14D', starBottom: '#FFA800',
+    pencilTop: '#FFD24D', pencilBottom: '#F29E00', wood: '#F3D3A3', ferrule: '#B8BEC4', eraser: '#FF8FA3' },
+  dark: { isDark: true, tileTop: '#A3C23F', tileBottom: '#5F771B', paper: '#F4F6EE', paperBack: '#BCC3A8', paperMid: '#DADFCB',
+    ink: '#111111', ringLine: '#B0B6A0', blueTop: '#5AA2FF', blueBottom: '#1F6FEB', starTop: '#FFE14D', starBottom: '#FFA800',
+    pencilTop: '#FFD24D', pencilBottom: '#F29E00', wood: '#F3D3A3', ferrule: '#B8BEC4', eraser: '#FF8FA3' }
+};
+
+const WATER = {
+  light: { isDark: false, skyTop: '#F2FCFD', skyBottom: '#C7EEF2', tileTop: '#62E8DC', tileBottom: '#17ADA2',
+    waterTop: '#6FE0F5', waterBottom: '#1C86D1', glass: 'rgba(255,255,255,.42)', rim: '#FFFFFF', cap: '#0F4C5C',
+    track: '#D6ECEF', disc: '#FFFFFF' },
+  dark: { isDark: true, skyTop: '#17363E', skyBottom: '#0A1A1F', tileTop: '#23A399', tileBottom: '#0E6560',
+    waterTop: '#4FCBE6', waterBottom: '#155FA0', glass: 'rgba(255,255,255,.2)', rim: '#E3F6F8', cap: '#E3F6F8',
+    track: '#21434B', disc: '#0F2228' }
+};
+
+const CARE = {
+  light: { isDark: false, tileTop: '#BCCEA9', tileBottom: '#839770', paper: '#FFFFFF', paperShade: '#E6E1D8',
+    coralTop: '#FF9C80', coralBottom: '#F0583A', heartTop: '#FF7A85', heartBottom: '#D93445',
+    amberTop: '#FFD54D', amberBottom: '#F2A100', ink: '#1F2A1A', lids: ['#FFB86B', '#C9B3FF', '#FFE48A', '#8FD3C4'] },
+  dark: { isDark: true, tileTop: '#728461', tileBottom: '#434F39', paper: '#F4F1EB', paperShade: '#CCC6BA',
+    coralTop: '#FF9C80', coralBottom: '#F0583A', heartTop: '#FF7A85', heartBottom: '#D93445',
+    amberTop: '#FFD54D', amberBottom: '#F2A100', ink: '#1F2A1A', lids: ['#FFB86B', '#C9B3FF', '#FFE48A', '#8FD3C4'] }
+};
+
+const REMINDER_TEST = {
+  light: { isDark: false, symbolTile: '#FF9500', tileTop: '#FFB547', tileBottom: '#FF8A00', paper: '#FFFFFF',
+    glass: 'rgba(255,255,255,.5)', rim: '#FFFFFF', liquidTop: '#7BEFA0', liquidBottom: '#25A350', tickTop: '#5AD383',
+    tickBottom: '#2FA65A', row: '#3A3A3C', ring: '#C7C7CC', tape: '#FFE600', tapeInk: '#111111', boardTop: '#C98A3B',
+    boardBottom: '#8F5A1E', clipTop: '#F1F3F5', clipBottom: '#9AA1A8', nightTop: '#2C2C2E', nightBottom: '#0A0A0A',
+    orangeTop: '#FFB547', orangeBottom: '#FF8A00', nightRow: '#F2F2F7' },
+  dark: { isDark: true, symbolTile: '#B36800', tileTop: '#C26F0A', tileBottom: '#874A00', paper: '#F2F2F2',
+    glass: 'rgba(255,255,255,.26)', rim: '#F2F2F2', liquidTop: '#6BE592', liquidBottom: '#1F8F45', tickTop: '#4CE07A',
+    tickBottom: '#24A04C', row: '#3A3A3C', ring: '#C7C7CC', tape: '#FFE600', tapeInk: '#111111', boardTop: '#B07832',
+    boardBottom: '#6E4415', clipTop: '#E4E7EA', clipBottom: '#8A9198', nightTop: '#1C1C1E', nightBottom: '#000000',
+    orangeTop: '#FFB547', orangeBottom: '#FF8A00', nightRow: '#E5E5EA' }
+};
+
+const SOUNDS = {
+  light: { isDark: false, tileTop: '#5EE9DE', tileBottom: '#18A99E', padTileTop: '#2E2E34', padTileBottom: '#0E0E10',
+    pads: [['#FF8A80', '#FF3B30'], ['#FFE07A', '#FFB000'], ['#7DF2E8', '#19B5AA'], ['#C9A3FF', '#8A4DFF']],
+    paper: '#FFFFFF', paperShade: '#D5DDE0', wave: '#111111', redTop: '#FF6B61', redBottom: '#D91E12', redSide: '#9E140B',
+    metalTop: '#F1F3F5', metalBottom: '#9AA1A8', baseTop: '#55555E', baseBottom: '#1E1E22', burst: '#111111' },
+  dark: { isDark: true, tileTop: '#27A89E', tileBottom: '#11655F', padTileTop: '#1E1E22', padTileBottom: '#000000',
+    pads: [['#FF8A80', '#FF3B30'], ['#FFE07A', '#FFB000'], ['#7DF2E8', '#19B5AA'], ['#C9A3FF', '#8A4DFF']],
+    paper: '#F4F6F7', paperShade: '#C3CCD0', wave: '#F4F6F7', redTop: '#FF6B61', redBottom: '#D91E12', redSide: '#9E140B',
+    metalTop: '#E4E7EA', metalBottom: '#8A9198', baseTop: '#45454D', baseBottom: '#141416', burst: '#F4F6F7' }
+};
+
+const MONEY = {
+  light: { isDark: false, creamTop: '#FBF9F3', creamBottom: '#E7E2D5', greenTop: '#4CC97A', greenBottom: '#1F7A45',
+    billTop: '#5FD08A', billBottom: '#2E9E5B', billDeep: '#1F7A45', billEdge: '#B4F0C9', paper: '#FFFFFF',
+    textInk: '#101210', textSoft: '#C4BFB3', cardFrontTop: '#3A3F44', cardFront: '#141618', cardMark: 'rgba(255,255,255,.65)',
+    chipTop: '#F5D77A', chipBottom: '#C9A13A', voltTop: '#DDFF73', voltBottom: '#A8D52A', glass: 'rgba(255,255,255,.3)',
+    rim: '#FFFFFF', lid: '#101210', jarGlass: 'rgba(46,158,91,.07)', jarRim: '#1F2A22' },
+  dark: { isDark: true, creamTop: '#24281F', creamBottom: '#0E100E', greenTop: '#2E9E5B', greenBottom: '#124A2A',
+    billTop: '#5FD08A', billBottom: '#2E9E5B', billDeep: '#1F7A45', billEdge: '#B4F0C9', paper: '#F4F5F2',
+    textInk: '#101210', textSoft: '#BDB8AC', cardFrontTop: '#FFFFFF', cardFront: '#DCDFD8', cardMark: 'rgba(16,18,16,.45)',
+    chipTop: '#F5D77A', chipBottom: '#C9A13A', voltTop: '#DDFF73', voltBottom: '#A8D52A', glass: 'rgba(255,255,255,.18)',
+    rim: '#F4F5F2', lid: '#F4F5F2', jarGlass: 'rgba(255,255,255,.1)', jarRim: '#E4E8E2' }
+};
+
+const VOICE = {
+  light: { isDark: false, symbolTile: '#F76B15', tileTop: '#FF9447', tileBottom: '#E2550A', nightTop: '#2C2C30', nightBottom: '#0B0B0C',
+    barTop: '#FFB26B', barBottom: '#FF3B30', playhead: '#FFFFFF', paper: '#FFFFFF', lines: '#D3CAC0', accent: '#F76B15',
+    metalLight: '#FAFBFC', metalMid: '#C9CED4', metalDark: '#7D858D', stand: '#111111', bodyTop: '#3A3A40', bodyBottom: '#141416',
+    label: '#FFF4E6', reelHub: '#FFFFFF' },
+  dark: { isDark: true, symbolTile: '#A8460A', tileTop: '#C25B14', tileBottom: '#7A3407', nightTop: '#1F1F23', nightBottom: '#000000',
+    barTop: '#FFB26B', barBottom: '#FF3B30', playhead: '#FFFFFF', paper: '#F4F1EC', lines: '#C4BAAE', accent: '#F76B15',
+    metalLight: '#F2F4F6', metalMid: '#BEC4CA', metalDark: '#6E767E', stand: '#F4F1EC', bodyTop: '#3A3A40', bodyBottom: '#141416',
+    label: '#FFF4E6', reelHub: '#FFFFFF' }
+};
+
+const SPLIT = {
+  light: { isDark: false, symbolTile: '#30D5C8', tileTop: '#5EE9DE', tileBottom: '#18A99E', paper: '#FFFFFF', paperShade: '#E1E7E9',
+    coralTop: '#FF8C75', coralBottom: '#E8452B', lemonTop: '#FFF07A', lemonBottom: '#FFC400', lines: '#C9CED1', ink: '#111111',
+    crustTop: '#F5B94A', crustBottom: '#C98A1E', cheeseTop: '#FFE48A', cheeseBottom: '#FFC83D', pepperoni: '#D9452E',
+    basil: '#2E9E5B', arrow: '#111111' },
+  dark: { isDark: true, symbolTile: '#1E8C84', tileTop: '#27A89E', tileBottom: '#11655F', paper: '#F4F6F7', paperShade: '#C9D1D4',
+    coralTop: '#FF8C75', coralBottom: '#E8452B', lemonTop: '#FFF07A', lemonBottom: '#FFC400', lines: '#B9C0C3', ink: '#111111',
+    crustTop: '#F5B94A', crustBottom: '#C98A1E', cheeseTop: '#FFE48A', cheeseBottom: '#FFC83D', pepperoni: '#D9452E',
+    basil: '#2E9E5B', arrow: '#F4F6F7' }
+};
+
+const PROGRESS = {
+  light: { isDark: false, symbolTile: '#9CAF88', tileTop: '#BCCEA9', tileBottom: '#839770', nightTop: '#2C2C2E', nightBottom: '#000000',
+    rings: ['#FF375F', '#C9F24D', '#30D5C8'], paper: '#FFFFFF', ink: '#111111', voltTop: '#FFF07A', voltBottom: '#FFBF00',
+    flameTop: '#FF3B2E', flameBottom: '#FFB000', flameCore: '#FFF3B0', charTop: '#3A3A3C', charBottom: '#141414',
+    mountainTop: '#4E5E44', mountainBottom: '#26301F', hillTop: '#9FB28B', hillBottom: '#7A8E66', snow: '#FFFFFF',
+    flag: '#FF6347', sun: '#FFF4C2', skyTop: '#FFE7B8', skyBottom: '#C9DDB6' },
+  dark: { isDark: true, symbolTile: '#5E6E52', tileTop: '#728461', tileBottom: '#434F39', nightTop: '#1C1C1E', nightBottom: '#000000',
+    rings: ['#FF375F', '#C9F24D', '#30D5C8'], paper: '#F4F1EB', ink: '#111111', voltTop: '#FFF07A', voltBottom: '#FFBF00',
+    flameTop: '#FF3B2E', flameBottom: '#FFB000', flameCore: '#FFF3B0', charTop: '#2A2A2C', charBottom: '#000000',
+    mountainTop: '#1C2318', mountainBottom: '#0A0D08', hillTop: '#55664A', hillBottom: '#3B4833', snow: '#F4F1EB',
+    flag: '#FF6347', sun: '#FFE7A0', skyTop: '#3B3426', skyBottom: '#1F2A1C' }
+};
+
+// ---------- Reminders ----------
+function currentReminders(p) {
+  return remindersArt(p.isDark);
+}
+
+// A · Checklist: a raised white card on orange, one row done in green, two to go
+function remindersChecklist(p) {
+  const tick = gradientFill('tick', p.tickTop, p.tickBottom);
+  const card = withShadow('<rect x="17" y="15" width="66" height="70" rx="14" fill="' + p.card + '"/>', 2, 2.5, 0.28);
+  const doneRow = '<circle cx="32" cy="33" r="7" fill="' + tick.url + '"/>' + tickMark(32, 33, 8, '#FFFFFF', 2.6) +
+    '<rect x="45" y="30" width="28" height="6" rx="3" fill="' + p.row + '" opacity=".3"/>';
+  const secondRow = '<circle cx="32" cy="50" r="6" fill="none" stroke="' + p.ring + '" stroke-width="2.6"/>' +
+    '<rect x="45" y="47" width="26" height="6" rx="3" fill="' + p.row + '" opacity=".85"/>';
+  const thirdRow = '<circle cx="32" cy="67" r="6" fill="none" stroke="' + p.ring + '" stroke-width="2.6"/>' +
+    '<rect x="45" y="64" width="18" height="6" rx="3" fill="' + p.row + '" opacity=".85"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + tick.defs + card + doneRow + secondRow + thirdRow;
+}
+
+// B · Bell: a cream bell swinging, a green done badge in front of it
+function remindersBell(p) {
+  const bellFill = gradientFill('bell', p.bellTop, p.bellBottom);
+  const tick = gradientFill('tick', p.tickTop, p.tickBottom);
+  const bellShape = '<circle cx="46" cy="16" r="5" fill="' + bellFill.url + '"/>' +
+    '<path d="M46 19 Q28 19 26 41 L24 58 Q22 64 15 67 H77 Q70 64 68 58 L66 41 Q64 19 46 19 Z" fill="' + bellFill.url + '"/>' +
+    '<rect x="12" y="66" width="68" height="8" rx="4" fill="' + bellFill.url + '"/>' +
+    '<circle cx="46" cy="80" r="6" fill="' + p.clapper + '"/>' +
+    '<path d="M35 32 Q31 42 31 54" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" fill="none" opacity=".9"/>';
+  const bell = withShadow('<g transform="rotate(-12 46 45)">' + bellShape + '</g>', 2, 2, 0.25);
+  // a ring of tile colour around the badge cuts it out of the bell
+  const badge = '<circle cx="74" cy="73" r="17" fill="' + p.tileBottom + '"/><circle cx="74" cy="73" r="13" fill="' + tick.url + '"/>' +
+    tickMark(74, 73, 13, '#FFFFFF', 3.6);
+  return gradientTile(p.tileTop, p.tileBottom) + bellFill.defs + tick.defs + bell + badge;
+}
+
+// C · Sticky: a yellow note pinned on, its corner curling, a tick written on it
+function remindersSticky(p) {
+  const sticky = gradientFill('sticky', p.stickyTop, p.stickyBottom);
+  const pin = gradientFill('pin', p.pinTop, p.pinBottom);
+  const note = '<path d="M22 18 H78 V63 L63 82 H22 Z" fill="' + sticky.url + '"/>' +
+    '<path d="M78 63 L65 66 L63 82 Z" fill="' + p.curl + '"/>' +
+    '<path d="M31 42 L37 48 L48 35" fill="none" stroke="' + p.noteInk + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M54 43 H68" stroke="' + p.noteInk + '" stroke-width="4.5" stroke-linecap="round" opacity=".4"/>' +
+    '<path d="M31 61 H57" stroke="' + p.noteInk + '" stroke-width="4.5" stroke-linecap="round" opacity=".4"/>';
+  const pinHead = '<circle cx="50" cy="21" r="6.5" fill="' + pin.url + '"/><circle cx="48" cy="19" r="2" fill="#FFFFFF" opacity=".75"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + sticky.defs + pin.defs +
+    withShadow('<g transform="rotate(4 50 50)">' + note + '</g>', 2.5, 2.5, 0.3) + withShadow(pinHead, 1, 1, 0.35);
+}
+
+// D · Due: a clock face with the due window marked, a green done badge
+function remindersDue(p) {
+  const tick = gradientFill('tick', p.tickTop, p.tickBottom);
+  const face = withShadow('<circle cx="47" cy="48" r="32" fill="' + p.card + '"/>', 2, 2.5, 0.28);
+  const dueWindow = '<path d="' + arcPath(47, 48, 24, 0, 120) + '" fill="none" stroke="' + p.tileBottom + '" stroke-width="7" stroke-linecap="round"/>';
+  const hours = '<g fill="' + p.row + '" opacity=".45"><rect x="45.5" y="19" width="3" height="5" rx="1.5"/>' +
+    '<rect x="45.5" y="72" width="3" height="5" rx="1.5"/><rect x="18" y="46.5" width="5" height="3" rx="1.5"/></g>';
+  const hands = '<path d="M47 48 V33 M47 48 L58 55" stroke="' + p.row + '" stroke-width="4.5" stroke-linecap="round"/>' +
+    '<circle cx="47" cy="48" r="3.5" fill="' + p.tileBottom + '"/>';
+  const badge = '<circle cx="76" cy="77" r="16" fill="' + p.tileBottom + '"/><circle cx="76" cy="77" r="12.5" fill="' + tick.url + '"/>' +
+    tickMark(76, 77, 12.5, '#FFFFFF', 3.5);
+  return gradientTile(p.tileTop, p.tileBottom) + tick.defs + face + dueWindow + hours + hands + badge;
+}
+
+// ---------- To-Do ----------
+function currentTodo(p) {
+  return todoArt(p.isDark);
+}
+
+// A · Checkbox: a white box, an ink tick breaking out of it like a sticker
+function todoCheckbox(p) {
+  const box = withShadow('<rect x="17" y="25" width="56" height="56" rx="14" fill="' + p.paper + '"/>', 2.5, 2.5, 0.25);
+  const tickPath = 'M30 52 L44 66 L82 20';
+  // a wide white stroke under the ink tick gives it a sticker edge where it leaves the box
+  const tickEdge = '<path d="' + tickPath + '" fill="none" stroke="' + p.paper + '" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>';
+  const tick = '<path d="' + tickPath + '" fill="none" stroke="' + p.ink + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + box + withShadow(tickEdge, 1.5, 1.5, 0.2) + tick;
+}
+
+// B · Stack: Today, Upcoming and Someday as three fanned cards, a blue tick on the front one
+function todoStack(p) {
+  const blue = gradientFill('blue', p.blueTop, p.blueBottom);
+  const backCard = '<rect x="22" y="22" width="56" height="50" rx="10" fill="' + p.paperBack + '" transform="rotate(-13 50 50)"/>';
+  const middleCard = '<rect x="21" y="25" width="58" height="50" rx="10" fill="' + p.paperMid + '" transform="rotate(-6 50 50)"/>';
+  const frontCard = '<rect x="20" y="30" width="60" height="50" rx="10" fill="' + p.paper + '"/>';
+  const rows = '<circle cx="33" cy="47" r="6.5" fill="' + blue.url + '"/>' + tickMark(33, 47, 7.5, '#FFFFFF', 2.5) +
+    '<rect x="45" y="44" width="26" height="6" rx="3" fill="' + p.ink + '" opacity=".75"/>' +
+    '<circle cx="33" cy="64" r="5.5" fill="none" stroke="' + p.ringLine + '" stroke-width="2.5"/>' +
+    '<rect x="45" y="61" width="20" height="6" rx="3" fill="' + p.ink + '" opacity=".3"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + blue.defs + withShadow(backCard + middleCard + frontCard, 2.5, 2.5, 0.22) + rows;
+}
+
+// C · Today: a fat golden star with a tick in it
+function todoToday(p) {
+  const star = gradientFill('star', p.starTop, p.starBottom);
+  const outline = starPath(50, 53, 36, 17, 5);
+  // the same-colour stroke with round joins softens the star's points
+  const starShape = '<path d="' + outline + '" fill="' + star.url + '" stroke="' + star.url + '" stroke-width="7" stroke-linejoin="round"/>';
+  const shine = '<ellipse cx="41" cy="38" rx="6" ry="3" transform="rotate(-35 41 38)" fill="#FFFFFF" opacity=".55"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + star.defs + withShadow(starShape, 2.5, 2.5, 0.25) + shine +
+    tickMark(50, 57, 20, p.ink, 5.5);
+}
+
+// D · Pencil: a list card, one box ticked, a yellow pencil laid across the corner
+function todoPencil(p) {
+  const pencilFill = gradientFill('pencil', p.pencilTop, p.pencilBottom);
+  const card = withShadow('<rect x="13" y="15" width="60" height="68" rx="11" fill="' + p.paper + '"/>', 2, 2.5, 0.25);
+  const rows = '<rect x="23" y="27" width="13" height="13" rx="4" fill="' + p.ink + '"/>' + tickMark(29.5, 33.5, 8, '#FFFFFF', 2.4) +
+    '<rect x="42" y="30.5" width="22" height="6" rx="3" fill="' + p.ink + '" opacity=".3"/>' +
+    '<rect x="24.2" y="48.2" width="10.6" height="10.6" rx="3.2" fill="none" stroke="' + p.ringLine + '" stroke-width="2.4"/>' +
+    '<rect x="42" y="50.5" width="22" height="6" rx="3" fill="' + p.ink + '" opacity=".8"/>' +
+    '<rect x="24.2" y="66.2" width="10.6" height="10.6" rx="3.2" fill="none" stroke="' + p.ringLine + '" stroke-width="2.4"/>';
+  const pencil = '<g transform="rotate(38 72 56)">' +
+    '<rect x="65" y="18" width="14" height="9" rx="3.5" fill="' + p.eraser + '"/>' +
+    '<rect x="65" y="26" width="14" height="6" fill="' + p.ferrule + '"/>' +
+    '<rect x="65" y="32" width="14" height="40" fill="' + pencilFill.url + '"/>' +
+    '<rect x="65" y="32" width="4" height="40" fill="#FFFFFF" opacity=".35"/>' +
+    '<path d="M65 72 H79 L72 88 Z" fill="' + p.wood + '"/><path d="M69.4 82 H74.6 L72 88 Z" fill="' + p.ink + '"/></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + pencilFill.defs + card + rows + withShadow(pencil, 2, 2, 0.3);
+}
+
+// ---------- Water ----------
+function currentWater(p) {
+  return waterArt(p.isDark);
+}
+
+// A · Drop: one glossy drop on pale sky, a highlight and a reflection
+function waterDrop(p) {
+  const water = gradientFill('water', p.waterTop, p.waterBottom);
+  const drop = '<path d="M50 10 C50 10 22 42 22 62 A28 28 0 0 0 78 62 C78 42 50 10 50 10 Z" fill="' + water.url + '"/>';
+  const shine = '<ellipse cx="37" cy="58" rx="4.5" ry="10" transform="rotate(22 37 58)" fill="#FFFFFF" opacity=".75"/>' +
+    '<circle cx="39" cy="75" r="2.6" fill="#FFFFFF" opacity=".6"/>' +
+    '<path d="M44 82 Q58 82 66 72" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none" opacity=".35"/>';
+  return gradientTile(p.skyTop, p.skyBottom) + water.defs + withShadow(drop, 3, 3, 0.25) + shine;
+}
+
+// B · Bottle: a clear bottle half full, the level showing through the glass
+function waterBottle(p) {
+  const water = gradientFill('water', p.waterTop, p.waterBottom);
+  const bodyPath = 'M36 27 H64 Q74 27 74 40 V82 Q74 92 64 92 H36 Q26 92 26 82 V40 Q26 27 36 27 Z';
+  const level = clipTo('<path d="' + bodyPath + '"/>',
+    '<path d="M0 52 C15 47 30 47 50 52 S85 57 100 52 V100 H0 Z" fill="' + water.url + '"/>');
+  const bottle = '<rect x="40" y="9" width="20" height="11" rx="3.5" fill="' + p.cap + '"/>' +
+    '<rect x="42" y="19" width="16" height="9" fill="' + p.glass + '" stroke="' + p.rim + '" stroke-width="2"/>' +
+    '<path d="' + bodyPath + '" fill="' + p.glass + '"/>';
+  const glassEdge = '<path d="' + bodyPath + '" fill="none" stroke="' + p.rim + '" stroke-width="2.5"/>' +
+    '<rect x="31" y="34" width="5" height="46" rx="2.5" fill="#FFFFFF" opacity=".65"/>' +
+    '<g stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity=".85"><path d="M62 40 H68"/><path d="M64 50 H68"/><path d="M62 60 H68"/></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + water.defs + withShadow(bottle, 2, 2.5, 0.22) + level + glassEdge;
+}
+
+// C · Level: a round gauge three quarters round, water filling the middle
+function waterLevel(p) {
+  const water = gradientFill('water', p.waterTop, p.waterBottom);
+  const disc = withShadow('<circle cx="50" cy="50" r="38" fill="' + p.disc + '"/>', 2.5, 2.5, 0.22);
+  const track = '<circle cx="50" cy="50" r="31" fill="none" stroke="' + p.track + '" stroke-width="7"/>';
+  const progress = '<path d="' + arcPath(50, 50, 31, 0, 270) + '" fill="none" stroke="' + p.waterBottom + '" stroke-width="7" stroke-linecap="round"/>';
+  const inside = clipTo('<circle cx="50" cy="50" r="22"/>',
+    '<rect x="0" y="0" width="100" height="100" fill="' + p.track + '"/>' +
+    '<path d="M20 50 C30 45 40 45 50 50 S70 55 80 50 V80 H20 Z" fill="' + water.url + '"/>' +
+    '<path d="M32 58 Q36 56 40 58" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".6"/>');
+  return gradientTile(p.skyTop, p.skyBottom) + water.defs + disc + track + progress + inside;
+}
+
+// D · Splash: a drop falling into a glass, a crown of water rising to meet it
+function waterSplash(p) {
+  const water = gradientFill('water', p.waterTop, p.waterBottom);
+  const glassPath = 'M27 34 H73 L67 85 Q66.5 90 61 90 H39 Q33.5 90 33 85 Z';
+  const contents = clipTo('<path d="' + glassPath + '"/>',
+    '<rect x="0" y="58" width="100" height="42" fill="' + water.url + '"/>' +
+    '<path d="M34 58 Q38 46 42 52 Q46 40 50 50 Q54 40 58 52 Q62 46 66 58 Z" fill="' + p.waterTop + '"/>');
+  const glass = '<path d="' + glassPath + '" fill="' + p.glass + '"/>';
+  const glassEdge = '<path d="' + glassPath + '" fill="none" stroke="' + p.rim + '" stroke-width="3" stroke-linejoin="round"/>' +
+    '<path d="M33 42 L37 80" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity=".6"/>';
+  const falling = '<path d="M50 9 C50 9 43.5 18 43.5 22 A6.5 6.5 0 0 0 56.5 22 C56.5 18 50 9 50 9 Z" fill="' + p.rim + '"/>' +
+    '<circle cx="36" cy="30" r="2.6" fill="' + p.rim + '"/><circle cx="65" cy="27" r="2.2" fill="' + p.rim + '"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + water.defs + withShadow(glass, 2, 2.5, 0.2) + contents + glassEdge + falling;
+}
+
+// ---------- Care ----------
+function currentCare(p) {
+  return careArt(p.isDark);
+}
+
+// A · Capsule: a coral and white capsule on the diagonal, a round tablet beside it
+function careCapsule(p) {
+  const coral = gradientFill('coral', p.coralTop, p.coralBottom);
+  const white = gradientFill('white', p.paper, p.paperShade);
+  const capsule = '<g transform="rotate(-40 52 46)">' +
+    '<path d="M38 32 H51 V60 H38 A14 14 0 0 1 38 32 Z" fill="' + coral.url + '"/>' +
+    '<path d="M53 32 H66 A14 14 0 0 1 66 60 H53 Z" fill="' + white.url + '"/>' +
+    '<rect x="30" y="36.5" width="42" height="4.5" rx="2.25" fill="#FFFFFF" opacity=".55"/></g>';
+  const tablet = '<circle cx="27" cy="75" r="11" fill="' + white.url + '"/>' +
+    '<path d="M19 75 H35" stroke="' + p.paperShade + '" stroke-width="2.5" stroke-linecap="round"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + coral.defs + white.defs + withShadow(capsule, 2.5, 2.5, 0.28) + withShadow(tablet, 2, 2, 0.25);
+}
+
+// B · Heart: a red heart with a white heartbeat across it
+function careHeart(p) {
+  const heart = gradientFill('heart', p.heartTop, p.heartBottom);
+  const shape = '<path d="M50 84 C20 64 13 47 17 34 C21 21 40 17 50 31 C60 17 79 21 83 34 C87 47 80 64 50 84 Z" fill="' + heart.url + '"/>';
+  const shine = '<ellipse cx="31" cy="33" rx="7" ry="3.5" transform="rotate(-40 31 33)" fill="#FFFFFF" opacity=".45"/>';
+  const beat = '<path d="M21 52 H35 L41 40 L49 64 L56 46 L61 52 H79" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + heart.defs + withShadow(shape, 3, 3, 0.28) + shine + beat;
+}
+
+// C · Pillbox: a week's box with coloured lids, one flipped open on a pill
+function carePillbox(p) {
+  const white = gradientFill('white', p.paper, p.paperShade);
+  const coral = gradientFill('coral', p.coralTop, p.coralBottom);
+  let lids = '';
+  let openLid = '';
+  for (let index = 0; index < 4; index += 1) {
+    const lidX = roundTo(14 + index * 18.5);
+    if (index === 1) {
+      // the open compartment: a hollow with a pill, its lid flipped back above it
+      lids += '<rect x="' + lidX + '" y="38" width="16.5" height="11" rx="3.5" fill="' + p.paperShade + '"/>' +
+        '<ellipse cx="' + (lidX + 8.25) + '" cy="43" rx="5.5" ry="3.6" fill="' + coral.url + '"/>';
+      openLid = '' +
+        '<rect x="' + lidX + '" y="22" width="16.5" height="16" rx="4.5" fill="' + p.lids[index] + '"/>' +
+        '<rect x="' + lidX + '" y="22" width="16.5" height="16" rx="4.5" fill="#000000" opacity=".12"/>';
+    } else {
+      lids += '<rect x="' + lidX + '" y="34" width="16.5" height="15" rx="4.5" fill="' + p.lids[index] + '"/>' +
+        '<rect x="' + (lidX + 3) + '" y="36.5" width="10.5" height="3" rx="1.5" fill="#FFFFFF" opacity=".5"/>';
+    }
+  }
+  const box = '<rect x="11" y="44" width="78" height="34" rx="10" fill="' + white.url + '"/>';
+  let days = '';
+  for (let index = 0; index < 4; index += 1) {
+    days += '<circle cx="' + roundTo(22.25 + index * 18.5) + '" cy="64" r="2.6" fill="' + p.ink + '" opacity=".22"/>';
+  }
+  return gradientTile(p.tileTop, p.tileBottom) + white.defs + coral.defs + withShadow(openLid + box + lids, 2.5, 2.5, 0.25) + days;
+}
+
+// D · Cross: a soft white cross with a small heart, an amber clock badge
+function careCross(p) {
+  const white = gradientFill('white', p.paper, p.paperShade);
+  const heart = gradientFill('heart', p.heartTop, p.heartBottom);
+  const amber = gradientFill('amber', p.amberTop, p.amberBottom);
+  const cross = '<rect x="37" y="13" width="26" height="70" rx="9" fill="' + white.url + '"/>' +
+    '<rect x="15" y="35" width="70" height="26" rx="9" fill="' + white.url + '"/>';
+  const smallHeart = '<path d="M50 59 C41 53 38 48 39.5 44 C41 40 47 39 50 43 C53 39 59 40 60.5 44 C62 48 59 53 50 59 Z" fill="' + heart.url + '"/>';
+  const badge = '<circle cx="77" cy="78" r="16" fill="' + p.tileBottom + '"/><circle cx="77" cy="78" r="12.5" fill="' + amber.url + '"/>' +
+    '<path d="M77 78 V71 M77 78 L82 81" stroke="' + p.ink + '" stroke-width="2.8" stroke-linecap="round"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + white.defs + heart.defs + amber.defs + withShadow(cross, 2.5, 2.5, 0.25) + smallHeart + badge;
+}
+
+// ---------- Reminder Test ----------
+// A · Flask: a lab flask, green liquid with a tick in it
+function testFlask(p) {
+  const liquid = gradientFill('liquid', p.liquidTop, p.liquidBottom);
+  const flaskPath = 'M42 16 H58 V37 L77 77 Q81 87 71 87 H29 Q19 87 23 77 L42 37 Z';
+  const glass = '<path d="' + flaskPath + '" fill="' + p.glass + '"/><rect x="37" y="10" width="26" height="8" rx="4" fill="' + p.rim + '"/>';
+  const contents = clipTo('<path d="' + flaskPath + '"/>',
+    '<path d="M0 60 C15 57 35 57 50 60 S85 63 100 60 V100 H0 Z" fill="' + liquid.url + '"/>' +
+    '<circle cx="36" cy="54" r="2.4" fill="#FFFFFF" opacity=".8"/><circle cx="58" cy="48" r="3" fill="#FFFFFF" opacity=".7"/>');
+  const edge = '<path d="' + flaskPath + '" fill="none" stroke="' + p.rim + '" stroke-width="3" stroke-linejoin="round"/>' +
+    '<path d="M45 24 V38" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".7"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + liquid.defs + withShadow(glass, 2, 2.5, 0.22) + contents + edge +
+    tickMark(50, 73, 20, '#FFFFFF', 5);
+}
+
+// B · Tape: the Reminders card with yellow test tape across it
+function testTape(p) {
+  const tick = gradientFill('tick', p.tickTop, p.tickBottom);
+  const card = withShadow('<rect x="17" y="13" width="66" height="70" rx="14" fill="' + p.paper + '"/>', 2, 2.5, 0.28);
+  const rows = '<circle cx="32" cy="30" r="7" fill="' + tick.url + '"/>' + tickMark(32, 30, 8, '#FFFFFF', 2.6) +
+    '<rect x="45" y="27" width="28" height="6" rx="3" fill="' + p.row + '" opacity=".3"/>' +
+    '<circle cx="32" cy="47" r="6" fill="none" stroke="' + p.ring + '" stroke-width="2.6"/>' +
+    '<rect x="45" y="44" width="24" height="6" rx="3" fill="' + p.row + '" opacity=".85"/>';
+  const tape = '<g transform="rotate(-18 50 66)"><rect x="-10" y="58" width="120" height="17" fill="' + p.tape + '"/>' +
+    '<text x="50" y="70.8" text-anchor="middle" font-size="11" font-weight="900" letter-spacing="1.5" ' +
+    'font-family="-apple-system, system-ui, sans-serif" fill="' + p.tapeInk + '">TEST · TEST · TEST</text></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + tick.defs + card + rows + withShadow(tape, 2, 2, 0.3);
+}
+
+// C · Clipboard: a wooden board, a steel clip, two rows ticked
+function testClipboard(p) {
+  const board = gradientFill('board', p.boardTop, p.boardBottom);
+  const clip = gradientFill('clip', p.clipTop, p.clipBottom);
+  const tick = gradientFill('tick', p.tickTop, p.tickBottom);
+  const clipboard = '<rect x="19" y="14" width="62" height="78" rx="9" fill="' + board.url + '"/>' +
+    '<rect x="26" y="24" width="48" height="61" rx="4" fill="' + p.paper + '"/>';
+  const steel = '<rect x="37" y="9" width="26" height="13" rx="4.5" fill="' + clip.url + '"/>' +
+    '<circle cx="50" cy="13.5" r="2.4" fill="' + p.boardBottom + '"/>';
+  let rows = '';
+  const rowTops = [40, 55, 70];
+  for (let index = 0; index < rowTops.length; index += 1) {
+    const rowY = rowTops[index];
+    if (index < 2) {
+      rows += '<circle cx="35" cy="' + rowY + '" r="5.5" fill="' + tick.url + '"/>' + tickMark(35, rowY, 6.5, '#FFFFFF', 2.2);
+    } else {
+      rows += '<circle cx="35" cy="' + rowY + '" r="5" fill="none" stroke="' + p.ring + '" stroke-width="2.2"/>';
+    }
+    rows += '<rect x="45" y="' + (rowY - 2.5) + '" width="' + (index === 2 ? 16 : 22) + '" height="5" rx="2.5" fill="' + p.row + '" opacity=".55"/>';
+  }
+  return gradientTile(p.tileTop, p.tileBottom) + board.defs + clip.defs + tick.defs +
+    withShadow(clipboard, 2.5, 2.5, 0.28) + withShadow(steel, 1.5, 1.2, 0.3) + rows;
+}
+
+// D · Night: the Reminders rows turned inside out, orange on black
+function testNight(p) {
+  const orange = gradientFill('orange', p.orangeTop, p.orangeBottom);
+  const rows = '<circle cx="30" cy="36" r="9" fill="' + orange.url + '"/>' + tickMark(30, 36, 10, '#111111', 3) +
+    '<rect x="46" y="32" width="28" height="8" rx="4" fill="' + p.nightRow + '" opacity=".35"/>' +
+    '<circle cx="30" cy="64" r="7.2" fill="none" stroke="' + p.orangeBottom + '" stroke-width="3.6"/>' +
+    '<rect x="46" y="60" width="28" height="8" rx="4" fill="' + p.nightRow + '"/>';
+  return gradientTile(p.nightTop, p.nightBottom) + orange.defs + withGlow('<circle cx="30" cy="36" r="9" fill="' + p.orangeBottom + '"/>', 4, 0.6) + rows;
+}
+
+// ---------- Sounds ----------
+function currentSounds(p) {
+  return soundsArt(p.isDark);
+}
+
+// A · Pads: four lit pads on black, the top left one pressed and glowing
+function soundsPads(p) {
+  const corners = [[15, 15], [53, 15], [15, 53], [53, 53]];
+  let defs = '';
+  let pads = '';
+  for (let index = 0; index < corners.length; index += 1) {
+    const padFill = gradientFill('pad', p.pads[index][0], p.pads[index][1]);
+    const padX = corners[index][0];
+    const padY = corners[index][1];
+    defs += padFill.defs;
+    pads += '<rect x="' + padX + '" y="' + padY + '" width="32" height="32" rx="9" fill="' + padFill.url + '"' + (index === 0 ? '' : ' opacity=".82"') + '/>' +
+      '<rect x="' + (padX + 4) + '" y="' + (padY + 3) + '" width="24" height="5" rx="2.5" fill="#FFFFFF" opacity=".35"/>';
+  }
+  const glow = withGlow('<rect x="15" y="15" width="32" height="32" rx="9" fill="' + p.pads[0][1] + '"/>', 5, 0.85);
+  return gradientTile(p.padTileTop, p.padTileBottom) + defs + glow + pads;
+}
+
+// B · Speaker: a white speaker cone, sound waves coming off it
+function soundsSpeaker(p) {
+  const white = gradientFill('white', p.paper, p.paperShade);
+  const speaker = '<rect x="13" y="38" width="17" height="24" rx="4" fill="' + white.url + '"/>' +
+    '<path d="M30 38 L51 20 Q56 17 56 23 V77 Q56 83 51 80 L30 62 Z" fill="' + white.url + '"/>';
+  const waves = '<g stroke="' + p.wave + '" stroke-width="6" stroke-linecap="round" fill="none">' +
+    '<path d="M66 39 Q72 50 66 61"/><path d="M75 29 Q87 50 75 71"/></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + white.defs + withShadow(speaker, 2.5, 2.5, 0.28) + waves;
+}
+
+// C · Horn: a party air horn, red can and white trumpet, a burst of sound
+function soundsHorn(p) {
+  const red = gradientFill('red', p.redTop, p.redBottom);
+  const white = gradientFill('white', p.paper, p.paperShade);
+  const metal = gradientFill('metal', p.metalTop, p.metalBottom);
+  const horn = '<g transform="rotate(-32 50 54)">' +
+    '<rect x="10" y="42" width="30" height="24" rx="6" fill="' + red.url + '"/>' +
+    '<rect x="13" y="45" width="24" height="4" rx="2" fill="#FFFFFF" opacity=".45"/>' +
+    '<rect x="39" y="47" width="9" height="14" rx="2" fill="' + metal.url + '"/>' +
+    '<path d="M47 49 L82 35 Q87 54 82 73 L47 59 Z" fill="' + white.url + '"/>' +
+    '<ellipse cx="82" cy="54" rx="4.5" ry="19" fill="' + metal.url + '"/></g>';
+  const burst = '<g stroke="' + p.burst + '" stroke-width="5" stroke-linecap="round">' +
+    '<path d="M76 14 L80 6"/><path d="M85 22 L93 18"/><path d="M87 33 L95 33"/></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + red.defs + white.defs + metal.defs + withShadow(horn, 2.5, 2.5, 0.3) + burst;
+}
+
+// D · Button: the big red button on a black base, lit from above
+function soundsButton(p) {
+  const base = gradientFill('base', p.baseTop, p.baseBottom);
+  const redTopId = nextClipId('redtop');
+  const defs = '<defs>' + radialGradient(redTopId, p.redTop, p.redBottom) + '</defs>';
+  const plinth = '<path d="M12 62 V70 Q12 85 50 85 Q88 85 88 70 V62 Z" fill="' + p.baseBottom + '"/>' +
+    '<ellipse cx="50" cy="62" rx="38" ry="15" fill="' + base.url + '"/>';
+  const cap = '<path d="M24 44 V55 Q24 68 50 68 Q76 68 76 55 V44 Z" fill="' + p.redSide + '"/>' +
+    '<ellipse cx="50" cy="44" rx="26" ry="12" fill="url(#' + redTopId + ')"/>' +
+    '<ellipse cx="41" cy="40" rx="10" ry="3.2" fill="#FFFFFF" opacity=".55"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + base.defs + defs + withShadow(plinth, 3, 3, 0.35) + cap;
+}
+
+// ---------- Money ----------
+function currentMoney(p) {
+  return moneyArt(p.isDark);
+}
+
+// A · Bills: three green notes fanned out on cream
+function moneyBills(p) {
+  const bill = gradientFill('bill', p.billTop, p.billBottom);
+  const back = '<rect x="16" y="31" width="68" height="40" rx="6" fill="' + p.billDeep + '" transform="rotate(-18 50 52)"/>';
+  const middle = '<rect x="16" y="31" width="68" height="40" rx="6" fill="' + p.billBottom + '" transform="rotate(-8 50 52)"/>';
+  const front = '<g transform="rotate(4 50 54)"><rect x="16" y="34" width="68" height="40" rx="6" fill="' + bill.url + '"/>' +
+    '<rect x="20.5" y="38.5" width="59" height="31" rx="3.5" fill="none" stroke="' + p.billEdge + '" stroke-width="1.6" opacity=".8"/>' +
+    '<circle cx="50" cy="54" r="10.5" fill="' + p.billDeep + '"/>' +
+    '<text x="50" y="60" text-anchor="middle" font-size="16" font-weight="800" font-family="-apple-system, system-ui, sans-serif" fill="#FFFFFF">$</text></g>';
+  return gradientTile(p.creamTop, p.creamBottom) + bill.defs + withShadow(back + middle, 1.5, 2, 0.2) + withShadow(front, 2.5, 2.5, 0.28);
+}
+
+// B · Receipt: a white receipt on green, the total in big type
+function moneyReceipt(p) {
+  const receipt = '<g transform="rotate(-5 50 50)"><path d="' + receiptPath(23, 11, 77, 89, 8) + '" fill="' + p.paper + '"/>' +
+    '<rect x="31" y="21" width="24" height="5" rx="2.5" fill="' + p.textSoft + '"/>' +
+    '<rect x="31" y="31" width="38" height="4" rx="2" fill="' + p.textSoft + '" opacity=".6"/>' +
+    '<rect x="31" y="39" width="30" height="4" rx="2" fill="' + p.textSoft + '" opacity=".6"/>' +
+    '<path d="M31 52 H69" stroke="' + p.textSoft + '" stroke-width="2" stroke-dasharray="3 3"/>' +
+    '<text x="69" y="73" text-anchor="end" font-size="21" font-weight="800" letter-spacing="-0.5" ' +
+    'font-family="-apple-system, system-ui, sans-serif" fill="' + p.textInk + '">$42</text></g>';
+  return gradientTile(p.greenTop, p.greenBottom) + withShadow(receipt, 3, 3, 0.3);
+}
+
+// C · Cards: three cards stacked like Wallet, the front one with its chip
+function moneyCards(p) {
+  const volt = gradientFill('volt', p.voltTop, p.voltBottom);
+  const green = gradientFill('green', p.billTop, p.billDeep);
+  const front = gradientFill('front', p.cardFrontTop, p.cardFront);
+  const chip = gradientFill('chip', p.chipTop, p.chipBottom);
+  const back = '<rect x="15" y="22" width="70" height="44" rx="8" fill="' + volt.url + '" transform="rotate(-15 50 44)"/>';
+  const middle = '<rect x="15" y="28" width="70" height="44" rx="8" fill="' + green.url + '" transform="rotate(-6 50 50)"/>';
+  const frontCard = '<rect x="13" y="38" width="74" height="46" rx="8" fill="' + front.url + '"/>' +
+    '<rect x="22" y="52" width="13" height="10" rx="2.5" fill="' + chip.url + '"/>' +
+    '<g stroke="' + p.cardMark + '" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M70 49 Q73 53 70 57"/><path d="M75 46 Q80 53 75 60"/></g>' +
+    '<rect x="22" y="71" width="30" height="4" rx="2" fill="' + p.cardMark + '"/>';
+  return gradientTile(p.creamTop, p.creamBottom) + volt.defs + green.defs + front.defs + chip.defs +
+    withShadow(back, 1.5, 2, 0.18) + withShadow(middle, 2, 2, 0.22) + withShadow(frontCard, 2.5, 2.5, 0.3);
+}
+
+// D · Jar: a glass jar of rolled green notes on cream, a dark lid
+function moneyJar(p) {
+  const roll = gradientFill('roll', p.billTop, p.billBottom);
+  const jarPath = 'M28 29 H72 Q80 29 80 39 V80 Q80 90 70 90 H30 Q20 90 20 80 V39 Q20 29 28 29 Z';
+  const rolls = '<rect x="20" y="74" width="60" height="16" rx="8" fill="' + roll.url + '"/>' +
+    '<rect x="46" y="74" width="8" height="16" fill="' + p.paper + '" opacity=".9"/>' +
+    '<g transform="rotate(-10 50 66)"><rect x="24" y="59" width="52" height="14" rx="7" fill="' + roll.url + '"/>' +
+    '<rect x="46" y="59" width="8" height="14" fill="' + p.paper + '" opacity=".9"/></g>' +
+    '<g transform="rotate(14 56 52)"><rect x="34" y="46" width="40" height="12" rx="6" fill="' + p.billDeep + '"/>' +
+    '<rect x="50" y="46" width="7" height="12" fill="' + p.paper + '" opacity=".9"/></g>';
+  const contents = clipTo('<path d="' + jarPath + '"/>', rolls);
+  const glass = '<path d="' + jarPath + '" fill="' + p.jarGlass + '"/>';
+  const edge = '<path d="' + jarPath + '" fill="none" stroke="' + p.jarRim + '" stroke-width="3.5"/>' +
+    '<rect x="25" y="36" width="4.5" height="30" rx="2.25" fill="#FFFFFF" opacity=".75"/>';
+  const lid = '<rect x="27" y="13" width="46" height="13" rx="4" fill="' + p.lid + '"/>' +
+    '<rect x="31" y="15.5" width="38" height="2.5" rx="1.25" fill="#FFFFFF" opacity=".25"/>';
+  return gradientTile(p.creamTop, p.creamBottom) + roll.defs + withShadow(glass + lid, 2.5, 2.5, 0.22) + contents + edge;
+}
+
+// ---------- Voice Notes ----------
+// A · Wave: a warm waveform on black with a white playhead, the Voice Memos idea
+function voiceWave(p) {
+  const bar = gradientFill('bar', p.barTop, p.barBottom);
+  const heights = [12, 26, 44, 62, 36, 54, 30, 42, 16];
+  let bars = '';
+  for (let index = 0; index < heights.length; index += 1) {
+    const centreX = 14 + index * 9;
+    bars += '<rect x="' + (centreX - 3) + '" y="' + (50 - heights[index] / 2) + '" width="6" height="' + heights[index] + '" rx="3" fill="' + bar.url + '"/>';
+  }
+  const playhead = '<rect x="58.8" y="14" width="2.4" height="72" rx="1.2" fill="' + p.playhead + '"/>' +
+    '<circle cx="60" cy="14" r="4" fill="' + p.playhead + '"/>';
+  return gradientTile(p.nightTop, p.nightBottom) + bar.defs + withGlow(bars, 3, 0.7) + bars + playhead;
+}
+
+// B · Mic: a chunky studio microphone in brushed steel
+function voiceMic(p) {
+  const steelId = nextClipId('steel');
+  const defs = '<defs>' + cylinderGradient(steelId, p.metalLight, p.metalMid, p.metalDark) + '</defs>';
+  const headPath = '<rect x="34" y="9" width="32" height="50" rx="16"/>';
+  let grille = '';
+  for (let lineY = 16; lineY <= 40; lineY += 6) {
+    grille += '<rect x="30" y="' + lineY + '" width="40" height="1.8" fill="' + p.metalDark + '" opacity=".45"/>';
+  }
+  const head = '<rect x="34" y="9" width="32" height="50" rx="16" fill="url(#' + steelId + ')"/>' + clipTo(headPath, grille) +
+    '<rect x="34" y="44" width="32" height="4" fill="' + p.metalDark + '" opacity=".6"/>';
+  const stand = '<path d="M24 42 V46 Q24 70 50 70 Q76 70 76 46 V42" stroke="' + p.stand + '" stroke-width="6" stroke-linecap="round" fill="none"/>' +
+    '<path d="M50 70 V82" stroke="' + p.stand + '" stroke-width="6"/><rect x="32" y="81" width="36" height="7" rx="3.5" fill="' + p.stand + '"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + defs + withShadow(stand, 1.5, 1.5, 0.2) + withShadow(head, 2.5, 2.5, 0.3);
+}
+
+// C · Transcript: a note card with a recording on top and its words below
+function voiceTranscript(p) {
+  const card = withShadow('<rect x="15" y="13" width="70" height="74" rx="13" fill="' + p.paper + '"/>', 2.5, 2.5, 0.28);
+  const play = '<circle cx="29" cy="32" r="8" fill="' + p.accent + '"/><path d="M26.5 28 L33.5 32 L26.5 36 Z" fill="#FFFFFF"/>';
+  const heights = [6, 12, 18, 10, 16, 8, 14, 6];
+  let bars = '';
+  for (let index = 0; index < heights.length; index += 1) {
+    const centreX = 43 + index * 4.6;
+    bars += '<rect x="' + roundTo(centreX - 1.5) + '" y="' + (32 - heights[index] / 2) + '" width="3" height="' + heights[index] + '" rx="1.5" fill="' + p.accent + '"/>';
+  }
+  const words = '<rect x="25" y="51" width="50" height="5" rx="2.5" fill="' + p.lines + '"/>' +
+    '<rect x="25" y="61" width="42" height="5" rx="2.5" fill="' + p.lines + '"/>' +
+    '<rect x="25" y="71" width="28" height="5" rx="2.5" fill="' + p.lines + '"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + card + play + bars + words;
+}
+
+// D · Cassette: a black tape with a cream label and two reels
+function voiceCassette(p) {
+  const body = gradientFill('body', p.bodyTop, p.bodyBottom);
+  const tape = '<rect x="9" y="23" width="82" height="56" rx="8" fill="' + body.url + '"/>' +
+    '<rect x="17" y="30" width="66" height="29" rx="4" fill="' + p.label + '"/>' +
+    '<rect x="17" y="30" width="66" height="7" fill="' + p.accent + '"/>' +
+    '<rect x="29" y="40" width="42" height="14" rx="7" fill="' + p.bodyBottom + '"/>' +
+    '<circle cx="36" cy="47" r="5" fill="' + p.reelHub + '"/><circle cx="64" cy="47" r="5" fill="' + p.reelHub + '"/>' +
+    '<circle cx="36" cy="47" r="2" fill="' + p.bodyBottom + '"/><circle cx="64" cy="47" r="2" fill="' + p.bodyBottom + '"/>' +
+    '<path d="M27 79 L31 66 H69 L73 79 Z" fill="' + p.bodyTop + '"/>' +
+    '<circle cx="15" cy="29" r="1.6" fill="#FFFFFF" opacity=".4"/><circle cx="85" cy="29" r="1.6" fill="#FFFFFF" opacity=".4"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + body.defs + withShadow(tape, 3, 3, 0.32);
+}
+
+// ---------- Split ----------
+// A · Halves: one disc split into a coral half and a white half, pulled apart
+function splitHalves(p) {
+  const coral = gradientFill('coral', p.coralTop, p.coralBottom);
+  const white = gradientFill('white', p.paper, p.paperShade);
+  const left = '<path d="M45 17 A33 33 0 0 0 45 83 Z" fill="' + coral.url + '" transform="rotate(-8 45 50)"/>';
+  const right = '<path d="M55 17 A33 33 0 0 1 55 83 Z" fill="' + white.url + '" transform="rotate(-8 55 50)"/>';
+  const shine = '<ellipse cx="27" cy="36" rx="5" ry="2.5" transform="rotate(-50 27 36)" fill="#FFFFFF" opacity=".5"/>';
+  return gradientTile(p.tileTop, p.tileBottom) + coral.defs + white.defs + withShadow(left, 2.5, 2.5, 0.28) + withShadow(right, 2.5, 2.5, 0.28) + shine;
+}
+
+// B · Torn: one receipt torn into two, the same amount on each half
+function splitTorn(p) {
+  const leftPiece = '<g transform="rotate(-7 32 50)">' +
+    '<path d="M17 14 H48 L44 22 L49 30 L44 38 L49 46 L44 54 L49 62 L44 70 L49 78 L46 86 H17 Z" fill="' + p.paper + '"/>' +
+    '<rect x="23" y="24" width="16" height="4" rx="2" fill="' + p.lines + '"/><rect x="23" y="33" width="12" height="4" rx="2" fill="' + p.lines + '"/>' +
+    '<text x="30" y="72" text-anchor="middle" font-size="12" font-weight="800" font-family="-apple-system, system-ui, sans-serif" fill="' + p.ink + '">$21</text></g>';
+  const rightPiece = '<g transform="rotate(7 68 50)">' +
+    '<path d="M54 14 H83 V86 H52 L56 78 L51 70 L56 62 L51 54 L56 46 L51 38 L56 30 L51 22 Z" fill="' + p.paper + '"/>' +
+    '<rect x="61" y="24" width="16" height="4" rx="2" fill="' + p.lines + '"/><rect x="61" y="33" width="12" height="4" rx="2" fill="' + p.lines + '"/>' +
+    '<text x="70" y="72" text-anchor="middle" font-size="12" font-weight="800" font-family="-apple-system, system-ui, sans-serif" fill="' + p.ink + '">$21</text></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + withShadow(leftPiece, 2.5, 2.5, 0.28) + withShadow(rightPiece, 2.5, 2.5, 0.28);
+}
+
+// C · Pizza: a pie with one slice pulled out
+function splitPizza(p) {
+  const crust = gradientFill('crust', p.crustTop, p.crustBottom);
+  const cheese = gradientFill('cheese', p.cheeseTop, p.cheeseBottom);
+  // the slice is cut from 20 to 80 degrees and slid out along its middle, 50 degrees
+  const shift = pointOnCircle(0, 0, 8, 50);
+  const pie = '<path d="' + wedgePath(45, 56, 35, 80, 380) + '" fill="' + crust.url + '"/>' +
+    '<path d="' + wedgePath(45, 56, 29, 80, 380) + '" fill="' + cheese.url + '"/>' +
+    '<circle cx="31" cy="46" r="5" fill="' + p.pepperoni + '"/><circle cx="38" cy="73" r="5" fill="' + p.pepperoni + '"/>' +
+    '<circle cx="58" cy="72" r="5" fill="' + p.pepperoni + '"/><circle cx="24" cy="63" r="4.5" fill="' + p.pepperoni + '"/>' +
+    '<ellipse cx="46" cy="62" rx="3.5" ry="2" fill="' + p.basil + '" transform="rotate(30 46 62)"/>';
+  const slice = '<g transform="translate(' + shift.x + ' ' + shift.y + ')">' +
+    '<path d="' + wedgePath(45, 56, 35, 20, 80) + '" fill="' + crust.url + '"/>' +
+    '<path d="' + wedgePath(45, 56, 29, 20, 80) + '" fill="' + cheese.url + '"/>' +
+    '<circle cx="63" cy="44" r="4.5" fill="' + p.pepperoni + '"/></g>';
+  return gradientTile(p.tileTop, p.tileBottom) + crust.defs + cheese.defs + withShadow(pie, 2.5, 2.5, 0.28) + withShadow(slice, 3.5, 3, 0.3);
+}
+
+// D · Swap: two people, arrows going each way between them
+function splitSwap(p) {
+  const coral = gradientFill('coral', p.coralTop, p.coralBottom);
+  const lemon = gradientFill('lemon', p.lemonTop, p.lemonBottom);
+  const leftPerson = '<circle cx="27" cy="60" r="9.5" fill="' + coral.url + '"/><path d="M12 88 Q12 72 27 72 Q42 72 42 88 Z" fill="' + coral.url + '"/>';
+  const rightPerson = '<circle cx="73" cy="60" r="9.5" fill="' + lemon.url + '"/><path d="M58 88 Q58 72 73 72 Q88 72 88 88 Z" fill="' + lemon.url + '"/>';
+  const arrows = '<g stroke="' + p.arrow + '" stroke-width="5" stroke-linecap="round" fill="none">' +
+    '<path d="M24 36 Q50 8 74 32"/><path d="M73 45 Q50 28 30 44"/></g>' +
+    arrowHead(74, 32, 50, 8, 6, p.arrow) + arrowHead(30, 44, 50, 28, 6, p.arrow);
+  return gradientTile(p.tileTop, p.tileBottom) + coral.defs + lemon.defs + withShadow(leftPerson + rightPerson, 2.5, 2.5, 0.28) + arrows;
+}
+
+// ---------- Daily Progress ----------
+// A · Rings: three rings on black closing on the day, the Fitness idea
+function progressRings(p) {
+  const radii = [34, 23.5, 13];
+  const ends = [290, 220, 160];
+  let rings = '';
+  for (let index = 0; index < radii.length; index += 1) {
+    rings += '<circle cx="50" cy="50" r="' + radii[index] + '" fill="none" stroke="' + p.rings[index] + '" stroke-width="9.5" opacity=".22"/>' +
+      '<path d="' + arcPath(50, 50, radii[index], 0, ends[index]) + '" fill="none" stroke="' + p.rings[index] + '" stroke-width="9.5" stroke-linecap="round"/>';
+  }
+  return gradientTile(p.nightTop, p.nightBottom) + withGlow(rings, 2.5, 0.5) + rings;
+}
+
+// B · Bars: four bars climbing, the last one gold with a tick above it
+function progressBars(p) {
+  const volt = gradientFill('volt', p.voltTop, p.voltBottom);
+  const heights = [18, 28, 40, 52];
+  let bars = '';
+  for (let index = 0; index < heights.length; index += 1) {
+    const barX = 16 + index * 18;
+    const fill = index === 3 ? volt.url : p.paper;
+    bars += '<rect x="' + barX + '" y="' + (86 - heights[index]) + '" width="14" height="' + heights[index] + '" rx="5" fill="' + fill + '"/>';
+  }
+  const badge = '<circle cx="77" cy="20" r="10" fill="' + p.ink + '"/>' + tickMark(77, 20, 10, '#FFFFFF', 3);
+  return gradientTile(p.tileTop, p.tileBottom) + volt.defs + withShadow(bars, 2.5, 2.5, 0.25) + withShadow(badge, 1.5, 1.5, 0.25);
+}
+
+// C · Flame: a streak flame on charcoal, glowing
+function progressFlame(p) {
+  const flame = gradientFill('flame', p.flameTop, p.flameBottom);
+  const outerPath = 'M50 9 C58 25 77 36 77 60 C77 77 65 89 50 89 C35 89 23 77 23 60 C23 46 31 38 35 29 C38 39 42 43 46 43 C44 31 46 19 50 9 Z';
+  const outer = '<path d="' + outerPath + '" fill="' + flame.url + '"/>';
+  const inner = '<path d="M50 46 C58 56 64 62 64 72 A14 14 0 0 1 36 72 C36 64 44 58 50 46 Z" fill="' + p.flameBottom + '"/>' +
+    '<path d="M50 60 C54 66 57 69 57 75 A7 7 0 0 1 43 75 C43 70 47 66 50 60 Z" fill="' + p.flameCore + '"/>';
+  return gradientTile(p.charTop, p.charBottom) + flame.defs + withGlow('<path d="' + outerPath + '" fill="' + p.flameTop + '"/>', 6, 0.55) + outer + inner;
+}
+
+// D · Summit: a flag planted on a peak at sunrise
+function progressSummit(p) {
+  const mountain = gradientFill('mountain', p.mountainTop, p.mountainBottom);
+  const hill = gradientFill('hill', p.hillTop, p.hillBottom);
+  const sun = '<circle cx="76" cy="30" r="10" fill="' + p.sun + '"/>';
+  const back = '<path d="M46 90 L74 50 L100 80 V100 H46 Z" fill="' + hill.url + '"/>';
+  const peak = '<path d="M4 92 L42 34 L56 54 L63 46 L92 92 Z" fill="' + mountain.url + '"/>' +
+    '<path d="M42 34 L51 48 L46 46 L42 51 L38 46 L34 47 Z" fill="' + p.snow + '"/>';
+  const flag = '<path d="M42 34 V12" stroke="' + p.paper + '" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M42 12 L59 17 L42 23 Z" fill="' + p.flag + '"/>';
+  return gradientTile(p.skyTop, p.skyBottom) + mountain.defs + hill.defs + sun + back + withShadow(peak, 0, 2, 0.25) + flag;
+}
+
+// ---------- the options, in the order of the 14 sidekicks/ folders the founder listed ----------
+// Recipes, Groceries, Timer and Alarm: options copied unchanged from sidekick-icons-four-2026-12-03.html.
+// isDark rides on the four older palettes too, so every option can be drawn for either mode.
+RECIPES.light.isDark = false;
+RECIPES.dark.isDark = true;
+GROCERY.light.isDark = false;
+GROCERY.dark.isDark = true;
+TIMER.light.isDark = false;
+TIMER.dark.isDark = true;
+ALARM.light.isDark = false;
+ALARM.dark.isDark = true;
+
+const SIDEKICKS = [
+  { id: 'reminders', heading: 'Reminders', palette: REMINDERS,
+    names: ['Reminders', 'Remind Me', 'Nudges'],
+    options: [
+      { key: '0', title: 'Current', note: 'The shipped W2 rows on white.', art: currentReminders, current: true },
+      { key: 'A', title: 'Checklist', note: 'A raised white card on orange: one row done in green, two to go.', art: remindersChecklist },
+      { key: 'B', title: 'Bell', note: 'A cream bell mid-swing, a green done badge cut out in front.', art: remindersBell },
+      { key: 'C', title: 'Sticky', note: 'A yellow note pinned on, corner curling, a tick written on it.', art: remindersSticky },
+      { key: 'D', title: 'Due', note: 'A clock face with the due window marked in orange, a done badge.', art: remindersDue }
+    ] },
+  { id: 'todo', heading: 'To-Do', palette: TODO,
+    names: ['To-Do', 'Tasks', 'Today'],
+    options: [
+      { key: '0', title: 'Current', note: 'checklist.checked on Chartreuse (approximation).', art: currentTodo, current: true },
+      { key: 'A', title: 'Checkbox', note: 'A white box, an ink tick breaking out of it with a sticker edge.', art: todoCheckbox },
+      { key: 'B', title: 'Stack', note: 'Today, Upcoming, Someday as three fanned cards; a blue tick on the front one.', art: todoStack },
+      { key: 'C', title: 'Today', note: 'A fat golden star with an ink tick.', art: todoToday },
+      { key: 'D', title: 'Pencil', note: 'A list card, one box ticked, a yellow pencil across the corner.', art: todoPencil }
+    ] },
+  { id: 'hydration', heading: 'Water', palette: WATER,
+    names: ['Water', 'Drink', 'Hydrate'],
+    options: [
+      { key: '0', title: 'Current', note: 'The shipped Glass.', art: currentWater, current: true },
+      { key: 'A', title: 'Drop', note: 'One glossy drop on pale sky.', art: waterDrop },
+      { key: 'B', title: 'Bottle', note: 'A clear bottle half full, the level through the glass.', art: waterBottle },
+      { key: 'C', title: 'Level', note: 'A round gauge three quarters round, water filling the middle.', art: waterLevel },
+      { key: 'D', title: 'Splash', note: 'A drop falling into a glass, water rising to meet it.', art: waterSplash }
+    ] },
+  { id: 'care-reminders', heading: 'Care', palette: CARE,
+    names: ['Reminders', 'Care', 'Meds', 'Care Reminders'],
+    options: [
+      { key: '0', title: 'Current', note: 'The shipped Size by urgency tiles with a bell.', art: currentCare, current: true },
+      { key: 'A', title: 'Capsule', note: 'A coral and white capsule on the diagonal, a tablet beside it.', art: careCapsule },
+      { key: 'B', title: 'Heart', note: 'A red heart with a white heartbeat across it.', art: careHeart },
+      { key: 'C', title: 'Pillbox', note: 'A week\'s box with coloured lids, one flipped open on a pill.', art: carePillbox },
+      { key: 'D', title: 'Cross', note: 'A soft white cross with a small heart, an amber clock badge.', art: careCross }
+    ] },
+  { id: 'reminder-test', heading: 'Reminder Test', palette: REMINDER_TEST,
+    names: ['Reminder Test', 'Test Reminders', 'Lab'],
+    options: [
+      { key: '0', title: 'Current', note: 'checklist on orange (approximation), the same tile as Reminders.', art: currentChecklist, current: true },
+      { key: 'A', title: 'Flask', note: 'A lab flask, green liquid with a tick in it.', art: testFlask },
+      { key: 'B', title: 'Tape', note: 'The Reminders card with yellow TEST tape across it.', art: testTape },
+      { key: 'C', title: 'Clipboard', note: 'A wooden clipboard, steel clip, two rows ticked.', art: testClipboard },
+      { key: 'D', title: 'Night', note: 'The Reminders rows inside out: orange on black.', art: testNight }
+    ] },
+  { id: 'soundboard', heading: 'Sounds', palette: SOUNDS,
+    names: ['Sounds', 'Soundboard', 'Bruh'],
+    options: [
+      { key: '0', title: 'Current', note: 'The shipped A8 BRUH bubble.', art: currentSounds, current: true },
+      { key: 'A', title: 'Pads', note: 'Four lit pads on black, one pressed and glowing.', art: soundsPads },
+      { key: 'B', title: 'Speaker', note: 'A white speaker cone, two waves coming off it.', art: soundsSpeaker },
+      { key: 'C', title: 'Horn', note: 'A party air horn, red can, white trumpet, a burst.', art: soundsHorn },
+      { key: 'D', title: 'Button', note: 'The big red button on a black base.', art: soundsButton }
+    ] },
+  { id: 'money', heading: 'Money', palette: MONEY,
+    names: ['Money', 'Spending', 'Expenses'],
+    options: [
+      { key: '0', title: 'Current', note: 'The shipped Wallet.', art: currentMoney, current: true },
+      { key: 'A', title: 'Bills', note: 'Three green notes fanned out on cream.', art: moneyBills },
+      { key: 'B', title: 'Receipt', note: 'A white receipt on green, the total in big type.', art: moneyReceipt },
+      { key: 'C', title: 'Cards', note: 'Three cards stacked like Wallet, chip on the front one.', art: moneyCards },
+      { key: 'D', title: 'Jar', note: 'A glass jar of rolled green notes on cream.', art: moneyJar }
+    ] },
+  { id: 'alarm', heading: 'Alarm', palette: ALARM,
+    names: ['Alarm', 'Alarms', 'Wake Up'],
+    options: [
+      { key: '0', title: 'Current', note: 'alarm.fill on Amber (approximation).', art: currentAlarm, current: true },
+      { key: 'A', title: 'Twin bells', note: 'The classic clock made chunky: ink body, white face, an Amber centre pin.', art: alarmBells },
+      { key: 'B', title: 'Sunrise', note: 'The moment instead of the device: a white sun over an ink horizon.', art: alarmSunrise },
+      { key: 'C', title: '7:00', note: 'The time itself, Amber digits in an ink pill. A word mark, like Sounds\' BRUH.', art: alarmDigits },
+      { key: 'D', title: 'Ringing bell', note: 'One big tilted bell, clapper swung out, two sound arcs.', art: alarmBell }
+    ] },
+  { id: 'voice-notes', heading: 'Voice Notes', palette: VOICE,
+    names: ['Voice Notes', 'Voice', 'Recorder'],
+    options: [
+      { key: '0', title: 'Current', note: 'waveform on orange (approximation).', art: currentWaveform, current: true },
+      { key: 'A', title: 'Wave', note: 'A warm waveform on black with a white playhead.', art: voiceWave },
+      { key: 'B', title: 'Mic', note: 'A chunky studio microphone in brushed steel.', art: voiceMic },
+      { key: 'C', title: 'Transcript', note: 'A note card: the recording on top, its words below.', art: voiceTranscript },
+      { key: 'D', title: 'Cassette', note: 'A black tape, cream label, orange stripe, two reels.', art: voiceCassette }
+    ] },
+  { id: 'split-bills', heading: 'Split', palette: SPLIT,
+    names: ['Split', 'Split Bills', 'Tab', 'Owe'],
+    options: [
+      { key: '0', title: 'Current', note: 'divide on Turquoise (approximation).', art: currentDivide, current: true },
+      { key: 'A', title: 'Halves', note: 'One disc split into coral and white, pulled apart.', art: splitHalves },
+      { key: 'B', title: 'Torn', note: 'A receipt torn in two, $21 on each half.', art: splitTorn },
+      { key: 'C', title: 'Pizza', note: 'A pie with one slice pulled out.', art: splitPizza },
+      { key: 'D', title: 'Swap', note: 'Two people, arrows going each way.', art: splitSwap }
+    ] },
+  { id: 'recipes', heading: 'Recipes', palette: RECIPES,
+    names: ['Recipes', 'Cookbook', 'Kitchen'],
+    options: [
+      { key: '0', title: 'Current', note: 'fork.knife on Cherry (approximation).', art: currentRecipes, current: true },
+      { key: 'A', title: 'Stockpot', note: 'A cream pot, lid and handles split by Cherry gaps. One silhouette, reads at 29 pt.', art: recipesPot },
+      { key: 'B', title: 'Cookbook', note: 'A Cherry book on paper with an Amber ribbon. "Your own recipe book", as the Sidekick says.', art: recipesBook },
+      { key: 'C', title: 'Bowl and spoon', note: 'A striped mixing bowl, an Amber wooden spoon in it.', art: recipesBowl },
+      { key: 'D', title: 'Recipe card', note: 'An index card a little askew: title, two ingredient rows. Kin to the Reminders rows.', art: recipesCard }
+    ] },
+  { id: 'grocery', heading: 'Groceries', palette: GROCERY,
+    names: ['Groceries', 'Shopping', 'Grocery List'],
+    options: [
+      { key: '0', title: 'Current', note: 'cart outline on Chartreuse (approximation).', art: currentGrocery, current: true },
+      { key: 'A', title: 'Paper bag', note: 'A baguette and an apple out of a white bag.', art: groceryBag },
+      { key: 'B', title: 'Basket', note: 'An ink basket, an apple and a lemon over the rim. Ink on Chartreuse as DESIGN.md lists.', art: groceryBasket },
+      { key: 'C', title: 'Carrot', note: 'One ingredient, big and diagonal, the Paprika approach.', art: groceryCarrot },
+      { key: 'D', title: 'Full cart', note: 'The cart kept, but solid ink and loaded with bread, lemon and apple.', art: groceryCart }
+    ] },
+  { id: 'timer', heading: 'Timer', palette: TIMER,
+    names: ['Timer', 'Focus Timer', 'Focus', 'Study Timer'],
+    options: [
+      { key: '0', title: 'Current', note: 'timer outline on Tomato (approximation).', art: currentTimer, current: true },
+      { key: 'A', title: 'Pomodoro', note: 'The kitchen tomato timer on paper, dial band and pointer. The tile colour becomes the object.', art: timerTomato },
+      { key: 'B', title: 'Focus ring', note: 'A fat ring three quarters round. Progress, not a clock.', art: timerRing },
+      { key: 'C', title: 'Time disc', note: 'A stopwatch whose face shows the time left as a wedge.', art: timerDisc },
+      { key: 'D', title: 'Hourglass', note: 'White glass, deep-tomato sand running down.', art: timerHourglass }
+    ] },
+  { id: 'progress', heading: 'Daily Progress', palette: PROGRESS,
+    names: ['Daily Progress', 'Progress', 'Day', 'Streak'],
+    options: [
+      { key: '0', title: 'Current', note: 'chart.pie.fill on Sage (approximation).', art: currentPie, current: true },
+      { key: 'A', title: 'Rings', note: 'Three rings on black closing on the day.', art: progressRings },
+      { key: 'B', title: 'Bars', note: 'Four bars climbing, the last one gold, a tick above.', art: progressBars },
+      { key: 'C', title: 'Flame', note: 'A streak flame on charcoal, glowing.', art: progressFlame },
+      { key: 'D', title: 'Summit', note: 'A flag planted on a peak at sunrise.', art: progressSummit }
+    ] }
+];
+
+// ---------- picks, saved in this browser ----------
+const STORAGE_KEY = 'midas-sidekick-icons-all-2026-12-03';
+
+// what is picked: an option key and a name index per Sidekick; starts on today's tile and name
+const picks = {};
+function setDefaultPicks() {
+  for (const sidekick of SIDEKICKS) {
+    picks[sidekick.id] = { option: '0', name: 0 };
+  }
+}
+
+function findSidekick(sidekickId) {
+  for (const sidekick of SIDEKICKS) {
+    if (sidekick.id === sidekickId) {
+      return sidekick;
+    }
+  }
+  return null;
+}
+
+function hasOption(sidekick, optionKey) {
+  for (const option of sidekick.options) {
+    if (option.key === optionKey) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function findOption(sidekick, optionKey) {
+  for (const option of sidekick.options) {
+    if (option.key === optionKey) {
+      return option;
+    }
+  }
+  return sidekick.options[0];
+}
+
+function readSavedText() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    // storage can be blocked (private mode, some file:// setups); picks then last for this visit only
+    return null;
+  }
+}
+
+function parseSaved(savedText) {
+  try {
+    return JSON.parse(savedText);
+  } catch (error) {
+    return null;
+  }
+}
+
+// only keys and names that still exist are taken back, so an old save never breaks the page
+function loadSavedPicks() {
+  const savedText = readSavedText();
+  if (!savedText) {
+    return;
+  }
+  const saved = parseSaved(savedText);
+  if (!saved || typeof saved !== 'object') {
+    return;
+  }
+  for (const sidekick of SIDEKICKS) {
+    const savedPick = saved[sidekick.id];
+    if (!savedPick) {
+      continue;
+    }
+    if (hasOption(sidekick, savedPick.option)) {
+      picks[sidekick.id].option = savedPick.option;
+    }
+    const nameIsValid = Number.isInteger(savedPick.name) && savedPick.name >= 0 && savedPick.name < sidekick.names.length;
+    if (nameIsValid) {
+      picks[sidekick.id].name = savedPick.name;
+    }
+  }
+}
+
+function savePicks() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(picks));
+  } catch (error) {
+    // storage blocked: nothing to do, the page still works
+  }
+}
+
+// ---------- drawing ----------
+function iconSvg(artMarkup, sizeClass) {
+  return '<svg class="icon ' + sizeClass + '" viewBox="0 0 100 100">' + artMarkup + '</svg>';
+}
+
+function optionArt(sidekick, option, isDark) {
+  const palette = isDark ? sidekick.palette.dark : sidekick.palette.light;
+  return option.art(palette);
+}
+
+function sidekickArt(sidekick, isDark) {
+  const option = findOption(sidekick, picks[sidekick.id].option);
+  return optionArt(sidekick, option, isDark);
+}
+
+function sidekickName(sidekick) {
+  return sidekick.names[picks[sidekick.id].name];
+}
+
+// ---------- the phones at the top: jess, Make and all 14 with the current picks ----------
+function homeSlot(name, artMarkup) {
+  return '<div class="slot">' + iconSvg(artMarkup, '') + '<span>' + name + '</span></div>';
+}
+
+function phoneMarkup(isDark) {
+  let slots = homeSlot('jess', wordTile('Jess', isDark)) + homeSlot('Make', wordTile('Make', isDark));
+  let smallIcons = '';
+  for (const sidekick of SIDEKICKS) {
+    const art = sidekickArt(sidekick, isDark);
+    slots += homeSlot(sidekickName(sidekick), art);
+    smallIcons += iconSvg(sidekickArt(sidekick, isDark), '');
+  }
+  const mode = isDark ? 'dark' : 'light';
+  return '<div class="phone ' + mode + '"><div class="island"></div><div class="title">Midas</div>' +
+    '<div class="home">' + slots + '</div><div class="small"><b>29 pt</b>' + smallIcons + '</div></div>';
+}
+
+function renderPhones() {
+  const container = document.getElementById('phones');
+  container.innerHTML = phoneMarkup(false) + phoneMarkup(true);
+}
+
+// ---------- the picks line ----------
+// the plain line the founder pastes back: id:option/name, joined with " · "
+function picksLine() {
+  const parts = [];
+  for (const sidekick of SIDEKICKS) {
+    const option = findOption(sidekick, picks[sidekick.id].option);
+    parts.push(sidekick.id + ':' + option.key + '/' + sidekickName(sidekick));
+  }
+  return parts.join(' · ');
+}
+
+function renderPicks() {
+  let changedCount = 0;
+  for (const sidekick of SIDEKICKS) {
+    const option = findOption(sidekick, picks[sidekick.id].option);
+    if (!option.current) {
+      changedCount += 1;
+    }
+  }
+  const summary = changedCount === 0 ? 'Nothing picked yet: today\'s tiles and names.' :
+    'New icons picked for ' + changedCount + ' of 14. Icons need a new app build; names deploy without one.';
+  document.getElementById('pickSummary').textContent = summary;
+  document.getElementById('pickLine').textContent = picksLine();
+}
+
+// ---------- the sections with clickable rows ----------
+function stripSlot(sidekick, option, isDark) {
+  const isOn = picks[sidekick.id].option === option.key;
+  const slotClass = isOn ? 'slot on' : 'slot';
+  const label = option.key === '0' ? 'Now' : option.key + ' ' + option.title;
+  return '<button class="' + slotClass + '" type="button" data-sidekick="' + sidekick.id + '" data-option="' + option.key + '">' +
+    iconSvg(optionArt(sidekick, option, isDark), '') + '<span>' + label + '</span></button>';
+}
+
+// every option at 60 pt side by side on a light and a dark home screen
+function homeStrips(sidekick) {
+  let lightSlots = '';
+  let darkSlots = '';
+  for (const option of sidekick.options) {
+    lightSlots += stripSlot(sidekick, option, false);
+    darkSlots += stripSlot(sidekick, option, true);
+  }
+  return '<div class="strips"><div class="strip light">' + lightSlots + '</div><div class="strip dark">' + darkSlots + '</div></div>';
+}
+
+function optionRow(sidekick, option) {
+  const isOn = picks[sidekick.id].option === option.key;
+  const light = optionArt(sidekick, option, false);
+  const dark = optionArt(sidekick, option, true);
+  const tag = option.current ? '<span class="tag nobuild">Today</span>' : '<span class="tag build">New app build</span>';
+  const art = '<span class="art">' + iconSvg(light, 'large') + iconSvg(dark, 'large') + iconSvg(light, 'tiny') + iconSvg(dark, 'tiny') + '</span>';
+  const text = '<span class="text"><strong>' + option.key + ' · ' + option.title + tag + '</strong><p>' + option.note + '</p></span>';
+  const rowClass = isOn ? 'pick on' : 'pick';
+  return '<button class="' + rowClass + '" type="button" data-sidekick="' + sidekick.id + '" data-option="' + option.key + '">' +
+    '<span class="dot"></span>' + art + text + '</button>';
+}
+
+function nameRow(sidekick, nameIndex) {
+  const isOn = picks[sidekick.id].name === nameIndex;
+  const rowClass = isOn ? 'pick on' : 'pick';
+  const label = nameIndex === 0 ? ' <span class="tag nobuild">Today</span>' : '';
+  return '<button class="' + rowClass + '" type="button" data-sidekick="' + sidekick.id + '" data-name="' + nameIndex + '">' +
+    '<span class="dot"></span><span class="text"><strong>' + sidekick.names[nameIndex] + label + '</strong></span></button>';
+}
+
+function sectionMarkup(sidekick) {
+  let optionRows = '';
+  for (const option of sidekick.options) {
+    optionRows += optionRow(sidekick, option);
+  }
+  let nameRows = '';
+  for (let nameIndex = 0; nameIndex < sidekick.names.length; nameIndex += 1) {
+    nameRows += nameRow(sidekick, nameIndex);
+  }
+  return '<section class="section"><h2>' + sidekick.heading + '<small>' + sidekick.id + '</small></h2>' + homeStrips(sidekick) +
+    optionRows + '<h3>Name</h3><div class="names">' + nameRows + '</div></section>';
+}
+
+function renderSections() {
+  let markup = '';
+  for (const sidekick of SIDEKICKS) {
+    markup += sectionMarkup(sidekick);
+  }
+  document.getElementById('sections').innerHTML = markup;
+}
+
+function renderAll() {
+  clipCounter = 0;
+  renderPhones();
+  renderPicks();
+  renderSections();
+}
+
+// one listener for every row and strip slot: the button's data attributes say which pick it sets
+function handleRowClick(event) {
+  const row = event.target.closest('button[data-sidekick]');
+  if (!row) {
+    return;
+  }
+  const sidekickId = row.dataset.sidekick;
+  if (row.dataset.option !== undefined) {
+    picks[sidekickId].option = row.dataset.option;
+  }
+  if (row.dataset.name !== undefined) {
+    picks[sidekickId].name = Number(row.dataset.name);
+  }
+  savePicks();
+  renderAll();
+}
+
+// ---------- Copy Picks ----------
+function showCopyStatus(message) {
+  document.getElementById('copyStatus').textContent = message;
+}
+
+function showCopied() {
+  showCopyStatus('Copied');
+}
+
+// older browsers and some file:// pages have no clipboard API: copy through a hidden text box
+function copyWithTextBox() {
+  const textBox = document.createElement('textarea');
+  textBox.value = picksLine();
+  textBox.setAttribute('readonly', '');
+  textBox.style.position = 'fixed';
+  textBox.style.opacity = '0';
+  document.body.appendChild(textBox);
+  textBox.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (error) {
+    copied = false;
+  }
+  document.body.removeChild(textBox);
+  const message = copied ? 'Copied' : 'Can\'t copy: select the line above';
+  showCopyStatus(message);
+}
+
+function copyPicks() {
+  const clipboard = navigator.clipboard;
+  if (!clipboard || !window.isSecureContext) {
+    copyWithTextBox();
+    return;
+  }
+  const writing = clipboard.writeText(picksLine());
+  writing.then(showCopied, copyWithTextBox);
+}
+
+setDefaultPicks();
+loadSavedPicks();
+renderAll();
+document.getElementById('sections').addEventListener('click', handleRowClick);
+document.getElementById('copyPicks').addEventListener('click', copyPicks);
+</script>
+</body>
+</html>
